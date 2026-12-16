@@ -1,0 +1,1810 @@
+package com.example.ui.viewmodel
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.audio.QuestionSpeechFormatter
+import com.example.audio.SoundEffectsPlayer
+import com.example.audio.UkSpeechEngine
+import com.example.data.local.AppDatabase
+import com.example.data.local.AttemptLogEntity
+import com.example.data.local.CategoryProgressEntity
+import com.example.data.local.ChildProfileEntity
+import com.example.data.local.ClaimedStampSetBonusEntity
+import com.example.data.local.CollectedStampEntity
+import com.example.data.local.SessionCategoryDiffEntity
+import com.example.data.local.SessionRecordEntity
+import com.example.data.local.UnlockedAchievementEntity
+import com.example.data.local.UnlockedPondCollectibleEntity
+import com.example.data.local.parsedEquippedAccessories
+import com.example.data.local.parsedOwnedAccessories
+import com.example.data.repository.MathsRepository
+import com.example.domain.curriculum.AchievementDefinition
+import com.example.domain.curriculum.CurriculumRegistry
+import com.example.domain.curriculum.Subject
+import com.example.domain.engine.AdaptiveEngine
+import com.example.domain.engine.SelectionReason
+import com.example.domain.frog.AccessoryCatalog
+import com.example.domain.frog.AccessoryCategory
+import com.example.domain.frog.FrogAccessory
+import com.example.domain.gamification.ChestLootItem
+import com.example.domain.gamification.FrogHopBonusPrize
+import com.example.domain.gamification.FrogHopStepOutcome
+import com.example.domain.gamification.LilyPadPrize
+import com.example.domain.gamification.SlotOutcome
+import com.example.domain.gamification.StampSetBonusDefinition
+import com.example.domain.gamification.TadpoleWheelOutcome
+import com.example.domain.gamification.TadpoleWheelPrize
+import com.example.domain.gamification.WorldEncounter
+import com.example.domain.gamification.WorldEncounterEngine
+import com.example.domain.model.InputMode
+import com.example.domain.model.MathQuestion
+import com.example.ui.components.PendingStampReveal
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+sealed interface AnswerFeedback {
+    data object Idle : AnswerFeedback
+    data class Correct(val message: String, val isFast: Boolean) : AnswerFeedback
+    data class Incorrect(val correctAnswer: String, val explanation: String) : AnswerFeedback
+}
+
+data class StarBurstEvent(
+    val id: Long,
+    val amount: Int,
+    val label: String
+)
+
+data class ShopUiState(
+    val isActive: Boolean = false,
+    val milestoneLevel: Int = 10,
+    val offeredItems: List<FrogAccessory> = emptyList(),
+    val purchasedIds: Set<String> = emptySet(),
+    val previewAccessoryId: String? = null,
+    val justUnlockedWardrobe: Boolean = false
+)
+
+data class PracticeUiState(
+    val isActive: Boolean = false,
+    val activeSubject: Subject = Subject.MATHS,
+    val currentQuestion: MathQuestion? = null,
+    val selectionReason: SelectionReason = SelectionReason.FRONTIER,
+    val userInput: String = "",
+    val selectedTileIndices: List<Int> = emptyList(),
+    val feedback: AnswerFeedback = AnswerFeedback.Idle,
+    val currentStreak: Int = 0,
+    val bestSessionStreak: Int = 0,
+    val sessionQuestionsCount: Int = 0,
+    val sessionCorrectCount: Int = 0,
+    val currentLevelNumber: Int = 1,
+    val levelsCompletedTotal: Int = 0,
+    val pendingAchievement: AchievementDefinition? = null,
+    val pendingShopOfferMilestone: Int? = null,
+    val pendingEncounter: WorldEncounter? = null,
+    val pendingStampReveal: PendingStampReveal? = null,
+    val pendingSetBonus: StampSetBonusDefinition? = null,
+    val newlyUnlockedTopicNotice: String? = null
+)
+
+data class CategoryDiffUi(
+    val categoryId: String,
+    val title: String,
+    val startScore: Double,
+    val endScore: Double,
+    val startLevel: Int,
+    val endLevel: Int,
+    val questionsAnswered: Int,
+    val correctCount: Int
+) {
+    val scoreDelta: Double get() = endScore - startScore
+    val levelDelta: Int get() = endLevel - startLevel
+}
+
+data class SessionSummaryUiState(
+    val subject: Subject = Subject.MATHS,
+    val questionsCount: Int,
+    val correctCount: Int,
+    val bestStreak: Int,
+    val startMathsAgeMonths: Int,
+    val endMathsAgeMonths: Int,
+    val categoryDiffs: List<CategoryDiffUi>,
+    val achievementsEarned: List<AchievementDefinition>,
+    val starsEarnedInSession: Int = 0
+)
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+class NumberSproutViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val repository = MathsRepository(AppDatabase.getInstance(application))
+    val soundPlayer = SoundEffectsPlayer()
+    val speechEngine = UkSpeechEngine(application)
+    val isSpeaking: StateFlow<Boolean> = speechEngine.isSpeaking
+
+    val profiles: StateFlow<List<ChildProfileEntity>> = repository.observeAllProfiles()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _activeProfileId = MutableStateFlow<Long?>(null)
+    val activeProfileId: StateFlow<Long?> = _activeProfileId.asStateFlow()
+
+    private val _activeProfileSnapshot = MutableStateFlow<ChildProfileEntity?>(null)
+    val activeProfileSnapshot: StateFlow<ChildProfileEntity?> = _activeProfileSnapshot.asStateFlow()
+
+    val activeProfile: StateFlow<ChildProfileEntity?> = _activeProfileId
+        .flatMapLatest { id -> if (id == null) flowOf(null) else repository.observeProfile(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val activeProgress: StateFlow<List<CategoryProgressEntity>> = _activeProfileId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repository.observeCategoryProgress(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val activeAchievements: StateFlow<List<UnlockedAchievementEntity>> = _activeProfileId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repository.observeAchievements(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val activeCollectedStamps: StateFlow<List<CollectedStampEntity>> = _activeProfileId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repository.observeCollectedStamps(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val activeUnlockedCollectibles: StateFlow<List<UnlockedPondCollectibleEntity>> = _activeProfileId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repository.observeUnlockedCollectibles(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val activeClaimedSetBonuses: StateFlow<List<ClaimedStampSetBonusEntity>> = _activeProfileId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repository.observeClaimedSetBonuses(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val recentSessions: StateFlow<List<SessionRecordEntity>> = _activeProfileId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repository.observeRecentSessions(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _drillDownCategoryId = MutableStateFlow<String?>(null)
+    val drillDownAttempts: StateFlow<List<AttemptLogEntity>> = combine(
+        _activeProfileId,
+        _drillDownCategoryId
+    ) { pid, catId -> pid to catId }
+        .flatMapLatest { (pid, catId) ->
+            if (pid == null || catId == null) flowOf(emptyList())
+            else repository.observeCategoryAttempts(pid, catId)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _practiceState = MutableStateFlow(PracticeUiState())
+    val practiceState: StateFlow<PracticeUiState> = _practiceState.asStateFlow()
+
+    private val _lastSummary = MutableStateFlow<SessionSummaryUiState?>(null)
+    val lastSummary: StateFlow<SessionSummaryUiState?> = _lastSummary.asStateFlow()
+
+    private val _starBurstEvent = MutableStateFlow<StarBurstEvent?>(null)
+    val starBurstEvent: StateFlow<StarBurstEvent?> = _starBurstEvent.asStateFlow()
+
+    private val _shopState = MutableStateFlow(ShopUiState())
+    val shopState: StateFlow<ShopUiState> = _shopState.asStateFlow()
+
+    // In-session mutable tracking state
+    private var activeSubject: Subject = Subject.MATHS
+    private var currentSessionId: Long = 0L
+    private var sessionStartedAt: Long = 0L
+    private var sessionStartMathsAgeMonths: Int = AdaptiveEngine.MIN_MATHS_AGE_MONTHS
+    private var questionShownAtMs: Long = 0L
+    private var globalConsecutiveWrong: Int = 0
+    private var lastCategoryId: String? = null
+    private var secondLastCategoryId: String? = null
+    private var sessionFastCount: Int = 0
+    private var sessionStarsEarned: Int = 0
+    private var queuedShopMilestone: Int? = null
+    private var correctSinceLastEncounter: Int = 0
+    private var queuedEncounter: WorldEncounter? = null
+    private val pendingStampRevealQueue = ArrayDeque<PendingStampReveal>()
+    private val pendingSetBonusQueue = ArrayDeque<StampSetBonusDefinition>()
+    private var pendingCollectibleNotice: String? = null
+    private var starBurstCounter: Long = 0L
+    private val correctlyAnsweredSignatures = mutableSetOf<String>()
+    private val answeredTimestamps = mutableMapOf<String, Long>()
+    private var lastQuestionSignature: String? = null
+    private val sessionCategoryStartSnapshot = mutableMapOf<String, CategoryProgressEntity>()
+    private val sessionCategoryAttempts = mutableMapOf<String, Pair<Int, Int>>() // answered to correct
+    private val sessionAchievementsEarned = mutableListOf<AchievementDefinition>()
+    private val pendingAchievementQueue = ArrayDeque<AchievementDefinition>()
+    private val persistenceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var autoAdvanceJob: Job? = null
+    private var evaluateTurnJob: Job? = null
+    private var isEvaluatingAnswer: Boolean = false
+    private var isAdvancingTurn: Boolean = false
+    private var isEncounterActionInFlight: Boolean = false
+
+    init {
+        viewModelScope.launch {
+            activeProfile.collect { profile ->
+                if (profile != null) {
+                    _activeProfileSnapshot.value = profile
+                    soundPlayer.isEnabled = profile.soundEnabled
+                    speechEngine.isEnabled = profile.soundEnabled
+                }
+            }
+        }
+    }
+
+    fun selectProfile(profileId: Long) {
+        soundPlayer.playTap()
+        _activeProfileSnapshot.value = profiles.value.firstOrNull { it.id == profileId }
+        _activeProfileId.value = profileId
+        viewModelScope.launch {
+            repository.ensureAllCategoriesSeeded(profileId)
+        }
+    }
+
+    fun clearActiveProfile() {
+        flushActiveSessionTimestamp()
+        _activeProfileId.value = null
+        _activeProfileSnapshot.value = null
+    }
+
+    fun createProfile(
+        name: String,
+        avatarKey: String,
+        onCreated: (Long) -> Unit
+    ) {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return
+        viewModelScope.launch {
+            val created = repository.createProfile(cleanName, avatarKey, startingYearGroup = 0)
+            _activeProfileSnapshot.value = created
+            _activeProfileId.value = created.id
+            soundPlayer.playCorrect(2)
+            onCreated(created.id)
+        }
+    }
+
+    fun updateProfileDetails(profileId: Long, name: String, avatarKey: String) {
+        viewModelScope.launch {
+            val existing = repository.getProfile(profileId) ?: return@launch
+            val cleanName = name.trim().ifEmpty { existing.name }
+            repository.updateProfile(existing.copy(name = cleanName, avatarKey = avatarKey))
+            soundPlayer.playCorrect(1)
+        }
+    }
+
+    fun deleteProfile(profileId: Long) {
+        viewModelScope.launch {
+            if (_activeProfileId.value == profileId) {
+                _activeProfileId.value = null
+                _activeProfileSnapshot.value = null
+            }
+            repository.deleteProfile(profileId)
+        }
+    }
+
+    fun toggleSound() {
+        val profile = activeProfile.value ?: _activeProfileSnapshot.value ?: return
+        val next = !profile.soundEnabled
+        soundPlayer.isEnabled = next
+        speechEngine.isEnabled = next
+        if (next) soundPlayer.playTap() else speechEngine.stop()
+        viewModelScope.launch {
+            repository.setSoundEnabled(profile.id, next)
+        }
+    }
+
+    fun setDrillDownCategory(categoryId: String?) {
+        _drillDownCategoryId.value = categoryId
+    }
+
+    fun startPracticeSession(subject: Subject = Subject.MATHS, onReady: () -> Unit = {}) {
+        val profileId = _activeProfileId.value ?: return
+        autoAdvanceJob?.cancel()
+        speechEngine.stop()
+        viewModelScope.launch {
+            val profile = repository.getProfile(profileId) ?: return@launch
+            var progress = repository.ensureAllCategoriesSeeded(profileId)
+            if (progress.isEmpty()) {
+                progress = AdaptiveEngine.seedInitialProgress(profileId, profile.startingYearGroup)
+                repository.upsertAllProgress(progress)
+            }
+
+            activeSubject = subject
+            sessionStartedAt = System.currentTimeMillis()
+            sessionStartMathsAgeMonths = if (subject == Subject.ENGLISH) {
+                profile.englishAgeMonths
+            } else {
+                profile.mathsAgeMonths
+            }
+            // Session row is created atomically on the first answered turn so 0-question exits never leave orphan rows.
+            currentSessionId = 0L
+            globalConsecutiveWrong = 0
+            lastCategoryId = null
+            secondLastCategoryId = null
+            sessionFastCount = 0
+            sessionStarsEarned = 0
+            queuedShopMilestone = null
+            correctSinceLastEncounter = 0
+            queuedEncounter = null
+            pendingStampRevealQueue.clear()
+            pendingSetBonusQueue.clear()
+            pendingCollectibleNotice = null
+            val answeredHistory = repository.getAnsweredQuestions(profileId)
+            correctlyAnsweredSignatures.clear()
+            answeredTimestamps.clear()
+            for (entry in answeredHistory) {
+                if (entry.lastWasCorrect) {
+                    correctlyAnsweredSignatures.add(entry.signature)
+                }
+                answeredTimestamps[entry.signature] = entry.lastAnsweredAt
+            }
+            lastQuestionSignature = null
+            sessionCategoryStartSnapshot.clear()
+            sessionCategoryAttempts.clear()
+            sessionAchievementsEarned.clear()
+            pendingAchievementQueue.clear()
+            isEvaluatingAnswer = false
+            isAdvancingTurn = false
+            isEncounterActionInFlight = false
+
+            progress.forEach { sessionCategoryStartSnapshot[it.categoryId] = it }
+
+            val plan = AdaptiveEngine.selectNextQuestion(
+                progressList = progress,
+                globalConsecutiveWrong = 0,
+                lastCategoryId = null,
+                secondLastCategoryId = null,
+                subject = subject,
+                recentQuestionSignatures = correctlyAnsweredSignatures.toSet(),
+                lastQuestionSignature = lastQuestionSignature,
+                answeredTimestamps = answeredTimestamps.toMap()
+            )
+            persistNewlyUnlocked(profileId, progress, plan.newlyUnlockedCategoryIds)
+            lastQuestionSignature = AdaptiveEngine.questionSignature(plan.question)
+
+            questionShownAtMs = System.currentTimeMillis()
+            _practiceState.value = PracticeUiState(
+                isActive = true,
+                activeSubject = subject,
+                currentQuestion = plan.question,
+                selectionReason = plan.reason,
+                userInput = "",
+                selectedTileIndices = emptyList(),
+                feedback = AnswerFeedback.Idle,
+                currentStreak = 0,
+                bestSessionStreak = 0,
+                sessionQuestionsCount = 0,
+                sessionCorrectCount = 0,
+                currentLevelNumber = profile.levelsCompleted + 1,
+                levelsCompletedTotal = profile.levelsCompleted,
+                pendingAchievement = null,
+                pendingShopOfferMilestone = null,
+                newlyUnlockedTopicNotice = null
+            )
+            soundPlayer.playTap()
+            speakIfAuto(plan.question)
+            onReady()
+        }
+    }
+
+    private fun speakIfAuto(question: MathQuestion) {
+        if (question.autoSpeak && speechEngine.isEnabled && !question.speechText.isNullOrBlank()) {
+            speechEngine.speak(question.speechText)
+        }
+    }
+
+    fun speakCurrentQuestion() {
+        val question = _practiceState.value.currentQuestion ?: return
+        val spoken = QuestionSpeechFormatter.format(question)
+        if (spoken.isNotBlank()) {
+            speechEngine.speak(spoken, force = true)
+        }
+    }
+
+    fun speakCurrentPrompt(slow: Boolean = false) {
+        val text = _practiceState.value.currentQuestion?.speechText ?: return
+        if (slow) speechEngine.speakSlow(text, force = true) else speechEngine.speak(text, force = true)
+    }
+
+    fun speakCurrentSentence() {
+        val text = _practiceState.value.currentQuestion?.speechSentence ?: return
+        speechEngine.speak(text, force = true)
+    }
+
+    private fun emitStarBurst(amount: Int, label: String) {
+        if (amount <= 0) return
+        starBurstCounter += 1L
+        _starBurstEvent.value = StarBurstEvent(
+            id = starBurstCounter,
+            amount = amount,
+            label = label
+        )
+        soundPlayer.playStarCollect(amount)
+    }
+
+    fun consumeStarBurst(eventId: Long) {
+        if (_starBurstEvent.value?.id == eventId) {
+            _starBurstEvent.value = null
+        }
+    }
+
+    fun appendKeypadInput(token: String) {
+        val current = _practiceState.value
+        if (!canAcceptInput(current)) return
+        if (token == "." && current.userInput.contains(".")) return
+        if (current.userInput.length >= 6) return
+        val nextText = if (token == "." && current.userInput.isEmpty()) "0." else current.userInput + token
+        _practiceState.update { it.copy(userInput = nextText) }
+
+        val question = current.currentQuestion
+        if (question != null) {
+            val expectedLength = question.correctAnswer.trim().length
+            when {
+                answersMatch(nextText, question.correctAnswer) -> evaluateAnswer(nextText)
+                nextText.length >= expectedLength -> evaluateAnswer(nextText)
+                else -> soundPlayer.playTap()
+            }
+        } else {
+            soundPlayer.playTap()
+        }
+    }
+
+    fun backspaceKeypad() {
+        val current = _practiceState.value
+        if (!canAcceptInput(current)) return
+        if (current.userInput.isEmpty()) return
+        soundPlayer.playTap()
+        _practiceState.update { it.copy(userInput = it.userInput.dropLast(1)) }
+    }
+
+    fun submitChoice(choice: String) {
+        val current = _practiceState.value
+        if (!canAcceptInput(current)) return
+        _practiceState.update { it.copy(userInput = choice) }
+        evaluateAnswer(choice)
+    }
+
+    fun submitKeypadAnswer() {
+        val current = _practiceState.value
+        if (!canAcceptInput(current)) return
+        val answer = current.userInput.trim()
+        if (answer.isEmpty()) return
+        evaluateAnswer(answer)
+    }
+
+    private fun canAcceptInput(state: PracticeUiState): Boolean =
+        !isEvaluatingAnswer &&
+            !isAdvancingTurn &&
+            state.feedback is AnswerFeedback.Idle &&
+            state.pendingAchievement == null &&
+            state.pendingShopOfferMilestone == null &&
+            state.pendingEncounter == null &&
+            state.pendingStampReveal == null &&
+            state.pendingSetBonus == null
+
+    private fun assembleSelectedTiles(question: MathQuestion, indices: List<Int>): String {
+        val tokens = indices.mapNotNull { question.tilePool.getOrNull(it) }
+        return if (question.inputMode == InputMode.SENTENCE_BUILDER) {
+            val sep = if (question.correctAnswer.contains(" → ")) " → " else " "
+            tokens.joinToString(sep)
+        } else {
+            tokens.joinToString("")
+        }
+    }
+
+    fun toggleScrambleTile(bankIndex: Int) {
+        val current = _practiceState.value
+        if (!canAcceptInput(current)) return
+        val question = current.currentQuestion ?: return
+        if (bankIndex !in question.tilePool.indices || bankIndex in current.selectedTileIndices) return
+
+        val maxSlots = if (question.inputMode == InputMode.SENTENCE_BUILDER) {
+            question.tilePool.size
+        } else {
+            question.targetSlotCount.coerceAtLeast(1)
+        }
+        if (current.selectedTileIndices.size >= maxSlots) return
+
+        val nextIndices = current.selectedTileIndices + bankIndex
+        val assembled = assembleSelectedTiles(question, nextIndices)
+        _practiceState.update { it.copy(selectedTileIndices = nextIndices, userInput = assembled) }
+
+        if (nextIndices.size >= maxSlots && answersMatch(assembled, question.correctAnswer)) {
+            evaluateAnswer(assembled)
+        } else {
+            soundPlayer.playTap()
+        }
+    }
+
+    fun removePlacedSlot(slotPos: Int) {
+        val current = _practiceState.value
+        if (!canAcceptInput(current)) return
+        val question = current.currentQuestion ?: return
+        if (slotPos !in current.selectedTileIndices.indices) return
+
+        val nextIndices = current.selectedTileIndices.toMutableList().apply { removeAt(slotPos) }
+        val assembled = assembleSelectedTiles(question, nextIndices)
+        soundPlayer.playTap()
+        _practiceState.update { it.copy(selectedTileIndices = nextIndices, userInput = assembled) }
+    }
+
+    fun backspaceTile() {
+        val current = _practiceState.value
+        if (!canAcceptInput(current) || current.selectedTileIndices.isEmpty()) return
+        val question = current.currentQuestion ?: return
+        val nextIndices = current.selectedTileIndices.dropLast(1)
+        val assembled = assembleSelectedTiles(question, nextIndices)
+        soundPlayer.playTap()
+        _practiceState.update { it.copy(selectedTileIndices = nextIndices, userInput = assembled) }
+    }
+
+    fun clearSelectedTiles() {
+        val current = _practiceState.value
+        if (!canAcceptInput(current) || current.selectedTileIndices.isEmpty()) return
+        soundPlayer.playTap()
+        _practiceState.update { it.copy(selectedTileIndices = emptyList(), userInput = "") }
+    }
+
+    fun submitAssembledTiles() {
+        val current = _practiceState.value
+        if (!canAcceptInput(current)) return
+        val answer = current.userInput.trim()
+        if (answer.isEmpty()) return
+        evaluateAnswer(answer)
+    }
+
+    fun submitTappedWord(rawToken: String) {
+        val current = _practiceState.value
+        if (!canAcceptInput(current)) return
+        val cleaned = rawToken.trim()
+            .trimEnd('.', ',', '?', '!', ';', ':', '"', '\'', '’')
+            .trimStart('"', '\'', '‘')
+        if (cleaned.isEmpty()) return
+        _practiceState.update { it.copy(userInput = cleaned) }
+        evaluateAnswer(cleaned)
+    }
+
+    fun submitPunctuationGap(tokenIndex: Int) {
+        val current = _practiceState.value
+        if (!canAcceptInput(current)) return
+        val question = current.currentQuestion ?: return
+        val token = question.sentenceTokens.getOrNull(tokenIndex) ?: return
+        val mark = question.punctuationMarkToPlace ?: ","
+        val submitted = "$token$mark"
+        _practiceState.update { it.copy(userInput = submitted) }
+        evaluateAnswer(submitted)
+    }
+
+    private fun evaluateAnswer(submittedRaw: String) {
+        if (isEvaluatingAnswer) return
+        val profileId = _activeProfileId.value ?: return
+        val state = _practiceState.value
+        val question = state.currentQuestion ?: return
+        isEvaluatingAnswer = true
+        speechEngine.stop()
+        val responseTimeMs = (System.currentTimeMillis() - questionShownAtMs).coerceAtLeast(300L)
+
+        val isCaseSensitiveChoice = question.inputMode == InputMode.MULTIPLE_CHOICE &&
+            question.choices.any { it != question.correctAnswer && it.equals(question.correctAnswer, ignoreCase = true) }
+        val isCorrect = answersMatch(submittedRaw, question.correctAnswer, caseSensitive = isCaseSensitiveChoice)
+
+        evaluateTurnJob = viewModelScope.launch {
+            try {
+            val profile = repository.getProfile(profileId) ?: return@launch
+            val allProgress = repository.getCategoryProgress(profileId).toMutableList()
+            val idx = allProgress.indexOfFirst { it.categoryId == question.categoryId }
+            val currentCatProgress = if (idx >= 0) {
+                allProgress[idx]
+            } else {
+                CategoryProgressEntity(profileId = profileId, categoryId = question.categoryId, isUnlocked = true)
+            }
+
+            if (!sessionCategoryStartSnapshot.containsKey(question.categoryId)) {
+                sessionCategoryStartSnapshot[question.categoryId] = currentCatProgress
+            }
+
+            val outcome = AdaptiveEngine.scoreAttempt(
+                current = currentCatProgress,
+                relativeScale = question.relativeScale,
+                isCorrect = isCorrect,
+                rawResponseTimeMs = responseTimeMs
+            )
+
+            if (idx >= 0) {
+                allProgress[idx] = outcome.updatedProgress
+            } else {
+                allProgress.add(outcome.updatedProgress)
+            }
+
+            val prevPair = sessionCategoryAttempts[question.categoryId] ?: (0 to 0)
+            sessionCategoryAttempts[question.categoryId] =
+                (prevPair.first + 1) to (prevPair.second + if (isCorrect) 1 else 0)
+
+            val newStreak = if (isCorrect) state.currentStreak + 1 else 0
+            val newBestSessionStreak = maxOf(state.bestSessionStreak, newStreak)
+            val nextQuestionsCount = state.sessionQuestionsCount + 1
+            val nextCorrectCount = state.sessionCorrectCount + if (isCorrect) 1 else 0
+
+            if (isCorrect) {
+                globalConsecutiveWrong = 0
+                if (outcome.isFastFluency) sessionFastCount++
+            } else {
+                globalConsecutiveWrong++
+            }
+
+            val newSubjectComposite = AdaptiveEngine.computeCompositeScore(allProgress, activeSubject)
+            val newSubjectAge = AdaptiveEngine.compositeToMathsAgeMonths(newSubjectComposite)
+
+            // Every completed level = +1 star!
+            val levelStarsEarned = if (isCorrect) AccessoryCatalog.STARS_PER_LEVEL else 0
+            val newLevelsCompleted = profile.levelsCompleted + if (isCorrect) 1 else 0
+
+            // Check for new achievements (every achievement = +5 stars!)
+            val alreadyUnlocked = repository.getUnlockedAchievements(profileId).map { it.achievementId }.toSet()
+            val newlyEarned = AdaptiveEngine.evaluateNewAchievements(
+                alreadyUnlockedIds = alreadyUnlocked,
+                totalQuestionsAnswered = profile.totalQuestionsAnswered + 1,
+                totalCorrect = profile.totalCorrect + if (isCorrect) 1 else 0,
+                currentStreak = newStreak,
+                sessionFastCount = sessionFastCount,
+                progressList = allProgress,
+                startMathsAgeMonths = sessionStartMathsAgeMonths,
+                newMathsAgeMonths = newSubjectAge
+            )
+            val achievementStarsEarned = newlyEarned.size * AccessoryCatalog.STARS_PER_ACHIEVEMENT
+            val totalTurnStars = levelStarsEarned + achievementStarsEarned
+            sessionStarsEarned += totalTurnStars
+
+            // Trigger Shop offer before the next level on every 10th completed level!
+            if (isCorrect && newLevelsCompleted > 0 && newLevelsCompleted % AccessoryCatalog.LEVELS_PER_SHOP_OFFER == 0) {
+                queuedShopMilestone = newLevelsCompleted
+            }
+
+            if (isCorrect) {
+                // Big hot-streak milestone (every 15+ streak): spawn celebratory Tadpole Wheel of Fortune!
+                if (WorldEncounterEngine.shouldTriggerTadpoleWheel(newStreak)) {
+                    queuedEncounter = WorldEncounter.TadpoleWheel(streakMilestone = newStreak)
+                    correctSinceLastEncounter = 0
+                } else if (queuedShopMilestone == null) {
+                    // Rare random pond encounters (~every 11-12 correct answers): Slot, Chest, Lily Pads, Frog Hop
+                    correctSinceLastEncounter++
+                    if (queuedEncounter == null && WorldEncounterEngine.shouldTriggerEncounter(correctSinceLastEncounter)) {
+                        val ownedStampIds = repository.getCollectedStamps(profileId).map { it.stampId }.toSet()
+                        queuedEncounter = WorldEncounterEngine.rollWorldEncounter(
+                            currentKeys = profile.keys,
+                            ownedStampIds = ownedStampIds
+                        )
+                        correctSinceLastEncounter = 0
+                    }
+                }
+            }
+
+            val updatedProfile = if (activeSubject == Subject.ENGLISH) {
+                profile.copy(
+                    totalQuestionsAnswered = profile.totalQuestionsAnswered + 1,
+                    totalCorrect = profile.totalCorrect + if (isCorrect) 1 else 0,
+                    bestStreak = maxOf(profile.bestStreak, newStreak),
+                    englishCompositeScore = newSubjectComposite,
+                    englishAgeMonths = newSubjectAge,
+                    stars = profile.stars + totalTurnStars,
+                    levelsCompleted = newLevelsCompleted
+                )
+            } else {
+                profile.copy(
+                    totalQuestionsAnswered = profile.totalQuestionsAnswered + 1,
+                    totalCorrect = profile.totalCorrect + if (isCorrect) 1 else 0,
+                    bestStreak = maxOf(profile.bestStreak, newStreak),
+                    compositeScore = newSubjectComposite,
+                    mathsAgeMonths = newSubjectAge,
+                    stars = profile.stars + totalTurnStars,
+                    levelsCompleted = newLevelsCompleted
+                )
+            }
+
+            val now = System.currentTimeMillis()
+            val progressById = allProgress.associateBy { it.categoryId }
+            val diffEntities = buildSessionCategoryDiffEntities(progressById)
+            val sessionSnapshot = SessionRecordEntity(
+                id = currentSessionId,
+                profileId = profileId,
+                subject = activeSubject.id,
+                startedAt = sessionStartedAt,
+                endedAt = now,
+                questionsCount = nextQuestionsCount,
+                correctCount = nextCorrectCount,
+                bestStreak = newBestSessionStreak,
+                startMathsAgeMonths = sessionStartMathsAgeMonths,
+                endMathsAgeMonths = newSubjectAge
+            )
+            val attempt = AttemptLogEntity(
+                profileId = profileId,
+                sessionId = currentSessionId,
+                categoryId = question.categoryId,
+                level = question.level,
+                relativeScale = question.relativeScale,
+                isCorrect = isCorrect,
+                responseTimeMs = outcome.clampedTimeMs,
+                masteryDelta = outcome.masteryDelta,
+                timestamp = now
+            )
+
+            val questionSig = AdaptiveEngine.questionSignature(question)
+
+            // Persist the entire turn + complete session record + earned stars atomically
+            currentSessionId = withContext(NonCancellable) {
+                repository.autosaveTurn(
+                    session = sessionSnapshot,
+                    updatedProgress = outcome.updatedProgress,
+                    attempt = attempt,
+                    updatedProfile = updatedProfile,
+                    unlockedAchievementIds = newlyEarned.map { it.id },
+                    categoryDiffs = diffEntities,
+                    questionSignature = questionSig
+                )
+            }
+
+            if (isCorrect) {
+                correctlyAnsweredSignatures.add(questionSig)
+                val milestoneCollectibles = withContext(NonCancellable) {
+                    repository.unlockCollectiblesIfMilestoneReached(profileId, newLevelsCompleted)
+                }
+                if (milestoneCollectibles.isNotEmpty()) {
+                    val first = milestoneCollectibles.first()
+                    pendingCollectibleNotice = "Unlocked ${first.name} (${first.type.label}) in Pets & Pond!"
+                }
+            } else {
+                // Missed questions remain eligible for future review
+                correctlyAnsweredSignatures.remove(questionSig)
+            }
+            answeredTimestamps[questionSig] = now
+
+            for (ach in newlyEarned) {
+                sessionAchievementsEarned.add(ach)
+                pendingAchievementQueue.addLast(ach)
+            }
+
+            secondLastCategoryId = lastCategoryId
+            lastCategoryId = question.categoryId
+
+            val praise = listOf("Brilliant!", "Spot on!", "Super fast!", "Awesome!", "Well done!", "Nailed it!")
+            val feedback = if (isCorrect) {
+                soundPlayer.playCorrect(newStreak)
+                emitStarBurst(
+                    amount = AccessoryCatalog.STARS_PER_LEVEL,
+                    label = "+1 ★"
+                )
+                AnswerFeedback.Correct(
+                    message = if (outcome.isFastFluency) "Lightning fast!" else praise[newStreak % praise.size],
+                    isFast = outcome.isFastFluency
+                )
+            } else {
+                soundPlayer.playWrong()
+                AnswerFeedback.Incorrect(
+                    correctAnswer = formatAnswerWithUnit(question.correctAnswer, question.unitSuffix),
+                    explanation = question.explanation
+                )
+            }
+
+            _practiceState.update {
+                it.copy(
+                    feedback = feedback,
+                    currentStreak = newStreak,
+                    bestSessionStreak = newBestSessionStreak,
+                    sessionQuestionsCount = nextQuestionsCount,
+                    sessionCorrectCount = nextCorrectCount,
+                    levelsCompletedTotal = newLevelsCompleted
+                )
+            }
+
+            // Quick, snappy automatic advance on correct answers; on incorrect let the child review and tap "Keep Going"
+            autoAdvanceJob?.cancel()
+            if (isCorrect) {
+                autoAdvanceJob = viewModelScope.launch {
+                    delay(480L)
+                    if (isAdvancingTurn) return@launch
+                    isAdvancingTurn = true
+                    try {
+                        advanceToNextOrAchievement()
+                    } finally {
+                        isAdvancingTurn = false
+                    }
+                }
+            }
+            } finally {
+                isEvaluatingAnswer = false
+            }
+        }
+    }
+
+    fun continueAfterFeedback() {
+        if (isAdvancingTurn) return
+        isAdvancingTurn = true
+        autoAdvanceJob?.cancel()
+        soundPlayer.playTap()
+        viewModelScope.launch {
+            try {
+                advanceToNextOrAchievement()
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    fun dismissAchievementAndContinue() {
+        if (isAdvancingTurn || _practiceState.value.pendingAchievement == null) return
+        isAdvancingTurn = true
+        autoAdvanceJob?.cancel()
+        soundPlayer.playTap()
+        viewModelScope.launch {
+            try {
+                if (pendingAchievementQueue.isNotEmpty()) {
+                    val nextAch = pendingAchievementQueue.removeFirst()
+                    soundPlayer.playAchievement()
+                    emitStarBurst(AccessoryCatalog.STARS_PER_ACHIEVEMENT, "+5 ★ Trophy!")
+                    _practiceState.update { it.copy(pendingAchievement = nextAch) }
+                } else {
+                    // Load the next question (or open the shop milestone) BEFORE hiding the achievement overlay
+                    // so the previous completed question never flashes briefly and double-taps cannot skip a level.
+                    advanceToShopOrNextQuestion()
+                }
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    private suspend fun advanceToNextOrAchievement() {
+        if (pendingAchievementQueue.isNotEmpty()) {
+            val nextAch = pendingAchievementQueue.removeFirst()
+            soundPlayer.playAchievement()
+            emitStarBurst(AccessoryCatalog.STARS_PER_ACHIEVEMENT, "+5 ★ Trophy!")
+            _practiceState.update {
+                it.copy(
+                    feedback = AnswerFeedback.Idle,
+                    pendingAchievement = nextAch
+                )
+            }
+        } else {
+            advanceToShopOrNextQuestion()
+        }
+    }
+
+    private suspend fun advanceToShopOrNextQuestion() {
+        val milestone = queuedShopMilestone
+        val encounter = queuedEncounter
+        when {
+            milestone != null -> {
+                queuedShopMilestone = null
+                soundPlayer.playShopOpen()
+                _practiceState.update {
+                    it.copy(
+                        feedback = AnswerFeedback.Idle,
+                        pendingAchievement = null,
+                        pendingShopOfferMilestone = milestone
+                    )
+                }
+            }
+            encounter != null -> {
+                queuedEncounter = null
+                soundPlayer.playShopOpen()
+                _practiceState.update {
+                    it.copy(
+                        feedback = AnswerFeedback.Idle,
+                        pendingAchievement = null,
+                        pendingEncounter = encounter
+                    )
+                }
+            }
+            else -> {
+                loadNextQuestion()
+            }
+        }
+    }
+
+    // === World Encounter Handlers (Slot Machine, Chests, Lily Pads, Risk-or-Keep Hop, Tadpole Wheel) ===
+
+    private fun enqueueCompletedSetBonuses(completedSets: List<StampSetBonusDefinition>) {
+        for (bonus in completedSets) {
+            pendingSetBonusQueue.addLast(bonus)
+            sessionStarsEarned += bonus.bonusStars
+        }
+    }
+
+    private suspend fun showNextSetBonusOrLoadQuestion() {
+        if (pendingSetBonusQueue.isNotEmpty()) {
+            val bonus = pendingSetBonusQueue.removeFirst()
+            soundPlayer.playSetBonusFanfare()
+            emitStarBurst(bonus.bonusStars, "+${bonus.bonusStars} ★ Set Bonus!")
+            _practiceState.update {
+                it.copy(
+                    pendingEncounter = null,
+                    pendingStampReveal = null,
+                    pendingSetBonus = bonus
+                )
+            }
+        } else if (queuedEncounter != null) {
+            val nextEnc = queuedEncounter
+            queuedEncounter = null
+            soundPlayer.playShopOpen()
+            _practiceState.update {
+                it.copy(
+                    pendingStampReveal = null,
+                    pendingSetBonus = null,
+                    pendingEncounter = nextEnc
+                )
+            }
+        } else {
+            _practiceState.update {
+                it.copy(
+                    pendingEncounter = null,
+                    pendingStampReveal = null,
+                    pendingSetBonus = null
+                )
+            }
+            loadNextQuestion()
+        }
+    }
+
+    fun pullSlotMachineLever() {
+        if (isEncounterActionInFlight) return
+        val profileId = _activeProfileId.value ?: return
+        val currentEncounter = _practiceState.value.pendingEncounter as? WorldEncounter.SlotMachine ?: return
+        if (currentEncounter.hasSpun) return
+        isEncounterActionInFlight = true
+
+        viewModelScope.launch {
+            try {
+                val ownedStampIds = repository.getCollectedStamps(profileId).map { it.stampId }.toSet()
+                val outcome = WorldEncounterEngine.rollSlotOutcome(
+                    ownedStampIds = ownedStampIds
+                )
+                val result = withContext(NonCancellable) {
+                    repository.applySlotMachineOutcome(profileId, outcome)
+                }
+                if (result != null) {
+                    enqueueCompletedSetBonuses(result.newlyCompletedSets)
+                }
+                _practiceState.update { state ->
+                    val slot = state.pendingEncounter as? WorldEncounter.SlotMachine ?: return@update state
+                    state.copy(pendingEncounter = slot.copy(hasSpun = true, outcome = outcome))
+                }
+            } finally {
+                isEncounterActionInFlight = false
+            }
+        }
+    }
+
+    fun onSlotReelTick() {
+        soundPlayer.playReelTick()
+    }
+
+    fun onSlotRevealComplete(outcome: SlotOutcome) {
+        when (outcome) {
+            is SlotOutcome.Nothing -> soundPlayer.playSlotMiss()
+            is SlotOutcome.GoldStars -> {
+                soundPlayer.playSlotWin(isBig = outcome.isJackpot)
+                sessionStarsEarned += outcome.amount
+                emitStarBurst(outcome.amount, "+${outcome.amount} ★ Gold!")
+            }
+            is SlotOutcome.Key -> soundPlayer.playKeyCollect()
+            is SlotOutcome.Stamp -> {
+                soundPlayer.playSlotWin(isBig = true)
+                if (outcome.duplicateBonusStars > 0) {
+                    sessionStarsEarned += outcome.duplicateBonusStars
+                }
+            }
+        }
+    }
+
+    fun continueFromSlotMachine() {
+        if (isAdvancingTurn) return
+        val profileId = _activeProfileId.value ?: return
+        val slot = _practiceState.value.pendingEncounter as? WorldEncounter.SlotMachine ?: return
+        isAdvancingTurn = true
+        soundPlayer.playTap()
+        viewModelScope.launch {
+            try {
+                val outcome = slot.outcome
+                if (outcome is SlotOutcome.Stamp) {
+                    val savedCount = repository.getCollectedStamps(profileId)
+                        .firstOrNull { it.stampId == outcome.stamp.id }?.count ?: 1
+                    val reveal = PendingStampReveal(
+                        stamp = outcome.stamp,
+                        isDuplicate = outcome.isDuplicate,
+                        newCount = savedCount,
+                        duplicateBonusStars = outcome.duplicateBonusStars
+                    )
+                    if (outcome.duplicateBonusStars > 0) {
+                        emitStarBurst(outcome.duplicateBonusStars, "+${outcome.duplicateBonusStars} ★ Foil!")
+                    }
+                    _practiceState.update { it.copy(pendingEncounter = null, pendingStampReveal = reveal) }
+                } else {
+                    showNextSetBonusOrLoadQuestion()
+                }
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    fun unlockPracticeChest() {
+        if (isEncounterActionInFlight) return
+        val profileId = _activeProfileId.value ?: return
+        val chest = _practiceState.value.pendingEncounter as? WorldEncounter.TreasureChest ?: return
+        if (chest.isOpened) return
+        isEncounterActionInFlight = true
+
+        viewModelScope.launch {
+            try {
+                val profile = repository.getProfile(profileId) ?: return@launch
+                if (profile.keys < chest.tier.keysRequired) {
+                    soundPlayer.playWrong()
+                    return@launch
+                }
+                val ownedAcc = profile.parsedOwnedAccessories()
+                val ownedStamps = repository.getCollectedStamps(profileId).map { it.stampId }.toSet()
+                val ownedCollectibles = repository.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
+                val loot = WorldEncounterEngine.rollChestLoot(
+                    tier = chest.tier,
+                    ownedAccessoryIds = ownedAcc,
+                    ownedStampIds = ownedStamps,
+                    ownedCollectibleIds = ownedCollectibles
+                )
+                val result = withContext(NonCancellable) {
+                    repository.unlockChestAndApplyLoot(
+                        profileId = profileId,
+                        tier = chest.tier,
+                        loot = loot
+                    )
+                }
+                if (result != null) {
+                    enqueueCompletedSetBonuses(result.newlyCompletedSets)
+                    soundPlayer.playChestUnlock()
+                    val goldWon = loot.sumOf {
+                        when (it) {
+                            is ChestLootItem.GoldStars -> it.amount
+                            is ChestLootItem.Stamp -> it.duplicateBonusStars
+                            else -> 0
+                        }
+                    }
+                    if (goldWon > 0) {
+                        sessionStarsEarned += goldWon
+                        emitStarBurst(goldWon, "+$goldWon ★ Chest!")
+                    }
+                    _practiceState.update { state ->
+                        val current = state.pendingEncounter as? WorldEncounter.TreasureChest ?: return@update state
+                        state.copy(pendingEncounter = current.copy(isOpened = true, loot = loot))
+                    }
+                }
+            } finally {
+                isEncounterActionInFlight = false
+            }
+        }
+    }
+
+    fun continueFromPracticeChest() {
+        if (isAdvancingTurn) return
+        val profileId = _activeProfileId.value ?: return
+        val chest = _practiceState.value.pendingEncounter as? WorldEncounter.TreasureChest ?: return
+        isAdvancingTurn = true
+        soundPlayer.playTap()
+        viewModelScope.launch {
+            try {
+                val stampItems = chest.loot.filterIsInstance<ChestLootItem.Stamp>()
+                if (stampItems.isNotEmpty()) {
+                    val savedById = repository.getCollectedStamps(profileId).associateBy { it.stampId }
+                    stampItems.forEach { item ->
+                        pendingStampRevealQueue.addLast(
+                            PendingStampReveal(
+                                stamp = item.stamp,
+                                isDuplicate = item.isDuplicate,
+                                newCount = savedById[item.stamp.id]?.count ?: 1,
+                                duplicateBonusStars = item.duplicateBonusStars
+                            )
+                        )
+                    }
+                    val first = pendingStampRevealQueue.removeFirst()
+                    _practiceState.update { it.copy(pendingEncounter = null, pendingStampReveal = first) }
+                } else {
+                    showNextSetBonusOrLoadQuestion()
+                }
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    fun pickLuckyLilyPad(index: Int) {
+        if (isEncounterActionInFlight) return
+        val profileId = _activeProfileId.value ?: return
+        val lily = _practiceState.value.pendingEncounter as? WorldEncounter.LuckyLilyPads ?: return
+        if (lily.pickedIndex != null || index !in lily.pads.indices) return
+        isEncounterActionInFlight = true
+
+        val prize = lily.pads[index]
+        viewModelScope.launch {
+            try {
+                val result = withContext(NonCancellable) {
+                    repository.applyLilyPadOutcome(profileId, prize)
+                }
+                if (result != null) {
+                    enqueueCompletedSetBonuses(result.newlyCompletedSets)
+                }
+                when (prize) {
+                    LilyPadPrize.Splash -> soundPlayer.playSlotMiss()
+                    is LilyPadPrize.GoldStars -> {
+                        soundPlayer.playSlotWin(isBig = prize.amount >= 15)
+                        sessionStarsEarned += prize.amount
+                        emitStarBurst(prize.amount, "+${prize.amount} ★ Pad!")
+                    }
+                    is LilyPadPrize.Key -> soundPlayer.playKeyCollect()
+                    is LilyPadPrize.Stamp -> {
+                        soundPlayer.playSlotWin(isBig = true)
+                        if (prize.duplicateBonusStars > 0) {
+                            sessionStarsEarned += prize.duplicateBonusStars
+                            emitStarBurst(prize.duplicateBonusStars, "+${prize.duplicateBonusStars} ★ Foil!")
+                        }
+                    }
+                }
+                _practiceState.update { state ->
+                    val current = state.pendingEncounter as? WorldEncounter.LuckyLilyPads ?: return@update state
+                    state.copy(pendingEncounter = current.copy(pickedIndex = index))
+                }
+            } finally {
+                isEncounterActionInFlight = false
+            }
+        }
+    }
+
+    fun continueFromLilyPad() {
+        if (isAdvancingTurn) return
+        val profileId = _activeProfileId.value ?: return
+        val lily = _practiceState.value.pendingEncounter as? WorldEncounter.LuckyLilyPads ?: return
+        isAdvancingTurn = true
+        soundPlayer.playTap()
+        viewModelScope.launch {
+            try {
+                val pickedPrize = lily.pickedIndex?.let { lily.pads.getOrNull(it) }
+                if (pickedPrize is LilyPadPrize.Stamp) {
+                    val savedCount = repository.getCollectedStamps(profileId)
+                        .firstOrNull { it.stampId == pickedPrize.stamp.id }?.count ?: 1
+                    val reveal = PendingStampReveal(
+                        stamp = pickedPrize.stamp,
+                        isDuplicate = pickedPrize.isDuplicate,
+                        newCount = savedCount,
+                        duplicateBonusStars = pickedPrize.duplicateBonusStars
+                    )
+                    _practiceState.update { it.copy(pendingEncounter = null, pendingStampReveal = reveal) }
+                } else {
+                    showNextSetBonusOrLoadQuestion()
+                }
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    // === Risk-or-Keep Frog Hop Handlers ===
+
+    fun hopNextFrogPad() {
+        if (isEncounterActionInFlight) return
+        val profileId = _activeProfileId.value ?: return
+        val hop = _practiceState.value.pendingEncounter as? WorldEncounter.RiskOrKeepHop ?: return
+        if (hop.hasSplashed || hop.hasBanked || hop.currentStep >= WorldEncounterEngine.FROG_HOP_MAX_STEPS) return
+        isEncounterActionInFlight = true
+
+        viewModelScope.launch {
+            try {
+                val ownedStamps = repository.getCollectedStamps(profileId).map { it.stampId }.toSet()
+                val ownedCollectibles = repository.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
+                when (val stepOutcome = WorldEncounterEngine.rollFrogHopStep(
+                    currentStep = hop.currentStep,
+                    currentPotStars = hop.potStars,
+                    ownedStampIds = ownedStamps,
+                    ownedCollectibleIds = ownedCollectibles
+                )) {
+                    is FrogHopStepOutcome.Splashed -> {
+                        soundPlayer.playFrogHopSplash()
+                        _practiceState.update { state ->
+                            val current = state.pendingEncounter as? WorldEncounter.RiskOrKeepHop ?: return@update state
+                            state.copy(
+                                pendingEncounter = current.copy(
+                                    potStars = 0,
+                                    hasSplashed = true,
+                                    statusMessage = stepOutcome.funnyMessage
+                                )
+                            )
+                        }
+                    }
+                    is FrogHopStepOutcome.Safe -> {
+                        soundPlayer.playFrogHopSafe(stepOutcome.stepReached)
+                        val reachedFinal = stepOutcome.stepReached >= WorldEncounterEngine.FROG_HOP_MAX_STEPS
+                        if (reachedFinal) {
+                            val result = withContext(NonCancellable) {
+                                repository.applyFrogHopBankOutcome(
+                                    profileId = profileId,
+                                    potStars = stepOutcome.newPotStars,
+                                    bonusPrize = stepOutcome.bonusPrize
+                                )
+                            }
+                            if (result != null) {
+                                enqueueCompletedSetBonuses(result.newlyCompletedSets)
+                            }
+                            val extraGold = (stepOutcome.bonusPrize as? FrogHopBonusPrize.ExtraGold)?.amount ?: 0
+                            val dupStars = (stepOutcome.bonusPrize as? FrogHopBonusPrize.Stamp)?.duplicateBonusStars ?: 0
+                            val totalStars = stepOutcome.newPotStars + extraGold + dupStars
+                            sessionStarsEarned += totalStars
+                            soundPlayer.playSlotWin(isBig = true)
+                            emitStarBurst(totalStars, "+$totalStars ★ Triple Hop!")
+                        }
+                        _practiceState.update { state ->
+                            val current = state.pendingEncounter as? WorldEncounter.RiskOrKeepHop ?: return@update state
+                            state.copy(
+                                pendingEncounter = current.copy(
+                                    currentStep = stepOutcome.stepReached,
+                                    potStars = stepOutcome.newPotStars,
+                                    bonusPrize = stepOutcome.bonusPrize,
+                                    hasBanked = reachedFinal,
+                                    statusMessage = if (reachedFinal) {
+                                        "Amazing! You conquered all 3 lily pads for +${stepOutcome.newPotStars} ★ + a bonus prize!"
+                                    } else {
+                                        "Safe landing on Pad ${stepOutcome.stepReached}! Bank +${stepOutcome.newPotStars} ★ or risk doubling?"
+                                    }
+                                )
+                            )
+                        }
+                    }
+                }
+            } finally {
+                isEncounterActionInFlight = false
+            }
+        }
+    }
+
+    fun bankFrogHopPot() {
+        if (isEncounterActionInFlight) return
+        val profileId = _activeProfileId.value ?: return
+        val hop = _practiceState.value.pendingEncounter as? WorldEncounter.RiskOrKeepHop ?: return
+        if (hop.hasSplashed || hop.hasBanked || hop.potStars <= 0) return
+        isEncounterActionInFlight = true
+
+        viewModelScope.launch {
+            try {
+                withContext(NonCancellable) {
+                    repository.applyFrogHopBankOutcome(
+                        profileId = profileId,
+                        potStars = hop.potStars,
+                        bonusPrize = null
+                    )
+                }
+                sessionStarsEarned += hop.potStars
+                soundPlayer.playSlotWin(isBig = hop.potStars >= 8)
+                emitStarBurst(hop.potStars, "+${hop.potStars} ★ Banked!")
+                _practiceState.update { state ->
+                    val current = state.pendingEncounter as? WorldEncounter.RiskOrKeepHop ?: return@update state
+                    state.copy(
+                        pendingEncounter = current.copy(
+                            hasBanked = true,
+                            statusMessage = "Smart move! You safely banked +${current.potStars} Gold Stars!"
+                        )
+                    )
+                }
+            } finally {
+                isEncounterActionInFlight = false
+            }
+        }
+    }
+
+    fun continueFromFrogHop() {
+        if (isAdvancingTurn) return
+        val profileId = _activeProfileId.value ?: return
+        val hop = _practiceState.value.pendingEncounter as? WorldEncounter.RiskOrKeepHop ?: return
+        isAdvancingTurn = true
+        soundPlayer.playTap()
+        viewModelScope.launch {
+            try {
+                val bonus = hop.bonusPrize
+                if (!hop.hasSplashed && bonus is FrogHopBonusPrize.Stamp) {
+                    val savedCount = repository.getCollectedStamps(profileId)
+                        .firstOrNull { it.stampId == bonus.stamp.id }?.count ?: 1
+                    val reveal = PendingStampReveal(
+                        stamp = bonus.stamp,
+                        isDuplicate = bonus.isDuplicate,
+                        newCount = savedCount,
+                        duplicateBonusStars = bonus.duplicateBonusStars
+                    )
+                    _practiceState.update { it.copy(pendingEncounter = null, pendingStampReveal = reveal) }
+                } else {
+                    showNextSetBonusOrLoadQuestion()
+                }
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    // === Tadpole Wheel of Fortune (15+ Hot Streak) Handlers ===
+
+    fun spinTadpoleWheel() {
+        if (isEncounterActionInFlight) return
+        val profileId = _activeProfileId.value ?: return
+        val wheel = _practiceState.value.pendingEncounter as? WorldEncounter.TadpoleWheel ?: return
+        if (wheel.hasSpun) return
+        isEncounterActionInFlight = true
+
+        viewModelScope.launch {
+            try {
+                val ownedStamps = repository.getCollectedStamps(profileId).map { it.stampId }.toSet()
+                val ownedCollectibles = repository.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
+                val outcome = WorldEncounterEngine.rollTadpoleWheelOutcome(
+                    ownedStampIds = ownedStamps,
+                    ownedCollectibleIds = ownedCollectibles
+                )
+                val result = withContext(NonCancellable) {
+                    repository.applyTadpoleWheelOutcome(profileId, outcome)
+                }
+                if (result != null) {
+                    enqueueCompletedSetBonuses(result.newlyCompletedSets)
+                }
+                _practiceState.update { state ->
+                    val current = state.pendingEncounter as? WorldEncounter.TadpoleWheel ?: return@update state
+                    state.copy(pendingEncounter = current.copy(hasSpun = true, outcome = outcome))
+                }
+            } finally {
+                isEncounterActionInFlight = false
+            }
+        }
+    }
+
+    fun onWheelTick(pitchBoost: Double) {
+        soundPlayer.playWheelTick(pitchBoost)
+    }
+
+    fun onTadpoleWheelRevealComplete(outcome: TadpoleWheelOutcome) {
+        when (val prize = outcome.prize) {
+            is TadpoleWheelPrize.GoldStars -> {
+                soundPlayer.playSlotWin(isBig = prize.amount >= 12)
+                sessionStarsEarned += prize.amount
+                emitStarBurst(prize.amount, "+${prize.amount} ★ Hot Wheel!")
+            }
+            is TadpoleWheelPrize.Key -> soundPlayer.playKeyCollect()
+            is TadpoleWheelPrize.Collectible -> soundPlayer.playAchievement()
+            is TadpoleWheelPrize.Stamp -> {
+                soundPlayer.playSlotWin(isBig = true)
+                if (prize.duplicateBonusStars > 0) {
+                    sessionStarsEarned += prize.duplicateBonusStars
+                }
+            }
+        }
+    }
+
+    fun continueFromTadpoleWheel() {
+        if (isAdvancingTurn) return
+        val profileId = _activeProfileId.value ?: return
+        val wheel = _practiceState.value.pendingEncounter as? WorldEncounter.TadpoleWheel ?: return
+        isAdvancingTurn = true
+        soundPlayer.playTap()
+        viewModelScope.launch {
+            try {
+                val prize = wheel.outcome?.prize
+                if (prize is TadpoleWheelPrize.Stamp) {
+                    val savedCount = repository.getCollectedStamps(profileId)
+                        .firstOrNull { it.stampId == prize.stamp.id }?.count ?: 1
+                    val reveal = PendingStampReveal(
+                        stamp = prize.stamp,
+                        isDuplicate = prize.isDuplicate,
+                        newCount = savedCount,
+                        duplicateBonusStars = prize.duplicateBonusStars
+                    )
+                    if (prize.duplicateBonusStars > 0) {
+                        emitStarBurst(prize.duplicateBonusStars, "+${prize.duplicateBonusStars} ★ Foil!")
+                    }
+                    _practiceState.update { it.copy(pendingEncounter = null, pendingStampReveal = reveal) }
+                } else {
+                    showNextSetBonusOrLoadQuestion()
+                }
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    fun playStampSlamSound(rarityOrdinal: Int) {
+        soundPlayer.playStampPress(rarityOrdinal)
+    }
+
+    fun dismissPracticeStampReveal() {
+        if (isAdvancingTurn) return
+        isAdvancingTurn = true
+        soundPlayer.playTap()
+        viewModelScope.launch {
+            try {
+                if (pendingStampRevealQueue.isNotEmpty()) {
+                    val next = pendingStampRevealQueue.removeFirst()
+                    _practiceState.update { it.copy(pendingStampReveal = next) }
+                } else {
+                    showNextSetBonusOrLoadQuestion()
+                }
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    fun dismissSetBonusCelebration() {
+        if (isAdvancingTurn) return
+        isAdvancingTurn = true
+        soundPlayer.playTap()
+        viewModelScope.launch {
+            try {
+                showNextSetBonusOrLoadQuestion()
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    // === Frog Soundboard & Pond Collection Customization ===
+
+    fun playStampCroak(stampId: String) {
+        soundPlayer.playFrogCroak(stampId)
+    }
+
+    fun toggleEquipCritter(critterId: String) {
+        val profileId = _activeProfileId.value ?: return
+        soundPlayer.playEquip()
+        viewModelScope.launch {
+            repository.toggleEquipCritter(profileId, critterId)
+        }
+    }
+
+    fun selectPondBiome(biomeId: String) {
+        val profileId = _activeProfileId.value ?: return
+        soundPlayer.playEquip()
+        viewModelScope.launch {
+            repository.setEquippedBiome(profileId, biomeId)
+        }
+    }
+
+    fun selectRareSkin(skinId: String?) {
+        val profileId = _activeProfileId.value ?: return
+        soundPlayer.playEquip()
+        viewModelScope.launch {
+            repository.setEquippedSkin(profileId, skinId)
+        }
+    }
+
+    fun openShopFromMilestone(onReady: () -> Unit) {
+        if (isAdvancingTurn) return
+        val profileId = _activeProfileId.value ?: return
+        val milestone = _practiceState.value.pendingShopOfferMilestone ?: return
+        isAdvancingTurn = true
+        viewModelScope.launch {
+            try {
+                val profile = repository.getProfile(profileId) ?: return@launch
+                val owned = profile.parsedOwnedAccessories()
+                val rolled = AccessoryCatalog.rollShopItems(ownedIds = owned)
+                _practiceState.update { it.copy(pendingShopOfferMilestone = null) }
+                _shopState.value = ShopUiState(
+                    isActive = true,
+                    milestoneLevel = milestone,
+                    offeredItems = rolled,
+                    purchasedIds = emptySet(),
+                    previewAccessoryId = rolled.firstOrNull()?.id,
+                    justUnlockedWardrobe = false
+                )
+                soundPlayer.playShopOpen()
+                onReady()
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    fun skipShopAndContinuePractice() {
+        if (isAdvancingTurn || _practiceState.value.pendingShopOfferMilestone == null) return
+        isAdvancingTurn = true
+        soundPlayer.playTap()
+        viewModelScope.launch {
+            try {
+                _practiceState.update { it.copy(pendingShopOfferMilestone = null) }
+                if (queuedEncounter != null) {
+                    advanceToShopOrNextQuestion()
+                } else {
+                    loadNextQuestion()
+                }
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    fun selectShopPreview(accessoryId: String?) {
+        soundPlayer.playTap()
+        _shopState.update { it.copy(previewAccessoryId = accessoryId) }
+    }
+
+    fun buyShopAccessory(accessory: FrogAccessory, equipImmediately: Boolean = false) {
+        val profileId = _activeProfileId.value ?: return
+        viewModelScope.launch {
+            val before = repository.getProfile(profileId) ?: return@launch
+            val hadWardrobeBefore = before.parsedOwnedAccessories().isNotEmpty()
+            val updated = repository.purchaseAccessory(
+                profileId = profileId,
+                accessory = accessory,
+                equipImmediately = equipImmediately,
+                autoEquipIfSlotEmpty = false
+            )
+            if (updated != null) {
+                soundPlayer.playShopBuy()
+                _shopState.update { current ->
+                    current.copy(
+                        purchasedIds = current.purchasedIds + accessory.id,
+                        previewAccessoryId = if (equipImmediately) accessory.id else current.previewAccessoryId?.takeUnless { it == accessory.id },
+                        justUnlockedWardrobe = current.justUnlockedWardrobe || !hadWardrobeBefore
+                    )
+                }
+            } else {
+                soundPlayer.playWrong()
+            }
+        }
+    }
+
+    fun leaveShopAndContinuePractice(onContinue: () -> Unit) {
+        if (isAdvancingTurn) return
+        isAdvancingTurn = true
+        soundPlayer.playTap()
+        _shopState.update { it.copy(isActive = false) }
+        viewModelScope.launch {
+            try {
+                if (queuedEncounter != null) {
+                    advanceToShopOrNextQuestion()
+                } else {
+                    loadNextQuestion()
+                }
+                onContinue()
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    fun toggleEquipAccessory(accessory: FrogAccessory) {
+        val profile = activeProfile.value ?: _activeProfileSnapshot.value ?: return
+        if (accessory.id !in profile.parsedOwnedAccessories()) return
+        val nextEquipped = profile.parsedEquippedAccessories().toggle(accessory)
+        soundPlayer.playEquip()
+        viewModelScope.launch {
+            repository.updateEquippedAccessories(profile.id, nextEquipped)
+        }
+    }
+
+    fun unequipCategory(category: AccessoryCategory) {
+        val profile = activeProfile.value ?: _activeProfileSnapshot.value ?: return
+        val current = profile.parsedEquippedAccessories()
+        if (current.accessoryIdFor(category) == null) return
+        val nextEquipped = current.withoutCategory(category)
+        soundPlayer.playTap()
+        viewModelScope.launch {
+            repository.updateEquippedAccessories(profile.id, nextEquipped)
+        }
+    }
+
+    private suspend fun loadNextQuestion() {
+        val profileId = _activeProfileId.value ?: return
+        speechEngine.stop()
+        val profile = repository.getProfile(profileId)
+        val progress = repository.getCategoryProgress(profileId)
+        val plan = AdaptiveEngine.selectNextQuestion(
+            progressList = progress,
+            globalConsecutiveWrong = globalConsecutiveWrong,
+            lastCategoryId = lastCategoryId,
+            secondLastCategoryId = secondLastCategoryId,
+            subject = activeSubject,
+            recentQuestionSignatures = correctlyAnsweredSignatures.toSet(),
+            lastQuestionSignature = lastQuestionSignature,
+            answeredTimestamps = answeredTimestamps.toMap()
+        )
+        persistNewlyUnlocked(profileId, progress, plan.newlyUnlockedCategoryIds)
+        lastQuestionSignature = AdaptiveEngine.questionSignature(plan.question)
+
+        val unlockedNotice = pendingCollectibleNotice?.also { pendingCollectibleNotice = null }
+            ?: plan.newlyUnlockedCategoryIds.firstOrNull()?.let { id ->
+                "New topic unlocked: ${CurriculumRegistry.getCategory(id).title}!"
+            }
+
+        val completed = profile?.levelsCompleted ?: _practiceState.value.levelsCompletedTotal
+        questionShownAtMs = System.currentTimeMillis()
+        isEvaluatingAnswer = false
+        _practiceState.update {
+            it.copy(
+                activeSubject = activeSubject,
+                currentQuestion = plan.question,
+                selectionReason = plan.reason,
+                userInput = "",
+                selectedTileIndices = emptyList(),
+                feedback = AnswerFeedback.Idle,
+                currentLevelNumber = completed + 1,
+                levelsCompletedTotal = completed,
+                pendingAchievement = null,
+                pendingShopOfferMilestone = null,
+                pendingEncounter = null,
+                pendingStampReveal = null,
+                pendingSetBonus = null,
+                newlyUnlockedTopicNotice = unlockedNotice
+            )
+        }
+        speakIfAuto(plan.question)
+    }
+
+    private suspend fun persistNewlyUnlocked(
+        profileId: Long,
+        currentList: List<CategoryProgressEntity>,
+        newlyUnlockedIds: List<String>
+    ) {
+        if (newlyUnlockedIds.isEmpty()) return
+        val byId = currentList.associateBy { it.categoryId }
+        val toSave = newlyUnlockedIds.map { catId ->
+            (byId[catId] ?: CategoryProgressEntity(profileId = profileId, categoryId = catId))
+                .copy(isUnlocked = true)
+        }
+        repository.upsertAllProgress(toSave)
+    }
+
+    private fun buildSessionCategoryDiffEntities(
+        progressById: Map<String, CategoryProgressEntity>
+    ): List<SessionCategoryDiffEntity> {
+        val diffEntities = mutableListOf<SessionCategoryDiffEntity>()
+        for ((catId, counts) in sessionCategoryAttempts) {
+            val startSnap = sessionCategoryStartSnapshot[catId]
+            val endSnap = progressById[catId] ?: continue
+            diffEntities.add(
+                SessionCategoryDiffEntity(
+                    sessionId = currentSessionId,
+                    categoryId = catId,
+                    startMasteryScore = startSnap?.masteryScore ?: 0.0,
+                    endMasteryScore = endSnap.masteryScore,
+                    startLevel = startSnap?.currentLevel ?: 1,
+                    endLevel = endSnap.currentLevel,
+                    questionsAnswered = counts.first,
+                    correctCount = counts.second
+                )
+            )
+        }
+        return diffEntities
+    }
+
+    /**
+     * Refreshes the autosaved session's endedAt timestamp when the app goes to background
+     * or closes without explicitly tapping Finish. Does not interrupt an active session if the user returns.
+     */
+    fun flushActiveSessionTimestamp() {
+        val sessionId = currentSessionId
+        val state = _practiceState.value
+        if (!state.isActive || sessionId <= 0L || state.sessionQuestionsCount <= 0) return
+        val now = System.currentTimeMillis()
+        persistenceScope.launch {
+            repository.updateSessionEndedAt(sessionId, now)
+        }
+    }
+
+    override fun onCleared() {
+        flushActiveSessionTimestamp()
+        soundPlayer.shutdown()
+        speechEngine.shutdown()
+        super.onCleared()
+    }
+
+    fun finishPracticeSession(onFinished: (hasSummary: Boolean) -> Unit) {
+        autoAdvanceJob?.cancel()
+        speechEngine.stop()
+        val profileId = _activeProfileId.value ?: run {
+            onFinished(false)
+            return
+        }
+
+        viewModelScope.launch {
+            // Wait for any in-flight answer turn to complete its atomic autosave before summarizing.
+            evaluateTurnJob?.join()
+            val state = _practiceState.value
+            isAdvancingTurn = false
+            isEvaluatingAnswer = false
+            isEncounterActionInFlight = false
+            _practiceState.update {
+                it.copy(
+                    isActive = false,
+                    pendingAchievement = null,
+                    pendingShopOfferMilestone = null,
+                    pendingEncounter = null,
+                    pendingStampReveal = null,
+                    pendingSetBonus = null
+                )
+            }
+
+            if (state.sessionQuestionsCount == 0) {
+                currentSessionId = 0L
+                onFinished(false)
+                return@launch
+            }
+
+            val profile = repository.getProfile(profileId)
+            val endProgressById = repository.getCategoryProgress(profileId).associateBy { it.categoryId }
+            val endSubjectAge = if (activeSubject == Subject.ENGLISH) {
+                profile?.englishAgeMonths ?: sessionStartMathsAgeMonths
+            } else {
+                profile?.mathsAgeMonths ?: sessionStartMathsAgeMonths
+            }
+
+            val diffEntities = buildSessionCategoryDiffEntities(endProgressById)
+            val diffUis = diffEntities.map { diff ->
+                CategoryDiffUi(
+                    categoryId = diff.categoryId,
+                    title = CurriculumRegistry.getCategory(diff.categoryId).title,
+                    startScore = diff.startMasteryScore,
+                    endScore = diff.endMasteryScore,
+                    startLevel = diff.startLevel,
+                    endLevel = diff.endLevel,
+                    questionsAnswered = diff.questionsAnswered,
+                    correctCount = diff.correctCount
+                )
+            }
+
+            val sortedDiffs = diffUis.sortedByDescending { kotlin.math.abs(it.scoreDelta) }
+
+            withContext(NonCancellable) {
+                repository.finishSession(
+                    session = SessionRecordEntity(
+                        id = currentSessionId,
+                        profileId = profileId,
+                        subject = activeSubject.id,
+                        startedAt = sessionStartedAt,
+                        endedAt = System.currentTimeMillis(),
+                        questionsCount = state.sessionQuestionsCount,
+                        correctCount = state.sessionCorrectCount,
+                        bestStreak = state.bestSessionStreak,
+                        startMathsAgeMonths = sessionStartMathsAgeMonths,
+                        endMathsAgeMonths = endSubjectAge
+                    ),
+                    diffs = diffEntities
+                )
+            }
+            currentSessionId = 0L
+
+            _lastSummary.value = SessionSummaryUiState(
+                subject = activeSubject,
+                questionsCount = state.sessionQuestionsCount,
+                correctCount = state.sessionCorrectCount,
+                bestStreak = state.bestSessionStreak,
+                startMathsAgeMonths = sessionStartMathsAgeMonths,
+                endMathsAgeMonths = endSubjectAge,
+                categoryDiffs = sortedDiffs,
+                achievementsEarned = sessionAchievementsEarned.toList(),
+                starsEarnedInSession = sessionStarsEarned
+            )
+            soundPlayer.playSessionFinish()
+            onFinished(true)
+        }
+    }
+
+    private fun answersMatch(submitted: String, expected: String, caseSensitive: Boolean = false): Boolean {
+        val cleanSub = submitted.trim().replace('’', '\'').replace('‘', '\'').replace(Regex("\\s+"), " ")
+        val cleanExp = expected.trim().replace('’', '\'').replace('‘', '\'').replace(Regex("\\s+"), " ")
+        if (if (caseSensitive) cleanSub == cleanExp else cleanSub.equals(cleanExp, ignoreCase = true)) return true
+        val numSub = cleanSub.toDoubleOrNull()
+        val numExp = cleanExp.toDoubleOrNull()
+        if (numSub != null && numExp != null) {
+            return kotlin.math.abs(numSub - numExp) < 0.0001
+        }
+        return false
+    }
+
+    private fun formatAnswerWithUnit(answer: String, suffix: String?): String =
+        if (suffix.isNullOrBlank()) answer else "$answer $suffix"
+}

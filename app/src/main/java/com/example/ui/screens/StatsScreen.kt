@@ -1,0 +1,861 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Spa
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.local.AttemptLogEntity
+import com.example.data.local.CategoryProgressEntity
+import com.example.data.local.ChildProfileEntity
+import com.example.data.local.SessionRecordEntity
+import com.example.data.local.UnlockedAchievementEntity
+import com.example.data.local.parsedEquippedAccessories
+import com.example.data.local.resolvedFrogAppearance
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.ui.text.font.FontWeight
+import com.example.domain.curriculum.AchievementDefinition
+import com.example.domain.curriculum.CurriculumRegistry
+import com.example.domain.curriculum.MathCategory
+import com.example.domain.curriculum.Subject
+import com.example.domain.engine.AdaptiveEngine
+import com.example.ui.components.FrogTrophyBadgeThumbnail
+import com.example.ui.components.FrogTrophyCelebrationOverlay
+import com.example.ui.components.ProfileAvatar
+import com.example.ui.theme.BerryPlum
+import com.example.ui.theme.BerryPlumSoft
+import com.example.ui.theme.GentleCoral
+import com.example.ui.theme.SkyCerulean
+import com.example.ui.theme.SproutEmerald
+import com.example.ui.theme.SproutEmeraldSoft
+import com.example.ui.theme.SunnyAmber
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StatsScreen(
+    profile: ChildProfileEntity,
+    progressList: List<CategoryProgressEntity>,
+    achievements: List<UnlockedAchievementEntity>,
+    recentSessions: List<SessionRecordEntity>,
+    drillDownAttempts: List<AttemptLogEntity>,
+    onSelectCategoryForDrillDown: (String?) -> Unit,
+    onBack: () -> Unit
+) {
+    BackHandler(onBack = onBack)
+
+    var selectedSubject by remember { mutableStateOf(Subject.MATHS) }
+    var selectedCategory by remember { mutableStateOf<MathCategory?>(null) }
+    var inspectedAchievement by remember { mutableStateOf<AchievementDefinition?>(null) }
+    BackHandler(enabled = inspectedAchievement != null) { inspectedAchievement = null }
+    val progressById = remember(progressList) { progressList.associateBy { it.categoryId } }
+    val unlockedAchievementIds = remember(achievements) { achievements.map { it.achievementId }.toSet() }
+
+    val subjectCategories = remember(selectedSubject) {
+        CurriculumRegistry.categoriesFor(selectedSubject).sortedBy { it.curriculumOrder }
+    }
+    val subjectProgress = remember(progressList, selectedSubject) {
+        progressList.filter { CurriculumRegistry.subjectOfCategory(it.categoryId) == selectedSubject }
+    }
+    val subjectAnswered = remember(subjectProgress) { subjectProgress.sumOf { it.questionsAnswered } }
+    val subjectCorrect = remember(subjectProgress) { subjectProgress.sumOf { it.correctCount } }
+    val subjectAccuracy = if (subjectAnswered > 0) {
+        ((subjectCorrect.toDouble() / subjectAnswered) * 100.0).roundToInt()
+    } else 0
+    val masteredCount = remember(subjectProgress) { subjectProgress.count { it.isMastered } }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ProfileAvatar(
+                            appearance = profile.resolvedFrogAppearance(),
+                            equippedAccessories = profile.parsedEquippedAccessories(),
+                            size = 38.dp,
+                            borderWidth = 2.dp
+                        )
+                        Text(
+                            text = stringResource(R.string.stats_title),
+                            style = MaterialTheme.typography.headlineSmall
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.testTag("stats_back_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back"
+                        )
+                    }
+                },
+                actions = {
+                    Spacer(modifier = Modifier.width(136.dp))
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                )
+            )
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 640.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Subject Switcher: Maths (34) | English (34)
+                item {
+                    SubjectStatsSegmentedBar(
+                        selected = selectedSubject,
+                        onSelect = { selectedSubject = it }
+                    )
+                }
+
+                // Hero Subject Age & Composite Score Card
+                item {
+                    SubjectAgeHeroCard(
+                        profile = profile,
+                        subject = selectedSubject,
+                        subjectAnswered = subjectAnswered,
+                        subjectAccuracy = subjectAccuracy,
+                        masteredCount = masteredCount,
+                        totalCategories = subjectCategories.size
+                    )
+                }
+
+                // Frog Achievements Shelf (tap any earned trophy to admire the Frog Trophy celebration!)
+                item {
+                    Text(
+                        text = "Frog Trophies (${unlockedAchievementIds.size}/${CurriculumRegistry.achievements.size})",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    if (unlockedAchievementIds.isNotEmpty()) {
+                        Text(
+                            text = "Tap an earned trophy to admire it!",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(CurriculumRegistry.achievements, key = { it.id }) { ach ->
+                            val earned = ach.id in unlockedAchievementIds
+                            Surface(
+                                onClick = { if (earned) inspectedAchievement = ach },
+                                enabled = earned,
+                                shape = RoundedCornerShape(18.dp),
+                                color = if (earned) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                border = BorderStroke(
+                                    1.2.dp,
+                                    if (earned) SunnyAmber.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline
+                                ),
+                                modifier = Modifier.testTag("achievement_badge_${ach.id}")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (earned) {
+                                        FrogTrophyBadgeThumbnail(size = 28.dp)
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Filled.Lock,
+                                            contentDescription = ach.title,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = ach.title,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (earned) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Recent Sessions History for selected subject
+                val completedSessions = recentSessions.filter {
+                    it.questionsCount > 0 && it.resolvedSubject() == selectedSubject
+                }
+                if (completedSessions.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = "Recent ${selectedSubject.displayName} Sessions",
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        val dateFmt = remember { SimpleDateFormat("d MMM, HH:mm", Locale.UK) }
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(completedSessions.take(10), key = { it.id }) { session ->
+                                val acc = if (session.questionsCount > 0) {
+                                    ((session.correctCount.toDouble() / session.questionsCount) * 100.0).roundToInt()
+                                } else 0
+                                val ageDelta = session.endMathsAgeMonths - session.startMathsAgeMonths
+                                Card(
+                                    shape = RoundedCornerShape(18.dp),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    modifier = Modifier.width(164.dp)
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        Text(
+                                            text = dateFmt.format(Date(session.endedAt)),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "${session.correctCount}/${session.questionsCount} right ($acc%)",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "Streak ${session.bestStreak}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            if (ageDelta != 0) {
+                                                Text(
+                                                    text = "${if (ageDelta > 0) "+" else ""}${ageDelta}m",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = if (ageDelta > 0) SproutEmerald else GentleCoral
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // All UK Curriculum Categories Map for selected subject
+                item {
+                    Column {
+                        Text(
+                            text = "${selectedSubject.displayName} Lily Pads (${subjectCategories.size})",
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                        Text(
+                            text = "Tap any lily pad to see your levels and speed!",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                items(
+                    items = subjectCategories,
+                    key = { it.id }
+                ) { category ->
+                    val progress = progressById[category.id]
+                    CategoryOverviewCard(
+                        category = category,
+                        progress = progress,
+                        onClick = {
+                            selectedCategory = category
+                            onSelectCategoryForDrillDown(category.id)
+                        }
+                    )
+                }
+
+                item { Spacer(modifier = Modifier.height(20.dp)) }
+            }
+        }
+    }
+
+    selectedCategory?.let { cat ->
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = {
+                selectedCategory = null
+                onSelectCategoryForDrillDown(null)
+            },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            CategoryDrillDownSheet(
+                category = cat,
+                progress = progressById[cat.id],
+                progressById = progressById,
+                attempts = drillDownAttempts
+            )
+        }
+    }
+    inspectedAchievement?.let { ach ->
+        FrogTrophyCelebrationOverlay(
+            achievement = ach,
+            onContinue = { inspectedAchievement = null }
+        )
+    }
+}
+
+@Composable
+private fun SubjectStatsSegmentedBar(
+    selected: Subject,
+    onSelect: (Subject) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf(
+                Triple(Subject.MATHS, Icons.Filled.Calculate, SproutEmerald),
+                Triple(Subject.ENGLISH, Icons.Filled.MenuBook, BerryPlum)
+            ).forEach { (subject, icon, accent) ->
+                val isSelected = selected == subject
+                Surface(
+                    onClick = { onSelect(subject) },
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (isSelected) accent else Color.Transparent,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("stats_tab_${subject.id}")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = subject.displayName,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubjectAgeHeroCard(
+    profile: ChildProfileEntity,
+    subject: Subject,
+    subjectAnswered: Int,
+    subjectAccuracy: Int,
+    masteredCount: Int,
+    totalCategories: Int
+) {
+    val isEnglish = subject == Subject.ENGLISH
+    val accent = if (isEnglish) BerryPlum else SproutEmerald
+    val badgeBg = if (isEnglish) BerryPlumSoft else SproutEmeraldSoft
+    val compositeScore = if (isEnglish) profile.englishCompositeScore else profile.compositeScore
+    val ageMonths = if (isEnglish) profile.englishAgeMonths else profile.mathsAgeMonths
+    val compositePct = compositeScore.roundToInt().coerceIn(0, 100)
+    val growthTitle = if (isEnglish) {
+        when {
+            compositePct >= 80 -> "Golden Quill Word Master"
+            compositePct >= 60 -> "Storybook Champion Frog"
+            compositePct >= 38 -> "Leaping Word Wizard"
+            compositePct >= 18 -> "Phonics Pondlet"
+            else -> "Curious Little Reader"
+        }
+    } else {
+        when {
+            compositePct >= 80 -> "Golden Crown Frog Master"
+            compositePct >= 60 -> "Pond Champion Frog"
+            compositePct >= 38 -> "Leaping Tree Frog"
+            compositePct >= 18 -> "Hopping Pondlet"
+            else -> "Curious Little Tadpole"
+        }
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.5.dp, accent.copy(alpha = 0.45f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = badgeBg
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (isEnglish) Icons.Filled.MenuBook else Icons.Filled.Spa,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = growthTitle,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = accent
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = if (isEnglish) "English Age" else "Maths Age",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = AdaptiveEngine.formatMathsAge(ageMonths),
+                        style = MaterialTheme.typography.displaySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.testTag(if (isEnglish) "stats_english_age_text" else "stats_maths_age_text")
+                    )
+                }
+
+                // Composite Mastery Ring
+                Box(
+                    modifier = Modifier.size(86.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawArc(
+                            color = trackColor,
+                            startAngle = 0f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            style = Stroke(12.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                        drawArc(
+                            color = accent,
+                            startAngle = -90f,
+                            sweepAngle = (compositePct / 100f) * 360f,
+                            useCenter = false,
+                            style = Stroke(12.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(text = "$compositePct%", style = MaterialTheme.typography.titleMedium)
+                        Text(text = "Score", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                QuickKpi("Solved", "$subjectAnswered")
+                QuickKpi("Accuracy", "$subjectAccuracy%")
+                QuickKpi("Best Streak", "${profile.bestStreak}")
+                QuickKpi("Mastered", "$masteredCount/$totalCategories")
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickKpi(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(text = value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+        Text(text = label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun CategoryOverviewCard(
+    category: MathCategory,
+    progress: CategoryProgressEntity?,
+    onClick: () -> Unit
+) {
+    val score = progress?.masteryScore ?: 0.0
+    val level = progress?.currentLevel ?: 1
+    val unlocked = progress?.isUnlocked == true
+    val mastered = progress?.isMastered == true
+
+    val (stageLabel, accent) = when {
+        !unlocked -> "Up Next" to MaterialTheme.colorScheme.onSurfaceVariant
+        mastered -> "Mastered!" to SunnyAmber
+        score >= 60.0 -> "Confident" to SproutEmerald
+        score >= 25.0 -> "Growing" to SkyCerulean
+        else -> "Exploring" to BerryPlum
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("stats_category_${category.id}")
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (unlocked) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        ),
+        border = BorderStroke(1.2.dp, if (mastered) SunnyAmber.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "${category.curriculumOrder}. ${category.title}",
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text(
+                        text = "${category.keyStageLabel} • Level $level: ${category.levelTitles.getOrElse(level - 1) { "" }}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = accent.copy(alpha = 0.14f)
+                ) {
+                    Text(
+                        text = stageLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = accent,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                LinearProgressIndicator(
+                    progress = { (score / 100.0).toFloat().coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(50)),
+                    color = accent,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    for (s in 1..5) {
+                        Icon(
+                            imageVector = Icons.Filled.Star,
+                            contentDescription = null,
+                            tint = if (unlocked && s <= level && score >= (s - 1) * 20.0 + 4.0) SunnyAmber else MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryDrillDownSheet(
+    category: MathCategory,
+    progress: CategoryProgressEntity?,
+    progressById: Map<String, CategoryProgressEntity>,
+    attempts: List<AttemptLogEntity>
+) {
+    val score = (progress?.masteryScore ?: 0.0).roundToInt()
+    val level = progress?.currentLevel ?: 1
+    val unlocked = progress?.isUnlocked == true
+    val answered = progress?.questionsAnswered ?: 0
+    val correct = progress?.correctCount ?: 0
+    val accuracy = if (answered > 0) ((correct.toDouble() / answered) * 100.0).roundToInt() else 0
+    val avgSec = if (progress != null && progress.avgFluencyMs > 0.0) {
+        String.format("%.1fs", progress.avgFluencyMs / 1000.0)
+    } else "—"
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 32.dp)
+    ) {
+        Text(text = category.title, style = MaterialTheme.typography.headlineMedium)
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = category.description,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        if (!unlocked && category.prerequisites.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(14.dp))
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Builds on these skills first:",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    category.prerequisites.forEach { prereq ->
+                        val prereqCat = CurriculumRegistry.getCategory(prereq.categoryId)
+                        val prereqProgress = progressById[prereq.categoryId]
+                        val met = prereqProgress != null &&
+                            prereqProgress.isUnlocked &&
+                            (prereqProgress.currentLevel >= prereq.minLevel ||
+                                prereqProgress.masteryScore >= (prereq.minLevel - 1) * 20.0)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = if (met) Icons.Filled.CheckCircle else Icons.Filled.Lock,
+                                contentDescription = null,
+                                tint = if (met) SproutEmerald else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "${prereqCat.title} — Level ${prereq.minLevel}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (met) SproutEmerald else MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            QuickKpi("Mastery", "$score%")
+            QuickKpi("Accuracy", "$accuracy%")
+            QuickKpi("Avg Speed", avgSec)
+            QuickKpi("Practised", "$answered")
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        // 5-Level Ladder
+        Text(text = "Skill Levels", style = MaterialTheme.typography.titleMedium)
+        Spacer(modifier = Modifier.height(8.dp))
+        category.levelTitles.forEachIndexed { idx, lvlTitle ->
+            val lvlNum = idx + 1
+            val reached = level > lvlNum || (progress?.isMastered == true)
+            val isCurrent = level == lvlNum && progress?.isUnlocked == true
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = when {
+                        reached -> SproutEmerald
+                        isCurrent -> SkyCerulean
+                        else -> MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        if (reached) {
+                            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        } else {
+                            Text(
+                                text = "$lvlNum",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isCurrent) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = lvlTitle,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                )
+                if (isCurrent) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Text(
+                            text = "Current",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Recent Attempt Trend Visual
+        if (attempts.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(18.dp))
+            Text(text = "Recent Answers", style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(8.dp))
+            val chronological = attempts.reversed()
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(92.dp)
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                ) {
+                    val count = chronological.size
+                    val stepX = if (count > 1) size.width / (count - 1) else 0f
+                    val midY = size.height / 2f
+                    drawLine(
+                        color = Color.Gray.copy(alpha = 0.25f),
+                        start = Offset(0f, midY),
+                        end = Offset(size.width, midY),
+                        strokeWidth = 2f
+                    )
+                    val pts = chronological.mapIndexed { i, att ->
+                        val x = if (count == 1) size.width / 2f else i * stepX
+                        val normDelta = (att.masteryDelta / 12.0).coerceIn(-1.0, 1.0).toFloat()
+                        val y = midY - normDelta * (size.height * 0.38f)
+                        Offset(x, y) to att.isCorrect
+                    }
+                    for (i in 0 until pts.size - 1) {
+                        drawLine(
+                            color = SkyCerulean.copy(alpha = 0.5f),
+                            start = pts[i].first,
+                            end = pts[i + 1].first,
+                            strokeWidth = 4f,
+                            cap = StrokeCap.Round
+                        )
+                    }
+                    pts.forEach { (pt, ok) ->
+                        drawCircle(
+                            color = if (ok) SproutEmerald else GentleCoral,
+                            radius = 8f,
+                            center = pt
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

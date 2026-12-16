@@ -1,0 +1,413 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Landscape
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Pets
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.domain.frog.EquippedAccessories
+import com.example.domain.frog.FrogAppearance
+import com.example.domain.gamification.PondCollectibleCatalog
+import com.example.ui.theme.BerryPlum
+import com.example.ui.theme.FrogGold
+import com.example.ui.theme.SproutEmerald
+
+/**
+ * Pond Customization & Collection Drawer letting students equip Pond Critter Pets (up to 3),
+ * switch Pond Biomes (Home & Practice backdrops), and swap Rare Frog Skins.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PondCollectionDrawer(
+    unlockedCollectibleIds: Set<String>,
+    equippedCritterIds: List<String>,
+    equippedBiomeId: String,
+    equippedSkinId: String?,
+    baseFrogAppearance: FrogAppearance,
+    equippedAccessories: EquippedAccessories,
+    levelsCompleted: Int,
+    onToggleCritter: (String) -> Unit,
+    onSelectBiome: (String) -> Unit,
+    onSelectSkin: (String?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var selectedTab by remember { mutableIntStateOf(0) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.testTag("pond_collection_sheet")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Pets & Pond World",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = "Win collectibles in pond games or level up ($levelsCompleted levels done)!",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("pond_collection_close_button")
+                ) {
+                    Icon(Icons.Filled.Close, contentDescription = "Close Pond Collection")
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 3 Pill Tabs: Critters | Biomes | Rare Skins
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PondDrawerTabPill(
+                    label = "Pets (${equippedCritterIds.size}/${PondCollectibleCatalog.MAX_EQUIPPED_CRITTERS})",
+                    icon = Icons.Filled.Pets,
+                    selected = selectedTab == 0,
+                    accent = SproutEmerald,
+                    onClick = { selectedTab = 0 },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("pond_tab_critters")
+                )
+                PondDrawerTabPill(
+                    label = "Biomes",
+                    icon = Icons.Filled.Landscape,
+                    selected = selectedTab == 1,
+                    accent = Color(0xFF168AAD),
+                    onClick = { selectedTab = 1 },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("pond_tab_biomes")
+                )
+                PondDrawerTabPill(
+                    label = "Skins",
+                    icon = Icons.Filled.AutoAwesome,
+                    selected = selectedTab == 2,
+                    accent = BerryPlum,
+                    onClick = { selectedTab = 2 },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("pond_tab_skins")
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(420.dp),
+                contentPadding = PaddingValues(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                when (selectedTab) {
+                    0 -> {
+                        items(PondCollectibleCatalog.critters, key = { it.id }) { critter ->
+                            val isOwned = critter.id in unlockedCollectibleIds
+                            val isEquipped = critter.id in equippedCritterIds
+                            PondCollectibleRowCard(
+                                title = critter.name,
+                                subtitle = if (isOwned) critter.description else critter.unlockHint,
+                                rarityLabel = critter.rarity.label,
+                                rarityBg = Color(critter.rarity.badgeBgHex),
+                                rarityText = Color(critter.rarity.badgeTextHex),
+                                isOwned = isOwned,
+                                isEquipped = isEquipped,
+                                onClick = { if (isOwned) onToggleCritter(critter.id) },
+                                modifier = Modifier.testTag("pond_item_${critter.id}")
+                            ) {
+                                PondCritterPreviewIcon(critter = critter, size = 48.dp)
+                            }
+                        }
+                    }
+                    1 -> {
+                        items(PondCollectibleCatalog.biomes, key = { it.id }) { biome ->
+                            val isOwned = biome.isDefaultUnlocked || biome.id in unlockedCollectibleIds
+                            val isEquipped = equippedBiomeId == biome.id
+                            PondCollectibleRowCard(
+                                title = biome.name,
+                                subtitle = if (isOwned) biome.description else biome.unlockHint,
+                                rarityLabel = biome.rarity.label,
+                                rarityBg = Color(biome.rarity.badgeBgHex),
+                                rarityText = Color(biome.rarity.badgeTextHex),
+                                isOwned = isOwned,
+                                isEquipped = isEquipped,
+                                onClick = { if (isOwned) onSelectBiome(biome.id) },
+                                modifier = Modifier.testTag("pond_item_${biome.id}")
+                            ) {
+                                PondBiomePreviewSwatch(biome = biome, size = 48.dp)
+                            }
+                        }
+                    }
+                    else -> {
+                        item(key = "skin_default_custom") {
+                            val isEquipped = equippedSkinId.isNullOrBlank()
+                            PondCollectibleRowCard(
+                                title = "My Custom Frog",
+                                subtitle = "Use your own custom Frog Maker colors and pattern.",
+                                rarityLabel = "Custom",
+                                rarityBg = Color(0xFFD6F7E2),
+                                rarityText = Color(0xFF0A5C34),
+                                isOwned = true,
+                                isEquipped = isEquipped,
+                                onClick = { onSelectSkin(null) },
+                                modifier = Modifier.testTag("pond_skin_custom")
+                            ) {
+                                ModularFrogCanvas(
+                                    appearance = baseFrogAppearance,
+                                    equipped = equippedAccessories,
+                                    modifier = Modifier.size(48.dp),
+                                    animateIdle = false
+                                )
+                            }
+                        }
+                        items(PondCollectibleCatalog.skins, key = { it.id }) { skin ->
+                            val isOwned = skin.id in unlockedCollectibleIds
+                            val isEquipped = equippedSkinId == skin.id
+                            PondCollectibleRowCard(
+                                title = skin.name,
+                                subtitle = if (isOwned) skin.description else skin.unlockHint,
+                                rarityLabel = skin.rarity.label,
+                                rarityBg = Color(skin.rarity.badgeBgHex),
+                                rarityText = Color(skin.rarity.badgeTextHex),
+                                isOwned = isOwned,
+                                isEquipped = isEquipped,
+                                onClick = { if (isOwned) onSelectSkin(skin.id) },
+                                modifier = Modifier.testTag("pond_item_${skin.id}")
+                            ) {
+                                ModularFrogCanvas(
+                                    appearance = skin.applyTo(baseFrogAppearance),
+                                    equipped = EquippedAccessories(),
+                                    modifier = Modifier.size(48.dp),
+                                    animateIdle = false
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PondDrawerTabPill(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .height(48.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) accent else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+        border = if (selected) BorderStroke(1.5.dp, accent) else null
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun PondCollectibleRowCard(
+    title: String,
+    subtitle: String,
+    rarityLabel: String,
+    rarityBg: Color,
+    rarityText: Color,
+    isOwned: Boolean,
+    isEquipped: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: @Composable () -> Unit
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(enabled = isOwned, onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        color = when {
+            isEquipped -> SproutEmerald.copy(alpha = 0.12f)
+            isOwned -> MaterialTheme.colorScheme.surface
+            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+        },
+        border = BorderStroke(
+            width = if (isEquipped) 2.2.dp else 1.2.dp,
+            color = when {
+                isEquipped -> SproutEmerald
+                isOwned -> MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+            }
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                leadingIcon()
+                if (!isOwned) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xCC1E293B),
+                        modifier = Modifier.size(26.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = "Locked",
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = if (isOwned) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = rarityBg
+                    ) {
+                        Text(
+                            text = rarityLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = rarityText,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (isEquipped) {
+                Icon(
+                    imageVector = Icons.Filled.CheckCircle,
+                    contentDescription = "Equipped",
+                    tint = SproutEmerald,
+                    modifier = Modifier.size(26.dp)
+                )
+            } else if (isOwned) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFFFF3CC),
+                    border = BorderStroke(1.dp, FrogGold)
+                ) {
+                    Text(
+                        text = "Equip",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF6B3E00),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
+    }
+}

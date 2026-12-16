@@ -1,0 +1,1214 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.domain.curriculum.AchievementDefinition
+import com.example.domain.curriculum.CurriculumRegistry
+import com.example.domain.curriculum.Subject
+import com.example.domain.model.InputMode
+import com.example.domain.model.MathQuestion
+import com.example.ui.components.EnglishVisualContent
+import com.example.ui.components.FrogTrophyCelebrationOverlay
+import com.example.ui.components.LetterTileScramblePad
+import com.example.ui.components.MissingLettersChoicePad
+import com.example.ui.components.MysteryPondShopBadge
+import com.example.ui.components.PunctuationDropPad
+import com.example.ui.components.QuestionVisualCanvas
+import com.example.ui.components.ResponsiveChoiceCards
+import com.example.ui.components.SentenceOrderBuilderPad
+import com.example.ui.components.TapWordSentencePad
+import com.example.ui.components.UkSpeechControlBar
+import com.example.ui.theme.BerryPlum
+import com.example.ui.theme.BerryPlumOnSoft
+import com.example.ui.theme.BerryPlumSoft
+import com.example.ui.theme.GentleCoral
+import com.example.ui.theme.InkCharcoal
+import com.example.ui.theme.SproutEmerald
+import com.example.ui.theme.SunnyAmber
+import com.example.ui.viewmodel.AnswerFeedback
+import com.example.ui.viewmodel.PracticeUiState
+
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
+import com.example.domain.frog.AccessoryCatalog
+import com.example.domain.frog.EquippedAccessories
+import com.example.domain.frog.FrogAppearance
+import com.example.domain.gamification.PondBiome
+import com.example.domain.gamification.PondCollectibleCatalog
+import com.example.domain.gamification.SlotOutcome
+import com.example.domain.gamification.TadpoleWheelOutcome
+import com.example.domain.gamification.WorldEncounter
+import com.example.ui.components.LuckyLilyPadEncounterOverlay
+import com.example.ui.components.PondBiomeBackdrop
+import com.example.ui.components.RiskOrKeepHopEncounterOverlay
+import com.example.ui.components.SlotMachineEncounterOverlay
+import com.example.ui.components.StampBookAddAnimationOverlay
+import com.example.ui.components.StampSetBonusCelebrationOverlay
+import com.example.ui.components.TadpoleWheelEncounterOverlay
+import com.example.ui.components.TreasureChestEncounterOverlay
+import com.example.ui.theme.FrogGold
+
+@Composable
+fun PracticeScreen(
+    state: PracticeUiState,
+    soundEnabled: Boolean,
+    isSpeaking: Boolean,
+    playerKeys: Int = 0,
+    activeBiome: PondBiome = PondCollectibleCatalog.biomes.first(),
+    frogAppearance: FrogAppearance = FrogAppearance.starterPresets.first().second,
+    equippedAccessories: EquippedAccessories = EquippedAccessories.EMPTY,
+    onAppendDigit: (String) -> Unit,
+    onBackspace: () -> Unit,
+    onSubmitKeypad: () -> Unit,
+    onSubmitChoice: (String) -> Unit,
+    onTapBankTile: (Int) -> Unit,
+    onRemovePlacedSlot: (Int) -> Unit,
+    onBackspaceTile: () -> Unit,
+    onClearTiles: () -> Unit,
+    onSubmitAssembledTiles: () -> Unit,
+    onTapWord: (String) -> Unit,
+    onTapPunctuationGap: (Int) -> Unit,
+    onSpeakPrompt: (Boolean) -> Unit,
+    onSpeakSentence: () -> Unit,
+    onSpeakQuestion: () -> Unit = { onSpeakPrompt(false) },
+    onContinueAfterFeedback: () -> Unit,
+    onDismissAchievement: () -> Unit,
+    onVisitShop: () -> Unit,
+    onSkipShop: () -> Unit,
+    onPullSlotLever: () -> Unit = {},
+    onSlotReelTick: () -> Unit = {},
+    onSlotRevealComplete: (SlotOutcome) -> Unit = {},
+    onContinueFromSlot: () -> Unit = {},
+    onUnlockChest: () -> Unit = {},
+    onContinueFromChest: () -> Unit = {},
+    onPickLilyPad: (Int) -> Unit = {},
+    onContinueFromLilyPad: () -> Unit = {},
+    onHopNextFrogPad: () -> Unit = {},
+    onBankFrogHopPot: () -> Unit = {},
+    onContinueFromFrogHop: () -> Unit = {},
+    onSpinTadpoleWheel: () -> Unit = {},
+    onWheelTick: (Double) -> Unit = {},
+    onTadpoleWheelRevealComplete: (TadpoleWheelOutcome) -> Unit = {},
+    onContinueFromTadpoleWheel: () -> Unit = {},
+    onStampSlamSound: (Int) -> Unit = {},
+    onDismissStampReveal: () -> Unit = {},
+    onDismissSetBonus: () -> Unit = {},
+    onToggleSound: () -> Unit,
+    onFinishSession: () -> Unit
+) {
+    BackHandler(onBack = onFinishSession)
+    BackHandler(enabled = state.pendingAchievement != null, onBack = onDismissAchievement)
+    BackHandler(enabled = state.pendingShopOfferMilestone != null, onBack = onSkipShop)
+    BackHandler(enabled = state.pendingEncounter != null) {
+        when (val encounter = state.pendingEncounter) {
+            is WorldEncounter.SlotMachine -> {
+                if (!encounter.hasSpun || encounter.outcome != null) onContinueFromSlot()
+            }
+            is WorldEncounter.TreasureChest -> onContinueFromChest()
+            is WorldEncounter.LuckyLilyPads -> {
+                if (encounter.pickedIndex != null) onContinueFromLilyPad()
+            }
+            is WorldEncounter.RiskOrKeepHop -> {
+                if (encounter.hasSplashed || encounter.hasBanked) onContinueFromFrogHop()
+            }
+            is WorldEncounter.TadpoleWheel -> {
+                if (encounter.hasSpun && encounter.outcome != null) onContinueFromTadpoleWheel()
+            }
+            null -> Unit
+        }
+    }
+    BackHandler(enabled = state.pendingStampReveal != null, onBack = onDismissStampReveal)
+    BackHandler(enabled = state.pendingSetBonus != null, onBack = onDismissSetBonus)
+
+    PondBiomeBackdrop(
+        biome = activeBiome,
+        isPracticeMode = true
+    ) {
+        Scaffold(
+            containerColor = Color.Transparent
+        ) { innerPadding ->
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 600.dp)
+                    .padding(innerPadding)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Row 1: Finish, Sound, and Current Level pill — leaves Top-Right clear for Frog Badge + Star HUD!
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 136.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        onClick = onFinishSession,
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.testTag("finish_session_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Flag,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.practice_finish),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        IconButton(
+                            onClick = onToggleSound,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("practice_sound_toggle")
+                        ) {
+                            Icon(
+                                imageVector = if (soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                                contentDescription = "Toggle sound",
+                                tint = if (soundEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.testTag("practice_level_pill")
+                    ) {
+                        Text(
+                            text = "Lvl ${state.currentLevelNumber}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // Row 2: Topic pill, Shop countdown progress, and Streak badge
+                val progressInCycle = state.levelsCompletedTotal % AccessoryCatalog.LEVELS_PER_SHOP_OFFER
+                val lvlsToShop = AccessoryCatalog.LEVELS_PER_SHOP_OFFER - progressInCycle
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        state.currentQuestion?.let { q ->
+                            val cat = CurriculumRegistry.getCategory(q.categoryId)
+                            val isEnglish = state.activeSubject == Subject.ENGLISH
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (isEnglish) BerryPlumSoft else MaterialTheme.colorScheme.secondaryContainer,
+                                border = if (isEnglish) BorderStroke(1.dp, BerryPlum.copy(alpha = 0.4f)) else null
+                            ) {
+                                Text(
+                                    text = cat.shortTitle,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isEnglish) BerryPlumOnSoft else MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+
+                        AnimatedVisibility(visible = state.currentStreak >= 2) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.tertiaryContainer
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.LocalFireDepartment,
+                                        contentDescription = "Streak",
+                                        tint = SunnyAmber,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text(
+                                        text = "${state.currentStreak}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f),
+                        modifier = Modifier.testTag("shop_countdown_pill")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Storefront,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Shop in $lvlsToShop",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                // Subtle notice when a brand new curriculum category is unlocked
+                AnimatedVisibility(visible = state.newlyUnlockedTopicNotice != null) {
+                    state.newlyUnlockedTopicNotice?.let { notice ->
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.padding(top = 6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = notice,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Smooth animated question area
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    val question = state.currentQuestion
+                    if (question != null) {
+                        AnimatedContent(
+                            targetState = question,
+                            transitionSpec = {
+                                (slideInHorizontally(tween(170)) { it / 4 } + fadeIn(tween(150)))
+                                    .togetherWith(slideOutHorizontally(tween(130)) { -it / 4 } + fadeOut(tween(110)))
+                            },
+                            label = "question_transition"
+                        ) { q ->
+                            QuestionCardContent(
+                                question = q,
+                                userInput = state.userInput,
+                                feedback = state.feedback,
+                                soundEnabled = soundEnabled,
+                                isSpeaking = isSpeaking,
+                                onSpeakPrompt = onSpeakPrompt,
+                                onSpeakSentence = onSpeakSentence,
+                                onSpeakQuestion = onSpeakQuestion,
+                                promptTextColor = if (activeBiome.isDarkBackdrop) Color(0xFFF0FDF9) else InkCharcoal
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Keep keypad/choices steadily anchored on Idle & Correct (zero layout bounce); only swap on Incorrect explanation
+                when (val fb = state.feedback) {
+                    is AnswerFeedback.Incorrect -> {
+                        Card(
+                            shape = RoundedCornerShape(24.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp)
+                                .testTag("feedback_incorrect_card")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(18.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = "Good hop! The answer is ${fb.correctAnswer}",
+                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                        fontSize = 24.sp,
+                                        lineHeight = 30.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = fb.explanation,
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontSize = 19.sp,
+                                        lineHeight = 26.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.94f),
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(14.dp))
+                                Button(
+                                    onClick = onContinueAfterFeedback,
+                                    shape = RoundedCornerShape(18.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp)
+                                        .testTag("continue_after_wrong_button")
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.practice_next),
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    AnswerFeedback.Idle, is AnswerFeedback.Correct -> {
+                        state.currentQuestion?.let { q ->
+                            val accentColor = if (state.activeSubject == Subject.ENGLISH) BerryPlum else MaterialTheme.colorScheme.secondary
+                            when (q.inputMode) {
+                                InputMode.NUMBER_PAD -> {
+                                    KidNumberPad(
+                                        allowDecimal = q.allowDecimal,
+                                        hasInput = state.userInput.isNotEmpty() && fb is AnswerFeedback.Idle,
+                                        onDigit = onAppendDigit,
+                                        onBackspace = onBackspace,
+                                        onSubmit = onSubmitKeypad
+                                    )
+                                }
+                                InputMode.MULTIPLE_CHOICE -> {
+                                    ResponsiveChoiceCards(
+                                        choices = q.choices,
+                                        accentColor = accentColor,
+                                        onSelect = onSubmitChoice
+                                    )
+                                }
+                                InputMode.MISSING_LETTERS -> {
+                                    MissingLettersChoicePad(
+                                        choices = q.choices,
+                                        onSelect = onSubmitChoice
+                                    )
+                                }
+                                InputMode.LETTER_SCRAMBLE, InputMode.AUDIO_SPELLING_TILES -> {
+                                    LetterTileScramblePad(
+                                        tilePool = q.tilePool,
+                                        selectedIndices = state.selectedTileIndices,
+                                        targetSlotCount = q.targetSlotCount.takeIf { it > 0 } ?: q.correctAnswer.length,
+                                        feedback = state.feedback,
+                                        onTapBankTile = onTapBankTile,
+                                        onRemoveSlotAt = onRemovePlacedSlot,
+                                        onClear = onClearTiles,
+                                        onBackspace = onBackspaceTile,
+                                        onSubmit = onSubmitAssembledTiles
+                                    )
+                                }
+                                InputMode.SENTENCE_BUILDER -> {
+                                    SentenceOrderBuilderPad(
+                                        tilePool = q.tilePool,
+                                        selectedIndices = state.selectedTileIndices,
+                                        feedback = state.feedback,
+                                        onTapBankTile = onTapBankTile,
+                                        onRemoveSlotAt = onRemovePlacedSlot,
+                                        onClear = onClearTiles,
+                                        onSubmit = onSubmitAssembledTiles
+                                    )
+                                }
+                                InputMode.TAP_WORD_IN_SENTENCE -> {
+                                    TapWordSentencePad(
+                                        sentenceTokens = q.sentenceTokens,
+                                        selectedWord = state.userInput,
+                                        feedback = state.feedback,
+                                        onTapWord = onTapWord
+                                    )
+                                }
+                                InputMode.PUNCTUATION_DROP -> {
+                                    PunctuationDropPad(
+                                        sentenceTokens = q.sentenceTokens,
+                                        markToPlace = q.punctuationMarkToPlace ?: ",",
+                                        feedback = state.feedback,
+                                        onTapGapAfterToken = onTapPunctuationGap
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Frog Trophy Achievement Celebration Overlay
+            AnimatedVisibility(
+                visible = state.pendingAchievement != null,
+                enter = fadeIn(tween(240)) + scaleIn(spring(dampingRatio = 0.65f, stiffness = 300f)),
+                exit = fadeOut(tween(180))
+            ) {
+                state.pendingAchievement?.let { ach ->
+                    FrogTrophyCelebrationOverlay(
+                        achievement = ach,
+                        onContinue = onDismissAchievement
+                    )
+                }
+            }
+
+            // 10-Level Mystery Pond Shop Milestone Choice Overlay (before next level!)
+            AnimatedVisibility(
+                visible = state.pendingShopOfferMilestone != null,
+                enter = fadeIn(tween(220)) + scaleIn(spring(dampingRatio = 0.7f, stiffness = 320f)),
+                exit = fadeOut(tween(160))
+            ) {
+                state.pendingShopOfferMilestone?.let { milestone ->
+                    ShopOfferMilestoneOverlay(
+                        milestoneLevel = milestone,
+                        onVisitShop = onVisitShop,
+                        onSkipShop = onSkipShop
+                    )
+                }
+            }
+
+            // Random Pond World Encounters (Slot Machine, Chests, Lily Pads, Frog Hop, Tadpole Wheel)
+            AnimatedVisibility(
+                visible = state.pendingEncounter != null && state.pendingStampReveal == null && state.pendingSetBonus == null,
+                enter = fadeIn(tween(220)) + scaleIn(spring(dampingRatio = 0.72f, stiffness = 320f)),
+                exit = fadeOut(tween(160))
+            ) {
+                when (val enc = state.pendingEncounter) {
+                    is WorldEncounter.SlotMachine -> {
+                        SlotMachineEncounterOverlay(
+                            encounter = enc,
+                            onPullLever = onPullSlotLever,
+                            onReelTick = onSlotReelTick,
+                            onRevealComplete = onSlotRevealComplete,
+                            onContinue = onContinueFromSlot
+                        )
+                    }
+                    is WorldEncounter.TreasureChest -> {
+                        TreasureChestEncounterOverlay(
+                            encounter = enc,
+                            playerKeys = playerKeys,
+                            onUnlockChest = onUnlockChest,
+                            onContinue = onContinueFromChest
+                        )
+                    }
+                    is WorldEncounter.LuckyLilyPads -> {
+                        LuckyLilyPadEncounterOverlay(
+                            encounter = enc,
+                            onPickPad = onPickLilyPad,
+                            onContinue = onContinueFromLilyPad
+                        )
+                    }
+                    is WorldEncounter.RiskOrKeepHop -> {
+                        RiskOrKeepHopEncounterOverlay(
+                            encounter = enc,
+                            frogAppearance = frogAppearance,
+                            equippedAccessories = equippedAccessories,
+                            onHopNextPad = onHopNextFrogPad,
+                            onBankPot = onBankFrogHopPot,
+                            onContinue = onContinueFromFrogHop
+                        )
+                    }
+                    is WorldEncounter.TadpoleWheel -> {
+                        TadpoleWheelEncounterOverlay(
+                            encounter = enc,
+                            onSpinWheel = onSpinTadpoleWheel,
+                            onWheelTick = onWheelTick,
+                            onRevealComplete = onTadpoleWheelRevealComplete,
+                            onContinue = onContinueFromTadpoleWheel
+                        )
+                    }
+                    null -> Unit
+                }
+            }
+
+            // Theatrical Add-to-Stamp-Book Press Animation whenever a Frog Stamp is won!
+            AnimatedVisibility(
+                visible = state.pendingStampReveal != null,
+                enter = fadeIn(tween(200)),
+                exit = fadeOut(tween(160))
+            ) {
+                state.pendingStampReveal?.let { reveal ->
+                    StampBookAddAnimationOverlay(
+                        reveal = reveal,
+                        onStampSlamSound = { onStampSlamSound(reveal.stamp.rarity.ordinal) },
+                        onContinue = onDismissStampReveal
+                    )
+                }
+            }
+
+            // Stamp Set Completion Bonus Celebration Overlay!
+            AnimatedVisibility(
+                visible = state.pendingSetBonus != null,
+                enter = fadeIn(tween(220)) + scaleIn(spring(dampingRatio = 0.7f, stiffness = 300f)),
+                exit = fadeOut(tween(160))
+            ) {
+                state.pendingSetBonus?.let { bonus ->
+                    StampSetBonusCelebrationOverlay(
+                        bonus = bonus,
+                        onContinue = onDismissSetBonus
+                    )
+                }
+            }
+        }
+    }
+    }
+}
+
+@Composable
+internal fun ShopOfferMilestoneOverlay(
+    milestoneLevel: Int,
+    onVisitShop: () -> Unit,
+    onSkipShop: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF062A1B).copy(alpha = 0.68f))
+            .safeDrawingPadding()
+            .testTag("shop_milestone_overlay"),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 410.dp)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            shape = RoundedCornerShape(32.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(3.dp, FrogGold),
+            elevation = CardDefaults.cardElevation(defaultElevation = 14.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                FrogGold.copy(alpha = 0.16f),
+                                MaterialTheme.colorScheme.surface,
+                                SproutEmerald.copy(alpha = 0.08f)
+                            )
+                        )
+                    )
+                    .padding(horizontal = 24.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    border = BorderStroke(1.2.dp, FrogGold)
+                ) {
+                    Text(
+                        text = "LEVEL $milestoneLevel MILESTONE!",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                MysteryPondShopBadge(
+                    size = 94.dp,
+                    circular = true,
+                    contentDescriptionText = "Mystery Pond Shop"
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    text = "Mystery Pond Shop Open!",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "You've hopped 10 more levels! Want to peek at 4 random frog accessories before Level ${milestoneLevel + 1}?",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(22.dp))
+
+                Button(
+                    onClick = onVisitShop,
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .testTag("visit_shop_button")
+                ) {
+                    Icon(Icons.Filled.Storefront, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Visit Mystery Shop",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                OutlinedButton(
+                    onClick = onSkipShop,
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("skip_shop_button")
+                ) {
+                    Text(
+                        text = "Skip to Level ${milestoneLevel + 1}",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuestionPromptHeader(
+    prompt: String,
+    isSpeaking: Boolean,
+    onSpeakQuestion: () -> Unit,
+    emphasized: Boolean = false,
+    textColor: Color = MaterialTheme.colorScheme.onSurface,
+    modifier: Modifier = Modifier
+) {
+    val isLongPrompt = prompt.length > 68
+    val fontSize = when {
+        emphasized && isLongPrompt -> 21.sp
+        emphasized -> 25.sp
+        isLongPrompt -> 17.sp
+        else -> 20.sp
+    }
+    val lineHeight = when {
+        emphasized && isLongPrompt -> 28.sp
+        emphasized -> 32.sp
+        isLongPrompt -> 23.sp
+        else -> 26.sp
+    }
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = prompt,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontSize = fontSize,
+                lineHeight = lineHeight,
+                fontWeight = if (emphasized) FontWeight.Bold else FontWeight.SemiBold
+            ),
+            color = textColor,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .testTag("question_prompt_text")
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Surface(
+            onClick = onSpeakQuestion,
+            shape = CircleShape,
+            color = if (isSpeaking) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.primaryContainer
+            },
+            border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+            modifier = Modifier
+                .size(48.dp)
+                .testTag("tts_question_mic_button")
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Filled.Mic,
+                    contentDescription = "Read question aloud",
+                    tint = if (isSpeaking) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun QuestionCardContent(
+    question: MathQuestion,
+    userInput: String,
+    feedback: AnswerFeedback,
+    soundEnabled: Boolean,
+    isSpeaking: Boolean,
+    onSpeakPrompt: (Boolean) -> Unit,
+    onSpeakSentence: () -> Unit,
+    onSpeakQuestion: () -> Unit = { onSpeakPrompt(false) },
+    promptTextColor: Color = MaterialTheme.colorScheme.onBackground
+) {
+    val hasCenterFocus = question.visual != null ||
+        question.englishVisual != null ||
+        !question.expression.isNullOrBlank() ||
+        question.inputMode == InputMode.NUMBER_PAD
+    val hasSpeechHelpers = !question.speechText.isNullOrBlank() || !question.speechSentence.isNullOrBlank()
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Instruction prompt sits cleanly at the top so the centre stays strictly focused on the puzzle itself
+        if (hasCenterFocus) {
+            QuestionPromptHeader(
+                prompt = question.prompt,
+                isSpeaking = isSpeaking,
+                onSpeakQuestion = onSpeakQuestion,
+                emphasized = false,
+                textColor = promptTextColor,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        Card(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .testTag("question_card"),
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(
+                width = 2.dp,
+                color = when (feedback) {
+                    is AnswerFeedback.Correct -> SproutEmerald
+                    is AnswerFeedback.Incorrect -> GentleCoral
+                    AnswerFeedback.Idle -> MaterialTheme.colorScheme.outline
+                }
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        horizontal = if (question.visual != null || question.englishVisual != null) 14.dp else 20.dp,
+                        vertical = 16.dp
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
+            ) {
+                if (!hasCenterFocus) {
+                    QuestionPromptHeader(
+                        prompt = question.prompt,
+                        isSpeaking = isSpeaking,
+                        onSpeakQuestion = onSpeakQuestion,
+                        emphasized = true
+                    )
+                }
+
+                if (question.visual != null) {
+                    QuestionVisualCanvas(visual = question.visual)
+                }
+
+                if (question.englishVisual != null) {
+                    EnglishVisualContent(
+                        visual = question.englishVisual,
+                        selectedPreview = if (question.inputMode == InputMode.MISSING_LETTERS || question.inputMode == InputMode.MULTIPLE_CHOICE) {
+                            userInput.takeIf { it.isNotBlank() && feedback !is AnswerFeedback.Idle }
+                        } else null
+                    )
+                }
+
+                if (!question.expression.isNullOrBlank()) {
+                    val exprFontSize = if (question.expression.length > 16) 32.sp else 40.sp
+                    Text(
+                        text = question.expression,
+                        style = MaterialTheme.typography.displayMedium.copy(
+                            fontSize = exprFontSize,
+                            lineHeight = exprFontSize * 1.18f
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                if (question.inputMode == InputMode.NUMBER_PAD) {
+                    val isCorrectFlash = feedback is AnswerFeedback.Correct
+                    val isIncorrectFlash = feedback is AnswerFeedback.Incorrect
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = when {
+                            isCorrectFlash -> MaterialTheme.colorScheme.primaryContainer
+                            isIncorrectFlash -> MaterialTheme.colorScheme.errorContainer
+                            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                        },
+                        border = BorderStroke(
+                            2.dp,
+                            when {
+                                isCorrectFlash -> SproutEmerald
+                                isIncorrectFlash -> MaterialTheme.colorScheme.error
+                                userInput.isNotEmpty() -> MaterialTheme.colorScheme.secondary
+                                else -> MaterialTheme.colorScheme.outline
+                            }
+                        ),
+                        modifier = Modifier
+                            .widthIn(min = 160.dp)
+                            .testTag("answer_display_box")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (isCorrectFlash) {
+                                Icon(
+                                    imageVector = Icons.Filled.CheckCircle,
+                                    contentDescription = "Correct",
+                                    tint = SproutEmerald,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                            } else if (isIncorrectFlash) {
+                                Icon(
+                                    imageVector = Icons.Filled.Cancel,
+                                    contentDescription = "Incorrect",
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Text(
+                                text = userInput.ifEmpty { "?" },
+                                style = MaterialTheme.typography.displaySmall,
+                                color = when {
+                                    userInput.isEmpty() -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                    isCorrectFlash -> SproutEmerald
+                                    isIncorrectFlash -> MaterialTheme.colorScheme.error
+                                    else -> MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                            if (!question.unitSuffix.isNullOrBlank()) {
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = question.unitSuffix,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = if (isIncorrectFlash) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                        }
+                    }
+                } else if (feedback is AnswerFeedback.Correct) {
+                    Icon(
+                        imageVector = Icons.Filled.CheckCircle,
+                        contentDescription = "Correct",
+                        tint = SproutEmerald,
+                        modifier = Modifier.size(34.dp)
+                    )
+                } else if (feedback is AnswerFeedback.Incorrect) {
+                    Icon(
+                        imageVector = Icons.Filled.Cancel,
+                        contentDescription = "Incorrect",
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(34.dp)
+                    )
+                }
+            }
+        }
+
+        // Audio helper strip sits quietly below the focus card so it never crowds the main puzzle
+        if (hasSpeechHelpers) {
+            Spacer(modifier = Modifier.height(8.dp))
+            UkSpeechControlBar(
+                speechText = question.speechText,
+                speechSentence = question.speechSentence,
+                soundEnabled = soundEnabled,
+                isSpeaking = isSpeaking,
+                onSpeak = { onSpeakPrompt(false) },
+                onSpeakSlow = { onSpeakPrompt(true) },
+                onSpeakSentence = onSpeakSentence
+            )
+        }
+    }
+}
+
+@Composable
+internal fun KidNumberPad(
+    allowDecimal: Boolean,
+    hasInput: Boolean,
+    onDigit: (String) -> Unit,
+    onBackspace: () -> Unit,
+    onSubmit: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        val rows = listOf(
+            listOf("1", "2", "3"),
+            listOf("4", "5", "6"),
+            listOf("7", "8", "9")
+        )
+        rows.forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                row.forEach { d ->
+                    KeypadButton(
+                        label = d,
+                        onClick = { onDigit(d) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("keypad_$d")
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (allowDecimal) {
+                KeypadButton(
+                    label = ".",
+                    onClick = { onDigit(".") },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("keypad_dot")
+                )
+            } else {
+                Surface(
+                    onClick = onBackspace,
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(54.dp)
+                        .testTag("keypad_backspace")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Backspace,
+                            contentDescription = "Backspace",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            KeypadButton(
+                label = "0",
+                onClick = { onDigit("0") },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("keypad_0")
+            )
+
+            if (allowDecimal) {
+                Surface(
+                    onClick = onBackspace,
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(54.dp)
+                        .testTag("keypad_backspace")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Backspace,
+                            contentDescription = "Backspace",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                Button(
+                    onClick = onSubmit,
+                    enabled = hasInput,
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(54.dp)
+                        .testTag("submit_answer_button")
+                ) {
+                    Icon(Icons.Filled.Check, contentDescription = "Submit answer")
+                }
+            }
+        }
+
+        if (allowDecimal) {
+            Button(
+                onClick = onSubmit,
+                enabled = hasInput,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .testTag("submit_answer_button")
+            ) {
+                Icon(Icons.Filled.Check, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.practice_check), style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeypadButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+        shadowElevation = 1.dp,
+        modifier = modifier.height(54.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+

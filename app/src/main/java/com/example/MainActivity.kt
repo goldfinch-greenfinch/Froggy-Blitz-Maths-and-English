@@ -1,0 +1,449 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.data.local.hasUnlockedWardrobe
+import com.example.data.local.parsedEquippedAccessories
+import com.example.data.local.resolvedEquippedBiome
+import com.example.data.local.resolvedFrogAppearance
+import com.example.domain.curriculum.Subject
+import com.example.domain.frog.EquippedAccessories
+import com.example.domain.frog.FrogAppearance
+import com.example.domain.gamification.PondCollectibleCatalog
+import com.example.ui.components.PersistentStarHudOverlay
+import com.example.ui.dev.DevEnvironment
+import com.example.ui.dev.DevSamplerScreen
+import com.example.ui.screens.FrogCreatorScreen
+import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.LoadingScreen
+import com.example.ui.screens.PracticeScreen
+import com.example.ui.screens.ProfilesScreen
+import com.example.ui.screens.SessionSummaryScreen
+import com.example.ui.screens.ShopScreen
+import com.example.ui.screens.StampBookScreen
+import com.example.ui.screens.StatsScreen
+import com.example.ui.screens.WardrobeScreen
+import com.example.ui.theme.NumberSproutTheme
+import com.example.ui.viewmodel.NumberSproutViewModel
+
+const val ROUTE_LOADING = "loading"
+const val ROUTE_PROFILES = "profiles"
+const val ROUTE_CREATE_FROG = "create_frog"
+const val ROUTE_HOME = "home"
+const val ROUTE_PRACTICE = "practice"
+const val ROUTE_SUMMARY = "summary"
+const val ROUTE_STATS = "stats"
+const val ROUTE_SHOP = "shop"
+const val ROUTE_WARDROBE = "wardrobe"
+const val ROUTE_STAMP_BOOK = "stamp_book"
+const val ROUTE_EDIT_FROG = "edit_frog"
+const val ROUTE_DEV_SAMPLER = "dev_sampler"
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            NumberSproutTheme {
+                NumberSproutApp()
+            }
+        }
+    }
+}
+
+@Composable
+fun NumberSproutApp(
+    viewModel: NumberSproutViewModel = viewModel()
+) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                viewModel.flushActiveSessionTimestamp()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+
+    val profiles by viewModel.profiles.collectAsStateWithLifecycle()
+    val liveActiveProfile by viewModel.activeProfile.collectAsStateWithLifecycle()
+    val activeProfileSnapshot by viewModel.activeProfileSnapshot.collectAsStateWithLifecycle()
+    val activeProfile = liveActiveProfile ?: activeProfileSnapshot
+    val activeProgress by viewModel.activeProgress.collectAsStateWithLifecycle()
+    val activeAchievements by viewModel.activeAchievements.collectAsStateWithLifecycle()
+    val activeCollectedStamps by viewModel.activeCollectedStamps.collectAsStateWithLifecycle()
+    val activeUnlockedCollectibles by viewModel.activeUnlockedCollectibles.collectAsStateWithLifecycle()
+    val activeClaimedSetBonuses by viewModel.activeClaimedSetBonuses.collectAsStateWithLifecycle()
+    val recentSessions by viewModel.recentSessions.collectAsStateWithLifecycle()
+    val practiceState by viewModel.practiceState.collectAsStateWithLifecycle()
+    val lastSummary by viewModel.lastSummary.collectAsStateWithLifecycle()
+    val drillDownAttempts by viewModel.drillDownAttempts.collectAsStateWithLifecycle()
+    val starBurstEvent by viewModel.starBurstEvent.collectAsStateWithLifecycle()
+    val shopState by viewModel.shopState.collectAsStateWithLifecycle()
+    val isSpeaking by viewModel.isSpeaking.collectAsStateWithLifecycle()
+
+    val unlockedCollectibleIds = remember(activeUnlockedCollectibles) {
+        activeUnlockedCollectibles.map { it.collectibleId }.toSet()
+    }
+    val claimedSetBonusRarities = remember(activeClaimedSetBonuses) {
+        activeClaimedSetBonuses.map { it.rarityId }.toSet()
+    }
+
+    val context = LocalContext.current
+    val devToolsEnabled = remember(context) {
+        DevEnvironment.isEmulatorDevToolsEnabled(context)
+    }
+
+    val showStarHud = currentRoute != null &&
+        currentRoute != ROUTE_LOADING &&
+        currentRoute != ROUTE_CREATE_FROG &&
+        currentRoute != ROUTE_DEV_SAMPLER
+    val displayedStars = activeProfile?.stars ?: profiles.sumOf { it.stars }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        NavHost(
+            navController = navController,
+            startDestination = ROUTE_LOADING
+        ) {
+            composable(ROUTE_LOADING) {
+                LoadingScreen(
+                    onFinished = {
+                        navController.navigate(ROUTE_PROFILES) {
+                            popUpTo(ROUTE_LOADING) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+
+            composable(ROUTE_PROFILES) {
+                ProfilesScreen(
+                    profiles = profiles,
+                    onSelectProfile = { profileId ->
+                        viewModel.selectProfile(profileId)
+                        navController.navigate(ROUTE_HOME) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenCreateProfile = {
+                        navController.navigate(ROUTE_CREATE_FROG) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onEditProfile = { profileId, name, avatarKey ->
+                        viewModel.updateProfileDetails(profileId, name, avatarKey)
+                    },
+                    onDeleteProfile = { profileId ->
+                        viewModel.deleteProfile(profileId)
+                    },
+                    onOpenDevSampler = if (devToolsEnabled) {
+                        { navController.navigate(ROUTE_DEV_SAMPLER) }
+                    } else null
+                )
+            }
+
+            composable(ROUTE_CREATE_FROG) {
+                var isCreating by remember { mutableStateOf(false) }
+                FrogCreatorScreen(
+                    title = stringResource(R.string.create_profile_title),
+                    confirmLabel = stringResource(R.string.create_profile_save),
+                    initialName = "",
+                    initialAppearance = FrogAppearance.starterPresets.first().second,
+                    equippedAccessories = EquippedAccessories.EMPTY,
+                    onBack = {
+                        if (!isCreating) navController.popBackStack()
+                    },
+                    onConfirm = { name, appearance ->
+                        if (isCreating) return@FrogCreatorScreen
+                        isCreating = true
+                        viewModel.createProfile(name, appearance.toKey()) {
+                            navController.navigate(ROUTE_HOME) {
+                                popUpTo(ROUTE_PROFILES) { inclusive = false }
+                                launchSingleTop = true
+                            }
+                        }
+                    }
+                )
+            }
+
+            composable(ROUTE_HOME) {
+                val profile = activeProfile
+                if (profile != null) {
+                    HomeScreen(
+                        profile = profile,
+                        progressList = activeProgress,
+                        achievementCount = activeAchievements.size,
+                        stampCount = activeCollectedStamps.size,
+                        unlockedCollectibleIds = unlockedCollectibleIds,
+                        onStartMaths = {
+                            viewModel.startPracticeSession(Subject.MATHS) {
+                                navController.navigate(ROUTE_PRACTICE)
+                            }
+                        },
+                        onStartEnglish = {
+                            viewModel.startPracticeSession(Subject.ENGLISH) {
+                                navController.navigate(ROUTE_PRACTICE)
+                            }
+                        },
+                        onOpenStampBook = {
+                            navController.navigate(ROUTE_STAMP_BOOK)
+                        },
+                        onOpenStats = {
+                            navController.navigate(ROUTE_STATS)
+                        },
+                        onOpenWardrobe = {
+                            navController.navigate(ROUTE_WARDROBE)
+                        },
+                        onEditFrog = {
+                            navController.navigate(ROUTE_EDIT_FROG)
+                        },
+                        onSwitchProfile = {
+                            viewModel.clearActiveProfile()
+                            navController.popBackStack(ROUTE_PROFILES, inclusive = false)
+                        },
+                        onToggleSound = {
+                            viewModel.toggleSound()
+                        },
+                        onToggleCritter = { critterId ->
+                            viewModel.toggleEquipCritter(critterId)
+                        },
+                        onSelectBiome = { biomeId ->
+                            viewModel.selectPondBiome(biomeId)
+                        },
+                        onSelectSkin = { skinId ->
+                            viewModel.selectRareSkin(skinId)
+                        },
+                        onOpenDevSampler = if (devToolsEnabled) {
+                            { navController.navigate(ROUTE_DEV_SAMPLER) }
+                        } else null
+                    )
+                }
+            }
+
+            composable(ROUTE_EDIT_FROG) {
+                val profile = activeProfile
+                if (profile != null) {
+                    FrogCreatorScreen(
+                        title = "Edit ${profile.name}'s Frog",
+                        confirmLabel = "Save Frog!",
+                        initialName = profile.name,
+                        initialAppearance = FrogAppearance.fromKey(profile.avatarKey),
+                        equippedAccessories = profile.parsedEquippedAccessories(),
+                        canOpenWardrobe = profile.hasUnlockedWardrobe(),
+                        onOpenWardrobe = { draftName, draftAppearance ->
+                            val safeName = draftName.trim().ifEmpty { profile.name }
+                            viewModel.updateProfileDetails(profile.id, safeName, draftAppearance.toKey())
+                            navController.navigate(ROUTE_WARDROBE)
+                        },
+                        onBack = { navController.popBackStack() },
+                        onConfirm = { newName, appearance ->
+                            viewModel.updateProfileDetails(profile.id, newName, appearance.toKey())
+                            navController.popBackStack()
+                        }
+                    )
+                }
+            }
+
+            composable(ROUTE_PRACTICE) {
+                PracticeScreen(
+                    state = practiceState,
+                    soundEnabled = activeProfile?.soundEnabled ?: true,
+                    isSpeaking = isSpeaking,
+                    playerKeys = activeProfile?.keys ?: 0,
+                    activeBiome = activeProfile?.resolvedEquippedBiome() ?: PondCollectibleCatalog.biomes.first(),
+                    frogAppearance = activeProfile?.resolvedFrogAppearance() ?: FrogAppearance.starterPresets.first().second,
+                    equippedAccessories = activeProfile?.parsedEquippedAccessories() ?: EquippedAccessories.EMPTY,
+                    onAppendDigit = { viewModel.appendKeypadInput(it) },
+                    onBackspace = { viewModel.backspaceKeypad() },
+                    onSubmitKeypad = { viewModel.submitKeypadAnswer() },
+                    onSubmitChoice = { viewModel.submitChoice(it) },
+                    onTapBankTile = { viewModel.toggleScrambleTile(it) },
+                    onRemovePlacedSlot = { viewModel.removePlacedSlot(it) },
+                    onBackspaceTile = { viewModel.backspaceTile() },
+                    onClearTiles = { viewModel.clearSelectedTiles() },
+                    onSubmitAssembledTiles = { viewModel.submitAssembledTiles() },
+                    onTapWord = { viewModel.submitTappedWord(it) },
+                    onTapPunctuationGap = { viewModel.submitPunctuationGap(it) },
+                    onSpeakPrompt = { slow -> viewModel.speakCurrentPrompt(slow) },
+                    onSpeakSentence = { viewModel.speakCurrentSentence() },
+                    onSpeakQuestion = { viewModel.speakCurrentQuestion() },
+                    onContinueAfterFeedback = { viewModel.continueAfterFeedback() },
+                    onDismissAchievement = { viewModel.dismissAchievementAndContinue() },
+                    onVisitShop = {
+                        viewModel.openShopFromMilestone {
+                            navController.navigate(ROUTE_SHOP)
+                        }
+                    },
+                    onSkipShop = {
+                        viewModel.skipShopAndContinuePractice()
+                    },
+                    onPullSlotLever = { viewModel.pullSlotMachineLever() },
+                    onSlotReelTick = { viewModel.onSlotReelTick() },
+                    onSlotRevealComplete = { viewModel.onSlotRevealComplete(it) },
+                    onContinueFromSlot = { viewModel.continueFromSlotMachine() },
+                    onUnlockChest = { viewModel.unlockPracticeChest() },
+                    onContinueFromChest = { viewModel.continueFromPracticeChest() },
+                    onPickLilyPad = { viewModel.pickLuckyLilyPad(it) },
+                    onContinueFromLilyPad = { viewModel.continueFromLilyPad() },
+                    onHopNextFrogPad = { viewModel.hopNextFrogPad() },
+                    onBankFrogHopPot = { viewModel.bankFrogHopPot() },
+                    onContinueFromFrogHop = { viewModel.continueFromFrogHop() },
+                    onSpinTadpoleWheel = { viewModel.spinTadpoleWheel() },
+                    onWheelTick = { viewModel.onWheelTick(it) },
+                    onTadpoleWheelRevealComplete = { viewModel.onTadpoleWheelRevealComplete(it) },
+                    onContinueFromTadpoleWheel = { viewModel.continueFromTadpoleWheel() },
+                    onStampSlamSound = { viewModel.playStampSlamSound(it) },
+                    onDismissStampReveal = { viewModel.dismissPracticeStampReveal() },
+                    onDismissSetBonus = { viewModel.dismissSetBonusCelebration() },
+                    onToggleSound = { viewModel.toggleSound() },
+                    onFinishSession = {
+                        viewModel.finishPracticeSession { hasSummary ->
+                            if (hasSummary) {
+                                navController.navigate(ROUTE_SUMMARY) {
+                                    popUpTo(ROUTE_HOME) { inclusive = false }
+                                }
+                            } else {
+                                navController.popBackStack(ROUTE_HOME, inclusive = false)
+                            }
+                        }
+                    }
+                )
+            }
+
+            composable(ROUTE_SHOP) {
+                val profile = activeProfile
+                if (profile != null) {
+                    ShopScreen(
+                        profile = profile,
+                        shopState = shopState,
+                        onPreviewItem = { viewModel.selectShopPreview(it) },
+                        onBuyItem = { viewModel.buyShopAccessory(it, equipImmediately = false) },
+                        onBuyAndEquipItem = { viewModel.buyShopAccessory(it, equipImmediately = true) },
+                        onToggleEquipItem = { viewModel.toggleEquipAccessory(it) },
+                        onOpenWardrobe = {
+                            navController.navigate(ROUTE_WARDROBE)
+                        },
+                        onContinueNextLevel = {
+                            viewModel.leaveShopAndContinuePractice {
+                                navController.popBackStack(ROUTE_PRACTICE, inclusive = false)
+                            }
+                        }
+                    )
+                }
+            }
+
+            composable(ROUTE_WARDROBE) {
+                val profile = activeProfile
+                if (profile != null) {
+                    WardrobeScreen(
+                        profile = profile,
+                        onToggleEquip = { viewModel.toggleEquipAccessory(it) },
+                        onUnequipCategory = { viewModel.unequipCategory(it) },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+            }
+
+            composable(ROUTE_STAMP_BOOK) {
+                val profile = activeProfile
+                if (profile != null) {
+                    StampBookScreen(
+                        profile = profile,
+                        collectedStamps = activeCollectedStamps,
+                        claimedSetBonusRarities = claimedSetBonusRarities,
+                        onPlayStampCroak = { viewModel.playStampCroak(it) },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+            }
+
+            composable(ROUTE_SUMMARY) {
+                val profile = activeProfile
+                val summary = lastSummary
+                if (profile != null && summary != null) {
+                    SessionSummaryScreen(
+                        profile = profile,
+                        summary = summary,
+                        onPlayAgain = {
+                            viewModel.startPracticeSession(summary.subject) {
+                                navController.navigate(ROUTE_PRACTICE) {
+                                    popUpTo(ROUTE_HOME) { inclusive = false }
+                                }
+                            }
+                        },
+                        onBackHome = {
+                            navController.popBackStack(ROUTE_HOME, inclusive = false)
+                        }
+                    )
+                }
+            }
+
+            composable(ROUTE_STATS) {
+                val profile = activeProfile
+                if (profile != null) {
+                    StatsScreen(
+                        profile = profile,
+                        progressList = activeProgress,
+                        achievements = activeAchievements,
+                        recentSessions = recentSessions,
+                        drillDownAttempts = drillDownAttempts,
+                        onSelectCategoryForDrillDown = { catId ->
+                            viewModel.setDrillDownCategory(catId)
+                        },
+                        onBack = {
+                            navController.popBackStack()
+                        }
+                    )
+                }
+            }
+
+            if (devToolsEnabled) {
+                composable(ROUTE_DEV_SAMPLER) {
+                    DevSamplerScreen(
+                        onClose = { navController.popBackStack() }
+                    )
+                }
+            }
+        }
+
+        // Always-visible Top-Right Current Frog Icon, Star Counter, Key Counter & Flying Star Animations
+        PersistentStarHudOverlay(
+            starCount = displayedStars,
+            keyCount = activeProfile?.keys ?: 0,
+            visible = showStarHud,
+            starBurstEvent = starBurstEvent,
+            onBurstConsumed = { viewModel.consumeStarBurst(it) },
+            frogAppearance = activeProfile?.resolvedFrogAppearance(),
+            equippedAccessories = activeProfile?.parsedEquippedAccessories() ?: EquippedAccessories.EMPTY
+        )
+    }
+}

@@ -1,0 +1,796 @@
+package com.example.ui.dev
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.audio.QuestionSpeechFormatter
+import com.example.audio.SoundEffectsPlayer
+import com.example.audio.UkSpeechEngine
+import com.example.domain.curriculum.CurriculumRegistry
+import com.example.domain.curriculum.MathCategory
+import com.example.domain.curriculum.Subject
+import com.example.domain.gamification.ChestLootItem
+import com.example.domain.gamification.FrogHopBonusPrize
+import com.example.domain.gamification.FrogHopStepOutcome
+import com.example.domain.gamification.LilyPadPrize
+import com.example.domain.gamification.SlotOutcome
+import com.example.domain.gamification.TadpoleWheelOutcome
+import com.example.domain.gamification.TadpoleWheelPrize
+import com.example.domain.gamification.WorldEncounter
+import com.example.domain.gamification.WorldEncounterEngine
+import com.example.domain.generator.QuestionGenerator
+import com.example.domain.model.InputMode
+import com.example.domain.model.MathQuestion
+import com.example.ui.components.PendingStampReveal
+import com.example.ui.viewmodel.AnswerFeedback
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.random.Random
+
+enum class DevSubjectFilter(val label: String) {
+    ALL("All"),
+    MATHS("Maths"),
+    ENGLISH("English")
+}
+
+enum class DevCategoryOutcome {
+    UNTESTED,
+    PASSED,
+    FAILED,
+    SKIPPED
+}
+
+data class DevSamplerUiState(
+    val subjectFilter: DevSubjectFilter = DevSubjectFilter.ALL,
+    val selectedLevel: Int? = null, // null = Random (1..5)
+    val categories: List<MathCategory> = emptyList(),
+    val currentIndex: Int = 0,
+    val currentQuestion: MathQuestion? = null,
+    val generatorError: String? = null,
+    val userInput: String = "",
+    val selectedTileIndices: List<Int> = emptyList(),
+    val feedback: AnswerFeedback = AnswerFeedback.Idle,
+    val outcomes: Map<String, DevCategoryOutcome> = emptyMap(),
+    val autoAdvanceOnCorrect: Boolean = true,
+    val showAnswerPeek: Boolean = true,
+    val isRunComplete: Boolean = false
+) {
+    val currentCategory: MathCategory?
+        get() = categories.getOrNull(currentIndex)
+
+    val totalCount: Int
+        get() = categories.size
+
+    val passedCount: Int
+        get() = categories.count { outcomes[it.id] == DevCategoryOutcome.PASSED }
+
+    val failedCount: Int
+        get() = categories.count { outcomes[it.id] == DevCategoryOutcome.FAILED }
+
+    val skippedCount: Int
+        get() = categories.count { outcomes[it.id] == DevCategoryOutcome.SKIPPED }
+}
+
+/**
+ * Pure in-memory QA harness for stepping sequentially through 1 sampled question
+ * from every Maths and English curriculum category. Never mutates Room profiles or stats.
+ */
+class DevSamplerViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val soundPlayer = SoundEffectsPlayer()
+    private val speechEngine = UkSpeechEngine(application)
+    val isSpeaking: StateFlow<Boolean> = speechEngine.isSpeaking
+
+    private val _state = MutableStateFlow(DevSamplerUiState())
+    val state: StateFlow<DevSamplerUiState> = _state.asStateFlow()
+
+    private val _qaMode = MutableStateFlow(DevQaMode.CATEGORIES)
+    val qaMode: StateFlow<DevQaMode> = _qaMode.asStateFlow()
+
+    private val _encounterState = MutableStateFlow(DevEncounterUiState())
+    val encounterState: StateFlow<DevEncounterUiState> = _encounterState.asStateFlow()
+
+    private val _visualState = MutableStateFlow(DevVisualUiState())
+    val visualState: StateFlow<DevVisualUiState> = _visualState.asStateFlow()
+
+    private var autoAdvanceJob: Job? = null
+
+    init {
+        startQueue(DevSubjectFilter.ALL, selectedLevel = null)
+    }
+
+    fun selectQaMode(mode: DevQaMode) {
+        if (_qaMode.value == mode) return
+        soundPlayer.playTap()
+        autoAdvanceJob?.cancel()
+        speechEngine.stop()
+        _qaMode.value = mode
+    }
+
+    // --- Pure in-memory Spontaneous Encounters QA Cycler ---
+
+    fun selectEncounterIndex(index: Int) {
+        val presets = DevEncounterPreset.entries
+        val safeIdx = ((index % presets.size) + presets.size) % presets.size
+        soundPlayer.playTap()
+        _encounterState.update { current ->
+            current.copy(
+                currentIndex = safeIdx,
+                instanceId = current.instanceId + 1,
+                encounter = presets[safeIdx].createFreshEncounter(),
+                pendingStampReveal = null
+            )
+        }
+    }
+
+    fun nextEncounter() {
+        selectEncounterIndex(_encounterState.value.currentIndex + 1)
+    }
+
+    fun previousEncounter() {
+        selectEncounterIndex(_encounterState.value.currentIndex - 1)
+    }
+
+    fun resetCurrentEncounter() {
+        val current = _encounterState.value
+        soundPlayer.playTap()
+        _encounterState.update {
+            it.copy(
+                instanceId = it.instanceId + 1,
+                encounter = it.currentPreset.createFreshEncounter(),
+                pendingStampReveal = null
+            )
+        }
+    }
+
+    fun adjustSimulatedKeys(delta: Int) {
+        soundPlayer.playTap()
+        _encounterState.update { current ->
+            current.copy(simulatedKeys = (current.simulatedKeys + delta).coerceIn(0, 5))
+        }
+    }
+
+    fun qaPullSlotLever() {
+        val slot = _encounterState.value.encounter as? WorldEncounter.SlotMachine ?: return
+        if (slot.hasSpun) return
+        val outcome = WorldEncounterEngine.rollSlotOutcome(ownedStampIds = emptySet())
+        _encounterState.update { current ->
+            val active = current.encounter as? WorldEncounter.SlotMachine ?: return@update current
+            current.copy(encounter = active.copy(hasSpun = true, outcome = outcome))
+        }
+    }
+
+    fun qaSlotReelTick() {
+        soundPlayer.playReelTick()
+    }
+
+    fun qaSlotRevealComplete(outcome: SlotOutcome) {
+        when (outcome) {
+            is SlotOutcome.Nothing -> soundPlayer.playSlotMiss()
+            is SlotOutcome.GoldStars -> soundPlayer.playSlotWin(isBig = outcome.isJackpot)
+            is SlotOutcome.Key -> soundPlayer.playKeyCollect()
+            is SlotOutcome.Stamp -> soundPlayer.playSlotWin(isBig = true)
+        }
+    }
+
+    fun qaUnlockChest() {
+        val current = _encounterState.value
+        val chest = current.encounter as? WorldEncounter.TreasureChest ?: return
+        if (chest.isOpened) return
+        if (current.simulatedKeys < chest.tier.keysRequired) {
+            soundPlayer.playWrong()
+            return
+        }
+        val loot = WorldEncounterEngine.rollChestLoot(
+            tier = chest.tier,
+            ownedAccessoryIds = emptySet(),
+            ownedStampIds = emptySet(),
+            ownedCollectibleIds = emptySet()
+        )
+        soundPlayer.playChestUnlock()
+        _encounterState.update { st ->
+            val active = st.encounter as? WorldEncounter.TreasureChest ?: return@update st
+            st.copy(
+                simulatedKeys = (st.simulatedKeys - active.tier.keysRequired).coerceAtLeast(0),
+                encounter = active.copy(isOpened = true, loot = loot)
+            )
+        }
+    }
+
+    fun qaPickLilyPad(index: Int) {
+        val lily = _encounterState.value.encounter as? WorldEncounter.LuckyLilyPads ?: return
+        if (lily.pickedIndex != null || index !in lily.pads.indices) return
+        when (val prize = lily.pads[index]) {
+            LilyPadPrize.Splash -> soundPlayer.playSlotMiss()
+            is LilyPadPrize.GoldStars -> soundPlayer.playSlotWin(isBig = prize.amount >= 15)
+            is LilyPadPrize.Key -> soundPlayer.playKeyCollect()
+            is LilyPadPrize.Stamp -> soundPlayer.playSlotWin(isBig = true)
+        }
+        _encounterState.update { st ->
+            val active = st.encounter as? WorldEncounter.LuckyLilyPads ?: return@update st
+            st.copy(encounter = active.copy(pickedIndex = index))
+        }
+    }
+
+    fun qaHopNextFrogPad() {
+        val hop = _encounterState.value.encounter as? WorldEncounter.RiskOrKeepHop ?: return
+        if (hop.hasSplashed || hop.hasBanked || hop.currentStep >= WorldEncounterEngine.FROG_HOP_MAX_STEPS) return
+        when (val stepOutcome = WorldEncounterEngine.rollFrogHopStep(
+            currentStep = hop.currentStep,
+            currentPotStars = hop.potStars,
+            ownedStampIds = emptySet(),
+            ownedCollectibleIds = emptySet()
+        )) {
+            is FrogHopStepOutcome.Splashed -> {
+                soundPlayer.playFrogHopSplash()
+                _encounterState.update { st ->
+                    val active = st.encounter as? WorldEncounter.RiskOrKeepHop ?: return@update st
+                    st.copy(
+                        encounter = active.copy(
+                            potStars = 0,
+                            hasSplashed = true,
+                            statusMessage = stepOutcome.funnyMessage
+                        )
+                    )
+                }
+            }
+            is FrogHopStepOutcome.Safe -> {
+                soundPlayer.playFrogHopSafe(stepOutcome.stepReached)
+                val reachedFinal = stepOutcome.stepReached >= WorldEncounterEngine.FROG_HOP_MAX_STEPS
+                if (reachedFinal) soundPlayer.playSlotWin(isBig = true)
+                _encounterState.update { st ->
+                    val active = st.encounter as? WorldEncounter.RiskOrKeepHop ?: return@update st
+                    st.copy(
+                        encounter = active.copy(
+                            currentStep = stepOutcome.stepReached,
+                            potStars = stepOutcome.newPotStars,
+                            bonusPrize = stepOutcome.bonusPrize,
+                            hasBanked = reachedFinal,
+                            statusMessage = if (reachedFinal) {
+                                "Amazing! You conquered all 3 lily pads for +${stepOutcome.newPotStars} ★ + a bonus prize!"
+                            } else {
+                                "Safe landing on Pad ${stepOutcome.stepReached}! Bank +${stepOutcome.newPotStars} ★ or risk doubling?"
+                            }
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun qaBankFrogHopPot() {
+        val hop = _encounterState.value.encounter as? WorldEncounter.RiskOrKeepHop ?: return
+        if (hop.hasSplashed || hop.hasBanked || hop.potStars <= 0) return
+        soundPlayer.playSlotWin(isBig = hop.potStars >= 8)
+        _encounterState.update { st ->
+            val active = st.encounter as? WorldEncounter.RiskOrKeepHop ?: return@update st
+            st.copy(
+                encounter = active.copy(
+                    hasBanked = true,
+                    statusMessage = "Smart move! You safely banked +${active.potStars} Gold Stars!"
+                )
+            )
+        }
+    }
+
+    fun qaSpinTadpoleWheel() {
+        val wheel = _encounterState.value.encounter as? WorldEncounter.TadpoleWheel ?: return
+        if (wheel.hasSpun) return
+        val outcome = WorldEncounterEngine.rollTadpoleWheelOutcome(
+            ownedStampIds = emptySet(),
+            ownedCollectibleIds = emptySet()
+        )
+        _encounterState.update { st ->
+            val active = st.encounter as? WorldEncounter.TadpoleWheel ?: return@update st
+            st.copy(encounter = active.copy(hasSpun = true, outcome = outcome))
+        }
+    }
+
+    fun qaWheelTick(pitchBoost: Double) {
+        soundPlayer.playWheelTick(pitchBoost)
+    }
+
+    fun qaTadpoleWheelRevealComplete(outcome: TadpoleWheelOutcome) {
+        when (val prize = outcome.prize) {
+            is TadpoleWheelPrize.GoldStars -> soundPlayer.playSlotWin(isBig = prize.amount >= 12)
+            is TadpoleWheelPrize.Key -> soundPlayer.playKeyCollect()
+            is TadpoleWheelPrize.Collectible -> soundPlayer.playAchievement()
+            is TadpoleWheelPrize.Stamp -> soundPlayer.playSlotWin(isBig = true)
+        }
+    }
+
+    fun qaStampSlamSound(rarityOrdinal: Int) {
+        soundPlayer.playStampPress(rarityOrdinal)
+    }
+
+    fun qaContinueFromEncounter() {
+        val enc = _encounterState.value.encounter
+        val stampReveal: PendingStampReveal? = when (enc) {
+            is WorldEncounter.SlotMachine -> (enc.outcome as? SlotOutcome.Stamp)?.let {
+                PendingStampReveal(it.stamp, it.isDuplicate, 1, it.duplicateBonusStars)
+            }
+            is WorldEncounter.TreasureChest -> enc.loot.filterIsInstance<ChestLootItem.Stamp>().firstOrNull()?.let {
+                PendingStampReveal(it.stamp, it.isDuplicate, 1, it.duplicateBonusStars)
+            }
+            is WorldEncounter.LuckyLilyPads -> (enc.pickedIndex?.let { enc.pads.getOrNull(it) } as? LilyPadPrize.Stamp)?.let {
+                PendingStampReveal(it.stamp, it.isDuplicate, 1, it.duplicateBonusStars)
+            }
+            is WorldEncounter.RiskOrKeepHop -> if (!enc.hasSplashed) {
+                (enc.bonusPrize as? FrogHopBonusPrize.Stamp)?.let {
+                    PendingStampReveal(it.stamp, it.isDuplicate, 1, it.duplicateBonusStars)
+                }
+            } else null
+            is WorldEncounter.TadpoleWheel -> (enc.outcome?.prize as? TadpoleWheelPrize.Stamp)?.let {
+                PendingStampReveal(it.stamp, it.isDuplicate, 1, it.duplicateBonusStars)
+            }
+        }
+        if (stampReveal != null) {
+            soundPlayer.playTap()
+            _encounterState.update { it.copy(pendingStampReveal = stampReveal) }
+        } else {
+            nextEncounter()
+        }
+    }
+
+    fun qaDismissStampReveal() {
+        nextEncounter()
+    }
+
+    // --- Pure in-memory Visuals & Stamp Book QA Cycler ---
+
+    fun selectVisualIndex(index: Int) {
+        val presets = DevVisualPreset.entries
+        val safeIdx = ((index % presets.size) + presets.size) % presets.size
+        soundPlayer.playTap()
+        _visualState.update { current ->
+            current.copy(
+                currentIndex = safeIdx,
+                instanceId = current.instanceId + 1
+            )
+        }
+    }
+
+    fun nextVisual() {
+        selectVisualIndex(_visualState.value.currentIndex + 1)
+    }
+
+    fun previousVisual() {
+        selectVisualIndex(_visualState.value.currentIndex - 1)
+    }
+
+    fun resetCurrentVisual() {
+        soundPlayer.playTap()
+        _visualState.update { current ->
+            current.copy(instanceId = current.instanceId + 1)
+        }
+    }
+
+    fun qaPlayStampCroak(stampId: String) {
+        soundPlayer.playFrogCroak(stampId)
+    }
+
+    fun selectSubjectFilter(filter: DevSubjectFilter) {
+        if (_state.value.subjectFilter == filter && !_state.value.isRunComplete) return
+        soundPlayer.playTap()
+        startQueue(filter, _state.value.selectedLevel)
+    }
+
+    fun selectLevel(level: Int?) {
+        soundPlayer.playTap()
+        _state.update { it.copy(selectedLevel = level) }
+        if (!_state.value.isRunComplete) {
+            loadQuestionAt(_state.value.currentIndex, avoidSignature = null)
+        }
+    }
+
+    fun toggleAutoAdvance() {
+        soundPlayer.playTap()
+        _state.update { it.copy(autoAdvanceOnCorrect = !it.autoAdvanceOnCorrect) }
+    }
+
+    fun toggleAnswerPeek() {
+        soundPlayer.playTap()
+        _state.update { it.copy(showAnswerPeek = !it.showAnswerPeek) }
+    }
+
+    fun restartRun() {
+        soundPlayer.playTap()
+        startQueue(_state.value.subjectFilter, _state.value.selectedLevel)
+    }
+
+    fun retryFlaggedCategories() {
+        val current = _state.value
+        val flagged = current.categories.filter { cat ->
+            val outcome = current.outcomes[cat.id]
+            outcome == DevCategoryOutcome.FAILED || outcome == DevCategoryOutcome.SKIPPED
+        }
+        if (flagged.isEmpty()) {
+            restartRun()
+            return
+        }
+        soundPlayer.playTap()
+        autoAdvanceJob?.cancel()
+        speechEngine.stop()
+        _state.update {
+            it.copy(
+                categories = flagged,
+                currentIndex = 0,
+                outcomes = emptyMap(),
+                isRunComplete = false
+            )
+        }
+        loadQuestionAt(0, avoidSignature = null)
+    }
+
+    fun rerollCurrentQuestion() {
+        val current = _state.value
+        if (current.isRunComplete) return
+        soundPlayer.playTap()
+        val prevSig = current.currentQuestion?.let { "${it.level}|${it.prompt}|${it.correctAnswer}" }
+        loadQuestionAt(current.currentIndex, avoidSignature = prevSig)
+    }
+
+    fun previousCategory() {
+        val current = _state.value
+        if (current.isRunComplete) {
+            soundPlayer.playTap()
+            val lastIdx = (current.categories.lastIndex).coerceAtLeast(0)
+            _state.update { it.copy(isRunComplete = false) }
+            loadQuestionAt(lastIdx, avoidSignature = null)
+            return
+        }
+        if (current.currentIndex <= 0) return
+        soundPlayer.playTap()
+        loadQuestionAt(current.currentIndex - 1, avoidSignature = null)
+    }
+
+    fun nextCategory() {
+        val current = _state.value
+        if (current.categories.isEmpty()) return
+        autoAdvanceJob?.cancel()
+        speechEngine.stop()
+        soundPlayer.playTap()
+
+        val activeCat = current.currentCategory
+        val updatedOutcomes = if (activeCat != null && current.outcomes[activeCat.id] == null) {
+            current.outcomes + (activeCat.id to DevCategoryOutcome.SKIPPED)
+        } else {
+            current.outcomes
+        }
+
+        val nextIdx = current.currentIndex + 1
+        if (nextIdx >= current.categories.size) {
+            _state.update {
+                it.copy(
+                    outcomes = updatedOutcomes,
+                    isRunComplete = true,
+                    feedback = AnswerFeedback.Idle
+                )
+            }
+        } else {
+            _state.update { it.copy(outcomes = updatedOutcomes, isRunComplete = false) }
+            loadQuestionAt(nextIdx, avoidSignature = null)
+        }
+    }
+
+    fun jumpToCategory(index: Int) {
+        val current = _state.value
+        if (index !in current.categories.indices) return
+        soundPlayer.playTap()
+        _state.update { it.copy(isRunComplete = false) }
+        loadQuestionAt(index, avoidSignature = null)
+    }
+
+    fun stopAudio() {
+        autoAdvanceJob?.cancel()
+        speechEngine.stop()
+    }
+
+    fun speakCurrentQuestion() {
+        val question = _state.value.currentQuestion ?: return
+        val spoken = QuestionSpeechFormatter.format(question)
+        if (spoken.isNotBlank()) {
+            speechEngine.speak(spoken, force = true)
+        }
+    }
+
+    fun speakCurrentPrompt(slow: Boolean = false) {
+        val text = _state.value.currentQuestion?.speechText ?: return
+        if (slow) speechEngine.speakSlow(text, force = true) else speechEngine.speak(text, force = true)
+    }
+
+    fun speakCurrentSentence() {
+        val text = _state.value.currentQuestion?.speechSentence ?: return
+        speechEngine.speak(text, force = true)
+    }
+
+    // --- Interactive answer handlers mirroring NumberSproutViewModel ---
+
+    private fun canAcceptInput(state: DevSamplerUiState): Boolean =
+        !state.isRunComplete &&
+            state.currentQuestion != null &&
+            state.feedback is AnswerFeedback.Idle
+
+    fun appendKeypadInput(token: String) {
+        val current = _state.value
+        if (!canAcceptInput(current)) return
+        if (token == "." && current.userInput.contains(".")) return
+        if (current.userInput.length >= 6) return
+        val nextText = if (token == "." && current.userInput.isEmpty()) "0." else current.userInput + token
+        _state.update { it.copy(userInput = nextText) }
+
+        val question = current.currentQuestion ?: return
+        val expectedLength = question.correctAnswer.trim().length
+        when {
+            answersMatch(nextText, question.correctAnswer) -> evaluateAnswer(nextText)
+            nextText.length >= expectedLength -> evaluateAnswer(nextText)
+            else -> soundPlayer.playTap()
+        }
+    }
+
+    fun backspaceKeypad() {
+        val current = _state.value
+        if (!canAcceptInput(current) || current.userInput.isEmpty()) return
+        soundPlayer.playTap()
+        _state.update { it.copy(userInput = it.userInput.dropLast(1)) }
+    }
+
+    fun submitKeypadAnswer() {
+        val current = _state.value
+        if (!canAcceptInput(current)) return
+        val answer = current.userInput.trim()
+        if (answer.isEmpty()) return
+        evaluateAnswer(answer)
+    }
+
+    fun submitChoice(choice: String) {
+        val current = _state.value
+        if (!canAcceptInput(current)) return
+        _state.update { it.copy(userInput = choice) }
+        evaluateAnswer(choice)
+    }
+
+    private fun assembleSelectedTiles(question: MathQuestion, indices: List<Int>): String {
+        val tokens = indices.mapNotNull { question.tilePool.getOrNull(it) }
+        return if (question.inputMode == InputMode.SENTENCE_BUILDER) {
+            val sep = if (question.correctAnswer.contains(" → ")) " → " else " "
+            tokens.joinToString(sep)
+        } else {
+            tokens.joinToString("")
+        }
+    }
+
+    fun toggleScrambleTile(bankIndex: Int) {
+        val current = _state.value
+        if (!canAcceptInput(current)) return
+        val question = current.currentQuestion ?: return
+        if (bankIndex !in question.tilePool.indices || bankIndex in current.selectedTileIndices) return
+
+        val maxSlots = if (question.inputMode == InputMode.SENTENCE_BUILDER) {
+            question.tilePool.size
+        } else {
+            question.targetSlotCount.coerceAtLeast(1)
+        }
+        if (current.selectedTileIndices.size >= maxSlots) return
+
+        val nextIndices = current.selectedTileIndices + bankIndex
+        val assembled = assembleSelectedTiles(question, nextIndices)
+        _state.update { it.copy(selectedTileIndices = nextIndices, userInput = assembled) }
+
+        if (nextIndices.size >= maxSlots && answersMatch(assembled, question.correctAnswer)) {
+            evaluateAnswer(assembled)
+        } else {
+            soundPlayer.playTap()
+        }
+    }
+
+    fun removePlacedSlot(slotPos: Int) {
+        val current = _state.value
+        if (!canAcceptInput(current)) return
+        val question = current.currentQuestion ?: return
+        if (slotPos !in current.selectedTileIndices.indices) return
+
+        val nextIndices = current.selectedTileIndices.toMutableList().apply { removeAt(slotPos) }
+        val assembled = assembleSelectedTiles(question, nextIndices)
+        soundPlayer.playTap()
+        _state.update { it.copy(selectedTileIndices = nextIndices, userInput = assembled) }
+    }
+
+    fun backspaceTile() {
+        val current = _state.value
+        if (!canAcceptInput(current) || current.selectedTileIndices.isEmpty()) return
+        val question = current.currentQuestion ?: return
+        val nextIndices = current.selectedTileIndices.dropLast(1)
+        val assembled = assembleSelectedTiles(question, nextIndices)
+        soundPlayer.playTap()
+        _state.update { it.copy(selectedTileIndices = nextIndices, userInput = assembled) }
+    }
+
+    fun clearSelectedTiles() {
+        val current = _state.value
+        if (!canAcceptInput(current) || current.selectedTileIndices.isEmpty()) return
+        soundPlayer.playTap()
+        _state.update { it.copy(selectedTileIndices = emptyList(), userInput = "") }
+    }
+
+    fun submitAssembledTiles() {
+        val current = _state.value
+        if (!canAcceptInput(current)) return
+        val answer = current.userInput.trim()
+        if (answer.isEmpty()) return
+        evaluateAnswer(answer)
+    }
+
+    fun submitTappedWord(rawToken: String) {
+        val current = _state.value
+        if (!canAcceptInput(current)) return
+        val cleaned = rawToken.trim()
+            .trimEnd('.', ',', '?', '!', ';', ':', '"', '\'', '’')
+            .trimStart('"', '\'', '‘')
+        if (cleaned.isEmpty()) return
+        _state.update { it.copy(userInput = cleaned) }
+        evaluateAnswer(cleaned)
+    }
+
+    fun submitPunctuationGap(tokenIndex: Int) {
+        val current = _state.value
+        if (!canAcceptInput(current)) return
+        val question = current.currentQuestion ?: return
+        val token = question.sentenceTokens.getOrNull(tokenIndex) ?: return
+        val mark = question.punctuationMarkToPlace ?: ","
+        val submitted = "$token$mark"
+        _state.update { it.copy(userInput = submitted) }
+        evaluateAnswer(submitted)
+    }
+
+    private fun evaluateAnswer(submittedRaw: String) {
+        val current = _state.value
+        val question = current.currentQuestion ?: return
+        val category = current.currentCategory ?: return
+        speechEngine.stop()
+
+        val isCaseSensitiveChoice = question.inputMode == InputMode.MULTIPLE_CHOICE &&
+            question.choices.any { it != question.correctAnswer && it.equals(question.correctAnswer, ignoreCase = true) }
+        val isCorrect = answersMatch(submittedRaw, question.correctAnswer, caseSensitive = isCaseSensitiveChoice)
+
+        val outcome = if (isCorrect) DevCategoryOutcome.PASSED else DevCategoryOutcome.FAILED
+        val feedback = if (isCorrect) {
+            soundPlayer.playCorrect(1)
+            AnswerFeedback.Correct(message = "Passed!", isFast = false)
+        } else {
+            soundPlayer.playWrong()
+            val formatted = if (question.unitSuffix.isNullOrBlank()) {
+                question.correctAnswer
+            } else {
+                "${question.correctAnswer} ${question.unitSuffix}"
+            }
+            AnswerFeedback.Incorrect(
+                correctAnswer = formatted,
+                explanation = question.explanation
+            )
+        }
+
+        _state.update {
+            it.copy(
+                feedback = feedback,
+                outcomes = it.outcomes + (category.id to outcome)
+            )
+        }
+
+        autoAdvanceJob?.cancel()
+        if (isCorrect && _state.value.autoAdvanceOnCorrect) {
+            autoAdvanceJob = viewModelScope.launch {
+                delay(650L)
+                nextCategory()
+            }
+        }
+    }
+
+    private fun startQueue(filter: DevSubjectFilter, selectedLevel: Int?) {
+        autoAdvanceJob?.cancel()
+        speechEngine.stop()
+        val categories = categoriesForFilter(filter)
+        _state.update {
+            it.copy(
+                subjectFilter = filter,
+                selectedLevel = selectedLevel,
+                categories = categories,
+                currentIndex = 0,
+                outcomes = emptyMap(),
+                isRunComplete = false
+            )
+        }
+        loadQuestionAt(0, avoidSignature = null)
+    }
+
+    private fun loadQuestionAt(index: Int, avoidSignature: String?) {
+        autoAdvanceJob?.cancel()
+        speechEngine.stop()
+        val current = _state.value
+        val category = current.categories.getOrNull(index) ?: return
+
+        val sampleResult = runCatching {
+            sampleCategoryQuestion(
+                categoryId = category.id,
+                fixedLevel = current.selectedLevel,
+                avoidSignature = avoidSignature
+            )
+        }
+
+        val question = sampleResult.getOrNull()
+        val errorText = sampleResult.exceptionOrNull()?.let { ex ->
+            "${ex::class.simpleName}: ${ex.message ?: "Unknown generator error"}"
+        }
+
+        _state.update {
+            it.copy(
+                currentIndex = index,
+                currentQuestion = question,
+                generatorError = errorText,
+                userInput = "",
+                selectedTileIndices = emptyList(),
+                feedback = AnswerFeedback.Idle
+            )
+        }
+
+        if (question != null && question.autoSpeak && speechEngine.isEnabled && !question.speechText.isNullOrBlank()) {
+            speechEngine.speak(question.speechText)
+        }
+    }
+
+    override fun onCleared() {
+        autoAdvanceJob?.cancel()
+        speechEngine.shutdown()
+        super.onCleared()
+    }
+
+    companion object {
+        fun categoriesForFilter(filter: DevSubjectFilter): List<MathCategory> = when (filter) {
+            DevSubjectFilter.ALL -> CurriculumRegistry.categories + CurriculumRegistry.englishCategories
+            DevSubjectFilter.MATHS -> CurriculumRegistry.categories
+            DevSubjectFilter.ENGLISH -> CurriculumRegistry.englishCategories
+        }
+
+        fun sampleCategoryQuestion(
+            categoryId: String,
+            fixedLevel: Int?,
+            avoidSignature: String? = null,
+            rng: Random = Random.Default
+        ): MathQuestion {
+            var candidate: MathQuestion? = null
+            repeat(6) {
+                val level = fixedLevel?.coerceIn(1, 5) ?: rng.nextInt(1, 6)
+                val targetScale = rng.nextDouble(0.15, 0.90)
+                val q = QuestionGenerator.generate(
+                    categoryId = categoryId,
+                    level = level,
+                    targetScale = targetScale,
+                    rng = rng
+                )
+                candidate = q
+                val sig = "${q.level}|${q.prompt}|${q.correctAnswer}"
+                if (avoidSignature == null || sig != avoidSignature) {
+                    return q
+                }
+            }
+            return candidate!!
+        }
+
+        internal fun answersMatch(submitted: String, expected: String, caseSensitive: Boolean = false): Boolean {
+            val cleanSub = submitted.trim().replace('’', '\'').replace('‘', '\'').replace(Regex("\\s+"), " ")
+            val cleanExp = expected.trim().replace('’', '\'').replace('‘', '\'').replace(Regex("\\s+"), " ")
+            if (if (caseSensitive) cleanSub == cleanExp else cleanSub.equals(cleanExp, ignoreCase = true)) return true
+            val numSub = cleanSub.toDoubleOrNull()
+            val numExp = cleanExp.toDoubleOrNull()
+            if (numSub != null && numExp != null) {
+                return kotlin.math.abs(numSub - numExp) < 0.0001
+            }
+            return false
+        }
+    }
+}

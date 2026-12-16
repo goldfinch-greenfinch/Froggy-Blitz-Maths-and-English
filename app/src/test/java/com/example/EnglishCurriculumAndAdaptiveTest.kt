@@ -1,0 +1,369 @@
+package com.example
+
+import com.example.domain.curriculum.CurriculumRegistry
+import com.example.domain.curriculum.Subject
+import com.example.domain.engine.AdaptiveEngine
+import com.example.domain.engine.SelectionReason
+import com.example.domain.generator.QuestionGenerator
+import com.example.domain.model.EnglishVisual
+import com.example.domain.model.InputMode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+class EnglishCurriculumAndAdaptiveTest {
+
+    @Test
+    fun `all 34 UK English categories have valid acyclic prerequisite graph and 5 levels`() {
+        val english = CurriculumRegistry.englishCategories
+        assertEquals(34, english.size)
+        assertEquals(68, CurriculumRegistry.allCategories.size)
+        assertEquals(34, english.map { it.id }.distinct().size)
+
+        val byId = english.associateBy { it.id }
+        for (cat in english) {
+            assertTrue("English category ID must start with eng_: ${cat.id}", cat.id.startsWith("eng_"))
+            assertEquals("Subject must be ENGLISH for ${cat.id}", Subject.ENGLISH, cat.subject)
+            assertEquals("Category ${cat.id} must have 5 level titles", 5, cat.levelTitles.size)
+            for (prereq in cat.prerequisites) {
+                val parent = byId[prereq.categoryId]
+                assertTrue("Missing English prerequisite ${prereq.categoryId} on ${cat.id}", parent != null)
+                assertTrue(
+                    "Prerequisite ${parent!!.id} (${parent.baseDifficultyRank}) must rank easier than ${cat.id} (${cat.baseDifficultyRank})",
+                    parent.baseDifficultyRank < cat.baseDifficultyRank
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `all 34 English categories generate valid questions matching every InputMode contract across all 5 levels`() {
+        val rng = Random(2026)
+        val observedModes = mutableSetOf<InputMode>()
+
+        for (cat in CurriculumRegistry.englishCategories) {
+            for (lvl in 1..5) {
+                repeat(25) { iter ->
+                    val scale = (iter % 5) * 0.22 + 0.10
+                    val q = QuestionGenerator.generate(cat.id, lvl, scale, rng)
+                    observedModes += q.inputMode
+
+                    assertEquals(cat.id, q.categoryId)
+                    assertEquals(lvl, q.level)
+                    assertTrue("Prompt blank for ${cat.id} L$lvl", q.prompt.isNotBlank())
+                    assertTrue("Answer blank for ${cat.id} L$lvl", q.correctAnswer.isNotBlank())
+                    assertTrue("Explanation blank for ${cat.id} L$lvl", q.explanation.isNotBlank())
+                    assertTrue("Scale out of range for ${cat.id} L$lvl: ${q.relativeScale}", q.relativeScale in 0.05..1.0)
+
+                    when (q.inputMode) {
+                        InputMode.MULTIPLE_CHOICE, InputMode.MISSING_LETTERS -> {
+                            assertTrue(
+                                "Choices must contain correctAnswer for ${cat.id} L$lvl: '${q.correctAnswer}' not in ${q.choices}",
+                                q.correctAnswer in q.choices
+                            )
+                            assertEquals(
+                                "Duplicate choice in ${cat.id} L$lvl: ${q.choices}",
+                                q.choices.size,
+                                q.choices.distinct().size
+                            )
+                            assertTrue("At least 2 choices required for ${cat.id} L$lvl", q.choices.size >= 2)
+                        }
+                        InputMode.LETTER_SCRAMBLE, InputMode.AUDIO_SPELLING_TILES -> {
+                            assertTrue("tilePool empty for ${cat.id} L$lvl", q.tilePool.isNotEmpty())
+                            assertEquals(
+                                "targetSlotCount must match answer length for ${cat.id} L$lvl (${q.correctAnswer})",
+                                q.correctAnswer.length,
+                                q.targetSlotCount
+                            )
+                            val available = q.tilePool.groupingBy { it.lowercase() }.eachCount()
+                            val needed = q.correctAnswer.map { it.lowercase() }.groupingBy { it }.eachCount()
+                            for ((ch, count) in needed) {
+                                assertTrue(
+                                    "tilePool ${q.tilePool} missing '$ch' ($count needed) for ${cat.id} L$lvl word '${q.correctAnswer}'",
+                                    (available[ch] ?: 0) >= count
+                                )
+                            }
+                        }
+                        InputMode.SENTENCE_BUILDER -> {
+                            assertTrue("Sentence builder needs >=2 tiles in ${cat.id} L$lvl", q.tilePool.size >= 2)
+                            val sep = if (q.correctAnswer.contains(" → ")) " → " else " "
+                            val expectedParts = q.correctAnswer.split(sep).sorted()
+                            val poolParts = q.tilePool.sorted()
+                            assertEquals(
+                                "Sentence builder tilePool must match answer parts for ${cat.id} L$lvl",
+                                expectedParts,
+                                poolParts
+                            )
+                        }
+                        InputMode.TAP_WORD_IN_SENTENCE -> {
+                            assertTrue("sentenceTokens empty for ${cat.id} L$lvl", q.sentenceTokens.isNotEmpty())
+                            val cleanedTokens = q.sentenceTokens.map { tok ->
+                                tok.trim().trimEnd('.', ',', '?', '!', ';', ':', '"', '\'', '’').trimStart('"', '\'', '‘')
+                            }
+                            assertTrue(
+                                "No cleaned token matches '${q.correctAnswer}' in ${q.sentenceTokens} for ${cat.id} L$lvl",
+                                cleanedTokens.any { it.equals(q.correctAnswer, ignoreCase = true) }
+                            )
+                        }
+                        InputMode.PUNCTUATION_DROP -> {
+                            assertTrue("Need >=2 tokens for punctuation drop in ${cat.id} L$lvl", q.sentenceTokens.size >= 2)
+                            val mark = q.punctuationMarkToPlace
+                            assertTrue("punctuationMarkToPlace blank in ${cat.id} L$lvl", !mark.isNullOrBlank())
+                            val candidates = q.sentenceTokens.dropLast(1).map { "$it$mark" }
+                            assertTrue(
+                                "No gap candidate matches '${q.correctAnswer}' in $candidates for ${cat.id} L$lvl",
+                                candidates.any { it.equals(q.correctAnswer, ignoreCase = true) }
+                            )
+                        }
+                        InputMode.NUMBER_PAD -> {
+                            // Valid if used for e.g. syllable counts
+                        }
+                    }
+                }
+            }
+        }
+
+        // Verify all 7 English interactive mechanics are actively exercised!
+        val expectedModes = setOf(
+            InputMode.MULTIPLE_CHOICE,
+            InputMode.LETTER_SCRAMBLE,
+            InputMode.MISSING_LETTERS,
+            InputMode.TAP_WORD_IN_SENTENCE,
+            InputMode.SENTENCE_BUILDER,
+            InputMode.PUNCTUATION_DROP,
+            InputMode.AUDIO_SPELLING_TILES
+        )
+        assertTrue(
+            "Expected all 7 English input modes to appear, missing: ${expectedModes - observedModes}",
+            observedModes.containsAll(expectedModes)
+        )
+    }
+
+    @Test
+    fun `English adaptive spiral progression unlocks topics in order and keeps Maths completely isolated`() {
+        val progress = AdaptiveEngine.seedInitialProgress(1L, 0).associateBy { it.categoryId }.toMutableMap()
+        val initialMathsComposite = AdaptiveEngine.computeCompositeScore(progress.values.toList(), Subject.MATHS)
+        assertEquals(68, progress.size)
+        assertTrue(progress.getValue("eng_letter_sounds").isUnlocked)
+        assertTrue(progress.getValue("eng_capitals_stops").isUnlocked)
+        assertTrue(progress.getValue("eng_alphabet_order").isUnlocked)
+        assertFalse(progress.getValue("eng_active_passive").isUnlocked)
+
+        val rng = Random(77)
+        var lastId: String? = null
+        var secondLastId: String? = null
+        val unlockOrder = mutableListOf<String>()
+        val recentSigs = ArrayDeque<String>()
+
+        repeat(160) { step ->
+            val plan = AdaptiveEngine.selectNextQuestion(
+                progressList = progress.values.toList(),
+                globalConsecutiveWrong = 0,
+                lastCategoryId = lastId,
+                secondLastCategoryId = secondLastId,
+                subject = Subject.ENGLISH,
+                recentQuestionSignatures = recentSigs.toSet(),
+                rng = rng
+            )
+            assertEquals(
+                "English session must only pick English categories, got ${plan.question.categoryId}",
+                Subject.ENGLISH,
+                CurriculumRegistry.subjectOfCategory(plan.question.categoryId)
+            )
+            plan.newlyUnlockedCategoryIds.forEach { unlockedId ->
+                assertEquals(Subject.ENGLISH, CurriculumRegistry.subjectOfCategory(unlockedId))
+                progress[unlockedId]?.let {
+                    progress[unlockedId] = it.copy(isUnlocked = true)
+                    unlockOrder += unlockedId
+                }
+            }
+
+            val q = plan.question
+            recentSigs.addLast("${q.categoryId}|${q.level}|${q.prompt}|${q.correctAnswer}")
+            while (recentSigs.size > 40) recentSigs.removeFirst()
+
+            val cur = progress.getValue(q.categoryId)
+            val outcome = AdaptiveEngine.scoreAttempt(
+                current = cur,
+                relativeScale = q.relativeScale,
+                isCorrect = true,
+                rawResponseTimeMs = 2100L,
+                nowMs = 10_000L + step * 5000L
+            )
+            progress[q.categoryId] = outcome.updatedProgress
+            secondLastId = lastId
+            lastId = q.categoryId
+        }
+
+        val mathsComposite = AdaptiveEngine.computeCompositeScore(progress.values.toList(), Subject.MATHS)
+        val englishComposite = AdaptiveEngine.computeCompositeScore(progress.values.toList(), Subject.ENGLISH)
+
+        assertEquals("Maths composite must stay untouched during English practice", initialMathsComposite, mathsComposite, 0.001)
+        assertTrue("English composite should rise meaningfully (got $englishComposite)", englishComposite > 18.0)
+        assertTrue("English spiral should unlock at least 18 topics without deadlocking (got ${unlockOrder.size})", unlockOrder.size >= 18)
+
+        // Verify English & dual-subject achievements unlock cleanly
+        val earnedEnglishOnly = AdaptiveEngine.evaluateNewAchievements(
+            alreadyUnlockedIds = emptySet(),
+            totalQuestionsAnswered = 160,
+            totalCorrect = 160,
+            currentStreak = 10,
+            sessionFastCount = 10,
+            progressList = progress.values.toList(),
+            startMathsAgeMonths = 54,
+            newMathsAgeMonths = AdaptiveEngine.compositeToMathsAgeMonths(englishComposite)
+        ).map { it.id }.toSet()
+
+        assertTrue("Should unlock eng_word_wizard", "eng_word_wizard" in earnedEnglishOnly)
+        assertTrue("Should unlock eng_first_mastery", "eng_first_mastery" in earnedEnglishOnly)
+        assertFalse("dual_explorer should wait until Maths also has answered questions", "dual_explorer" in earnedEnglishOnly)
+
+        // Now answer 1 Maths question and verify dual_explorer unlocks!
+        progress["counting"] = progress.getValue("counting").copy(questionsAnswered = 1, correctCount = 1)
+        val earnedDual = AdaptiveEngine.evaluateNewAchievements(
+            alreadyUnlockedIds = earnedEnglishOnly,
+            totalQuestionsAnswered = 161,
+            totalCorrect = 161,
+            currentStreak = 11,
+            sessionFastCount = 10,
+            progressList = progress.values.toList(),
+            startMathsAgeMonths = 54,
+            newMathsAgeMonths = AdaptiveEngine.compositeToMathsAgeMonths(englishComposite)
+        ).map { it.id }.toSet()
+        assertTrue("Should unlock dual_explorer once both Maths & English are played", "dual_explorer" in earnedDual)
+    }
+
+    @Test
+    fun `English confidence recovery pulls a mastered English category after 2 wrong answers`() {
+        val seeded = AdaptiveEngine.seedInitialProgress(1L, 0).map { item ->
+            when (item.categoryId) {
+                "eng_letter_sounds" -> item.copy(masteryScore = 94.0, currentLevel = 5, questionsAnswered = 10, isMastered = true, isUnlocked = true)
+                "eng_capitals_stops" -> item.copy(masteryScore = 26.0, currentLevel = 2, questionsAnswered = 4, consecutiveWrong = 2, isUnlocked = true)
+                else -> item
+            }
+        }
+
+        val plan = AdaptiveEngine.selectNextQuestion(
+            progressList = seeded,
+            globalConsecutiveWrong = 2,
+            lastCategoryId = "eng_capitals_stops",
+            secondLastCategoryId = "eng_capitals_stops",
+            subject = Subject.ENGLISH,
+            rng = Random(42)
+        )
+
+        assertEquals(SelectionReason.CONFIDENCE_RECOVERY, plan.reason)
+        assertEquals("eng_letter_sounds", plan.question.categoryId)
+        assertTrue("Confidence recovery should pick gentler relative scale", plan.question.relativeScale <= 0.65)
+    }
+
+    @Test
+    fun `alphabet order level 1 starts with early letters A to F asking AFTER and scales up`() {
+        val rng = Random(2026)
+        repeat(60) {
+            val q = QuestionGenerator.generate("eng_alphabet_order", level = 1, targetScale = 0.15, rng = rng)
+            assertTrue("Low-scale alphabet L1 should ask AFTER, got: ${q.prompt}", q.prompt.contains("AFTER"))
+            val quotedLetter = Regex("'([A-Z])'").find(q.prompt)?.groupValues?.get(1)?.first()
+            assertTrue("Expected early letter A..F at low scale, got '$quotedLetter' in ${q.prompt}", quotedLetter in 'A'..'F')
+        }
+
+        val highLetters = (1..80).mapNotNull {
+            val q = QuestionGenerator.generate("eng_alphabet_order", level = 1, targetScale = 0.90, rng = rng)
+            Regex("'([A-Z])'").find(q.prompt)?.groupValues?.get(1)?.first()
+        }
+        assertTrue("High-scale alphabet L1 should reach later letters past M", highLetters.any { it > 'M' })
+    }
+
+    @Test
+    fun `sentence builder level 1 starts with 2-word sentences and scales up to longer sentences`() {
+        val rng = Random(2026)
+        repeat(40) {
+            val starter = QuestionGenerator.generate("eng_sentence_types", level = 1, targetScale = 0.15, rng = rng)
+            assertEquals(
+                "Starter sentence builder should have 2 words, got: ${starter.tilePool}",
+                2,
+                starter.tilePool.size
+            )
+            val mid = QuestionGenerator.generate("eng_sentence_types", level = 1, targetScale = 0.50, rng = rng)
+            assertEquals(
+                "Mid-scale sentence builder should have 3 words, got: ${mid.tilePool}",
+                3,
+                mid.tilePool.size
+            )
+            val hard = QuestionGenerator.generate("eng_sentence_types", level = 1, targetScale = 0.90, rng = rng)
+            assertTrue(
+                "High-scale sentence builder should have 4+ words, got: ${hard.tilePool}",
+                hard.tilePool.size >= 4
+            )
+        }
+    }
+
+    @Test
+    fun `phonics progression masks target vowel and split digraphs and ranks Phase 2 before Phase 3 and 5`() {
+        val letterSounds = CurriculumRegistry.getCategory("eng_letter_sounds")
+        val digraphs = CurriculumRegistry.getCategory("eng_digraphs_trigraphs")
+        assertTrue(
+            "Phase 2 letter sounds (${letterSounds.baseDifficultyRank}) must rank before Phase 3/5 digraphs (${digraphs.baseDifficultyRank})",
+            letterSounds.baseDifficultyRank < digraphs.baseDifficultyRank
+        )
+
+        val rng = Random(2026)
+        // Check L2 vowel digraphs (e.g. oa, ee, ai) and L4 split digraphs (a_e, i_e, o_e) NEVER reveal the answer in visuals or prompts
+        for (level in listOf(2, 4)) {
+            var soundButtonsSeen = 0
+            repeat(60) { idx ->
+                val scale = (idx % 5) * 0.2 + 0.15
+                val q = QuestionGenerator.generate("eng_digraphs_trigraphs", level = level, targetScale = scale, rng = rng)
+                when (val visual = q.englishVisual) {
+                    is EnglishVisual.PhonicsSoundButtons -> {
+                        soundButtonsSeen++
+                        assertFalse(
+                            "Visual segments ${visual.segments} must NOT contain answer '${q.correctAnswer}' for L$level (${q.prompt})",
+                            visual.segments.any { it.equals(q.correctAnswer, ignoreCase = true) }
+                        )
+                        assertTrue(
+                            "Visual segments ${visual.segments} should contain '?' placeholder for L$level",
+                            visual.segments.contains("?")
+                        )
+                        assertTrue(
+                            "barIndices should mark the hidden digraph tile(s) for L$level",
+                            visual.barIndices.isNotEmpty()
+                        )
+                    }
+                    is EnglishVisual.MissingLettersWordCard -> {
+                        assertTrue(
+                            "MissingLettersWordCard slots ${visual.displaySlots} should contain '?' placeholder for L$level",
+                            visual.displaySlots.contains("?")
+                        )
+                    }
+                    else -> Unit
+                }
+                assertFalse(
+                    "Prompt must not spoil answer '${q.correctAnswer}': ${q.prompt}",
+                    q.prompt.contains("'${q.correctAnswer}'", ignoreCase = true)
+                )
+            }
+            assertTrue("Expected PhonicsSoundButtons visuals to be tested for L$level", soundButtonsSeen > 0)
+        }
+    }
+
+    @Test
+    fun `no FANBOYS acronym appears in English curriculum or generated conjunction prompts`() {
+        for (cat in CurriculumRegistry.englishCategories) {
+            assertFalse("Category ${cat.id} title contains FANBOYS", cat.title.contains("FANBOYS", ignoreCase = true))
+            assertFalse("Category ${cat.id} description contains FANBOYS", cat.description.contains("FANBOYS", ignoreCase = true))
+            assertFalse("Category ${cat.id} levelTitles contain FANBOYS", cat.levelTitles.any { it.contains("FANBOYS", ignoreCase = true) })
+        }
+        val rng = Random(99)
+        for (lvl in 1..5) {
+            repeat(40) {
+                val q = QuestionGenerator.generate("eng_conjunctions", level = lvl, targetScale = 0.5, rng = rng)
+                assertFalse("Prompt contains FANBOYS: ${q.prompt}", q.prompt.contains("FANBOYS", ignoreCase = true))
+                assertFalse("Explanation contains FANBOYS: ${q.explanation}", q.explanation.contains("FANBOYS", ignoreCase = true))
+            }
+        }
+    }
+}
+

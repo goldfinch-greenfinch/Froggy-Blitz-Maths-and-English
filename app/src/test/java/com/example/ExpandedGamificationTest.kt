@@ -1,0 +1,269 @@
+package com.example
+
+import com.example.audio.FrogCroakSynthesizer
+import com.example.domain.frog.AccessoryCatalog
+import com.example.domain.frog.FrogAppearance
+import com.example.domain.gamification.ChestLootItem
+import com.example.domain.gamification.ChestTier
+import com.example.domain.gamification.FrogHopBonusPrize
+import com.example.domain.gamification.FrogHopStepOutcome
+import com.example.domain.gamification.FrogStampCatalog
+import com.example.domain.gamification.PondCollectibleCatalog
+import com.example.domain.gamification.StampRarity
+import com.example.domain.gamification.StampSetBonusEngine
+import com.example.domain.gamification.TadpoleWheelSlice
+import com.example.domain.gamification.WorldEncounter
+import com.example.domain.gamification.WorldEncounterEngine
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+import kotlin.random.Random
+
+class ExpandedGamificationTest {
+
+    @Test
+    fun worldEncounterPoolIncludesAllFourChanceGamesAndNeverSpawnsWheel() {
+        val rng = Random(2026)
+        val trials = 20_000
+        var slots = 0
+        var chests = 0
+        var lilyPads = 0
+        var frogHop = 0
+
+        repeat(trials) {
+            when (WorldEncounterEngine.rollWorldEncounter(currentKeys = 1, ownedStampIds = emptySet(), rng = rng)) {
+                is WorldEncounter.SlotMachine -> slots++
+                is WorldEncounter.TreasureChest -> chests++
+                is WorldEncounter.LuckyLilyPads -> lilyPads++
+                is WorldEncounter.RiskOrKeepHop -> frogHop++
+                is WorldEncounter.TadpoleWheel ->
+                    throw AssertionError("TadpoleWheel must only trigger on 15+ hot streak milestones")
+            }
+        }
+
+        assertTrue("Slot ~30%, got ${slots.toDouble() / trials}", slots.toDouble() / trials in 0.27..0.33)
+        assertTrue("LilyPads ~28%, got ${lilyPads.toDouble() / trials}", lilyPads.toDouble() / trials in 0.25..0.31)
+        assertTrue("FrogHop ~22%, got ${frogHop.toDouble() / trials}", frogHop.toDouble() / trials in 0.19..0.25)
+        assertTrue("Chest ~20%, got ${chests.toDouble() / trials}", chests.toDouble() / trials in 0.17..0.23)
+    }
+
+    @Test
+    fun tadpoleWheelTriggersStrictlyOnFifteenStreakMilestones() {
+        for (streak in 0..65) {
+            val expected = streak >= 15 && streak % 15 == 0
+            assertEquals(
+                "Unexpected wheel trigger for streak=$streak",
+                expected,
+                WorldEncounterEngine.shouldTriggerTadpoleWheel(streak)
+            )
+        }
+    }
+
+    @Test
+    fun riskOrKeepFrogHopHasEscalatingPureChanceOddsAndDoublingPot() {
+        val rng = Random(9001)
+        val trials = 15_000
+
+        // Step 1: 68% safe -> 3 stars
+        var step1Safe = 0
+        repeat(trials) {
+            when (val res = WorldEncounterEngine.rollFrogHopStep(0, 0, emptySet(), emptySet(), rng)) {
+                is FrogHopStepOutcome.Safe -> {
+                    step1Safe++
+                    assertEquals(1, res.stepReached)
+                    assertEquals(3, res.newPotStars)
+                    assertNull(res.bonusPrize)
+                }
+                is FrogHopStepOutcome.Splashed -> assertEquals(0, res.lostPotStars)
+            }
+        }
+        assertTrue("Step 1 safe ~68%, got ${step1Safe.toDouble() / trials}", step1Safe.toDouble() / trials in 0.65..0.71)
+
+        // Step 2: 52% safe -> 6 stars
+        var step2Safe = 0
+        repeat(trials) {
+            when (val res = WorldEncounterEngine.rollFrogHopStep(1, 3, emptySet(), emptySet(), rng)) {
+                is FrogHopStepOutcome.Safe -> {
+                    step2Safe++
+                    assertEquals(2, res.stepReached)
+                    assertEquals(6, res.newPotStars)
+                    assertNull(res.bonusPrize)
+                }
+                is FrogHopStepOutcome.Splashed -> assertEquals(3, res.lostPotStars)
+            }
+        }
+        assertTrue("Step 2 safe ~52%, got ${step2Safe.toDouble() / trials}", step2Safe.toDouble() / trials in 0.49..0.55)
+
+        // Step 3: 34% safe -> 12 stars + Pad 3 Mystery Bonus
+        var step3Safe = 0
+        var bonusGold = 0
+        var bonusKeys = 0
+        var bonusStamps = 0
+        var bonusCollectibles = 0
+        repeat(trials) {
+            when (val res = WorldEncounterEngine.rollFrogHopStep(2, 6, emptySet(), emptySet(), rng)) {
+                is FrogHopStepOutcome.Safe -> {
+                    step3Safe++
+                    assertEquals(3, res.stepReached)
+                    assertEquals(12, res.newPotStars)
+                    assertNotNull("Step 3 must award a bonus prize", res.bonusPrize)
+                    when (res.bonusPrize) {
+                        is FrogHopBonusPrize.ExtraGold -> bonusGold++
+                        is FrogHopBonusPrize.Key -> bonusKeys++
+                        is FrogHopBonusPrize.Stamp -> bonusStamps++
+                        is FrogHopBonusPrize.Collectible -> bonusCollectibles++
+                        null -> throw AssertionError("Bonus prize cannot be null on Step 3")
+                    }
+                }
+                is FrogHopStepOutcome.Splashed -> assertEquals(6, res.lostPotStars)
+            }
+        }
+        assertTrue("Step 3 safe ~34%, got ${step3Safe.toDouble() / trials}", step3Safe.toDouble() / trials in 0.31..0.37)
+        assertTrue("Bonus extra gold should be ~40% of Step 3 wins", bonusGold.toDouble() / step3Safe in 0.36..0.44)
+        assertTrue("Bonus keys should be ~32% of Step 3 wins", bonusKeys.toDouble() / step3Safe in 0.28..0.36)
+        assertTrue("Bonus stamps should be ~16% of Step 3 wins", bonusStamps.toDouble() / step3Safe in 0.13..0.19)
+        assertTrue("Bonus collectibles should be ~12% of Step 3 wins", bonusCollectibles.toDouble() / step3Safe in 0.09..0.15)
+    }
+
+    @Test
+    fun tadpoleWheelMatchesWeightedSliceDistribution() {
+        val rng = Random(54321)
+        val trials = 20_000
+        val counts = TadpoleWheelSlice.entries.associateWith { 0 }.toMutableMap()
+
+        repeat(trials) {
+            val outcome = WorldEncounterEngine.rollTadpoleWheelOutcome(
+                ownedStampIds = emptySet(),
+                ownedCollectibleIds = emptySet(),
+                rng = rng
+            )
+            counts[outcome.slice] = counts.getValue(outcome.slice) + 1
+            assertEquals(outcome.slice.ordinal, outcome.sliceIndex)
+        }
+
+        val totalWeight = TadpoleWheelSlice.entries.sumOf { it.weight }.toDouble()
+        assertEquals(100.0, totalWeight, 0.001)
+        TadpoleWheelSlice.entries.forEach { slice ->
+            val expected = slice.weight / totalWeight
+            val actual = counts.getValue(slice).toDouble() / trials
+            assertTrue(
+                "Wheel slice $slice expected ~$expected, got $actual",
+                abs(actual - expected) < 0.02
+            )
+        }
+    }
+
+    @Test
+    fun stampSetBonusRulesAwardEachRarityOnceAndProtectExclusiveAccessories() {
+        val exclusiveIds = StampSetBonusEngine.allDefinitions.map { it.exclusiveAccessoryId }.toSet()
+        assertEquals(4, exclusiveIds.size)
+
+        // Every exclusive accessory exists in AccessoryCatalog and is flagged isSetBonusExclusive = true
+        exclusiveIds.forEach { accId ->
+            val accessory = AccessoryCatalog.byId(accId)
+            assertNotNull("Missing set-bonus accessory $accId in catalog", accessory)
+            assertTrue("$accId must be marked isSetBonusExclusive", accessory!!.isSetBonusExclusive)
+        }
+
+        // Exclusive accessories must NEVER appear in random shop rolls or chest loot
+        val rng = Random(777)
+        repeat(500) {
+            val shopItems = AccessoryCatalog.rollShopItems(ownedIds = emptySet(), count = 4, rng = rng)
+            assertTrue(
+                "Exclusive set-bonus accessory leaked into shop roll",
+                shopItems.none { it.id in exclusiveIds }
+            )
+        }
+        ChestTier.entries.forEach { tier ->
+            repeat(500) {
+                val loot = WorldEncounterEngine.rollChestLoot(tier, emptySet(), emptySet(), rng)
+                val leaked = loot.filterIsInstance<ChestLootItem.Accessory>().any { it.accessory.id in exclusiveIds }
+                assertFalse("Exclusive set-bonus accessory leaked into $tier chest", leaked)
+            }
+        }
+
+        // Partial Common set unlocks nothing
+        val commonStamps = FrogStampCatalog.byRarity(StampRarity.COMMON).map { it.id }
+        val partialCommon = commonStamps.dropLast(1).toSet()
+        assertTrue(
+            StampSetBonusEngine.evaluateNewlyCompletedSets(partialCommon, emptySet()).isEmpty()
+        )
+
+        // Full Common set unlocks exactly Pond Naturalist (+25 stars, head_lily_crown)
+        val completedCommon = StampSetBonusEngine.evaluateNewlyCompletedSets(commonStamps.toSet(), emptySet())
+        assertEquals(1, completedCommon.size)
+        assertEquals(StampRarity.COMMON, completedCommon.first().rarity)
+        assertEquals(25, completedCommon.first().bonusStars)
+        assertEquals("head_lily_crown", completedCommon.first().exclusiveAccessoryId)
+
+        // Once claimed, Common set is never re-awarded
+        assertTrue(
+            StampSetBonusEngine.evaluateNewlyCompletedSets(
+                ownedStampIds = commonStamps.toSet(),
+                claimedRarityNames = setOf(StampRarity.COMMON.name)
+            ).isEmpty()
+        )
+
+        // Completing all 20 stamps when Common already claimed awards Rare, Epic, Mythic
+        val allStampIds = FrogStampCatalog.all.map { it.id }.toSet()
+        val remaining = StampSetBonusEngine.evaluateNewlyCompletedSets(
+            ownedStampIds = allStampIds,
+            claimedRarityNames = setOf(StampRarity.COMMON.name)
+        )
+        assertEquals(listOf(StampRarity.RARE, StampRarity.EPIC, StampRarity.MYTHIC), remaining.map { it.rarity })
+        assertEquals(listOf(50, 80, 120), remaining.map { it.bonusStars })
+    }
+
+    @Test
+    fun pondCollectibleMilestonesCritterCapAndRareSkinsWorkCorrectly() {
+        // Level 5 unlocks Glowing Firefly
+        val atLevel5 = PondCollectibleCatalog.evaluateMilestoneUnlocks(levelsCompleted = 5, alreadyUnlockedIds = emptySet())
+        assertTrue(atLevel5.any { it.id == "critter_glowing_firefly" })
+
+        // Already unlocked milestones are skipped
+        val alreadyOwned = atLevel5.map { it.id }.toSet()
+        assertTrue(PondCollectibleCatalog.evaluateMilestoneUnlocks(levelsCompleted = 5, alreadyUnlockedIds = alreadyOwned).isEmpty())
+
+        // Equipping critters enforces max 3, deduplicates, and filters invalid IDs
+        val raw = "critter_glowing_firefly,bad_id,critter_golden_dragonfly,critter_glowing_firefly,critter_pond_turtle,critter_axolotl"
+        val parsed = PondCollectibleCatalog.parseEquippedCritterIds(raw)
+        assertEquals(
+            listOf("critter_glowing_firefly", "critter_golden_dragonfly", "critter_pond_turtle"),
+            parsed
+        )
+        assertEquals(
+            "critter_glowing_firefly,critter_golden_dragonfly,critter_pond_turtle",
+            PondCollectibleCatalog.serializeEquippedCritterIds(parsed + "critter_axolotl")
+        )
+
+        // Rare skin overrides palette/texture/pattern cleanly
+        val base = FrogAppearance.starterPresets.first().second
+        val skinned = base.withRareSkin("skin_blue_poison_dart")
+        val blueDart = PondCollectibleCatalog.skinById("skin_blue_poison_dart")!!
+        assertEquals(blueDart.palette, skinned.color)
+        assertEquals(blueDart.texture, skinned.texture)
+        assertEquals(blueDart.pattern, skinned.pattern)
+        assertEquals(base, base.withRareSkin(null))
+    }
+
+    @Test
+    fun frogCroakSynthesizerCoversAllThirtySixStampsWithDistinctNonSilentAudio() {
+        assertEquals(FrogStampCatalog.all.size, FrogCroakSynthesizer.allProfiles.size)
+        assertEquals(36, FrogCroakSynthesizer.allProfiles.size)
+        val distinctIds = FrogCroakSynthesizer.allProfiles.map { it.stampId }.toSet()
+        assertEquals(36, distinctIds.size)
+
+        FrogStampCatalog.all.forEach { stamp ->
+            val profile = FrogCroakSynthesizer.profileFor(stamp.id)
+            assertEquals("Missing dedicated croak profile for ${stamp.id}", stamp.id, profile.stampId)
+            val pcm = FrogCroakSynthesizer.synthesizePcm(profile, sampleRate = 22050)
+            assertTrue("Croak PCM for ${stamp.id} should not be empty", pcm.size > 2000)
+            val peak = pcm.maxOf { abs(it.toInt()) }
+            assertTrue("Croak PCM for ${stamp.id} should be audible (peak=$peak)", peak > 500)
+        }
+    }
+}

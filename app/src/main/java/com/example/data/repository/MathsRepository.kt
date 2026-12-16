@@ -1,0 +1,627 @@
+package com.example.data.repository
+
+import androidx.room.withTransaction
+import com.example.data.local.AnsweredQuestionEntity
+import com.example.data.local.AppDatabase
+import com.example.data.local.AttemptLogEntity
+import com.example.data.local.CategoryProgressEntity
+import com.example.data.local.ChildProfileEntity
+import com.example.data.local.ClaimedStampSetBonusEntity
+import com.example.data.local.CollectedStampEntity
+import com.example.data.local.SessionCategoryDiffEntity
+import com.example.data.local.SessionRecordEntity
+import com.example.data.local.UnlockedAchievementEntity
+import com.example.data.local.UnlockedPondCollectibleEntity
+import com.example.domain.curriculum.CurriculumRegistry
+import com.example.domain.engine.AdaptiveEngine
+import com.example.domain.frog.AccessoryCatalog
+import com.example.domain.gamification.ChestLootItem
+import com.example.domain.gamification.ChestTier
+import com.example.domain.gamification.FrogHopBonusPrize
+import com.example.domain.gamification.LilyPadPrize
+import com.example.domain.gamification.PondCollectibleCatalog
+import com.example.domain.gamification.PondCollectibleItem
+import com.example.domain.gamification.SlotOutcome
+import com.example.domain.gamification.StampSetBonusDefinition
+import com.example.domain.gamification.StampSetBonusEngine
+import com.example.domain.gamification.TadpoleWheelOutcome
+import com.example.domain.gamification.TadpoleWheelPrize
+import kotlinx.coroutines.flow.Flow
+
+data class RewardApplyResult(
+    val profile: ChildProfileEntity,
+    val newlyCompletedSets: List<StampSetBonusDefinition> = emptyList(),
+    val newlyUnlockedCollectibles: List<PondCollectibleItem> = emptyList()
+)
+
+class MathsRepository(private val db: AppDatabase) {
+
+    private val profileDao = db.profileDao()
+    private val progressDao = db.progressDao()
+    private val sessionDao = db.sessionDao()
+    private val stampDao = db.stampDao()
+    private val pondCollectibleDao = db.pondCollectibleDao()
+
+    fun observeAllProfiles(): Flow<List<ChildProfileEntity>> = profileDao.observeAllProfiles()
+
+    fun observeProfile(profileId: Long): Flow<ChildProfileEntity?> = profileDao.observeProfile(profileId)
+
+    fun observeCategoryProgress(profileId: Long): Flow<List<CategoryProgressEntity>> =
+        progressDao.observeProgressForProfile(profileId)
+
+    fun observeRecentSessions(profileId: Long): Flow<List<SessionRecordEntity>> =
+        sessionDao.observeRecentSessions(profileId)
+
+    fun observeAchievements(profileId: Long): Flow<List<UnlockedAchievementEntity>> =
+        sessionDao.observeAchievements(profileId)
+
+    fun observeCategoryAttempts(profileId: Long, categoryId: String): Flow<List<AttemptLogEntity>> =
+        sessionDao.observeRecentAttemptsForCategory(profileId, categoryId)
+
+    fun observeCollectedStamps(profileId: Long): Flow<List<CollectedStampEntity>> =
+        stampDao.observeStampsForProfile(profileId)
+
+    suspend fun getCollectedStamps(profileId: Long): List<CollectedStampEntity> =
+        stampDao.getStampsForProfile(profileId)
+
+    fun observeUnlockedCollectibles(profileId: Long): Flow<List<UnlockedPondCollectibleEntity>> =
+        pondCollectibleDao.observeUnlockedCollectibles(profileId)
+
+    suspend fun getUnlockedCollectibles(profileId: Long): List<UnlockedPondCollectibleEntity> =
+        pondCollectibleDao.getUnlockedCollectibles(profileId)
+
+    fun observeClaimedSetBonuses(profileId: Long): Flow<List<ClaimedStampSetBonusEntity>> =
+        pondCollectibleDao.observeClaimedSetBonuses(profileId)
+
+    suspend fun getClaimedSetBonuses(profileId: Long): List<ClaimedStampSetBonusEntity> =
+        pondCollectibleDao.getClaimedSetBonuses(profileId)
+
+    suspend fun getProfile(profileId: Long): ChildProfileEntity? = profileDao.getProfileById(profileId)
+
+    suspend fun getCategoryProgress(profileId: Long): List<CategoryProgressEntity> =
+        progressDao.getProgressForProfile(profileId)
+
+    suspend fun getUnlockedAchievements(profileId: Long): List<UnlockedAchievementEntity> =
+        sessionDao.getAchievements(profileId)
+
+    suspend fun getAnsweredQuestions(profileId: Long): List<AnsweredQuestionEntity> =
+        sessionDao.getAnsweredQuestionsForProfile(profileId)
+
+    suspend fun createProfile(
+        name: String,
+        avatarKey: String,
+        startingYearGroup: Int
+    ): ChildProfileEntity {
+        val trimmed = name.trim().ifEmpty { "Explorer" }
+        val provisionalProfile = ChildProfileEntity(
+            name = trimmed,
+            avatarKey = avatarKey,
+            startingYearGroup = startingYearGroup
+        )
+        val profileId = profileDao.insertProfile(provisionalProfile)
+        val initialProgress = AdaptiveEngine.seedInitialProgress(profileId, startingYearGroup)
+        progressDao.upsertAllProgress(initialProgress)
+
+        val mathsComposite = AdaptiveEngine.computeCompositeScore(initialProgress, com.example.domain.curriculum.Subject.MATHS)
+        val mathsAge = AdaptiveEngine.compositeToMathsAgeMonths(mathsComposite)
+        val engComposite = AdaptiveEngine.computeCompositeScore(initialProgress, com.example.domain.curriculum.Subject.ENGLISH)
+        val engAge = AdaptiveEngine.compositeToMathsAgeMonths(engComposite)
+        val finalized = provisionalProfile.copy(
+            id = profileId,
+            compositeScore = mathsComposite,
+            mathsAgeMonths = mathsAge,
+            englishCompositeScore = engComposite,
+            englishAgeMonths = engAge
+        )
+        profileDao.updateProfile(finalized)
+        return finalized
+    }
+
+    suspend fun ensureAllCategoriesSeeded(profileId: Long): List<CategoryProgressEntity> {
+        val existing = progressDao.getProgressForProfile(profileId)
+        val existingById = existing.associateBy { it.categoryId }
+
+        val missing = CurriculumRegistry.allCategories
+            .filter { it.id !in existingById }
+            .map { cat ->
+                val canUnlock = cat.prerequisites.isEmpty() ||
+                    AdaptiveEngine.arePrerequisitesMet(cat.id, existingById)
+                CategoryProgressEntity(
+                    profileId = profileId,
+                    categoryId = cat.id,
+                    masteryScore = if (canUnlock) 6.0 else 0.0,
+                    currentLevel = 1,
+                    isUnlocked = canUnlock
+                )
+            }
+        if (missing.isNotEmpty()) {
+            progressDao.upsertAllProgress(missing)
+            return existing + missing
+        }
+        return existing
+    }
+
+    suspend fun deleteProfile(profileId: Long) {
+        profileDao.deleteProfileById(profileId)
+    }
+
+    suspend fun setSoundEnabled(profileId: Long, enabled: Boolean) {
+        profileDao.updateSoundEnabled(profileId, enabled)
+    }
+
+    suspend fun updateProfile(profile: ChildProfileEntity) {
+        profileDao.updateProfile(profile)
+    }
+
+    suspend fun upsertProgress(progress: CategoryProgressEntity) {
+        progressDao.upsertProgress(progress)
+    }
+
+    suspend fun upsertAllProgress(items: List<CategoryProgressEntity>) {
+        progressDao.upsertAllProgress(items)
+    }
+
+    /**
+     * Atomically persists a single answered turn together with the complete, up-to-date
+     * session record and category diffs so that exiting the app at any point without
+     * tapping Finish still leaves a complete saved session.
+     */
+    suspend fun autosaveTurn(
+        session: SessionRecordEntity,
+        updatedProgress: CategoryProgressEntity,
+        attempt: AttemptLogEntity,
+        updatedProfile: ChildProfileEntity,
+        unlockedAchievementIds: List<String>,
+        categoryDiffs: List<SessionCategoryDiffEntity>,
+        questionSignature: String = ""
+    ): Long = db.withTransaction {
+        val savedSessionId = if (session.id == 0L) {
+            sessionDao.insertSession(session)
+        } else {
+            sessionDao.updateSession(session)
+            session.id
+        }
+
+        progressDao.upsertProgress(updatedProgress)
+        sessionDao.insertAttempt(attempt.copy(sessionId = savedSessionId))
+        profileDao.updateProfile(updatedProfile)
+
+        if (questionSignature.isNotBlank()) {
+            val prev = sessionDao.getAnsweredQuestion(updatedProfile.id, questionSignature)
+            sessionDao.upsertAnsweredQuestion(
+                AnsweredQuestionEntity(
+                    profileId = updatedProfile.id,
+                    signature = questionSignature,
+                    categoryId = attempt.categoryId,
+                    level = attempt.level,
+                    lastWasCorrect = attempt.isCorrect,
+                    wrongCount = (prev?.wrongCount ?: 0) + if (attempt.isCorrect) 0 else 1,
+                    lastAnsweredAt = attempt.timestamp
+                )
+            )
+        }
+
+        for (achId in unlockedAchievementIds) {
+            sessionDao.insertAchievement(
+                UnlockedAchievementEntity(
+                    profileId = updatedProfile.id,
+                    achievementId = achId,
+                    sessionId = savedSessionId
+                )
+            )
+        }
+
+        sessionDao.deleteCategoryDiffsForSession(savedSessionId)
+        if (categoryDiffs.isNotEmpty()) {
+            sessionDao.insertCategoryDiffs(categoryDiffs.map { it.copy(sessionId = savedSessionId) })
+        }
+
+        savedSessionId
+    }
+
+    suspend fun updateSessionEndedAt(sessionId: Long, endedAt: Long) {
+        if (sessionId <= 0L) return
+        sessionDao.updateSessionEndedAt(sessionId, endedAt)
+    }
+
+    suspend fun finishSession(
+        session: SessionRecordEntity,
+        diffs: List<SessionCategoryDiffEntity>
+    ) = db.withTransaction {
+        val savedSessionId = if (session.id == 0L) {
+            sessionDao.insertSession(session)
+        } else {
+            sessionDao.updateSession(session)
+            session.id
+        }
+        sessionDao.deleteCategoryDiffsForSession(savedSessionId)
+        if (diffs.isNotEmpty()) {
+            sessionDao.insertCategoryDiffs(diffs.map { it.copy(sessionId = savedSessionId) })
+        }
+    }
+
+    suspend fun getSessionDiffs(sessionId: Long): List<SessionCategoryDiffEntity> =
+        sessionDao.getCategoryDiffs(sessionId)
+
+    /**
+     * Atomically verifies star balance & ownership, deducts stars, adds the accessory to inventory,
+     * and optionally equips it immediately (or only if its slot is empty).
+     * Returns the updated profile if purchased, or null if insufficient stars / already owned.
+     */
+    suspend fun purchaseAccessory(
+        profileId: Long,
+        accessory: com.example.domain.frog.FrogAccessory,
+        equipImmediately: Boolean = false,
+        autoEquipIfSlotEmpty: Boolean = false
+    ): ChildProfileEntity? = db.withTransaction {
+        val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
+        val owned = com.example.domain.frog.AccessoryCatalog.parseOwnedIds(profile.ownedAccessoryIds)
+        if (accessory.id in owned) return@withTransaction null
+        if (profile.stars < accessory.price) return@withTransaction null
+
+        val nextOwned = owned + accessory.id
+        val currentEquipped = com.example.domain.frog.EquippedAccessories.deserialize(profile.equippedAccessories)
+        val nextEquipped = when {
+            equipImmediately -> currentEquipped.withEquipped(accessory)
+            autoEquipIfSlotEmpty && currentEquipped.accessoryIdFor(accessory.category) == null ->
+                currentEquipped.withEquipped(accessory)
+            else -> currentEquipped
+        }
+
+        val updated = profile.copy(
+            stars = profile.stars - accessory.price,
+            ownedAccessoryIds = com.example.domain.frog.AccessoryCatalog.serializeOwnedIds(nextOwned),
+            equippedAccessories = nextEquipped.serialize()
+        )
+        profileDao.updateProfile(updated)
+        updated
+    }
+
+    suspend fun updateEquippedAccessories(
+        profileId: Long,
+        equipped: com.example.domain.frog.EquippedAccessories
+    ): ChildProfileEntity? = db.withTransaction {
+        val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
+        val owned = com.example.domain.frog.AccessoryCatalog.parseOwnedIds(profile.ownedAccessoryIds)
+        // Guard: only allow equipping items actually owned by this profile
+        val sanitizedSlots = equipped.slots.filterValues { it in owned }
+        val updated = profile.copy(
+            equippedAccessories = com.example.domain.frog.EquippedAccessories(sanitizedSlots).serialize()
+        )
+        profileDao.updateProfile(updated)
+        updated
+    }
+
+    private suspend fun upsertCollectedStamp(profileId: Long, stampId: String, now: Long) {
+        val existing = stampDao.getStamp(profileId, stampId)
+        val entity = if (existing == null) {
+            CollectedStampEntity(
+                profileId = profileId,
+                stampId = stampId,
+                count = 1,
+                firstCollectedAt = now,
+                lastCollectedAt = now
+            )
+        } else {
+            existing.copy(count = existing.count + 1, lastCollectedAt = now)
+        }
+        stampDao.upsertStamp(entity)
+    }
+
+    private suspend fun insertUnlockedCollectible(
+        profileId: Long,
+        item: PondCollectibleItem,
+        now: Long
+    ) {
+        pondCollectibleDao.insertCollectible(
+            UnlockedPondCollectibleEntity(
+                profileId = profileId,
+                collectibleId = item.id,
+                collectibleType = item.type.name,
+                unlockedAt = now
+            )
+        )
+    }
+
+    /**
+     * Checks whether any Frog Stamp Book rarity set became complete after collecting a stamp.
+     * Awards bonus stars + exclusive frog accessory and marks each completed set as claimed.
+     * Must be invoked inside an active Room transaction.
+     */
+    private suspend fun evaluateAndApplyStampSetBonuses(
+        profile: ChildProfileEntity,
+        now: Long
+    ): Pair<ChildProfileEntity, List<StampSetBonusDefinition>> {
+        val collectedIds = stampDao.getStampsForProfile(profile.id).map { it.stampId }.toSet()
+        val claimedIds = pondCollectibleDao.getClaimedSetBonuses(profile.id).map { it.rarityId }.toSet()
+        val newlyCompleted = StampSetBonusEngine.evaluateNewlyCompletedSets(
+            ownedStampIds = collectedIds,
+            claimedRarityNames = claimedIds
+        )
+        if (newlyCompleted.isEmpty()) return profile to emptyList()
+
+        var bonusStars = 0
+        val ownedAcc = AccessoryCatalog.parseOwnedIds(profile.ownedAccessoryIds).toMutableSet()
+        for (bonus in newlyCompleted) {
+            bonusStars += bonus.bonusStars
+            ownedAcc.add(bonus.exclusiveAccessoryId)
+            pondCollectibleDao.insertClaimedSetBonus(
+                ClaimedStampSetBonusEntity(
+                    profileId = profile.id,
+                    rarityId = bonus.rarity.name,
+                    claimedAt = now
+                )
+            )
+        }
+        val updated = profile.copy(
+            stars = profile.stars + bonusStars,
+            ownedAccessoryIds = AccessoryCatalog.serializeOwnedIds(ownedAcc)
+        )
+        return updated to newlyCompleted
+    }
+
+    suspend fun applySlotMachineOutcome(
+        profileId: Long,
+        outcome: SlotOutcome
+    ): RewardApplyResult? = db.withTransaction {
+        val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
+        val now = System.currentTimeMillis()
+        var grantedStamp = false
+        val baseUpdated = when (outcome) {
+            is SlotOutcome.Nothing -> profile
+            is SlotOutcome.GoldStars -> profile.copy(stars = profile.stars + outcome.amount)
+            is SlotOutcome.Key -> profile.copy(keys = profile.keys + outcome.count)
+            is SlotOutcome.Stamp -> {
+                grantedStamp = true
+                upsertCollectedStamp(profileId, outcome.stamp.id, now)
+                profile.copy(stars = profile.stars + outcome.duplicateBonusStars)
+            }
+        }
+        val (finalProfile, completedSets) = if (grantedStamp) {
+            evaluateAndApplyStampSetBonuses(baseUpdated, now)
+        } else {
+            baseUpdated to emptyList()
+        }
+        profileDao.updateProfile(finalProfile)
+        RewardApplyResult(profile = finalProfile, newlyCompletedSets = completedSets)
+    }
+
+    suspend fun unlockChestAndApplyLoot(
+        profileId: Long,
+        tier: ChestTier,
+        loot: List<ChestLootItem>
+    ): RewardApplyResult? = db.withTransaction {
+        val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
+        if (profile.keys < tier.keysRequired) return@withTransaction null
+
+        val now = System.currentTimeMillis()
+        var addedStars = 0
+        var grantedStamp = false
+        val unlockedCollectibles = mutableListOf<PondCollectibleItem>()
+        val ownedAcc = AccessoryCatalog.parseOwnedIds(profile.ownedAccessoryIds).toMutableSet()
+
+        for (item in loot) {
+            when (item) {
+                is ChestLootItem.GoldStars -> addedStars += item.amount
+                is ChestLootItem.Accessory -> ownedAcc.add(item.accessory.id)
+                is ChestLootItem.Stamp -> {
+                    grantedStamp = true
+                    upsertCollectedStamp(profileId, item.stamp.id, now)
+                    addedStars += item.duplicateBonusStars
+                }
+                is ChestLootItem.Collectible -> {
+                    insertUnlockedCollectible(profileId, item.item, now)
+                    unlockedCollectibles.add(item.item)
+                }
+            }
+        }
+
+        val baseUpdated = profile.copy(
+            keys = (profile.keys - tier.keysRequired).coerceAtLeast(0),
+            stars = profile.stars + addedStars,
+            ownedAccessoryIds = AccessoryCatalog.serializeOwnedIds(ownedAcc)
+        )
+        val (finalProfile, completedSets) = if (grantedStamp) {
+            evaluateAndApplyStampSetBonuses(baseUpdated, now)
+        } else {
+            baseUpdated to emptyList()
+        }
+        profileDao.updateProfile(finalProfile)
+        RewardApplyResult(
+            profile = finalProfile,
+            newlyCompletedSets = completedSets,
+            newlyUnlockedCollectibles = unlockedCollectibles
+        )
+    }
+
+    suspend fun applyLilyPadOutcome(
+        profileId: Long,
+        prize: LilyPadPrize
+    ): RewardApplyResult? = db.withTransaction {
+        val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
+        val now = System.currentTimeMillis()
+        var grantedStamp = false
+        val baseUpdated = when (prize) {
+            LilyPadPrize.Splash -> profile
+            is LilyPadPrize.GoldStars -> profile.copy(stars = profile.stars + prize.amount)
+            is LilyPadPrize.Key -> profile.copy(keys = profile.keys + prize.count)
+            is LilyPadPrize.Stamp -> {
+                grantedStamp = true
+                upsertCollectedStamp(profileId, prize.stamp.id, now)
+                profile.copy(stars = profile.stars + prize.duplicateBonusStars)
+            }
+        }
+        val (finalProfile, completedSets) = if (grantedStamp) {
+            evaluateAndApplyStampSetBonuses(baseUpdated, now)
+        } else {
+            baseUpdated to emptyList()
+        }
+        profileDao.updateProfile(finalProfile)
+        RewardApplyResult(profile = finalProfile, newlyCompletedSets = completedSets)
+    }
+
+    suspend fun applyFrogHopBankOutcome(
+        profileId: Long,
+        potStars: Int,
+        bonusPrize: FrogHopBonusPrize?
+    ): RewardApplyResult? = db.withTransaction {
+        val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
+        val now = System.currentTimeMillis()
+        var addedStars = potStars.coerceAtLeast(0)
+        var addedKeys = 0
+        var grantedStamp = false
+        val unlockedCollectibles = mutableListOf<PondCollectibleItem>()
+
+        when (bonusPrize) {
+            null -> Unit
+            is FrogHopBonusPrize.Key -> addedKeys += bonusPrize.count
+            is FrogHopBonusPrize.Stamp -> {
+                grantedStamp = true
+                upsertCollectedStamp(profileId, bonusPrize.stamp.id, now)
+                addedStars += bonusPrize.duplicateBonusStars
+            }
+            is FrogHopBonusPrize.Collectible -> {
+                insertUnlockedCollectible(profileId, bonusPrize.item, now)
+                unlockedCollectibles.add(bonusPrize.item)
+            }
+            is FrogHopBonusPrize.ExtraGold -> addedStars += bonusPrize.amount
+        }
+
+        val baseUpdated = profile.copy(
+            stars = profile.stars + addedStars,
+            keys = profile.keys + addedKeys
+        )
+        val (finalProfile, completedSets) = if (grantedStamp) {
+            evaluateAndApplyStampSetBonuses(baseUpdated, now)
+        } else {
+            baseUpdated to emptyList()
+        }
+        profileDao.updateProfile(finalProfile)
+        RewardApplyResult(
+            profile = finalProfile,
+            newlyCompletedSets = completedSets,
+            newlyUnlockedCollectibles = unlockedCollectibles
+        )
+    }
+
+    suspend fun applyTadpoleWheelOutcome(
+        profileId: Long,
+        outcome: TadpoleWheelOutcome
+    ): RewardApplyResult? = db.withTransaction {
+        val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
+        val now = System.currentTimeMillis()
+        var grantedStamp = false
+        val unlockedCollectibles = mutableListOf<PondCollectibleItem>()
+
+        val baseUpdated = when (val prize = outcome.prize) {
+            is TadpoleWheelPrize.GoldStars -> profile.copy(stars = profile.stars + prize.amount)
+            is TadpoleWheelPrize.Key -> profile.copy(keys = profile.keys + prize.count)
+            is TadpoleWheelPrize.Stamp -> {
+                grantedStamp = true
+                upsertCollectedStamp(profileId, prize.stamp.id, now)
+                profile.copy(stars = profile.stars + prize.duplicateBonusStars)
+            }
+            is TadpoleWheelPrize.Collectible -> {
+                insertUnlockedCollectible(profileId, prize.item, now)
+                unlockedCollectibles.add(prize.item)
+                profile
+            }
+        }
+        val (finalProfile, completedSets) = if (grantedStamp) {
+            evaluateAndApplyStampSetBonuses(baseUpdated, now)
+        } else {
+            baseUpdated to emptyList()
+        }
+        profileDao.updateProfile(finalProfile)
+        RewardApplyResult(
+            profile = finalProfile,
+            newlyCompletedSets = completedSets,
+            newlyUnlockedCollectibles = unlockedCollectibles
+        )
+    }
+
+    suspend fun unlockCollectiblesIfMilestoneReached(
+        profileId: Long,
+        levelsCompleted: Int
+    ): List<PondCollectibleItem> = db.withTransaction {
+        val ownedIds = pondCollectibleDao.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
+        val newlyUnlocked = PondCollectibleCatalog.evaluateMilestoneUnlocks(
+            levelsCompleted = levelsCompleted,
+            alreadyUnlockedIds = ownedIds
+        )
+        if (newlyUnlocked.isNotEmpty()) {
+            val now = System.currentTimeMillis()
+            pondCollectibleDao.insertCollectibles(
+                newlyUnlocked.map { item ->
+                    UnlockedPondCollectibleEntity(
+                        profileId = profileId,
+                        collectibleId = item.id,
+                        collectibleType = item.type.name,
+                        unlockedAt = now
+                    )
+                }
+            )
+        }
+        newlyUnlocked
+    }
+
+    suspend fun toggleEquipCritter(
+        profileId: Long,
+        critterId: String
+    ): ChildProfileEntity? = db.withTransaction {
+        val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
+        val ownedIds = pondCollectibleDao.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
+        if (critterId !in ownedIds) return@withTransaction null
+        if (PondCollectibleCatalog.critterById(critterId) == null) return@withTransaction null
+
+        val current = PondCollectibleCatalog.parseEquippedCritterIds(profile.equippedCritterIds).toMutableList()
+        if (critterId in current) {
+            current.remove(critterId)
+        } else {
+            if (current.size >= PondCollectibleCatalog.MAX_EQUIPPED_CRITTERS) {
+                current.removeAt(0)
+            }
+            current.add(critterId)
+        }
+        val updated = profile.copy(
+            equippedCritterIds = PondCollectibleCatalog.serializeEquippedCritterIds(current)
+        )
+        profileDao.updateProfile(updated)
+        updated
+    }
+
+    suspend fun setEquippedBiome(
+        profileId: Long,
+        biomeId: String
+    ): ChildProfileEntity? = db.withTransaction {
+        val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
+        val biome = PondCollectibleCatalog.biomes.firstOrNull { it.id == biomeId } ?: return@withTransaction null
+        if (!biome.isDefaultUnlocked) {
+            val ownedIds = pondCollectibleDao.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
+            if (biomeId !in ownedIds) return@withTransaction null
+        }
+        val updated = profile.copy(equippedBiomeId = biome.id)
+        profileDao.updateProfile(updated)
+        updated
+    }
+
+    suspend fun setEquippedSkin(
+        profileId: Long,
+        skinId: String?
+    ): ChildProfileEntity? = db.withTransaction {
+        val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
+        val sanitizedSkinId = if (skinId.isNullOrBlank()) {
+            ""
+        } else {
+            val ownedIds = pondCollectibleDao.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
+            if (skinId !in ownedIds || PondCollectibleCatalog.skinById(skinId) == null) {
+                return@withTransaction null
+            }
+            skinId
+        }
+        val updated = profile.copy(equippedSkinId = sanitizedSkinId)
+        profileDao.updateProfile(updated)
+        updated
+    }
+}
+

@@ -1,0 +1,8 @@
+{
+  "name": "Froggy Blitz",
+  "description": "Adaptive offline UK primary Maths and English learning game for ages 4–11 with custom frogs, stamp collecting, and pond rewards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

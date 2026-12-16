@@ -1,0 +1,582 @@
+package com.example.domain.engine
+
+import com.example.data.local.CategoryProgressEntity
+import com.example.domain.curriculum.AchievementDefinition
+import com.example.domain.curriculum.CurriculumRegistry
+import com.example.domain.curriculum.Subject
+import com.example.domain.generator.QuestionGenerator
+import com.example.domain.model.MathQuestion
+import kotlin.math.roundToInt
+import kotlin.random.Random
+
+enum class SelectionReason {
+    FRONTIER,
+    EXPLORE_NEW,
+    CONFIDENCE_RECOVERY,
+    SPACED_REVIEW
+}
+
+data class NextQuestionPlan(
+    val question: MathQuestion,
+    val reason: SelectionReason,
+    val newlyUnlockedCategoryIds: List<String> = emptyList()
+)
+
+data class AttemptOutcome(
+    val updatedProgress: CategoryProgressEntity,
+    val masteryDelta: Double,
+    val clampedTimeMs: Long,
+    val fluencyFactor: Double,
+    val isFastFluency: Boolean
+)
+
+/**
+ * Deterministic adaptive learning, scoring, prerequisite-aware spiral difficulty ranking,
+ * category selection, Maths Age, and achievement evaluation engine.
+ */
+object AdaptiveEngine {
+
+    const val MIN_MATHS_AGE_MONTHS = 54  // 4 yrs 6 mos (Reception)
+    const val MAX_MATHS_AGE_MONTHS = 138 // 11 yrs 6 mos (End of Year 6)
+    const val MASTERY_THRESHOLD = 85.0
+    const val MIN_QUESTIONS_FOR_MASTERY = 4
+
+    /**
+     * Unified cross-curriculum difficulty rank for a category at a given mastery score (0..100).
+     * Combines each category's calibrated `baseDifficultyRank` (0.0 for Reception roots .. 6.05 for Year 6 Mean)
+     * with its per-level slope (`levelSlope`), so:
+     * - Harder topics naturally come after building solid foundations in earlier topics.
+     * - Simpler Level 1–2 topics rank below hard Level 4–5 stretches (like awkward gap sequences)
+     *   in earlier subjects, giving balanced breadth-first spiral progression.
+     */
+    fun globalDifficultyRank(categoryId: String, masteryScore: Double): Double {
+        val cat = CurriculumRegistry.getCategory(categoryId)
+        val depthRank = (masteryScore.coerceIn(0.0, 100.0) / 20.0) * cat.levelSlope
+        return cat.baseDifficultyRank + depthRank
+    }
+
+    /**
+     * Checks whether all curriculum prerequisite dependencies for [categoryId] are satisfied.
+     * For example, Multiplication requires Addition L2, Doubles L2, and Counting L3;
+     * Algebra requires Level 3 across all four core arithmetic operations.
+     */
+    fun arePrerequisitesMet(
+        categoryId: String,
+        progressById: Map<String, CategoryProgressEntity>
+    ): Boolean {
+        val cat = CurriculumRegistry.getCategory(categoryId)
+        return cat.prerequisites.all { prereq ->
+            val p = progressById[prereq.categoryId] ?: return@all false
+            val requiredScore = ((prereq.minLevel - 1).coerceAtLeast(0)) * 20.0
+            p.isUnlocked && (p.masteryScore >= requiredScore || p.currentLevel >= prereq.minLevel)
+        }
+    }
+
+    /**
+     * Deterministic scoring for a single answered question based on:
+     * 1) Correctness
+     * 2) Response time (clamped at category outlier ceiling to ignore distractions)
+     * 3) Question relative scale (cognitive hardness 0.05..1.0)
+     */
+    fun scoreAttempt(
+        current: CategoryProgressEntity,
+        relativeScale: Double,
+        isCorrect: Boolean,
+        rawResponseTimeMs: Long,
+        nowMs: Long = System.currentTimeMillis()
+    ): AttemptOutcome {
+        val category = CurriculumRegistry.getCategory(current.categoryId)
+        val clampedTime = rawResponseTimeMs.coerceIn(400L, category.outlierCeilingMs)
+        val targetMs = category.targetFluencyMs.toDouble()
+        val ceilingMs = category.outlierCeilingMs.toDouble()
+
+        // Fluency multiplier strongly rewards very quick recall:
+        // Very quick (<= 45% of target): 1.65..2.20
+        // Fast (45%..100% of target):    1.25..1.65
+        // Steady (100%..200% of target): 0.85..1.25
+        // Slow (> 200% of target):       0.50..0.85
+        val veryQuickThresholdMs = targetMs * 0.45
+        val fluencyFactor = when {
+            clampedTime <= veryQuickThresholdMs -> {
+                val ratio = (1.0 - (clampedTime / veryQuickThresholdMs)).coerceIn(0.0, 1.0)
+                1.65 + 0.55 * ratio
+            }
+            clampedTime <= targetMs -> {
+                val ratio = (1.0 - ((clampedTime - veryQuickThresholdMs) / (targetMs - veryQuickThresholdMs))).coerceIn(0.0, 1.0)
+                1.25 + 0.40 * ratio
+            }
+            clampedTime <= targetMs * 2.0 -> {
+                val ratio = ((clampedTime - targetMs) / targetMs).coerceIn(0.0, 1.0)
+                1.25 - 0.40 * ratio
+            }
+            else -> {
+                val denom = (ceilingMs - targetMs * 2.0).coerceAtLeast(1000.0)
+                val ratio = ((clampedTime - targetMs * 2.0) / denom).coerceIn(0.0, 1.0)
+                0.85 - 0.35 * ratio
+            }
+        }
+
+        val clampedScale = relativeScale.coerceIn(0.05, 1.0)
+        val isVeryQuick = isCorrect && clampedTime <= targetMs * 0.55
+        val isFastFluency = isCorrect && clampedTime <= targetMs * 1.10
+
+        val rawDelta = if (isCorrect) {
+            // Very quick answers carry heavy weight and accelerate level/topic progression rapidly.
+            val scaleWeight = 0.72 + 0.68 * clampedScale
+            val streakBonus = (current.consecutiveRight.coerceAtMost(4)) * 1.10
+            val speedBoost = when {
+                isVeryQuick && current.consecutiveRight >= 1 -> 1.45
+                isVeryQuick -> 1.32
+                isFastFluency && current.questionsAnswered < 3 && current.currentLevel <= 2 -> 1.25
+                else -> 1.0
+            }
+            ((6.8 * fluencyFactor * scaleWeight + streakBonus) * speedBoost).coerceIn(2.5, 26.0)
+        } else {
+            // Adapt downward swiftly if a learner misses easy items or struggles consecutively
+            val scalePenaltyWeight = 1.35 - 0.60 * clampedScale
+            val struggleMultiplier = if (current.consecutiveWrong >= 1) 1.30 else 1.0
+            -(6.2 * scalePenaltyWeight * struggleMultiplier).coerceIn(3.5, 14.0)
+        }
+
+        val newScore = (current.masteryScore + rawDelta).coerceIn(0.0, 100.0)
+        val newLevel = scoreToLevel(newScore)
+        val newAnswered = current.questionsAnswered + 1
+        val newCorrect = current.correctCount + if (isCorrect) 1 else 0
+        val newAvgFluency = if (current.questionsAnswered == 0) {
+            clampedTime.toDouble()
+        } else {
+            current.avgFluencyMs * 0.55 + clampedTime * 0.45
+        }
+        val newConsecutiveRight = if (isCorrect) current.consecutiveRight + 1 else 0
+        val newConsecutiveWrong = if (isCorrect) 0 else current.consecutiveWrong + 1
+        val mastered = newScore >= MASTERY_THRESHOLD && newAnswered >= MIN_QUESTIONS_FOR_MASTERY
+
+        val updated = current.copy(
+            masteryScore = newScore,
+            currentLevel = newLevel,
+            questionsAnswered = newAnswered,
+            correctCount = newCorrect,
+            avgFluencyMs = newAvgFluency,
+            consecutiveRight = newConsecutiveRight,
+            consecutiveWrong = newConsecutiveWrong,
+            lastPractisedAt = nowMs,
+            isMastered = mastered,
+            isUnlocked = true
+        )
+
+        return AttemptOutcome(
+            updatedProgress = updated,
+            masteryDelta = newScore - current.masteryScore,
+            clampedTimeMs = clampedTime,
+            fluencyFactor = fluencyFactor,
+            isFastFluency = isFastFluency
+        )
+    }
+
+    fun scoreToLevel(masteryScore: Double): Int = when {
+        masteryScore < 20.0 -> 1
+        masteryScore < 40.0 -> 2
+        masteryScore < 60.0 -> 3
+        masteryScore < 80.0 -> 4
+        else -> 5
+    }
+
+    /**
+     * Prerequisite-gated, breadth-first spiral unlock rule:
+     * 1) Only considers locked topics whose prerequisite dependencies are genuinely satisfied.
+     * 2) Picks the lowest `baseDifficultyRank` eligible topic so harder subjects come after
+     *    earlier foundations.
+     * 3) Unlocks it once the child's active frontier catches up to its entry difficulty rank
+     *    (or immediately if all unlocked topics are mastered).
+     */
+    fun findNewlyUnlockableCategories(
+        progressList: List<CategoryProgressEntity>,
+        subject: Subject = Subject.MATHS
+    ): List<String> {
+        val subjectCats = CurriculumRegistry.categoriesFor(subject)
+        val byId = progressList.associateBy { it.categoryId }
+        val ordered = subjectCats.sortedBy { it.baseDifficultyRank }
+        val unlocked = ordered.filter { byId[it.id]?.isUnlocked == true }
+        val eligibleLocked = ordered
+            .filter { byId[it.id]?.isUnlocked != true && arePrerequisitesMet(it.id, byId) }
+
+        if (eligibleLocked.isEmpty()) return emptyList()
+
+        val nextCandidate = eligibleLocked.first()
+        if (unlocked.size < 3) return listOf(nextCandidate.id)
+
+        val unlockedProgress = unlocked.mapNotNull { byId[it.id] }
+        val frontierProgress = unlockedProgress.filter { !it.isMastered }
+        if (frontierProgress.isEmpty()) {
+            // Every unlocked topic is already mastered — always open the next prerequisite-ready topic
+            return listOf(nextCandidate.id)
+        }
+
+        // Keep the new-topic exploration queue focused without throttling quick learners
+        val unexploredCount = unlockedProgress.count { it.questionsAnswered == 0 || (it.questionsAnswered < 2 && it.masteryScore < 20.0) }
+        if (unexploredCount >= 4) return emptyList()
+
+        val candidateEntryRank = globalDifficultyRank(nextCandidate.id, 0.0)
+        val frontierRanks = frontierProgress.map { globalDifficultyRank(it.categoryId, it.masteryScore) }
+
+        val minFrontierRank = frontierRanks.minOrNull() ?: 0.0
+        val avgFrontierRank = frontierRanks.average()
+        val maxFrontierRank = frontierRanks.maxOrNull() ?: 0.0
+
+        val shouldUnlockNext =
+            minFrontierRank >= candidateEntryRank - 0.65 ||
+                avgFrontierRank >= candidateEntryRank - 0.40 ||
+                maxFrontierRank >= candidateEntryRank + 0.20
+
+        return if (shouldUnlockNext) listOf(nextCandidate.id) else emptyList()
+    }
+
+    /**
+     * Selects the next optimal question for [subject] using prerequisite-aware spiral difficulty ranking:
+     * 1. On consecutive errors (>= 2), enters CONFIDENCE_RECOVERY and pulls a mastered/comfortable
+     *    category at a gentle low scale to rebuild momentum.
+     * 2. Introduces newly unlocked / unpractised topics gently at Level 1 (lowest rank first).
+     * 3. Occasional spaced review of mastered topics (~10% chance).
+     * 4. Active Learning Frontier: selects from the lowest global difficulty band (`minRank + 0.95`),
+     *    rotating across least-recently-practised sibling topics so easier topics and prerequisites
+     *    build steadily before any single subject climbs into high-level stretch territory.
+     */
+    fun selectNextQuestion(
+        progressList: List<CategoryProgressEntity>,
+        globalConsecutiveWrong: Int,
+        lastCategoryId: String?,
+        secondLastCategoryId: String?,
+        subject: Subject = Subject.MATHS,
+        recentQuestionSignatures: Set<String> = emptySet(),
+        rng: Random = Random.Default,
+        lastQuestionSignature: String? = null,
+        answeredTimestamps: Map<String, Long> = emptyMap()
+    ): NextQuestionPlan {
+        val subjectCats = CurriculumRegistry.categoriesFor(subject)
+        val subjectIds = subjectCats.map { it.id }.toSet()
+        val scopedProgress = progressList.filter { it.categoryId in subjectIds }
+
+        val newlyUnlocked = findNewlyUnlockableCategories(scopedProgress, subject)
+        val workingList = scopedProgress.map {
+            if (it.categoryId in newlyUnlocked) it.copy(isUnlocked = true) else it
+        }
+        val byId = workingList.associateBy { it.categoryId }
+        val unlocked = subjectCats
+            .sortedBy { it.baseDifficultyRank }
+            .mapNotNull { byId[it.id] }
+            .filter { it.isUnlocked }
+            .ifEmpty { workingList.take(3) }
+
+        // 1. Confidence Recovery: consecutive wrong answers -> bring back a mastered or comfortable topic!
+        if (globalConsecutiveWrong >= 2) {
+            val masteredOrStrong = unlocked
+                .filter { (it.isMastered || it.masteryScore >= 40.0) && it.categoryId != lastCategoryId }
+                .ifEmpty { unlocked.filter { it.categoryId != lastCategoryId } }
+                .ifEmpty { unlocked }
+
+            val comfortPick = masteredOrStrong.maxByOrNull { it.masteryScore } ?: unlocked.first()
+            val comfortLevel = (comfortPick.currentLevel - 1).coerceAtLeast(1)
+            val question = generateFreshQuestion(
+                categoryId = comfortPick.categoryId,
+                level = comfortLevel,
+                targetScale = 0.22 + rng.nextDouble() * 0.14,
+                avoidSignatures = recentQuestionSignatures,
+                lastQuestionSignature = lastQuestionSignature,
+                answeredTimestamps = answeredTimestamps,
+                rng = rng
+            )
+            return NextQuestionPlan(
+                question = question,
+                reason = SelectionReason.CONFIDENCE_RECOVERY,
+                newlyUnlockedCategoryIds = newlyUnlocked
+            )
+        }
+
+        // Avoid 3-in-a-row of the same category when alternatives exist
+        val avoidTriple = if (lastCategoryId != null && lastCategoryId == secondLastCategoryId && unlocked.size > 1) {
+            lastCategoryId
+        } else null
+
+        val eligible = unlocked.filter { it.categoryId != avoidTriple }.ifEmpty { unlocked }
+
+        // 2. Introduce newly unlocked / unpractised topics smoothly (prefer lowest difficulty rank first)
+        val unpractised = eligible
+            .filter { (it.questionsAnswered == 0 || (it.questionsAnswered < 2 && it.masteryScore < 20.0)) && it.categoryId != lastCategoryId }
+            .sortedBy { globalDifficultyRank(it.categoryId, it.masteryScore) }
+
+        if (unpractised.isNotEmpty() && (newlyUnlocked.isNotEmpty() || rng.nextDouble() < 0.60)) {
+            val pick = unpractised.first()
+            val scale = if (pick.consecutiveWrong > 0 || pick.questionsAnswered == 0) 0.22 else 0.34
+            val q = generateFreshQuestion(
+                categoryId = pick.categoryId,
+                level = pick.currentLevel,
+                targetScale = scale,
+                avoidSignatures = recentQuestionSignatures,
+                lastQuestionSignature = lastQuestionSignature,
+                answeredTimestamps = answeredTimestamps,
+                rng = rng
+            )
+            return NextQuestionPlan(q, SelectionReason.EXPLORE_NEW, newlyUnlocked)
+        }
+
+        val mastered = eligible.filter { it.isMastered }
+        val frontier = eligible.filter { !it.isMastered }
+
+        // 3. Occasional spaced review of mastered topics (~10% chance)
+        if (mastered.isNotEmpty() && (frontier.isEmpty() || rng.nextDouble() < 0.10)) {
+            val oldestMastered = mastered.minBy { it.lastPractisedAt }
+            val q = generateFreshQuestion(
+                categoryId = oldestMastered.categoryId,
+                level = oldestMastered.currentLevel,
+                targetScale = 0.55 + rng.nextDouble() * 0.25,
+                avoidSignatures = recentQuestionSignatures,
+                lastQuestionSignature = lastQuestionSignature,
+                answeredTimestamps = answeredTimestamps,
+                rng = rng
+            )
+            return NextQuestionPlan(q, SelectionReason.SPACED_REVIEW, newlyUnlocked)
+        }
+
+        // 4. Active Learning Frontier: Prerequisite-Aware Spiral Difficulty Band!
+        val pool = frontier.ifEmpty { eligible }
+        val nonImmediate = pool.filter { it.categoryId != lastCategoryId }.ifEmpty { pool }
+
+        fun effectiveRank(item: CategoryProgressEntity): Double {
+            val base = globalDifficultyRank(item.categoryId, item.masteryScore)
+            val slipOffset = item.consecutiveWrong.coerceAtMost(2) * 0.35
+            return base + slipOffset
+        }
+
+        val minRank = nonImmediate.minOf { effectiveRank(it) }
+        val activeBand = nonImmediate.filter { effectiveRank(it) <= minRank + 0.95 }.ifEmpty { nonImmediate }
+
+        val pick = activeBand.minByOrNull { item ->
+            val recencyBucket = item.lastPractisedAt / 1000L
+            val rankTieBreak = (effectiveRank(item) * 20.0).toLong()
+            recencyBucket + rankTieBreak + rng.nextLong(0, 8)
+        } ?: activeBand.first()
+
+        // Tune targetScale cleanly inside the current level — ramp quickly when answering fast
+        val pickCategory = CurriculumRegistry.getCategory(pick.categoryId)
+        val hasFastFluency = pick.avgFluencyMs > 0.0 && pick.avgFluencyMs <= pickCategory.targetFluencyMs * 0.75
+        val subLevelProgress = (pick.masteryScore % 20.0) / 20.0
+        val targetScale = when {
+            pick.consecutiveWrong >= 1 -> 0.22
+            pick.consecutiveRight >= 2 || (pick.consecutiveRight >= 1 && hasFastFluency) ->
+                (0.74 + subLevelProgress * 0.22).coerceAtMost(0.96)
+            else -> (0.36 + subLevelProgress * 0.48).coerceIn(0.26, 0.88)
+        }
+
+        val question = generateFreshQuestion(
+            categoryId = pick.categoryId,
+            level = pick.currentLevel,
+            targetScale = targetScale,
+            avoidSignatures = recentQuestionSignatures,
+            lastQuestionSignature = lastQuestionSignature,
+            answeredTimestamps = answeredTimestamps,
+            rng = rng
+        )
+        return NextQuestionPlan(question, SelectionReason.FRONTIER, newlyUnlocked)
+    }
+
+    /**
+     * Generates a fresh question for [categoryId]/[level], strongly avoiding any question
+     * in [avoidSignatures] (already answered correctly) and never repeating [lastQuestionSignature]
+     * immediately back-to-back. If the entire pool at this level has already been answered correctly,
+     * falls back gracefully to the least-recently-answered candidate.
+     */
+    internal fun generateFreshQuestion(
+        categoryId: String,
+        level: Int,
+        targetScale: Double,
+        avoidSignatures: Set<String>,
+        lastQuestionSignature: String? = null,
+        answeredTimestamps: Map<String, Long> = emptyMap(),
+        rng: Random = Random.Default
+    ): MathQuestion {
+        var bestFallback: MathQuestion? = null
+        var bestFallbackTime = Long.MAX_VALUE
+        var anyNonImmediate: MathQuestion? = null
+
+        val maxTries = if (avoidSignatures.isEmpty() && lastQuestionSignature == null) 1 else 48
+        for (attempt in 0 until maxTries) {
+            val sampledScale = when {
+                attempt < 20 -> targetScale
+                attempt < 36 -> (targetScale + (rng.nextDouble() * 0.32 - 0.16)).coerceIn(0.10, 0.96)
+                else -> rng.nextDouble(0.10, 0.96)
+            }
+            val candidate = QuestionGenerator.generate(categoryId, level, sampledScale, rng)
+            val sig = questionSignature(candidate)
+
+            if (sig != lastQuestionSignature && sig !in avoidSignatures) {
+                return candidate
+            }
+
+            if (sig != lastQuestionSignature) {
+                if (anyNonImmediate == null) anyNonImmediate = candidate
+                val ts = answeredTimestamps[sig] ?: 0L
+                if (ts < bestFallbackTime) {
+                    bestFallbackTime = ts
+                    bestFallback = candidate
+                }
+            } else if (bestFallback == null) {
+                bestFallback = candidate
+            }
+        }
+        return bestFallback ?: anyNonImmediate ?: QuestionGenerator.generate(categoryId, level, targetScale, rng)
+    }
+
+    fun questionSignature(q: MathQuestion): String = buildString {
+        append(q.categoryId)
+        append('|')
+        append(q.level)
+        append('|')
+        append(q.prompt.trim())
+        append('|')
+        append(q.expression.orEmpty().trim())
+        append('|')
+        append(q.correctAnswer.trim())
+        if (q.visual != null) {
+            append("|V:")
+            append(q.visual.toString())
+        }
+        if (q.englishVisual != null) {
+            append("|EV:")
+            append(q.englishVisual.toString())
+        }
+        if (q.sentenceTokens.isNotEmpty()) {
+            append("|ST:")
+            append(q.sentenceTokens.joinToString(" "))
+        }
+        if (q.tilePool.isNotEmpty()) {
+            append("|TP:")
+            append(q.tilePool.sorted().joinToString(","))
+        }
+    }
+
+    /**
+     * Weighted composite curriculum mastery score in [0.0, 100.0] for [subject].
+     */
+    fun computeCompositeScore(
+        progressList: List<CategoryProgressEntity>,
+        subject: Subject = Subject.MATHS
+    ): Double {
+        if (progressList.isEmpty()) return 0.0
+        val byId = progressList.associateBy { it.categoryId }
+        var weightedSum = 0.0
+        var totalWeight = 0.0
+        for (cat in CurriculumRegistry.categoriesFor(subject)) {
+            val score = byId[cat.id]?.masteryScore ?: 0.0
+            weightedSum += score * cat.weight
+            totalWeight += cat.weight
+        }
+        return if (totalWeight > 0.0) (weightedSum / totalWeight).coerceIn(0.0, 100.0) else 0.0
+    }
+
+    /**
+     * Maps composite curriculum mastery (0..100) to UK Primary Subject Age in months (54..138 = 4y6m..11y6m).
+     */
+    fun compositeToMathsAgeMonths(compositeScore: Double): Int {
+        val span = MAX_MATHS_AGE_MONTHS - MIN_MATHS_AGE_MONTHS
+        val months = MIN_MATHS_AGE_MONTHS + (compositeScore.coerceIn(0.0, 100.0) / 100.0) * span
+        return months.roundToInt().coerceIn(MIN_MATHS_AGE_MONTHS, MAX_MATHS_AGE_MONTHS)
+    }
+
+    fun formatMathsAge(months: Int): String {
+        val clamped = months.coerceIn(MIN_MATHS_AGE_MONTHS, MAX_MATHS_AGE_MONTHS)
+        val yrs = clamped / 12
+        val mos = clamped % 12
+        return if (mos == 0) "$yrs yrs" else "$yrs yrs $mos mos"
+    }
+
+    fun formatMathsAgeShort(months: Int): String {
+        val clamped = months.coerceIn(MIN_MATHS_AGE_MONTHS, MAX_MATHS_AGE_MONTHS)
+        val yrs = clamped / 12
+        val mos = clamped % 12
+        return "${yrs}y ${mos}m"
+    }
+
+    /**
+     * Seeds all 68 categories cleanly (34 Maths + 34 English). Fresh profiles (`startingYearGroup = 0`)
+     * start with the 3 prerequisite-free root topics unlocked in each subject and unlock dependent topics
+     * automatically as prerequisites are reached.
+     */
+    fun seedInitialProgress(profileId: Long, startingYearGroup: Int): List<CategoryProgressEntity> {
+        val yr = startingYearGroup.coerceIn(0, 6)
+        return CurriculumRegistry.allCategories.map { cat ->
+            val unlocked = if (yr == 0) {
+                cat.prerequisites.isEmpty()
+            } else {
+                cat.startYearGroup <= yr || cat.prerequisites.isEmpty()
+            }
+            val initialScore = when {
+                yr == 0 -> if (unlocked) 6.0 else 0.0
+                cat.startYearGroup < yr - 1 -> (58.0 + (yr - cat.startYearGroup) * 8.0).coerceAtMost(84.0)
+                cat.startYearGroup == yr - 1 -> 42.0
+                cat.startYearGroup == yr -> 16.0
+                unlocked -> 6.0
+                else -> 0.0
+            }
+            CategoryProgressEntity(
+                profileId = profileId,
+                categoryId = cat.id,
+                masteryScore = initialScore,
+                currentLevel = scoreToLevel(initialScore),
+                questionsAnswered = 0,
+                correctCount = 0,
+                avgFluencyMs = 0.0,
+                consecutiveWrong = 0,
+                consecutiveRight = 0,
+                lastPractisedAt = 0L,
+                isMastered = false,
+                isUnlocked = unlocked
+            )
+        }
+    }
+
+    /**
+     * Evaluates whether any new achievements were earned right after an attempt (shared across Maths & English).
+     */
+    fun evaluateNewAchievements(
+        alreadyUnlockedIds: Set<String>,
+        totalQuestionsAnswered: Int,
+        totalCorrect: Int,
+        currentStreak: Int,
+        sessionFastCount: Int,
+        progressList: List<CategoryProgressEntity>,
+        startMathsAgeMonths: Int,
+        newMathsAgeMonths: Int
+    ): List<AchievementDefinition> {
+        val earned = mutableListOf<String>()
+        val practisedCategories = progressList.count { it.questionsAnswered > 0 }
+        val masteredCategories = progressList.count { it.isMastered }
+        val practisedMaths = progressList.count {
+            it.questionsAnswered > 0 && CurriculumRegistry.subjectOfCategory(it.categoryId) == Subject.MATHS
+        }
+        val practisedEnglish = progressList.count {
+            it.questionsAnswered > 0 && CurriculumRegistry.subjectOfCategory(it.categoryId) == Subject.ENGLISH
+        }
+        val masteredEnglish = progressList.count {
+            it.isMastered && CurriculumRegistry.subjectOfCategory(it.categoryId) == Subject.ENGLISH
+        }
+
+        if (totalCorrect >= 1) earned += "first_correct"
+        if (currentStreak >= 5) earned += "streak_5"
+        if (currentStreak >= 10) earned += "streak_10"
+        if (sessionFastCount >= 5) earned += "speed_star"
+        if (practisedCategories >= 3) earned += "explorer_3"
+        if (practisedCategories >= 6) earned += "explorer_6"
+        if (practisedCategories >= 12) earned += "explorer_12"
+        if (masteredCategories >= 1) earned += "first_mastery"
+        if (masteredCategories >= 3) earned += "mastery_3"
+        if (totalQuestionsAnswered >= 100) earned += "century_club"
+        if (newMathsAgeMonths >= startMathsAgeMonths + 2) earned += "age_up"
+        if (practisedMaths >= 1 && practisedEnglish >= 1) earned += "dual_explorer"
+        if (practisedEnglish >= 5) earned += "eng_word_wizard"
+        if (masteredEnglish >= 1) earned += "eng_first_mastery"
+
+        return earned
+            .filter { it !in alreadyUnlockedIds }
+            .mapNotNull { CurriculumRegistry.achievementById(it) }
+    }
+}

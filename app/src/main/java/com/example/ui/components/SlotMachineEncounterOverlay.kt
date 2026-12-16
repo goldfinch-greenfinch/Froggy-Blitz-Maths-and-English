@@ -1,0 +1,691 @@
+package com.example.ui.components
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.Casino
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.example.domain.gamification.SlotOutcome
+import com.example.domain.gamification.SlotSymbol
+import com.example.domain.gamification.WorldEncounter
+import com.example.ui.theme.BerryPlum
+import com.example.ui.theme.BerryPlumOnSoft
+import com.example.ui.theme.FrogGold
+import com.example.ui.theme.InkCharcoal
+import com.example.ui.theme.InkMuted
+import com.example.ui.theme.PondDeep
+import com.example.ui.theme.PondMid
+import com.example.ui.theme.SkyCerulean
+import com.example.ui.theme.SkyCeruleanOnSoft
+import com.example.ui.theme.SproutEmerald
+import com.example.ui.theme.SproutEmeraldOnSoft
+import com.example.ui.theme.SproutEmeraldSoft
+import com.example.ui.theme.SunnyAmber
+import com.example.ui.theme.SunnyAmberOnSoft
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+@Composable
+fun SlotMachineEncounterOverlay(
+    encounter: WorldEncounter.SlotMachine,
+    onPullLever: () -> Unit,
+    onReelTick: () -> Unit,
+    onRevealComplete: (SlotOutcome) -> Unit,
+    onContinue: () -> Unit
+) {
+    val symbols = SlotSymbol.entries
+    var reel0 by remember(encounter.hasSpun) { mutableStateOf(SlotSymbol.STAR) }
+    var reel1 by remember(encounter.hasSpun) { mutableStateOf(SlotSymbol.KEY) }
+    var reel2 by remember(encounter.hasSpun) { mutableStateOf(SlotSymbol.STAMP) }
+
+    var spinning by remember(encounter.hasSpun) { mutableStateOf(false) }
+    var revealDone by remember(encounter.hasSpun) { mutableStateOf(false) }
+    var nearMissAnticipation by remember(encounter.hasSpun) { mutableStateOf(false) }
+
+    val leverOffset = remember { Animatable(0f) }
+    val reelScales = remember { List(3) { Animatable(1f) } }
+    val reelSlideY = remember { List(3) { Animatable(0f) } }
+    val winBurst = remember { Animatable(0f) }
+    var spinTick by remember { mutableIntStateOf(0) }
+
+    val infinite = rememberInfiniteTransition(label = "slot_ambient")
+    val marqueePhase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 7f,
+        animationSpec = infiniteRepeatable(tween(1150, easing = LinearEasing), RepeatMode.Restart),
+        label = "marquee_phase"
+    )
+    val leverIdleBob by infinite.animateFloat(
+        initialValue = -3f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "lever_bob"
+    )
+    val glowPulse by infinite.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(420, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "glow_pulse"
+    )
+
+    // Animate the 3 reels whenever outcome arrives from the ViewModel
+    LaunchedEffect(encounter.outcome) {
+        val outcome = encounter.outcome ?: return@LaunchedEffect
+        spinning = true
+        revealDone = false
+        nearMissAnticipation = false
+        winBurst.snapTo(0f)
+
+        // Lever pull down & springy snap-back
+        leverOffset.animateTo(28f, tween(130, easing = FastOutSlowInEasing))
+        launch {
+            leverOffset.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+        }
+
+        // Reel 0 spins fast with downward roll motion & locks
+        repeat(8) { step ->
+            reel0 = symbols[(step + 1) % symbols.size]
+            reel1 = symbols[(step + 2) % symbols.size]
+            reel2 = symbols[(step + 3) % symbols.size]
+            spinTick++
+            reelSlideY.forEach { it.snapTo(-14f) }
+            reelSlideY.forEach { launch { it.animateTo(0f, tween(52)) } }
+            if (step % 2 == 0) onReelTick()
+            delay(62L)
+        }
+        reel0 = outcome.reels[0]
+        onReelTick()
+        reelSlideY[0].snapTo(-18f)
+        launch { reelSlideY[0].animateTo(0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium)) }
+        reelScales[0].snapTo(1.22f)
+        launch { reelScales[0].animateTo(1f, spring(dampingRatio = 0.50f, stiffness = Spring.StiffnessMedium)) }
+
+        // Reel 1 spins & locks
+        repeat(7) { step ->
+            reel1 = symbols[(step + 2) % symbols.size]
+            reel2 = symbols[(step + 1) % symbols.size]
+            spinTick++
+            reelSlideY[1].snapTo(-14f)
+            reelSlideY[2].snapTo(-14f)
+            launch { reelSlideY[1].animateTo(0f, tween(60)) }
+            launch { reelSlideY[2].animateTo(0f, tween(60)) }
+            if (step % 2 == 0) onReelTick()
+            delay(76L)
+        }
+        reel1 = outcome.reels[1]
+        onReelTick()
+        reelSlideY[1].snapTo(-18f)
+        launch { reelSlideY[1].animateTo(0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium)) }
+        reelScales[1].snapTo(1.22f)
+        launch { reelScales[1].animateTo(1f, spring(dampingRatio = 0.50f, stiffness = Spring.StiffnessMedium)) }
+
+        // Turn on thrilling golden anticipation glow on Reel 2 if Reels 0 & 1 already match!
+        val twoMatched = outcome.reels[0] == outcome.reels[1] && outcome.reels[0] != SlotSymbol.SPLASH
+        nearMissAnticipation = twoMatched
+
+        // Reel 2 suspenseful slowdown & lock!
+        val suspenseDelays = if (twoMatched) {
+            listOf(75L, 90L, 110L, 135L, 165L, 200L, 240L)
+        } else {
+            listOf(75L, 90L, 110L, 135L, 165L, 205L)
+        }
+        suspenseDelays.forEachIndexed { idx, ms ->
+            reel2 = symbols[(idx + 1) % symbols.size]
+            spinTick++
+            reelSlideY[2].snapTo(-16f)
+            launch { reelSlideY[2].animateTo(0f, tween((ms * 0.72f).toInt().coerceAtLeast(45))) }
+            onReelTick()
+            delay(ms)
+        }
+        reel2 = outcome.reels[2]
+        nearMissAnticipation = false
+        reelSlideY[2].snapTo(-20f)
+        launch { reelSlideY[2].animateTo(0f, spring(dampingRatio = 0.48f, stiffness = Spring.StiffnessMedium)) }
+        reelScales[2].snapTo(1.28f)
+        reelScales[2].animateTo(1f, spring(dampingRatio = 0.48f, stiffness = Spring.StiffnessMedium))
+
+        spinning = false
+        revealDone = true
+        if (outcome !is SlotOutcome.Nothing) {
+            launch { winBurst.animateTo(1f, tween(780, easing = FastOutSlowInEasing)) }
+        }
+        onRevealComplete(outcome)
+    }
+
+    val outcome = encounter.outcome
+    val isWinReveal = revealDone && outcome != null && outcome !is SlotOutcome.Nothing
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF072318).copy(alpha = 0.76f))
+            .safeDrawingPadding()
+            .testTag("slot_machine_encounter_overlay"),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 420.dp)
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            shape = RoundedCornerShape(32.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(3.dp, if (isWinReveal) FrogGold else SproutEmerald),
+            elevation = CardDefaults.cardElevation(defaultElevation = 14.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                PondMid.copy(alpha = 0.14f),
+                                MaterialTheme.colorScheme.surface,
+                                FrogGold.copy(alpha = 0.10f)
+                            )
+                        )
+                    )
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // High-contrast Encounter Header Badge (legible in both Light & Dark Mode)
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = SproutEmeraldSoft,
+                    border = BorderStroke(1.3.dp, FrogGold)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Casino,
+                            contentDescription = null,
+                            tint = SproutEmeraldOnSoft,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Text(
+                            text = "POND SURPRISE • SLOT MACHINE!",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = SproutEmeraldOnSoft,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text(
+                    text = "Lily-Pad Spinner",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "Match 3 to win Gold Stars, Pond Keys, or a Rare Frog Stamp!",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Arcade Machine Housing + Win Sparkle Burst + 3 Spinning Reels + Clickable Lever Arm
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isWinReveal && winBurst.value < 0.99f) {
+                        Canvas(
+                            modifier = Modifier
+                                .matchParentSize()
+                        ) {
+                            val p = winBurst.value
+                            val alpha = (1f - p).coerceIn(0f, 1f)
+                            val cx = size.width * 0.46f
+                            val cy = size.height * 0.5f
+                            val colors = listOf(FrogGold, Color(0xFFFF85A2), SkyCerulean, SproutEmerald)
+                            for (i in 0 until 14) {
+                                val angle = (i * (360.0 / 14.0)) * PI / 180.0
+                                val radius = (size.minDimension * 0.25f) + (size.width * 0.42f * p)
+                                drawCircle(
+                                    color = colors[i % colors.size].copy(alpha = alpha * 0.9f),
+                                    radius = (5.5f * alpha + 1.5f).dp.toPx(),
+                                    center = Offset(
+                                        cx + (cos(angle) * radius).toFloat(),
+                                        cy + (sin(angle) * radius * 0.72f).toFloat()
+                                    )
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(24.dp),
+                            color = PondDeep,
+                            border = BorderStroke(
+                                width = if (isWinReveal || nearMissAnticipation) 3.5.dp else 3.dp,
+                                color = if (isWinReveal) Color(0xFFFFE57F) else FrogGold
+                            ),
+                            shadowElevation = 6.dp
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                // Chasing top marquee lights
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly
+                                ) {
+                                    val phaseIdx = if (spinning) spinTick else marqueePhase.toInt()
+                                    repeat(7) { idx ->
+                                        val lit = when {
+                                            isWinReveal -> glowPulse > 0.65f || idx % 2 == 0
+                                            else -> (idx + phaseIdx) % 2 == 0
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .size(if (lit) 9.dp else 7.5.dp)
+                                                .background(
+                                                    if (lit) Color(0xFFFFE57F) else FrogGold.copy(alpha = 0.28f),
+                                                    CircleShape
+                                                )
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(10.dp))
+
+                                // Three Reels with vertical slide motion & near-miss anticipation glow
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    listOf(reel0, reel1, reel2).forEachIndexed { idx, sym ->
+                                        SlotReelWindow(
+                                            symbol = sym,
+                                            scale = reelScales[idx].value,
+                                            slideOffsetY = reelSlideY[idx].value,
+                                            highlightWin = isWinReveal,
+                                            anticipationGlow = nearMissAnticipation && idx == 2,
+                                            glowPulse = glowPulse,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Interactive Animated Lever Arm on right
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable(enabled = !encounter.hasSpun, onClick = onPullLever)
+                                .padding(horizontal = 4.dp, vertical = 6.dp)
+                                .graphicsLayer {
+                                    translationY = leverOffset.value + if (!encounter.hasSpun) leverIdleBob else 0f
+                                }
+                                .testTag("slot_lever_handle")
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .background(
+                                        Brush.radialGradient(
+                                            listOf(Color(0xFFFF8F82), Color(0xFFE04838))
+                                        ),
+                                        CircleShape
+                                    )
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .width(7.dp)
+                                    .height(46.dp)
+                                    .background(Color(0xFFD6E0DA), RoundedCornerShape(4.dp))
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 18.dp, height = 14.dp)
+                                    .background(FrogGold, RoundedCornerShape(4.dp))
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Outcome Banner after reels lock
+                AnimatedVisibility(
+                    visible = revealDone && outcome != null,
+                    enter = fadeIn(tween(220)) + scaleIn(spring(dampingRatio = 0.65f))
+                ) {
+                    outcome?.let { res ->
+                        SlotOutcomeBanner(outcome = res)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Primary Action Button
+                when {
+                    !encounter.hasSpun -> {
+                        Button(
+                            onClick = onPullLever,
+                            shape = RoundedCornerShape(20.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = SproutEmerald),
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .testTag("slot_spin_button")
+                        ) {
+                            Icon(Icons.Filled.Casino, contentDescription = null, tint = Color.White)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Pull Lever & Spin!",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = onContinue,
+                            shape = RoundedCornerShape(18.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("slot_skip_button")
+                        ) {
+                            Text(
+                                text = "Skip & Keep Hopping",
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                    spinning -> {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 54.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                Text(
+                                    text = if (nearMissAnticipation) "Two matched! Come on third reel…" else "Spinning the lily reels…",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                    else -> {
+                        val isStampWin = outcome is SlotOutcome.Stamp
+                        Button(
+                            onClick = onContinue,
+                            shape = RoundedCornerShape(20.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isStampWin) BerryPlum else SproutEmerald
+                            ),
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .testTag("slot_continue_button")
+                        ) {
+                            if (isStampWin) {
+                                Icon(Icons.Filled.Book, contentDescription = null, tint = Color.White)
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Text(
+                                text = if (isStampWin) "Press Into Stamp Book!" else "Keep Hopping",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SlotReelWindow(
+    symbol: SlotSymbol,
+    scale: Float,
+    slideOffsetY: Float,
+    highlightWin: Boolean,
+    anticipationGlow: Boolean,
+    glowPulse: Float,
+    modifier: Modifier = Modifier
+) {
+    val (labelColor, bgTop, bgMid, bgBot) = when (symbol) {
+        SlotSymbol.STAR -> Quad(SunnyAmberOnSoft, Color(0xFFFFF0BF), Color(0xFFFFFBF0), Color(0xFFFDE6A2))
+        SlotSymbol.KEY -> Quad(SkyCeruleanOnSoft, Color(0xFFD5F1FA), Color(0xFFF2FBFF), Color(0xFFC9EAF6))
+        SlotSymbol.STAMP -> Quad(BerryPlumOnSoft, Color(0xFFE7DEFF), Color(0xFFF9F6FF), Color(0xFFDFD2FF))
+        SlotSymbol.SPLASH -> Quad(Color(0xFF33594C), Color(0xFFE1EFEA), Color(0xFFF7FBF9), Color(0xFFD6E8E1))
+    }
+
+    val borderColor = when {
+        highlightWin -> FrogGold
+        anticipationGlow -> FrogGold.copy(alpha = glowPulse)
+        else -> Color(0xFFD0DDD5)
+    }
+
+    Surface(
+        modifier = modifier
+            .height(98.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+        shape = RoundedCornerShape(16.dp),
+        color = bgMid,
+        border = BorderStroke(
+            width = if (highlightWin || anticipationGlow) 2.8.dp else 1.5.dp,
+            color = borderColor
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(16.dp))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(bgTop, bgMid, bgMid, bgBot)
+                    )
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        translationY = slideOffsetY
+                    }
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                when (symbol) {
+                    SlotSymbol.STAR -> GoldStarTreasureEmblem(size = 44.dp)
+                    SlotSymbol.KEY -> OrnatePondKeyEmblem(size = 44.dp)
+                    SlotSymbol.STAMP -> FrogStampSealEmblem(size = 44.dp)
+                    SlotSymbol.SPLASH -> WaterSplashEmblem(size = 44.dp)
+                }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = when (symbol) {
+                        SlotSymbol.STAR -> "GOLD"
+                        SlotSymbol.KEY -> "KEY"
+                        SlotSymbol.STAMP -> "STAMP"
+                        SlotSymbol.SPLASH -> "SPLASH"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = labelColor,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SlotOutcomeBanner(outcome: SlotOutcome) {
+    val (bg, border, titleColor, title) = when (outcome) {
+        is SlotOutcome.Nothing -> Quad(
+            Color(0xFFF0F5F2),
+            Color(0xFFC2D4C8),
+            InkCharcoal,
+            "Splash! No Prize"
+        )
+        is SlotOutcome.GoldStars -> Quad(
+            Color(0xFFFFF3D1),
+            FrogGold,
+            SunnyAmberOnSoft,
+            if (outcome.isJackpot) "MEGA GOLD JACKPOT! +${outcome.amount} ★" else "Gold Win! +${outcome.amount} ★"
+        )
+        is SlotOutcome.Key -> Quad(
+            Color(0xFFDDF4FC),
+            SkyCerulean,
+            SkyCeruleanOnSoft,
+            "Pond Key Found! +1 Key"
+        )
+        is SlotOutcome.Stamp -> Quad(
+            Color(outcome.stamp.rarity.badgeBgHex),
+            Color(outcome.stamp.rarity.borderHex),
+            Color(outcome.stamp.rarity.badgeTextHex),
+            "${outcome.stamp.rarity.label.uppercase()} FROG STAMP!"
+        )
+    }
+
+    val subtitle = when (outcome) {
+        is SlotOutcome.Nothing -> outcome.funnyMessage
+        is SlotOutcome.GoldStars -> "Added straight to your Star Vault!"
+        is SlotOutcome.Key -> "Use keys to unlock Sunken Treasure Chests!"
+        is SlotOutcome.Stamp -> "You won ${outcome.stamp.name}! Tap below to press it into your Stamp Book!"
+    }
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = bg,
+        border = BorderStroke(1.8.dp, border),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("slot_outcome_banner")
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = titleColor,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = InkMuted,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)

@@ -1,0 +1,164 @@
+package com.example.data.local
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+@Database(
+    entities = [
+        ChildProfileEntity::class,
+        CategoryProgressEntity::class,
+        SessionRecordEntity::class,
+        SessionCategoryDiffEntity::class,
+        AttemptLogEntity::class,
+        UnlockedAchievementEntity::class,
+        AnsweredQuestionEntity::class,
+        CollectedStampEntity::class,
+        UnlockedPondCollectibleEntity::class,
+        ClaimedStampSetBonusEntity::class
+    ],
+    version = 6,
+    exportSchema = false
+)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun profileDao(): ProfileDao
+    abstract fun progressDao(): ProgressDao
+    abstract fun sessionDao(): SessionDao
+    abstract fun stampDao(): StampDao
+    abstract fun pondCollectibleDao(): PondCollectibleDao
+
+    companion object {
+        @Volatile
+        private var INSTANCE: AppDatabase? = null
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE child_profiles ADD COLUMN stars INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE child_profiles ADD COLUMN levelsCompleted INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE child_profiles ADD COLUMN ownedAccessoryIds TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE child_profiles ADD COLUMN equippedAccessories TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE child_profiles ADD COLUMN englishCompositeScore REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE child_profiles ADD COLUMN englishAgeMonths INTEGER NOT NULL DEFAULT 54")
+                db.execSQL("ALTER TABLE session_records ADD COLUMN subject TEXT NOT NULL DEFAULT 'MATHS'")
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `answered_questions` (
+                        `profileId` INTEGER NOT NULL,
+                        `signature` TEXT NOT NULL,
+                        `categoryId` TEXT NOT NULL,
+                        `level` INTEGER NOT NULL,
+                        `lastWasCorrect` INTEGER NOT NULL,
+                        `wrongCount` INTEGER NOT NULL,
+                        `lastAnsweredAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`profileId`, `signature`),
+                        FOREIGN KEY(`profileId`) REFERENCES `child_profiles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_answered_questions_profileId` ON `answered_questions` (`profileId`)"
+                )
+            }
+        }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE child_profiles ADD COLUMN keys INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE child_profiles ADD COLUMN slotPityCount INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE child_profiles ADD COLUMN stashedChests TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `collected_stamps` (
+                        `profileId` INTEGER NOT NULL,
+                        `stampId` TEXT NOT NULL,
+                        `count` INTEGER NOT NULL,
+                        `firstCollectedAt` INTEGER NOT NULL,
+                        `lastCollectedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`profileId`, `stampId`),
+                        FOREIGN KEY(`profileId`) REFERENCES `child_profiles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_collected_stamps_profileId` ON `collected_stamps` (`profileId`)"
+                )
+            }
+        }
+
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE child_profiles ADD COLUMN equippedCritterIds TEXT NOT NULL DEFAULT ''"
+                )
+                db.execSQL(
+                    "ALTER TABLE child_profiles ADD COLUMN equippedBiomeId TEXT NOT NULL DEFAULT 'biome_sunny_pond'"
+                )
+                db.execSQL(
+                    "ALTER TABLE child_profiles ADD COLUMN equippedSkinId TEXT NOT NULL DEFAULT ''"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `unlocked_pond_collectibles` (
+                        `profileId` INTEGER NOT NULL,
+                        `collectibleId` TEXT NOT NULL,
+                        `collectibleType` TEXT NOT NULL,
+                        `unlockedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`profileId`, `collectibleId`),
+                        FOREIGN KEY(`profileId`) REFERENCES `child_profiles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_unlocked_pond_collectibles_profileId` ON `unlocked_pond_collectibles` (`profileId`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `claimed_stamp_set_bonuses` (
+                        `profileId` INTEGER NOT NULL,
+                        `rarityId` TEXT NOT NULL,
+                        `claimedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`profileId`, `rarityId`),
+                        FOREIGN KEY(`profileId`) REFERENCES `child_profiles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_claimed_stamp_set_bonuses_profileId` ON `claimed_stamp_set_bonuses` (`profileId`)"
+                )
+            }
+        }
+
+        fun getInstance(context: Context): AppDatabase {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    AppDatabase::class.java,
+                    "froggyblitz.db"
+                )
+                    .addMigrations(
+                        MIGRATION_1_2,
+                        MIGRATION_2_3,
+                        MIGRATION_3_4,
+                        MIGRATION_4_5,
+                        MIGRATION_5_6
+                    )
+                    .build()
+                    .also { INSTANCE = it }
+            }
+        }
+    }
+}

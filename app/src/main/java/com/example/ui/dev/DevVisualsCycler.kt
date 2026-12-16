@@ -1,0 +1,899 @@
+package com.example.ui.dev
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.local.ChildProfileEntity
+import com.example.data.local.CollectedStampEntity
+import com.example.domain.curriculum.CurriculumRegistry
+import com.example.domain.frog.AccessoryCatalog
+import com.example.domain.frog.EquippedAccessories
+import com.example.domain.frog.FrogAppearance
+import com.example.domain.gamification.FrogStampCatalog
+import com.example.domain.gamification.PondCollectibleCatalog
+import com.example.domain.gamification.StampRarity
+import com.example.domain.gamification.StampSetBonusEngine
+import com.example.ui.components.AccessoryIconPreview
+import com.example.ui.components.FrogStampArtwork
+import com.example.ui.components.FrogTrophyCelebrationOverlay
+import com.example.ui.components.ModularFrogCanvas
+import com.example.ui.components.PendingStampReveal
+import com.example.ui.components.PondBiomeBackdrop
+import com.example.ui.components.PondCritterCompanionsCanvas
+import com.example.ui.components.PondCritterPreviewIcon
+import com.example.ui.components.StampBookAddAnimationOverlay
+import com.example.ui.components.StampSetBonusCelebrationOverlay
+import com.example.ui.screens.ShopOfferMilestoneOverlay
+import com.example.ui.screens.StampBookScreen
+import com.example.ui.theme.BerryPlum
+import com.example.ui.theme.BerryPlumOnSoft
+import com.example.ui.theme.BerryPlumSoft
+import com.example.ui.theme.FrogGold
+import com.example.ui.theme.InkCharcoal
+import com.example.ui.theme.InkMuted
+import com.example.ui.theme.SkyCerulean
+import com.example.ui.theme.SkyCeruleanOnSoft
+import com.example.ui.theme.SkyCeruleanSoft
+import com.example.ui.theme.SproutEmerald
+import com.example.ui.theme.SproutEmeraldOnSoft
+import com.example.ui.theme.SproutEmeraldSoft
+import com.example.ui.theme.SunnyAmber
+import com.example.ui.theme.SunnyAmberOnSoft
+import com.example.ui.theme.SunnyAmberSoft
+
+enum class DevVisualPreset(
+    val title: String,
+    val subtitle: String,
+    val badgeTag: String
+) {
+    STAMP_BOOK_FULL(
+        title = "Stamp Book (Complete 20/20)",
+        subtitle = "All 20 stamps, Shiny Foils, Set Bonuses & Croak Soundboard",
+        badgeTag = "ALBUM"
+    ),
+    STAMP_BOOK_PARTIAL(
+        title = "Stamp Book (Partial 7/20)",
+        subtitle = "Mixed collected stamps & undiscovered mystery silhouettes",
+        badgeTag = "ALBUM"
+    ),
+    ALL_STAMPS_GALLERY(
+        title = "All 20 Frog Stamps Gallery",
+        subtitle = "Toggle Normal / Foil / Locked & tap any stamp to hear croak",
+        badgeTag = "STAMPS"
+    ),
+    STAMP_REVEAL_COMMON(
+        title = "Stamp Press (Common)",
+        subtitle = "Add-to-Stamp-Book swoop + wooden postmark slam",
+        badgeTag = "REVEAL"
+    ),
+    STAMP_REVEAL_RARE(
+        title = "Stamp Press (Rare)",
+        subtitle = "Rare sapphire border + sparkle burst press reveal",
+        badgeTag = "REVEAL"
+    ),
+    STAMP_REVEAL_EPIC_FOIL(
+        title = "Stamp Press (Epic Shiny Foil)",
+        subtitle = "Duplicate Foil upgrade ×3 with bonus stars badge",
+        badgeTag = "FOIL"
+    ),
+    STAMP_REVEAL_MYTHIC(
+        title = "Stamp Press (Mythic Holographic)",
+        subtitle = "16-ray golden holographic Mythic press celebration",
+        badgeTag = "MYTHIC"
+    ),
+    SET_BONUS_COMMON(
+        title = "Set Bonus (Common Set)",
+        subtitle = "Rarity row completion reward & trophy burst",
+        badgeTag = "BONUS"
+    ),
+    SET_BONUS_MYTHIC(
+        title = "Set Bonus (Mythic Set)",
+        subtitle = "Grand Mythic set completion + exclusive Frog Gear",
+        badgeTag = "BONUS"
+    ),
+    FROG_TROPHY_OVERLAY(
+        title = "Frog Trophy Achievement",
+        subtitle = "Practice trophy unlocked modal + firefly confetti",
+        badgeTag = "TROPHY"
+    ),
+    SHOP_MILESTONE_OVERLAY(
+        title = "Mystery Pond Shop Milestone",
+        subtitle = "Every-10-levels shop invite overlay",
+        badgeTag = "SHOP"
+    ),
+    POND_BIOMES_AND_CRITTERS(
+        title = "Pond Biomes & Critter Pets",
+        subtitle = "Switch all 5 animated pond biomes + live orbiting critters",
+        badgeTag = "BIOMES"
+    ),
+    ACCESSORIES_AND_SKINS(
+        title = "Rare Frog Skins & Accessories",
+        subtitle = "Inspect all 4 rare skins & tap any gear to dress the frog",
+        badgeTag = "GEAR"
+    )
+}
+
+data class DevVisualUiState(
+    val currentIndex: Int = 0,
+    val instanceId: Int = 0
+) {
+    val presets: List<DevVisualPreset>
+        get() = DevVisualPreset.entries
+
+    val currentPreset: DevVisualPreset
+        get() = presets[currentIndex.coerceIn(0, presets.lastIndex)]
+
+    val totalCount: Int
+        get() = presets.size
+}
+
+@Composable
+fun DevVisualsCyclerHost(
+    state: DevVisualUiState,
+    onPlayStampCroak: (String) -> Unit,
+    onStampSlamSound: (Int) -> Unit,
+    onAdvanceNext: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val preset = state.currentPreset
+
+    Column(
+        modifier = modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        // Compact header identifying current visual preset
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.2.dp, BerryPlum.copy(alpha = 0.6f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("dev_visual_header")
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = BerryPlumSoft,
+                    border = BorderStroke(1.dp, BerryPlum.copy(alpha = 0.5f))
+                ) {
+                    Text(
+                        text = preset.badgeTag,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = BerryPlumOnSoft,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = preset.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = preset.subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        // Clipped sandbox viewport rendering the exact production screen/overlay/artwork
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .testTag("dev_visual_viewport")
+        ) {
+            key("${preset.name}_${state.instanceId}") {
+                when (preset) {
+                    DevVisualPreset.STAMP_BOOK_FULL -> {
+                        val mockProfile = remember {
+                            ChildProfileEntity(
+                                id = 1L,
+                                name = "QA Frog",
+                                avatarKey = "default",
+                                startingYearGroup = 2,
+                                stars = 240,
+                                keys = 5
+                            )
+                        }
+                        val allCollected = remember {
+                            FrogStampCatalog.all.mapIndexed { idx, stamp ->
+                                CollectedStampEntity(
+                                    profileId = 1L,
+                                    stampId = stamp.id,
+                                    count = if (idx % 3 == 0) 3 else 1
+                                )
+                            }
+                        }
+                        val allBonuses = remember {
+                            StampRarity.entries.map { it.name }.toSet()
+                        }
+                        StampBookScreen(
+                            profile = mockProfile,
+                            collectedStamps = allCollected,
+                            claimedSetBonusRarities = allBonuses,
+                            onPlayStampCroak = onPlayStampCroak,
+                            onBack = onAdvanceNext
+                        )
+                    }
+
+                    DevVisualPreset.STAMP_BOOK_PARTIAL -> {
+                        val mockProfile = remember {
+                            ChildProfileEntity(
+                                id = 1L,
+                                name = "QA Frog",
+                                avatarKey = "default",
+                                startingYearGroup = 2,
+                                stars = 42,
+                                keys = 2
+                            )
+                        }
+                        val partialCollected = remember {
+                            listOf(
+                                FrogStampCatalog.byRarity(StampRarity.COMMON)[0],
+                                FrogStampCatalog.byRarity(StampRarity.COMMON)[1],
+                                FrogStampCatalog.byRarity(StampRarity.COMMON)[3],
+                                FrogStampCatalog.byRarity(StampRarity.RARE)[0],
+                                FrogStampCatalog.byRarity(StampRarity.RARE)[2],
+                                FrogStampCatalog.byRarity(StampRarity.EPIC)[0],
+                                FrogStampCatalog.byRarity(StampRarity.MYTHIC)[0]
+                            ).mapIndexed { idx, stamp ->
+                                CollectedStampEntity(
+                                    profileId = 1L,
+                                    stampId = stamp.id,
+                                    count = if (idx == 0 || idx == 5) 2 else 1
+                                )
+                            }
+                        }
+                        StampBookScreen(
+                            profile = mockProfile,
+                            collectedStamps = partialCollected,
+                            claimedSetBonusRarities = emptySet(),
+                            onPlayStampCroak = onPlayStampCroak,
+                            onBack = onAdvanceNext
+                        )
+                    }
+
+                    DevVisualPreset.ALL_STAMPS_GALLERY -> {
+                        DevAllStampsGallery(onPlayStampCroak = onPlayStampCroak)
+                    }
+
+                    DevVisualPreset.STAMP_REVEAL_COMMON -> {
+                        val stamp = remember { FrogStampCatalog.byRarity(StampRarity.COMMON).first() }
+                        StampBookAddAnimationOverlay(
+                            reveal = PendingStampReveal(stamp = stamp, isDuplicate = false, newCount = 1, duplicateBonusStars = 0),
+                            onStampSlamSound = { onStampSlamSound(stamp.rarity.ordinal) },
+                            onContinue = onAdvanceNext
+                        )
+                    }
+
+                    DevVisualPreset.STAMP_REVEAL_RARE -> {
+                        val stamp = remember { FrogStampCatalog.byRarity(StampRarity.RARE).first() }
+                        StampBookAddAnimationOverlay(
+                            reveal = PendingStampReveal(stamp = stamp, isDuplicate = false, newCount = 1, duplicateBonusStars = 0),
+                            onStampSlamSound = { onStampSlamSound(stamp.rarity.ordinal) },
+                            onContinue = onAdvanceNext
+                        )
+                    }
+
+                    DevVisualPreset.STAMP_REVEAL_EPIC_FOIL -> {
+                        val stamp = remember { FrogStampCatalog.byRarity(StampRarity.EPIC).first() }
+                        StampBookAddAnimationOverlay(
+                            reveal = PendingStampReveal(
+                                stamp = stamp,
+                                isDuplicate = true,
+                                newCount = 3,
+                                duplicateBonusStars = stamp.rarity.duplicateBonusStars
+                            ),
+                            onStampSlamSound = { onStampSlamSound(stamp.rarity.ordinal) },
+                            onContinue = onAdvanceNext
+                        )
+                    }
+
+                    DevVisualPreset.STAMP_REVEAL_MYTHIC -> {
+                        val stamp = remember { FrogStampCatalog.byRarity(StampRarity.MYTHIC).first() }
+                        StampBookAddAnimationOverlay(
+                            reveal = PendingStampReveal(stamp = stamp, isDuplicate = false, newCount = 1, duplicateBonusStars = 0),
+                            onStampSlamSound = { onStampSlamSound(stamp.rarity.ordinal) },
+                            onContinue = onAdvanceNext
+                        )
+                    }
+
+                    DevVisualPreset.SET_BONUS_COMMON -> {
+                        val bonus = remember { StampSetBonusEngine.definitionFor(StampRarity.COMMON) }
+                        StampSetBonusCelebrationOverlay(
+                            bonus = bonus,
+                            onContinue = onAdvanceNext
+                        )
+                    }
+
+                    DevVisualPreset.SET_BONUS_MYTHIC -> {
+                        val bonus = remember { StampSetBonusEngine.definitionFor(StampRarity.MYTHIC) }
+                        StampSetBonusCelebrationOverlay(
+                            bonus = bonus,
+                            onContinue = onAdvanceNext
+                        )
+                    }
+
+                    DevVisualPreset.FROG_TROPHY_OVERLAY -> {
+                        val ach = remember { CurriculumRegistry.achievements.first() }
+                        FrogTrophyCelebrationOverlay(
+                            achievement = ach,
+                            onContinue = onAdvanceNext
+                        )
+                    }
+
+                    DevVisualPreset.SHOP_MILESTONE_OVERLAY -> {
+                        ShopOfferMilestoneOverlay(
+                            milestoneLevel = 20,
+                            onVisitShop = onAdvanceNext,
+                            onSkipShop = onAdvanceNext
+                        )
+                    }
+
+                    DevVisualPreset.POND_BIOMES_AND_CRITTERS -> {
+                        DevBiomesAndCrittersShowcase()
+                    }
+
+                    DevVisualPreset.ACCESSORIES_AND_SKINS -> {
+                        DevAccessoriesAndSkinsShowcase()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DevAllStampsGallery(
+    onPlayStampCroak: (String) -> Unit
+) {
+    // 0 = Normal, 1 = Shiny Foil x3, 2 = Locked silhouettes
+    var displayMode by remember { mutableIntStateOf(0) }
+    val modeLabels = listOf("Normal (20)", "Shiny Foil ×3", "Locked")
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            modeLabels.forEachIndexed { idx, label ->
+                val selected = displayMode == idx
+                Surface(
+                    onClick = { displayMode = idx },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (selected) SproutEmerald else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.2.dp, if (selected) SproutEmerald else MaterialTheme.colorScheme.outline),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 42.dp)
+                        .testTag("dev_stamp_gallery_mode_$idx")
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(3),
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(FrogStampCatalog.all, key = { it.id }) { stamp ->
+                val collected = displayMode != 2
+                val dupCount = if (displayMode == 1) 3 else 1
+                Surface(
+                    onClick = { onPlayStampCroak(stamp.id) },
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFFFFFDF7),
+                    border = BorderStroke(1.4.dp, Color(stamp.rarity.borderHex))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        FrogStampArtwork(
+                            stamp = stamp,
+                            collected = collected,
+                            duplicateCount = dupCount,
+                            size = 80.dp,
+                            animateEffects = collected
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "#${stamp.number} ${stamp.name}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = InkCharcoal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = stamp.rarity.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(stamp.rarity.badgeTextHex),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DevBiomesAndCrittersShowcase() {
+    var biomeIndex by remember { mutableIntStateOf(0) }
+    var isPracticeMode by remember { mutableStateOf(false) }
+    var critterGroupIndex by remember { mutableIntStateOf(0) }
+
+    val biomes = PondCollectibleCatalog.biomes
+    val activeBiome = biomes[biomeIndex.coerceIn(0, biomes.lastIndex)]
+    val allCritters = PondCollectibleCatalog.critters
+    val shownCritters = remember(critterGroupIndex) {
+        val start = (critterGroupIndex * 3) % allCritters.size
+        List(3) { i -> allCritters[(start + i) % allCritters.size] }
+    }
+
+    PondBiomeBackdrop(
+        biome = activeBiome,
+        isPracticeMode = isPracticeMode
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Top Biome selector chips
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    biomes.forEachIndexed { idx, biome ->
+                        val selected = idx == biomeIndex
+                        Surface(
+                            onClick = { biomeIndex = idx },
+                            shape = RoundedCornerShape(50),
+                            color = if (selected) FrogGold else MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                            border = BorderStroke(1.2.dp, if (selected) InkCharcoal else MaterialTheme.colorScheme.outline)
+                        ) {
+                            Text(
+                                text = biome.name,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) InkCharcoal else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        onClick = { isPracticeMode = !isPracticeMode },
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        Text(
+                            text = if (isPracticeMode) "Backdrop: Practice Soft" else "Backdrop: Home Full",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+                    Surface(
+                        onClick = { critterGroupIndex = (critterGroupIndex + 1) % 2 },
+                        shape = RoundedCornerShape(50),
+                        color = SproutEmeraldSoft,
+                        border = BorderStroke(1.2.dp, SproutEmerald)
+                    ) {
+                        Text(
+                            text = "Swap 3 Pets",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = SproutEmeraldOnSoft,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+
+            // Center Frog + Live Orbiting Critters Stage
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(210.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                PondCritterCompanionsCanvas(
+                    equippedCritters = shownCritters,
+                    modifier = Modifier.fillMaxSize()
+                )
+                ModularFrogCanvas(
+                    appearance = FrogAppearance.starterPresets.first().second,
+                    equipped = EquippedAccessories.EMPTY,
+                    modifier = Modifier.size(134.dp),
+                    animateIdle = true
+                )
+            }
+
+            // Bottom All Critters Strip
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "${activeBiome.name} • Active Pets: ${shownCritters.joinToString { it.name }}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        allCritters.forEach { critter ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                PondCritterPreviewIcon(critter = critter, size = 40.dp)
+                                Text(
+                                    text = critter.name.substringBefore(" "),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DevAccessoriesAndSkinsShowcase() {
+    var selectedSkinIndex by remember { mutableIntStateOf(-1) }
+    var equipped by remember { mutableStateOf(EquippedAccessories.EMPTY) }
+
+    val baseAppearance = FrogAppearance.starterPresets.first().second
+    val activeSkin = PondCollectibleCatalog.skins.getOrNull(selectedSkinIndex)
+    val previewAppearance = baseAppearance.withRareSkin(activeSkin?.id)
+
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        // Live Frog Preview + Skin Selector
+        item(span = { GridItemSpan(3) }) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.5.dp, SproutEmerald),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ModularFrogCanvas(
+                        appearance = previewAppearance,
+                        equipped = equipped,
+                        modifier = Modifier.size(116.dp),
+                        animateIdle = true
+                    )
+                    Text(
+                        text = activeSkin?.name ?: "Starter Emerald Frog (tap skins or gear below)",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(
+                            onClick = {
+                                selectedSkinIndex = -1
+                                equipped = EquippedAccessories.EMPTY
+                            },
+                            shape = RoundedCornerShape(50),
+                            color = if (selectedSkinIndex == -1) SproutEmerald else MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Text(
+                                text = "Reset",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selectedSkinIndex == -1) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                        PondCollectibleCatalog.skins.forEachIndexed { idx, skin ->
+                            val selected = idx == selectedSkinIndex
+                            Surface(
+                                onClick = { selectedSkinIndex = idx },
+                                shape = RoundedCornerShape(50),
+                                color = if (selected) BerryPlum else MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Text(
+                                    text = skin.name,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // All Accessories Grid (tap to equip/unequip live)
+        items(AccessoryCatalog.all, key = { it.id }) { acc ->
+            val isEquipped = equipped.accessoryIdFor(acc.category) == acc.id
+            Surface(
+                onClick = {
+                    equipped = if (isEquipped) {
+                        equipped.withoutCategory(acc.category)
+                    } else {
+                        equipped.withEquipped(acc)
+                    }
+                },
+                shape = RoundedCornerShape(16.dp),
+                color = Color(acc.rarity.badgeColorHex).copy(alpha = 0.90f),
+                border = BorderStroke(
+                    width = if (isEquipped) 2.5.dp else 1.2.dp,
+                    color = if (isEquipped) SproutEmerald else Color(acc.rarity.textColorHex).copy(alpha = 0.45f)
+                )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    AccessoryIconPreview(accessory = acc, size = 48.dp, animate = true)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = acc.name,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = InkCharcoal,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = acc.rarity.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = InkMuted,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DevVisualJumpDialog(
+    presets: List<DevVisualPreset>,
+    currentIndex: Int,
+    onSelectIndex: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Palette,
+                    contentDescription = null,
+                    tint = BerryPlum,
+                    modifier = Modifier.size(22.dp)
+                )
+                Text(
+                    text = stringResource(R.string.dev_visual_jump_title, presets.size),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
+        text = {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                itemsIndexed(presets, key = { _, p -> p.name }) { idx, preset ->
+                    val isCurrent = idx == currentIndex
+                    val (chipBg, chipFg) = when (preset.badgeTag) {
+                        "ALBUM", "STAMPS" -> SproutEmeraldSoft to SproutEmeraldOnSoft
+                        "REVEAL", "FOIL", "MYTHIC" -> BerryPlumSoft to BerryPlumOnSoft
+                        "BONUS", "TROPHY", "SHOP" -> SunnyAmberSoft to SunnyAmberOnSoft
+                        else -> SkyCeruleanSoft to SkyCeruleanOnSoft
+                    }
+
+                    Surface(
+                        onClick = {
+                            onSelectIndex(idx)
+                            onDismiss()
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isCurrent) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        },
+                        border = if (isCurrent) {
+                            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                        } else null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("dev_jump_visual_${preset.name}")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = chipBg
+                            ) {
+                                Text(
+                                    text = "${idx + 1}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = chipFg,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = preset.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = preset.subtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("dev_visual_jump_close")
+            ) {
+                Text(stringResource(R.string.stats_drilldown_close))
+            }
+        }
+    )
+}
