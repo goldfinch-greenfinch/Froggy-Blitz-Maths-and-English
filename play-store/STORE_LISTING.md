@@ -4,14 +4,14 @@ Use the ready-to-paste copy and checklist below when setting up or updating **Fr
 
 ## Release Info (Next Release)
 
-- **Version Code:** `4`
-- **Version Name:** `3.1`
+- **Version Code:** `5`
+- **Version Name:** `3.2`
 - **What's New (≤ 500 chars):**
   ```
-  • Polished pond mini-games (Slot Machine, Treasure Chests, Lucky Lily Pads, Frog Hop & Tadpole Wheel) for smoother, bug-free play
-  • Improved Android Back navigation during pond bonus games
-  • Equipped rare frog skins now appear consistently on Progress and Session Summary screens
-  • Improved audio reliability, Dark Mode legibility, and touch-target accessibility
+  • Refined pond mini-games (Lily-Pad Spinner, Treasure Chests, Lucky Lily Pads, Frog Hop & Tadpole Wheel) for smoother play
+  • Improved Android Back navigation during pond bonus encounters
+  • Equipped rare frog skins now display consistently across Progress and Session Summary screens
+  • General stability, audio reliability, Dark Mode legibility, and accessibility polish
   ```
 
 ## Store Listing Copy
@@ -50,8 +50,7 @@ Use the ready-to-paste copy and checklist below when setting up or updating **Fr
 
 Once you push this project to GitHub and upload your **first** `.aab` manually in Play Console, future releases deploy automatically via `.github/workflows/play-store-release.yml`.
 
-Add these 4 repository secrets in **GitHub → Settings → Secrets and variables → Actions**:
+Add these 3 repository secrets in **GitHub → Settings → Secrets and variables → Actions** (Play Console uploads authenticate keyless via GitHub OIDC Workload Identity Federation):
 1. `KEYSTORE_BASE64` — Base64 string of your upload keystore (`my-upload-key.jks`, alias `upload`)
 2. `STORE_PASSWORD` — Keystore password
 3. `KEY_PASSWORD` — Key password for alias `upload`
-4. `PLAY_SERVICE_ACCOUNT_JSON` — JSON key for a Google Cloud Service Account linked in **Play Console → Users and permissions** with Release Manager permissions
