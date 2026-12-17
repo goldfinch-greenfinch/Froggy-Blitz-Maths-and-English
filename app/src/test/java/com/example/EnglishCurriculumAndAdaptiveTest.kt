@@ -365,5 +365,138 @@ class EnglishCurriculumAndAdaptiveTest {
             }
         }
     }
+
+    @Test
+    fun `spelling, vocabulary, grammar, and punctuation generators align with registry and avoid answer leaks`() {
+        val rng = Random(2026)
+
+        // Suffixes L1, L3, L4, L5 must mask suffix tile with '-?' so suffix spelling is not spoiled
+        for (lvl in listOf(1, 3, 4, 5)) {
+            repeat(30) {
+                val q = QuestionGenerator.generate("eng_suffixes", level = lvl, targetScale = 0.5, rng = rng)
+                val visual = q.englishVisual as EnglishVisual.WordPartsDiagram
+                assertEquals("Suffix tile must be masked in eng_suffixes L$lvl", "-?", visual.parts.last().first)
+            }
+        }
+
+        // Prefixes must not leak parenthetical spelling rules like '(before p/m)' in prompt or choices
+        for (lvl in 1..5) {
+            repeat(30) {
+                val q = QuestionGenerator.generate("eng_prefixes", level = lvl, targetScale = 0.5, rng = rng)
+                assertFalse("Prefix prompt leaks rule hint: ${q.prompt}", q.prompt.contains("(before "))
+                assertFalse("Prefix choice leaks rule hint: ${q.choices}", q.choices.any { it.contains("(before ") })
+            }
+        }
+
+        // Silent Letters L5 masks the exact unstressed vowel in 'chocolate' (index 4) and 'vegetable' (index 3)
+        repeat(120) {
+            val q = QuestionGenerator.generate("eng_silent_letters", level = 5, targetScale = 0.5, rng = rng)
+            val card = q.englishVisual as EnglishVisual.MissingLettersWordCard
+            when (q.speechText) {
+                "chocolate" -> assertEquals("chocolate should mask middle 'o' at index 4", 4, card.displaySlots.indexOf("?"))
+                "vegetable" -> assertEquals("vegetable should mask middle 'e' at index 3", 3, card.displaySlots.indexOf("?"))
+            }
+        }
+
+        // Apostrophes L1 expands short forms; L2 creates contractions (matches EnglishCurriculumRegistry)
+        repeat(25) {
+            val l1 = QuestionGenerator.generate("eng_apostrophes", level = 1, targetScale = 0.5, rng = rng)
+            assertTrue("Apostrophes L1 should expand short forms, got: ${l1.prompt}", l1.prompt.contains("short for", ignoreCase = true))
+            val l2 = QuestionGenerator.generate("eng_apostrophes", level = 2, targetScale = 0.5, rng = rng)
+            assertTrue("Apostrophes L2 should make contractions, got: ${l2.prompt}", l2.prompt.contains("Contract", ignoreCase = true))
+        }
+
+        // Figurative Language L2 ("Metaphors vs Similes") must generate BOTH Metaphors and Similes
+        val l2Answers = (1..60).map {
+            QuestionGenerator.generate("eng_figurative_language", level = 2, targetScale = 0.5, rng = rng).correctAnswer
+        }.toSet()
+        assertEquals(setOf("Metaphor", "Simile"), l2Answers)
+
+        // Pronouns & Determiners L2 ("Articles a vs an") offers strictly a/an choices
+        repeat(25) {
+            val q = QuestionGenerator.generate("eng_pronouns_determiners", level = 2, targetScale = 0.5, rng = rng)
+            assertEquals(setOf("a", "an"), q.choices.toSet())
+        }
+
+        // Every one of all 170 English tiers (34 categories x 5 levels) has meaningful variety (>= 4 distinct items)
+        for (cat in CurriculumRegistry.englishCategories) {
+            for (lvl in 1..5) {
+                val distinctItems = (1..120).map { iter ->
+                    val scale = (iter % 5) * 0.20 + 0.10
+                    val q = QuestionGenerator.generate(cat.id, lvl, scale, rng)
+                    "${q.prompt}|${q.correctAnswer}|${q.englishVisual}|${q.sentenceTokens}"
+                }.toSet()
+                assertTrue(
+                    "Expected >= 4 distinct questions for ${cat.id} L$lvl, found only ${distinctItems.size}",
+                    distinctItems.size >= 4
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `capital-letter questions never show capitalised words in options and have no ambiguous second capitals`() {
+        val rng = Random(2026)
+        for (level in listOf(1, 3)) {
+            repeat(80) { iter ->
+                val scale = (iter % 5) * 0.20 + 0.10
+                val q = QuestionGenerator.generate("eng_capitals_stops", level = level, targetScale = scale, rng = rng)
+                assertEquals("Capital-letter question L$level should use MULTIPLE_CHOICE", InputMode.MULTIPLE_CHOICE, q.inputMode)
+                assertEquals("Needs CAPITAL letter", q.actionCue)
+                assertTrue("Expected >= 3 choices for capital-letter question L$level, got ${q.choices}", q.choices.size >= 3)
+                assertTrue("correctAnswer '${q.correctAnswer}' must be in ${q.choices}", q.correctAnswer in q.choices)
+                for (choice in q.choices) {
+                    assertFalse(
+                        "Capital-letter option must NOT contain uppercase letters: '$choice' in ${q.choices}",
+                        choice.any { it.isUpperCase() }
+                    )
+                }
+                val quote = q.englishVisual as EnglishVisual.HighlightQuoteCard
+                val words = quote.text.split(Regex("\\s+"))
+                val midSentenceCapitals = words.drop(1).filter { token -> token.any { it.isUpperCase() } }
+                assertTrue(
+                    "Capital-letter sentence should not have ambiguous mid-sentence capitals like 'Mr Patel': '${quote.text}' (found $midSentenceCapitals)",
+                    midSentenceCapitals.isEmpty()
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `English questions expose pertinent verb action cues for BEFORE AFTER and MISSING letters`() {
+        val rng = Random(2026)
+        var sawBefore = false
+        var sawAfter = false
+        repeat(80) { iter ->
+            val scale = if (iter < 40) 0.20 else 0.85
+            val q = QuestionGenerator.generate("eng_alphabet_order", level = 1, targetScale = scale, rng = rng)
+            if (q.prompt.contains("BEFORE")) {
+                assertEquals("Letter BEFORE", q.actionCue)
+                sawBefore = true
+            } else {
+                assertEquals("Letter AFTER", q.actionCue)
+                sawAfter = true
+            }
+        }
+        assertTrue("Expected to see both Letter BEFORE and Letter AFTER cues", sawBefore && sawAfter)
+
+        // Single missing letter vs multi-letter missing chunk
+        repeat(40) {
+            val q = QuestionGenerator.generate("eng_letter_sounds", level = 2, targetScale = 0.5, rng = rng)
+            if (q.inputMode == InputMode.MISSING_LETTERS) {
+                val expectedCue = if (q.correctAnswer.length == 1) "Find MISSING letter" else "Find MISSING letters"
+                assertEquals(expectedCue, q.actionCue)
+            }
+        }
+        repeat(40) {
+            val q = QuestionGenerator.generate("eng_digraphs_trigraphs", level = 1, targetScale = 0.5, rng = rng)
+            if (q.inputMode == InputMode.MISSING_LETTERS) {
+                val expectedCue = if (q.correctAnswer.length == 1) "Find MISSING letter" else "Find MISSING letters"
+                assertEquals(expectedCue, q.actionCue)
+            }
+        }
+    }
 }
+
+
 

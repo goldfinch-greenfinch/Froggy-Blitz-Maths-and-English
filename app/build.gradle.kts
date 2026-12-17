@@ -16,8 +16,10 @@ android {
     applicationId = "com.froggyblitz.app.jxdyyp"
     minSdk = 24
     targetSdk = 36
-    versionCode = 5
-    versionName = "3.2"
+    val baseVersionCode = 5
+    val ciRunNumber = System.getenv("CI_RUN_NUMBER")?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+    versionCode = baseVersionCode + ciRunNumber
+    versionName = if (ciRunNumber > 0) "3.2.$ciRunNumber" else "3.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

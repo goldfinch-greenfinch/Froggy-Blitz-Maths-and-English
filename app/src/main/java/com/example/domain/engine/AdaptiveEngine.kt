@@ -214,7 +214,7 @@ object AdaptiveEngine {
 
         // Keep the new-topic exploration queue focused without throttling quick learners
         val unexploredCount = unlockedProgress.count { it.questionsAnswered == 0 || (it.questionsAnswered < 2 && it.masteryScore < 20.0) }
-        if (unexploredCount >= 4) return emptyList()
+        if (unexploredCount >= 3) return emptyList()
 
         val candidateEntryRank = globalDifficultyRank(nextCandidate.id, 0.0)
         val frontierRanks = frontierProgress.map { globalDifficultyRank(it.categoryId, it.masteryScore) }
@@ -304,7 +304,7 @@ object AdaptiveEngine {
             .filter { (it.questionsAnswered == 0 || (it.questionsAnswered < 2 && it.masteryScore < 20.0)) && it.categoryId != lastCategoryId }
             .sortedBy { globalDifficultyRank(it.categoryId, it.masteryScore) }
 
-        if (unpractised.isNotEmpty() && (newlyUnlocked.isNotEmpty() || rng.nextDouble() < 0.60)) {
+        if (unpractised.isNotEmpty() && (newlyUnlocked.isNotEmpty() || rng.nextDouble() < 0.45)) {
             val pick = unpractised.first()
             val scale = if (pick.consecutiveWrong > 0 || pick.questionsAnswered == 0) 0.22 else 0.34
             val q = generateFreshQuestion(

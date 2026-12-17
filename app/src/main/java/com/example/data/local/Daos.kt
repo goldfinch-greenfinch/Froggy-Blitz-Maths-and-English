@@ -44,6 +44,9 @@ interface ProgressDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAllProgress(items: List<CategoryProgressEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissingProgress(items: List<CategoryProgressEntity>)
 }
 
 @Dao

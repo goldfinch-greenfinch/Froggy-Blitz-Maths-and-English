@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
@@ -69,9 +68,13 @@ import com.example.ui.theme.SkyCeruleanSoft
 import com.example.ui.theme.SproutEmerald
 import com.example.ui.theme.SproutEmeraldOnSoft
 import com.example.ui.theme.SproutEmeraldSoft
+import androidx.compose.ui.graphics.Brush
+import com.example.ui.theme.PondLilyBright
 import com.example.ui.theme.SunnyAmber
 import com.example.ui.theme.SunnyAmberOnSoft
 import com.example.ui.theme.SunnyAmberSoft
+import kotlin.math.PI
+import kotlin.math.sin
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -124,7 +127,7 @@ fun UkSpeechControlBar(
                         contentDescription = "Listen in UK English",
                         tint = if (isSpeaking) Color.White else BerryPlumOnSoft,
                         modifier = Modifier
-                            .size(18.dp)
+                            .size(20.dp)
                             .graphicsLayer {
                                 scaleX = pulseScale
                                 scaleY = pulseScale
@@ -132,7 +135,7 @@ fun UkSpeechControlBar(
                     )
                     Text(
                         text = if (isSpeaking) "Listening" else "Listen",
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
                         fontWeight = FontWeight.Bold,
                         color = if (isSpeaking) Color.White else BerryPlumOnSoft
                     )
@@ -158,11 +161,11 @@ fun UkSpeechControlBar(
                         imageVector = Icons.Filled.Speed,
                         contentDescription = "Listen slowly",
                         tint = SkyCeruleanOnSoft,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                     Text(
                         text = "Slow",
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
                         fontWeight = FontWeight.Bold,
                         color = SkyCeruleanOnSoft
                     )
@@ -190,11 +193,11 @@ fun UkSpeechControlBar(
                         imageVector = Icons.Filled.RecordVoiceOver,
                         contentDescription = "Hear word in a sentence",
                         tint = SunnyAmberOnSoft,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                     Text(
                         text = "Sentence",
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
                         fontWeight = FontWeight.Bold,
                         color = SunnyAmberOnSoft
                     )
@@ -204,16 +207,90 @@ fun UkSpeechControlBar(
     }
 }
 
+/**
+ * Prominent pertinent verb / action cue pill displayed right beside the question puzzle
+ * (e.g., "Letter BEFORE", "Letter AFTER", "Find MISSING letter", "Needs CAPITAL letter").
+ * ALL-CAPS action keywords are visually boosted so young readers can scan the task at a glance.
+ */
+@Composable
+fun EnglishActionCuePill(
+    cue: String,
+    modifier: Modifier = Modifier
+) {
+    val styledCue = buildAnnotatedString {
+        val tokens = cue.trim().split(Regex("\\s+"))
+        tokens.forEachIndexed { idx, token ->
+            if (idx > 0) append(" ")
+            val letters = token.filter { it.isLetter() }
+            val isEmphasisVerb = letters.length >= 2 && letters.all { it.isUpperCase() }
+            if (isEmphasisVerb) {
+                withStyle(
+                    SpanStyle(
+                        color = BerryPlum,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 18.sp
+                    )
+                ) {
+                    append(token)
+                }
+            } else {
+                withStyle(
+                    SpanStyle(
+                        color = BerryPlumOnSoft,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.5.sp
+                    )
+                ) {
+                    append(token)
+                }
+            }
+        }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = BerryPlumSoft,
+        border = BorderStroke(1.8.dp, BerryPlum.copy(alpha = 0.65f)),
+        shadowElevation = 1.dp,
+        modifier = modifier.testTag("english_action_cue_pill")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            LilyPadEmblemIcon(size = 16.dp, tint = BerryPlum, showBloom = true)
+            Text(
+                text = styledCue,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 17.sp,
+                    lineHeight = 22.sp
+                ),
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
 @Composable
 fun EnglishVisualContent(
     visual: EnglishVisual,
     selectedPreview: String? = null,
+    actionCue: String? = null,
     modifier: Modifier = Modifier
 ) {
-    Box(
+    val showExternalCue = !actionCue.isNullOrBlank() &&
+        visual !is EnglishVisual.HighlightQuoteCard &&
+        visual !is EnglishVisual.ReadingPassageCard
+
+    Column(
         modifier = modifier.fillMaxWidth(),
-        contentAlignment = Alignment.Center
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        if (showExternalCue && actionCue != null) {
+            EnglishActionCuePill(cue = actionCue)
+        }
         when (visual) {
             is EnglishVisual.PhonicsSoundButtons -> PhonicsSoundButtonsView(visual)
             is EnglishVisual.WordPartsDiagram -> WordPartsDiagramView(visual)
@@ -221,7 +298,7 @@ fun EnglishVisualContent(
             is EnglishVisual.ReadingPassageCard -> ReadingPassageCardView(visual)
             is EnglishVisual.ClozeSentenceCard -> ClozeSentenceCardView(visual, selectedPreview)
             is EnglishVisual.MissingLettersWordCard -> MissingLettersWordCardView(visual, selectedPreview)
-            is EnglishVisual.HighlightQuoteCard -> HighlightQuoteCardView(visual)
+            is EnglishVisual.HighlightQuoteCard -> HighlightQuoteCardView(visual, actionCue)
         }
     }
 }
@@ -231,7 +308,7 @@ fun EnglishVisualContent(
 private fun PhonicsSoundButtonsView(visual: EnglishVisual.PhonicsSoundButtons) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("english_visual_phonics")
@@ -253,25 +330,34 @@ private fun PhonicsSoundButtonsView(visual: EnglishVisual.PhonicsSoundButtons) {
                             border = BorderStroke(
                                 2.dp,
                                 if (isHighlighted) BerryPlum else MaterialTheme.colorScheme.outline
-                            )
+                            ),
+                            modifier = Modifier.widthIn(min = 56.dp)
                         ) {
                             Text(
                                 text = seg,
-                                style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp),
+                                style = MaterialTheme.typography.headlineMedium.copy(fontSize = 34.sp),
                                 fontWeight = FontWeight.ExtraBold,
                                 color = if (isHighlighted) BerryPlumOnSoft else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                             )
                         }
                     }
                 }
                 Canvas(
                     modifier = Modifier
-                        .width((visual.segments.size * 56).dp)
-                        .height(26.dp)
+                        .width((visual.segments.size * 64).dp)
+                        .height(28.dp)
                 ) {
-                    val startX = size.width * 0.35f
-                    val endX = size.width * 0.86f
+                    val segCount = visual.segments.size.coerceAtLeast(3)
+                    val segWidth = size.width / segCount.toFloat()
+                    val vowelIdx = if (visual.highlightIndex in 0 until segCount - 1) {
+                        visual.highlightIndex
+                    } else {
+                        (segCount - 3).coerceAtLeast(0)
+                    }
+                    val startX = (vowelIdx + 0.5f) * segWidth
+                    val endX = (segCount - 0.5f) * segWidth
                     val path = Path().apply {
                         moveTo(startX, 4f)
                         quadraticTo(
@@ -283,17 +369,47 @@ private fun PhonicsSoundButtonsView(visual: EnglishVisual.PhonicsSoundButtons) {
                     }
                     drawPath(
                         path = path,
+                        color = BerryPlum.copy(alpha = 0.24f),
+                        style = Stroke(width = 14f, cap = StrokeCap.Round)
+                    )
+                    drawPath(
+                        path = path,
                         color = BerryPlum,
-                        style = Stroke(width = 6f, cap = StrokeCap.Round)
+                        style = Stroke(width = 7f, cap = StrokeCap.Round)
                     )
-                    drawCircle(
-                        color = SproutEmerald,
-                        radius = 6f,
-                        center = Offset(size.width * 0.14f, 12f)
-                    )
+                    for (i in 0 until segCount) {
+                        if (i != vowelIdx && i != segCount - 1) {
+                            val dotC = Offset((i + 0.5f) * segWidth, 13f)
+                            drawCircle(
+                                color = SproutEmerald.copy(alpha = 0.24f),
+                                radius = 10.5f,
+                                center = dotC
+                            )
+                            drawCircle(
+                                color = SproutEmerald,
+                                radius = 7.2f,
+                                center = dotC
+                            )
+                            drawCircle(
+                                color = Color.White.copy(alpha = 0.72f),
+                                radius = 2.4f,
+                                center = Offset(dotC.x - 2.2f, dotC.y - 2.2f)
+                            )
+                        }
+                    }
                 }
             }
         } else {
+            val buttonTransition = rememberInfiniteTransition(label = "phonics_dew_pulse")
+            val pulse by buttonTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = (2.0 * PI).toFloat(),
+                animationSpec = infiniteRepeatable(
+                    animation = tween(2200, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "phonics_dew_phase"
+            )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -310,37 +426,82 @@ private fun PhonicsSoundButtonsView(visual: EnglishVisual.PhonicsSoundButtons) {
                                 2.dp,
                                 if (isHighlighted) BerryPlum else MaterialTheme.colorScheme.outline
                             ),
-                            modifier = Modifier.widthIn(min = 50.dp)
+                            modifier = Modifier.widthIn(min = 58.dp)
                         ) {
                             Text(
                                 text = seg,
-                                style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp),
+                                style = MaterialTheme.typography.headlineMedium.copy(fontSize = 34.sp),
                                 fontWeight = FontWeight.ExtraBold,
                                 color = if (isHighlighted) BerryPlumOnSoft else MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                             )
                         }
                         Spacer(modifier = Modifier.height(6.dp))
-                        // Sound button dot (1 letter) or bar (digraph/trigraph)
+                        // Glossy pond dewdrop sound button (dot for 1 letter, reed bar for digraph/trigraph)
                         Canvas(
                             modifier = Modifier
-                                .width(if (isMulti) 46.dp else 14.dp)
-                                .height(12.dp)
+                                .width(if (isMulti) 56.dp else 20.dp)
+                                .height(16.dp)
                         ) {
                             val buttonColor = if (isHighlighted) BerryPlum else SproutEmerald
+                            val highlightScale = if (isHighlighted) 1f + 0.08f * sin(pulse) else 1f
                             if (isMulti) {
+                                val bh = size.height * 0.56f * highlightScale
+                                val by = (size.height - bh) / 2f
+                                if (isHighlighted) {
+                                    drawRoundRect(
+                                        color = buttonColor.copy(alpha = 0.24f),
+                                        topLeft = Offset(0f, by - 2.dp.toPx()),
+                                        size = Size(size.width, bh + 4.dp.toPx()),
+                                        cornerRadius = CornerRadius(14.dp.toPx())
+                                    )
+                                }
                                 drawRoundRect(
-                                    color = buttonColor,
-                                    topLeft = Offset(0f, size.height * 0.25f),
-                                    size = Size(size.width, size.height * 0.55f),
-                                    cornerRadius = CornerRadius(12f, 12f)
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(
+                                            if (isHighlighted) Color(0xFF9B8AFB) else PondLilyBright,
+                                            buttonColor
+                                        ),
+                                        startY = by,
+                                        endY = by + bh
+                                    ),
+                                    topLeft = Offset(2.dp.toPx(), by),
+                                    size = Size(size.width - 4.dp.toPx(), bh),
+                                    cornerRadius = CornerRadius(12.dp.toPx())
+                                )
+                                drawRoundRect(
+                                    color = Color.White.copy(alpha = 0.42f),
+                                    topLeft = Offset(6.dp.toPx(), by + 1.5.dp.toPx()),
+                                    size = Size(size.width - 12.dp.toPx(), bh * 0.30f),
+                                    cornerRadius = CornerRadius(6.dp.toPx())
                                 )
                             } else {
+                                val r = size.height * 0.40f * highlightScale
+                                val c = Offset(size.width / 2f, size.height / 2f)
+                                if (isHighlighted) {
+                                    drawCircle(
+                                        color = buttonColor.copy(alpha = 0.25f),
+                                        radius = r * 1.38f,
+                                        center = c
+                                    )
+                                }
                                 drawCircle(
-                                    color = buttonColor,
-                                    radius = size.height * 0.45f,
-                                    center = Offset(size.width / 2f, size.height / 2f)
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            if (isHighlighted) Color(0xFFA799FF) else PondLilyBright,
+                                            buttonColor
+                                        ),
+                                        center = Offset(c.x - r * 0.25f, c.y - r * 0.25f),
+                                        radius = r * 1.25f
+                                    ),
+                                    radius = r,
+                                    center = c
+                                )
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.72f),
+                                    radius = r * 0.30f,
+                                    center = Offset(c.x - r * 0.30f, c.y - r * 0.30f)
                                 )
                             }
                         }
@@ -366,7 +527,7 @@ private fun WordPartsDiagramView(visual: EnglishVisual.WordPartsDiagram) {
             .testTag("english_visual_word_parts")
     ) {
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -374,13 +535,13 @@ private fun WordPartsDiagramView(visual: EnglishVisual.WordPartsDiagram) {
                 if (idx > 0) {
                     Box(
                         modifier = Modifier
-                            .height(54.dp)
+                            .height(62.dp)
                             .padding(horizontal = 2.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "+",
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.headlineSmall.copy(fontSize = 28.sp),
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -402,16 +563,16 @@ private fun WordPartsDiagramView(visual: EnglishVisual.WordPartsDiagram) {
                     ) {
                         Text(
                             text = text,
-                            style = MaterialTheme.typography.headlineSmall.copy(fontSize = 25.sp),
+                            style = MaterialTheme.typography.headlineSmall.copy(fontSize = 30.sp),
                             fontWeight = FontWeight.ExtraBold,
                             color = textColor,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(5.dp))
                     Text(
                         text = role,
-                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 15.sp),
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -429,7 +590,7 @@ private fun WordPartsDiagramView(visual: EnglishVisual.WordPartsDiagram) {
 private fun SyllableBeatsDiagramView(visual: EnglishVisual.SyllableBeatsDiagram) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("english_visual_syllables")
@@ -442,26 +603,42 @@ private fun SyllableBeatsDiagramView(visual: EnglishVisual.SyllableBeatsDiagram)
         ) {
             Text(
                 text = visual.word,
-                style = MaterialTheme.typography.displaySmall.copy(fontSize = 34.sp, lineHeight = 40.sp),
+                style = MaterialTheme.typography.displaySmall.copy(fontSize = 38.sp, lineHeight = 46.sp),
                 fontWeight = FontWeight.ExtraBold,
                 color = if (isDark) Color(0xFFF5F2FF) else InkCharcoal,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp)
+                modifier = Modifier.padding(horizontal = 26.dp, vertical = 16.dp)
             )
         }
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+        // Animated pond lily-pad stepping beats with ripples!
+        val beatTransition = rememberInfiniteTransition(label = "syllable_lily_beats")
+        val beatPhase by beatTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "syllable_beat_phase"
+        )
+        Canvas(
+            modifier = Modifier
+                .width(164.dp)
+                .height(38.dp)
         ) {
-            repeat(4) { i ->
-                Box(
-                    modifier = Modifier
-                        .size(if (i % 2 == 0) 12.dp else 9.dp)
-                        .background(
-                            color = if (i % 2 == 0) SproutEmerald.copy(alpha = 0.7f) else SunnyAmber.copy(alpha = 0.7f),
-                            shape = CircleShape
-                        )
+            val padCount = 4
+            val stepX = size.width / padCount
+            val cy = size.height / 2f
+            for (i in 0 until padCount) {
+                val cx = stepX * (i + 0.5f)
+                drawCountingLilyPad(
+                    center = Offset(cx, cy),
+                    radius = if (i % 2 == 0) 13.dp.toPx() else 11.dp.toPx(),
+                    primaryGreen = if (i % 2 == 0) SproutEmerald else PondLilyBright,
+                    phase = beatPhase,
+                    index = i,
+                    hasBlossom = i % 2 == 0
                 )
             }
         }
@@ -491,6 +668,12 @@ private fun ReadingPassageCardView(visual: EnglishVisual.ReadingPassageCard) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .lilyPadCornerWatermark(
+                    tint = SunnyAmber,
+                    alpha = 0.08f,
+                    topRight = false,
+                    scaleFraction = 0.30f
+                )
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -508,11 +691,11 @@ private fun ReadingPassageCardView(visual: EnglishVisual.ReadingPassageCard) {
                         imageVector = Icons.Filled.MenuBook,
                         contentDescription = null,
                         tint = bookIconTint,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                     Text(
                         text = visual.title,
-                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp, lineHeight = 27.sp),
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp),
                         fontWeight = FontWeight.Bold,
                         color = titleColor
                     )
@@ -525,10 +708,10 @@ private fun ReadingPassageCardView(visual: EnglishVisual.ReadingPassageCard) {
                 ) {
                     Text(
                         text = visual.genreTag,
-                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
                         fontWeight = FontWeight.Bold,
                         color = BerryPlumOnSoft,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp)
                     )
                 }
             }
@@ -543,8 +726,8 @@ private fun ReadingPassageCardView(visual: EnglishVisual.ReadingPassageCard) {
             Text(
                 text = annotated,
                 style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 21.sp,
-                    lineHeight = 30.sp,
+                    fontSize = 22.sp,
+                    lineHeight = 32.sp,
                     fontWeight = FontWeight.SemiBold
                 ),
                 color = passageColor,
@@ -591,15 +774,15 @@ private fun ClozeSentenceCardView(
         Text(
             text = annotated,
             style = MaterialTheme.typography.headlineSmall.copy(
-                fontSize = 24.sp,
-                lineHeight = 34.sp,
+                fontSize = 26.sp,
+                lineHeight = 36.sp,
                 fontWeight = FontWeight.Bold
             ),
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 16.dp)
+                .padding(horizontal = 18.dp, vertical = 18.dp)
         )
     }
 }
@@ -610,15 +793,44 @@ private fun MissingLettersWordCardView(
     visual: EnglishVisual.MissingLettersWordCard,
     selectedPreview: String?
 ) {
+    val slotCount = visual.displaySlots.size
+    val fontSize = when {
+        slotCount <= 6 -> 34.sp
+        slotCount <= 8 -> 30.sp
+        else -> 26.sp
+    }
+    val regularMinWidth = when {
+        slotCount <= 6 -> 50.dp
+        slotCount <= 8 -> 42.dp
+        else -> 36.dp
+    }
+    val gapMinWidth = when {
+        slotCount <= 6 -> 56.dp
+        slotCount <= 8 -> 48.dp
+        else -> 42.dp
+    }
+    val hPad = if (slotCount <= 6) 12.dp else if (slotCount <= 8) 10.dp else 8.dp
+    val vPad = if (slotCount <= 6) 10.dp else 8.dp
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("english_visual_missing_letters")
     ) {
+        val gapTransition = rememberInfiniteTransition(label = "missing_letter_gap_pulse")
+        val gapPulse by gapTransition.animateFloat(
+            initialValue = 0.65f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 950, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "missing_letter_gap_alpha"
+        )
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -626,21 +838,22 @@ private fun MissingLettersWordCardView(
                 val isGap = slot == "?" || slot == "_" || slot == "__"
                 val shownText = if (isGap && !selectedPreview.isNullOrBlank()) selectedPreview else slot
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = if (isGap) BerryPlumSoft else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
                     border = BorderStroke(
-                        width = if (isGap) 2.5.dp else 1.5.dp,
-                        color = if (isGap) BerryPlum else MaterialTheme.colorScheme.outline
+                        width = if (isGap) 2.6.dp else 1.5.dp,
+                        color = if (isGap) BerryPlum.copy(alpha = gapPulse) else MaterialTheme.colorScheme.outline
                     ),
-                    modifier = Modifier.widthIn(min = if (isGap) 46.dp else 38.dp)
+                    shadowElevation = if (isGap) 3.dp else 0.dp,
+                    modifier = Modifier.widthIn(min = if (isGap) gapMinWidth else regularMinWidth)
                 ) {
                     Text(
                         text = shownText,
-                        style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp),
+                        style = MaterialTheme.typography.headlineMedium.copy(fontSize = fontSize),
                         fontWeight = FontWeight.ExtraBold,
                         color = if (isGap) BerryPlumOnSoft else MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = hPad, vertical = vPad)
                     )
                 }
             }
@@ -653,28 +866,20 @@ private fun MissingLettersWordCardView(
 }
 
 @Composable
-private fun HighlightQuoteCardView(visual: EnglishVisual.HighlightQuoteCard) {
+private fun HighlightQuoteCardView(
+    visual: EnglishVisual.HighlightQuoteCard,
+    actionCue: String? = null
+) {
+    val effectiveCue = actionCue?.takeIf { it.isNotBlank() } ?: visual.badgeLabel
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("english_visual_quote")
     ) {
-        if (!visual.badgeLabel.isNullOrBlank()) {
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = BerryPlumSoft,
-                border = BorderStroke(1.dp, BerryPlum.copy(alpha = 0.45f))
-            ) {
-                Text(
-                    text = visual.badgeLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = BerryPlumOnSoft,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                )
-            }
+        if (!effectiveCue.isNullOrBlank()) {
+            EnglishActionCuePill(cue = effectiveCue)
         }
 
         Surface(
@@ -689,18 +894,31 @@ private fun HighlightQuoteCardView(visual: EnglishVisual.HighlightQuoteCard) {
                 highlightBg = BerryPlumSoft,
                 highlightFg = BerryPlumOnSoft
             )
+            val textStyle = when {
+                visual.text.length <= 10 -> MaterialTheme.typography.displaySmall.copy(
+                    fontSize = 38.sp,
+                    lineHeight = 46.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                visual.text.length <= 24 -> MaterialTheme.typography.headlineMedium.copy(
+                    fontSize = 31.sp,
+                    lineHeight = 39.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                else -> MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = 25.sp,
+                    lineHeight = 34.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
             Text(
                 text = annotated,
-                style = if (visual.text.length <= 24) {
-                    MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
-                } else {
-                    MaterialTheme.typography.headlineSmall.copy(fontSize = 23.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
-                },
+                style = textStyle,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 14.dp)
+                    .padding(horizontal = 18.dp, vertical = 16.dp)
             )
         }
     }
@@ -710,17 +928,17 @@ private fun HighlightQuoteCardView(visual: EnglishVisual.HighlightQuoteCard) {
 private fun ClueBadge(text: String) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = SunnyAmberSoft.copy(alpha = 0.8f),
-        border = BorderStroke(1.dp, SunnyAmber.copy(alpha = 0.5f))
+        color = SunnyAmberSoft.copy(alpha = 0.85f),
+        border = BorderStroke(1.2.dp, SunnyAmber.copy(alpha = 0.55f))
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 24.sp),
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 19.sp, lineHeight = 26.sp),
             fontStyle = FontStyle.Normal,
             fontWeight = FontWeight.Bold,
             color = SunnyAmberOnSoft,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+            modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp)
         )
     }
 }

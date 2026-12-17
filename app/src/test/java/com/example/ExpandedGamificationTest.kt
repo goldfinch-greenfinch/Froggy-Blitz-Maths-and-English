@@ -2,9 +2,11 @@ package com.example
 
 import com.example.audio.FrogCroakSynthesizer
 import com.example.domain.frog.AccessoryCatalog
+import com.example.domain.frog.AccessoryRarity
 import com.example.domain.frog.FrogAppearance
 import com.example.domain.gamification.ChestLootItem
 import com.example.domain.gamification.ChestTier
+import com.example.domain.gamification.CollectibleRarity
 import com.example.domain.gamification.FrogHopBonusPrize
 import com.example.domain.gamification.FrogHopStepOutcome
 import com.example.domain.gamification.FrogStampCatalog
@@ -266,4 +268,125 @@ class ExpandedGamificationTest {
             assertTrue("Croak PCM for ${stamp.id} should be audible (peak=$peak)", peak > 500)
         }
     }
+
+    @Test
+    fun chestTierStrictlyGatesAccessoryAndCollectibleRarities() {
+        val rng = Random(202604)
+
+        // Wooden chests must NEVER drop Rare/Epic/Legendary/Mythic accessories or Rare/Epic collectibles
+        repeat(1_000) {
+            val loot = WorldEncounterEngine.rollChestLoot(
+                tier = ChestTier.WOODEN,
+                ownedAccessoryIds = emptySet(),
+                ownedStampIds = emptySet(),
+                rng = rng,
+                ownedCollectibleIds = emptySet()
+            )
+            loot.filterIsInstance<ChestLootItem.Accessory>().forEach { drop ->
+                assertTrue(
+                    "Wooden chest dropped ${drop.accessory.rarity} (${drop.accessory.name})",
+                    drop.accessory.rarity == AccessoryRarity.COMMON || drop.accessory.rarity == AccessoryRarity.UNCOMMON
+                )
+            }
+            loot.filterIsInstance<ChestLootItem.Collectible>().forEach { drop ->
+                assertTrue(
+                    "Wooden chest dropped ${drop.item.rarity} collectible (${drop.item.name})",
+                    drop.item.rarity.ordinal <= CollectibleRarity.UNCOMMON.ordinal
+                )
+            }
+        }
+
+        // Royal chests can drop Epic/Legendary/Mythic gear and Epic collectibles
+        var sawRoyalHighTierAcc = false
+        var sawRoyalEpicCollectible = false
+        repeat(1_500) {
+            val loot = WorldEncounterEngine.rollChestLoot(
+                tier = ChestTier.ROYAL,
+                ownedAccessoryIds = emptySet(),
+                ownedStampIds = emptySet(),
+                rng = rng,
+                ownedCollectibleIds = emptySet()
+            )
+            if (loot.filterIsInstance<ChestLootItem.Accessory>().any { it.accessory.rarity == AccessoryRarity.MYTHIC || it.accessory.rarity == AccessoryRarity.LEGENDARY }) {
+                sawRoyalHighTierAcc = true
+            }
+            if (loot.filterIsInstance<ChestLootItem.Collectible>().any { it.item.rarity == CollectibleRarity.EPIC }) {
+                sawRoyalEpicCollectible = true
+            }
+        }
+        assertTrue("Royal chests should drop Legendary/Mythic accessories", sawRoyalHighTierAcc)
+        assertTrue("Royal chests should drop Epic collectibles", sawRoyalEpicCollectible)
+    }
+
+    @Test
+    fun pondCollectibleMilestonesScaleMonotonicallyForCoolerRewards() {
+        val critters = PondCollectibleCatalog.critters
+        assertEquals(16, critters.size)
+        assertEquals(16, critters.map { it.id }.toSet().size)
+
+        val critterLevels = critters.mapNotNull { it.milestoneLevelsRequired }
+        assertEquals(16, critterLevels.size)
+        assertEquals(critterLevels.sorted(), critterLevels)
+        assertEquals(critterLevels.distinct(), critterLevels)
+        assertEquals(1000, critterLevels.max())
+        assertEquals(
+            "critter_celestial_lotus_phoenix",
+            critters.last().id
+        )
+        assertEquals(
+            1000,
+            PondCollectibleCatalog.critterById("critter_celestial_lotus_phoenix")!!.milestoneLevelsRequired
+        )
+
+        // Cooler pets strictly unlock later: rarities scale monotonically from Common -> Mythic
+        val critterRarities = critters.map { it.rarity.ordinal }
+        assertEquals(critterRarities.sorted(), critterRarities)
+        assertEquals(CollectibleRarity.COMMON, critters.first().rarity)
+        assertEquals(CollectibleRarity.MYTHIC, critters.last().rarity)
+
+        // Early-level players opening chests/wheel stay within starter rarity bands
+        val rng = Random(4242)
+        repeat(400) {
+            val earlyDrop = PondCollectibleCatalog.rollUnownedCollectible(
+                ownedIds = emptySet(),
+                maxRarity = CollectibleRarity.MYTHIC,
+                levelsCompleted = 15,
+                rng = rng
+            )
+            assertNotNull(earlyDrop)
+            assertTrue(
+                "Early level 15 drop should be Common/Uncommon, got ${earlyDrop!!.rarity} (${earlyDrop.name})",
+                earlyDrop.rarity.ordinal <= CollectibleRarity.UNCOMMON.ordinal
+            )
+        }
+
+        // Reaching level 999 unlocks 15 pets; reaching level 1000 unlocks the final Celestial Lotus Phoenix
+        val unlockedAt999 = PondCollectibleCatalog.evaluateMilestoneUnlocks(
+            levelsCompleted = 999,
+            alreadyUnlockedIds = emptySet()
+        ).map { it.id }.toSet()
+        assertFalse(unlockedAt999.contains("critter_celestial_lotus_phoenix"))
+        val unlockedAt1000 = PondCollectibleCatalog.evaluateMilestoneUnlocks(
+            levelsCompleted = 1000,
+            alreadyUnlockedIds = unlockedAt999
+        )
+        assertEquals(listOf("critter_celestial_lotus_phoenix"), unlockedAt1000.map { it.id })
+
+        val biomeLevels = PondCollectibleCatalog.biomes.mapNotNull { it.milestoneLevelsRequired }
+        assertEquals(biomeLevels.sorted(), biomeLevels)
+        assertTrue(
+            "Bioluminescent Night Pond should be the hardest biome milestone",
+            PondCollectibleCatalog.biomeById("biome_night_pond").milestoneLevelsRequired!! >
+                PondCollectibleCatalog.biomeById("biome_sakura_garden").milestoneLevelsRequired!!
+        )
+
+        val skinLevels = PondCollectibleCatalog.skins.mapNotNull { it.milestoneLevelsRequired }
+        assertEquals(skinLevels.sorted(), skinLevels)
+        assertTrue(
+            "Golden Mantella should require more levels than Crystal Glass Frog",
+            PondCollectibleCatalog.skinById("skin_golden_mantella")!!.milestoneLevelsRequired!! >
+                PondCollectibleCatalog.skinById("skin_glass_frog")!!.milestoneLevelsRequired!!
+        )
+    }
 }
+

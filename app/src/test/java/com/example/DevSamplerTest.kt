@@ -134,6 +134,9 @@ class DevSamplerTest {
         assertTrue(DevVisualPreset.FROG_TROPHY_OVERLAY in visuals)
         assertTrue(DevVisualPreset.SHOP_MILESTONE_OVERLAY in visuals)
         assertTrue(DevVisualPreset.POND_BIOMES_AND_CRITTERS in visuals)
+        assertTrue(
+            DevVisualPreset.POND_BIOMES_AND_CRITTERS.title.contains("16 Pets Unlocked")
+        )
         assertTrue(DevVisualPreset.ACCESSORIES_AND_SKINS in visuals)
     }
 }

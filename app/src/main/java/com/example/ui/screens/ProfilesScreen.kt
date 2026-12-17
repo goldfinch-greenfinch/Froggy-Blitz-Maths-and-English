@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -42,6 +43,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,12 +70,19 @@ import com.example.domain.engine.AdaptiveEngine
 import com.example.domain.frog.AccessoryCategory
 import com.example.domain.frog.EquippedAccessories
 import com.example.domain.frog.FrogAppearance
+import com.example.ui.components.AmphibianPondBackdrop
+import com.example.ui.components.LilyPadEmblemIcon
+import com.example.ui.components.LilyPadStagePodium
 import com.example.ui.components.ParentPrivacyDialog
 import com.example.ui.components.ProfileAvatar
+import com.example.ui.components.lilyPadCornerWatermark
 import com.example.ui.theme.BerryPlum
 import com.example.ui.theme.BerryPlumSoft
 import com.example.ui.theme.FrogGold
 import com.example.ui.theme.PondDeep
+import com.example.ui.theme.PondLilyBright
+import com.example.ui.theme.SkyCerulean
+import com.example.ui.theme.SproutEmerald
 import com.example.ui.theme.SunnyAmber
 import com.example.ui.theme.SunnyAmberOnSoft
 import com.example.ui.theme.SunnyAmberSoft
@@ -93,12 +102,21 @@ fun ProfilesScreen(
 
     // Full-screen Frog Workshop when editing an existing frog from the profiles grid
     profileToEdit?.let { editing ->
+        val editingAppearance = remember(editing.avatarKey) {
+            FrogAppearance.fromKey(editing.avatarKey)
+        }
+        val editingAccessories = remember(editing.equippedAccessories) {
+            editing.parsedEquippedAccessories()
+        }
         FrogCreatorScreen(
             title = "Edit ${editing.name}'s Frog",
             confirmLabel = "Save Frog!",
             initialName = editing.name,
-            initialAppearance = FrogAppearance.fromKey(editing.avatarKey),
-            equippedAccessories = editing.parsedEquippedAccessories(),
+            initialAppearance = editingAppearance,
+            equippedAccessories = editingAccessories,
+            isInitialCreation = false,
+            levelsCompleted = editing.levelsCompleted,
+            preservedAppearance = editingAppearance,
             onBack = { profileToEdit = null },
             onConfirm = { name, appearance ->
                 onEditProfile(editing.id, name, appearance.toKey())
@@ -108,240 +126,310 @@ fun ProfilesScreen(
         return
     }
 
-    val bgGradient = Brush.verticalGradient(
-        colors = listOf(
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.60f),
-            MaterialTheme.colorScheme.background,
-            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.32f)
-        )
-    )
-
     Scaffold(
         containerColor = Color.Transparent
     ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(bgGradient)
-                .padding(innerPadding),
-            contentAlignment = Alignment.TopCenter
+        AmphibianPondBackdrop(
+            accentTint = SproutEmerald,
+            modifier = Modifier.fillMaxSize()
         ) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 640.dp)
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(innerPadding),
+                contentAlignment = Alignment.TopCenter
             ) {
-                // Parents & Privacy (+ emulator-only Dev QA pill) on the left so Top-Right Star HUD stays unobstructed
-                Row(
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(end = 112.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .fillMaxSize()
+                        .widthIn(max = 640.dp)
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Surface(
-                        onClick = { showPrivacyDialog = true },
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.testTag("parent_privacy_button")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Shield,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.parent_privacy_button),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-
-                    if (onOpenDevSampler != null) {
-                        Surface(
-                            onClick = onOpenDevSampler,
-                            shape = RoundedCornerShape(50),
-                            color = SunnyAmberSoft,
-                            border = BorderStroke(1.2.dp, SunnyAmber),
-                            modifier = Modifier.testTag("dev_qa_entry_button")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.BugReport,
-                                    contentDescription = stringResource(R.string.dev_sampler_title),
-                                    tint = SunnyAmberOnSoft,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = stringResource(R.string.dev_sampler_button),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = SunnyAmberOnSoft
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Surface(
-                    shape = CircleShape,
-                    color = PondDeep,
-                    modifier = Modifier
-                        .size(72.dp)
-                        .border(2.5.dp, FrogGold, CircleShape),
-                    shadowElevation = 6.dp
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_froggy_logo),
-                        contentDescription = stringResource(R.string.profiles_emblem_description),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = stringResource(R.string.profiles_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "Build your frog, hop into Maths & English, earn stars & gear!",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                if (profiles.isEmpty()) {
-                    Card(
+                    // Parents & Privacy (+ emulator-only Dev QA pill) on the left so Top-Right Star HUD stays unobstructed
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 6.dp),
-                        shape = RoundedCornerShape(30.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                            .padding(end = 112.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
+                        Surface(
+                            onClick = { showPrivacyDialog = true },
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                            border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline),
+                            shadowElevation = 2.dp,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                                .minimumInteractiveComponentSize()
+                                .testTag("parent_privacy_button")
                         ) {
-                            // Showcase 3 lively modular frogs wearing fun accessories!
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy((-14).dp),
-                                verticalAlignment = Alignment.Bottom
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                ProfileAvatar(
-                                    appearance = FrogAppearance.starterPresets[1].second,
-                                    equippedAccessories = EquippedAccessories(
-                                        mapOf(AccessoryCategory.EYEWEAR to "eye_cool_shades")
-                                    ),
-                                    size = 76.dp,
-                                    animateIdle = true
+                                Icon(
+                                    imageVector = Icons.Outlined.Shield,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(17.dp)
                                 )
-                                ProfileAvatar(
-                                    appearance = FrogAppearance.starterPresets[0].second,
-                                    equippedAccessories = EquippedAccessories(
-                                        mapOf(
-                                            AccessoryCategory.HEADGEAR to "head_royal_crown",
-                                            AccessoryCategory.NECKWEAR to "neck_polka_bow"
-                                        )
-                                    ),
-                                    size = 94.dp,
-                                    borderColor = FrogGold,
-                                    borderWidth = 3.5.dp,
-                                    animateIdle = true
-                                )
-                                ProfileAvatar(
-                                    appearance = FrogAppearance.starterPresets[3].second,
-                                    equippedAccessories = EquippedAccessories(
-                                        mapOf(AccessoryCategory.HEADGEAR to "head_daisy_flower")
-                                    ),
-                                    size = 76.dp,
-                                    animateIdle = true
+                                Text(
+                                    text = stringResource(R.string.parent_privacy_button),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
+                        }
 
-                            Spacer(modifier = Modifier.height(18.dp))
-                            Text(
-                                text = stringResource(R.string.profiles_empty_title),
-                                style = MaterialTheme.typography.titleLarge,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "Mix & match frog heads, bodies, legs, colours, textures & patterns — then unlock awesome gear with stars!",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(modifier = Modifier.height(20.dp))
-                            Button(
-                                onClick = onOpenCreateProfile,
+                        if (onOpenDevSampler != null) {
+                            Surface(
+                                onClick = onOpenDevSampler,
+                                shape = RoundedCornerShape(50),
+                                color = SunnyAmberSoft,
+                                border = BorderStroke(1.2.dp, SunnyAmber),
+                                shadowElevation = 2.dp,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("dev_qa_entry_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.BugReport,
+                                        contentDescription = stringResource(R.string.dev_sampler_title),
+                                        tint = SunnyAmberOnSoft,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.dev_sampler_button),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = SunnyAmberOnSoft
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Editorial Botanical Pond Hero Header Card
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(28.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.4.dp, MaterialTheme.colorScheme.outline),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+                    ) {
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            // Serene illustrated lily-pond header banner art
+                            Image(
+                                painter = painterResource(id = R.drawable.img_pond_hero_banner_1797429539721),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(58.dp)
-                                    .testTag("create_first_profile_button"),
-                                shape = RoundedCornerShape(20.dp)
+                                    .height(106.dp)
+                            )
+                            // Soft bottom gradient blend into card surface
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(106.dp)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                Color.Transparent,
+                                                MaterialTheme.colorScheme.surface.copy(alpha = 0.25f),
+                                                MaterialTheme.colorScheme.surface
+                                            )
+                                        )
+                                    )
+                            )
+
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 46.dp, bottom = 16.dp, start = 18.dp, end = 18.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Icon(Icons.Filled.AutoFixHigh, contentDescription = null)
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Surface(
+                                    shape = CircleShape,
+                                    color = PondDeep,
+                                    modifier = Modifier
+                                        .size(74.dp)
+                                        .border(3.dp, FrogGold, CircleShape),
+                                    shadowElevation = 8.dp
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.img_froggy_logo),
+                                        contentDescription = stringResource(R.string.profiles_emblem_description),
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(CircleShape)
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
                                 Text(
-                                    text = "Build Your Frog!",
+                                    text = stringResource(R.string.app_name),
+                                    style = MaterialTheme.typography.displaySmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = stringResource(R.string.profiles_title),
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Build your frog, hop into Maths & English, earn stars & gear!",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
                                 )
                             }
                         }
                     }
-                } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 158.dp),
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                        contentPadding = PaddingValues(bottom = 20.dp)
-                    ) {
-                        items(profiles, key = { it.id }) { profile ->
-                            ProfileCard(
-                                profile = profile,
-                                onClick = { onSelectProfile(profile.id) },
-                                onEditClick = { profileToEdit = profile },
-                                onDeleteClick = { profileToDelete = profile }
-                            )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    if (profiles.isEmpty()) {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            shape = RoundedCornerShape(30.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .lilyPadCornerWatermark(tint = SproutEmerald, alpha = 0.08f, topRight = true)
+                                    .padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                // Showcase 3 lively modular frogs perched above a pond lily-pad podium!
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(116.dp),
+                                    contentAlignment = Alignment.BottomCenter
+                                ) {
+                                    LilyPadStagePodium(
+                                        modifier = Modifier
+                                            .width(236.dp)
+                                            .height(44.dp),
+                                        padColor = PondLilyBright,
+                                        rippleColor = SkyCerulean,
+                                        animate = true
+                                    )
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy((-14).dp),
+                                        verticalAlignment = Alignment.Bottom,
+                                        modifier = Modifier.padding(bottom = 14.dp)
+                                    ) {
+                                        ProfileAvatar(
+                                            appearance = FrogAppearance.starterPresets[8].second,
+                                            equippedAccessories = EquippedAccessories(
+                                                mapOf(
+                                                    AccessoryCategory.EYEWEAR to "eye_cool_shades",
+                                                    AccessoryCategory.BACK to "back_leaf_pack"
+                                                )
+                                            ),
+                                            size = 78.dp,
+                                            animateIdle = true
+                                        )
+                                        ProfileAvatar(
+                                            appearance = FrogAppearance.starterPresets[0].second,
+                                            equippedAccessories = EquippedAccessories(
+                                                mapOf(
+                                                    AccessoryCategory.HEADGEAR to "head_royal_crown",
+                                                    AccessoryCategory.NECKWEAR to "neck_polka_bow",
+                                                    AccessoryCategory.HELD to "held_magic_wand"
+                                                )
+                                            ),
+                                            size = 96.dp,
+                                            borderColor = FrogGold,
+                                            borderWidth = 3.5.dp,
+                                            animateIdle = true
+                                        )
+                                        ProfileAvatar(
+                                            appearance = FrogAppearance.starterPresets[9].second,
+                                            equippedAccessories = EquippedAccessories(
+                                                mapOf(
+                                                    AccessoryCategory.HEADGEAR to "head_daisy_flower",
+                                                    AccessoryCategory.BACK to "back_butterfly_wings"
+                                                )
+                                            ),
+                                            size = 78.dp,
+                                            animateIdle = true
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Text(
+                                    text = stringResource(R.string.profiles_empty_title),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "Mix & match frog heads, eyes, mouths, bodies, legs, colours, textures & patterns — then unlock awesome gear with stars!",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(20.dp))
+                                Button(
+                                    onClick = onOpenCreateProfile,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(58.dp)
+                                        .testTag("create_first_profile_button"),
+                                    shape = RoundedCornerShape(20.dp),
+                                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp)
+                                ) {
+                                    Icon(Icons.Filled.AutoFixHigh, contentDescription = null)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Build Your Frog!",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
-                        item(key = "add_new_card") {
-                            AddProfileCard(onClick = onOpenCreateProfile)
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(minSize = 158.dp),
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            contentPadding = PaddingValues(bottom = 20.dp)
+                        ) {
+                            items(profiles, key = { it.id }) { profile ->
+                                ProfileCard(
+                                    profile = profile,
+                                    onClick = { onSelectProfile(profile.id) },
+                                    onEditClick = { profileToEdit = profile },
+                                    onDeleteClick = { profileToDelete = profile }
+                                )
+                            }
+                            item(key = "add_new_card") {
+                                AddProfileCard(onClick = onOpenCreateProfile)
+                            }
                         }
                     }
                 }
@@ -352,6 +440,7 @@ fun ProfilesScreen(
     profileToDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { profileToDelete = null },
+            shape = RoundedCornerShape(26.dp),
             title = { Text("Remove ${target.name}?") },
             text = { Text("This will remove ${target.name}'s local scores, stars, and gear from this device.") },
             confirmButton = {
@@ -386,6 +475,7 @@ private fun ProfileCard(
 ) {
     val appearance = remember(profile.avatarKey, profile.equippedSkinId) { profile.resolvedFrogAppearance() }
     val equipped = remember(profile.equippedAccessories) { profile.parsedEquippedAccessories() }
+    val frogAccent = Color(appearance.color.skinHex)
 
     Card(
         modifier = Modifier
@@ -397,7 +487,11 @@ private fun ProfileCard(
         border = BorderStroke(1.6.dp, MaterialTheme.colorScheme.outline),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .lilyPadCornerWatermark(tint = frogAccent, alpha = 0.085f, topRight = false, scaleFraction = 0.36f)
+        ) {
             IconButton(
                 onClick = onEditClick,
                 modifier = Modifier
@@ -429,18 +523,32 @@ private fun ProfileCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 18.dp, bottom = 16.dp, start = 12.dp, end = 12.dp),
+                    .padding(top = 16.dp, bottom = 16.dp, start = 12.dp, end = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                ProfileAvatar(
-                    appearance = appearance,
-                    equippedAccessories = equipped,
-                    size = 92.dp,
-                    borderColor = Color(appearance.color.skinHex).copy(alpha = 0.55f),
-                    borderWidth = 3.dp,
-                    animateIdle = true
-                )
-                Spacer(modifier = Modifier.height(8.dp))
+                Box(
+                    contentAlignment = Alignment.BottomCenter,
+                    modifier = Modifier.height(102.dp)
+                ) {
+                    LilyPadStagePodium(
+                        modifier = Modifier
+                            .width(96.dp)
+                            .height(28.dp),
+                        padColor = PondLilyBright,
+                        rippleColor = frogAccent,
+                        animate = false
+                    )
+                    ProfileAvatar(
+                        appearance = appearance,
+                        equippedAccessories = equipped,
+                        size = 90.dp,
+                        borderColor = frogAccent.copy(alpha = 0.62f),
+                        borderWidth = 3.dp,
+                        animateIdle = true,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = profile.name,
                     style = MaterialTheme.typography.titleLarge,
@@ -460,7 +568,8 @@ private fun ProfileCard(
                 // Star balance badge
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.tertiaryContainer
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    border = BorderStroke(1.dp, SunnyAmber.copy(alpha = 0.45f))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
@@ -482,7 +591,7 @@ private fun ProfileCard(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(5.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
                 // Compact Maths & English Age badges
                 Row(
@@ -498,7 +607,7 @@ private fun ProfileCard(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
 
@@ -511,7 +620,7 @@ private fun ProfileCard(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = BerryPlum,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
                 }
@@ -525,24 +634,28 @@ private fun AddProfileCard(onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(216.dp)
+            .height(228.dp)
             .testTag("add_profile_button")
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(26.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.44f)
         ),
-        border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+        border = BorderStroke(1.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.50f))
     ) {
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .lilyPadCornerWatermark(tint = SproutEmerald, alpha = 0.12f, topRight = true)
+                .padding(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(56.dp)
+                shadowElevation = 4.dp,
+                modifier = Modifier.size(58.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -554,16 +667,23 @@ private fun AddProfileCard(onClick: () -> Unit) {
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                LilyPadEmblemIcon(size = 15.dp, tint = MaterialTheme.colorScheme.primary)
+                Text(
+                    text = "Build New Frog",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "Build New Frog",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = "Mix & match parts",
+                text = "Heads, eyes, mouths & more",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.80f)
             )
         }
     }

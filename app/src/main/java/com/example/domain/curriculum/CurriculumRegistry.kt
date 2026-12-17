@@ -142,7 +142,7 @@ object CurriculumRegistry {
             targetFluencyMs = 5500L,
             outlierCeilingMs = 20000L,
             weight = 1.00,
-            levelTitles = listOf("2D Shapes", "Sides & Corners", "Types of Angles", "Perimeter", "Area & Angles")
+            levelTitles = listOf("2D Shapes", "Sides & Corners", "Types of Angles", "Perimeter", "Area of Shapes")
         ),
 
         // === EARLY KS1 (YEAR 1 FOUNDATIONS) ===
@@ -161,7 +161,7 @@ object CurriculumRegistry {
             targetFluencyMs = 3800L,
             outlierCeilingMs = 16000L,
             weight = 0.95,
-            levelTitles = listOf("Visual Doubles 1–5", "Doubles to 10", "Halves to 20", "2-Digit Doubles", "Big Doubles & Halves")
+            levelTitles = listOf("Visual Doubles 1–6", "Doubles to 12", "Halves to 24", "2-Digit Doubles", "Big Doubles & Halves")
         ),
         MathCategory(
             id = "addition",
@@ -181,7 +181,7 @@ object CurriculumRegistry {
             targetFluencyMs = 4000L,
             outlierCeilingMs = 18000L,
             weight = 1.25,
-            levelTitles = listOf("Adding within 10", "Adding 0–9", "2-Digit + 1-Digit", "2-Digit + 2-Digit", "3-Digit Sums")
+            levelTitles = listOf("Adding within 10", "Bridging 10 (to 20)", "2-Digit + 1-Digit", "2-Digit + 2-Digit", "3-Digit Sums")
         ),
         MathCategory(
             id = "place_value",
@@ -252,7 +252,7 @@ object CurriculumRegistry {
             targetFluencyMs = 6000L,
             outlierCeilingMs = 22000L,
             weight = 0.95,
-            levelTitles = listOf("Ruler (cm)", "Half-cm & mm", "Offset Ruler", "Measuring Jugs", "Unit Conversions")
+            levelTitles = listOf("Ruler (cm)", "Half-cm & mm", "Offset Ruler", "cm, mm & m", "km & Length Problems")
         ),
 
         // === LATE YEAR 1 / APPLIED KS1 ===
@@ -274,7 +274,7 @@ object CurriculumRegistry {
             targetFluencyMs = 6000L,
             outlierCeilingMs = 22000L,
             weight = 1.00,
-            levelTitles = listOf("Bronze & 10p Coins", "Silver Coins", "Pounds & Pence", "Change from £1", "Change from £5–£10")
+            levelTitles = listOf("Small Coins (1p–10p)", "Coins to 99p", "Pounds & Pence", "Change from £1", "Change from £5–£10")
         ),
         MathCategory(
             id = "time_clocks",
@@ -333,24 +333,6 @@ object CurriculumRegistry {
             weight = 0.90,
             levelTitles = listOf("Simple Scales (100g)", "Scales in 50g Steps", "Fine Scales (25g)", "Grams ↔ Kilograms", "Mixed Mass Problems")
         ),
-        MathCategory(
-            id = "turns_compass",
-            title = "Turns & Compass",
-            shortTitle = "Compass",
-            description = "Quarter and half turns, clockwise & anticlockwise, and 8-point compass points.",
-            strand = CurriculumStrand.GEOMETRY,
-            curriculumOrder = 14,
-            startYearGroup = 2,
-            baseDifficultyRank = 2.75,
-            levelSlope = 0.90,
-            prerequisites = listOf(CategoryPrerequisite("shapes_geometry", 4)),
-            keyStageLabel = "KS1–KS2",
-            targetFluencyMs = 6000L,
-            outlierCeilingMs = 22000L,
-            weight = 0.90,
-            levelTitles = listOf("Quarter & Half Turns", "4-Point Compass", "Clockwise & Anti", "8-Point Compass", "Degrees of Turn")
-        ),
-
         // === YEAR 2 CORE CALCULATION & REASONING ===
         MathCategory(
             id = "multiplication",
@@ -358,7 +340,7 @@ object CurriculumRegistry {
             shortTitle = "Multiply",
             description = "Arrays, 2/5/10 tables, full 12×12 fluency, and 2-digit multiplication.",
             strand = CurriculumStrand.CALCULATION,
-            curriculumOrder = 15,
+            curriculumOrder = 14,
             startYearGroup = 2,
             baseDifficultyRank = 2.20,
             levelSlope = 1.00,
@@ -379,7 +361,7 @@ object CurriculumRegistry {
             shortTitle = "Patterns",
             description = "Spotting ascending, descending, doubling, and multi-step number rules.",
             strand = CurriculumStrand.NUMBER,
-            curriculumOrder = 16,
+            curriculumOrder = 15,
             startYearGroup = 2,
             baseDifficultyRank = 2.35,
             levelSlope = 0.95,
@@ -399,7 +381,7 @@ object CurriculumRegistry {
             shortTitle = "3D & Sym",
             description = "Spotting lines of symmetry and exploring faces, edges, and vertices of 3D solids.",
             strand = CurriculumStrand.GEOMETRY,
-            curriculumOrder = 17,
+            curriculumOrder = 16,
             startYearGroup = 2,
             baseDifficultyRank = 2.45,
             levelSlope = 0.90,
@@ -416,7 +398,7 @@ object CurriculumRegistry {
             shortTitle = "Division",
             description = "Halving, sharing, inverse times tables, remainders, and mental division.",
             strand = CurriculumStrand.CALCULATION,
-            curriculumOrder = 18,
+            curriculumOrder = 17,
             startYearGroup = 2,
             baseDifficultyRank = 2.55,
             levelSlope = 1.00,
@@ -428,7 +410,7 @@ object CurriculumRegistry {
             targetFluencyMs = 4500L,
             outlierCeilingMs = 18000L,
             weight = 1.15,
-            levelTitles = listOf("Halves, 5s & 10s", "Divide by 3, 4 & 8", "Inverse Tables", "Remainders", "Primes & Division")
+            levelTitles = listOf("Halves, 5s & 10s", "Divide by 3, 4 & 8", "Inverse Tables", "Remainders", "Big Mental Division")
         ),
         MathCategory(
             id = "fractions",
@@ -436,7 +418,7 @@ object CurriculumRegistry {
             shortTitle = "Fractions",
             description = "Visual shaded pies and bars, fractions of amounts, and equivalents.",
             strand = CurriculumStrand.FRACTIONS_DECIMAL,
-            curriculumOrder = 19,
+            curriculumOrder = 18,
             startYearGroup = 2,
             baseDifficultyRank = 2.70,
             levelSlope = 1.00,
@@ -449,6 +431,23 @@ object CurriculumRegistry {
             outlierCeilingMs = 22000L,
             weight = 1.20,
             levelTitles = listOf("Unit Fractions", "Shaded Fractions", "Fractions of Amounts", "Equivalent Fractions", "Add & Subtract")
+        ),
+        MathCategory(
+            id = "turns_compass",
+            title = "Turns & Compass",
+            shortTitle = "Compass",
+            description = "Quarter and half turns, clockwise & anticlockwise, and 8-point compass points.",
+            strand = CurriculumStrand.GEOMETRY,
+            curriculumOrder = 19,
+            startYearGroup = 2,
+            baseDifficultyRank = 2.75,
+            levelSlope = 0.90,
+            prerequisites = listOf(CategoryPrerequisite("shapes_geometry", 4)),
+            keyStageLabel = "KS1–KS2",
+            targetFluencyMs = 6000L,
+            outlierCeilingMs = 22000L,
+            weight = 0.90,
+            levelTitles = listOf("Quarter & Half Turns", "4-Point Compass", "Clockwise & Anti", "8-Point Compass", "Degrees of Turn")
         ),
         MathCategory(
             id = "data_charts",
@@ -510,7 +509,7 @@ object CurriculumRegistry {
             targetFluencyMs = 5500L,
             outlierCeilingMs = 22000L,
             weight = 0.85,
-            levelTitles = listOf("I to XII", "Up to XX", "Up to L (50)", "Up to C (100)", "Hundreds & M")
+            levelTitles = listOf("I to XII", "Up to XXX (30)", "Up to LX (60)", "Up to C (100)", "Hundreds & M")
         ),
         MathCategory(
             id = "negative_temp",
@@ -626,7 +625,7 @@ object CurriculumRegistry {
             targetFluencyMs = 5000L,
             outlierCeilingMs = 22000L,
             weight = 0.95,
-            levelTitles = listOf("Visual Squares (2²–6²)", "Squares to 12²", "Square Roots", "Cube Numbers", "Powers Combined")
+            levelTitles = listOf("Visual Squares (2²–7²)", "Squares to 12²+", "Square Roots", "Cube Numbers", "Powers Combined")
         ),
         MathCategory(
             id = "volume_cuboids",
@@ -732,7 +731,7 @@ object CurriculumRegistry {
             targetFluencyMs = 6000L,
             outlierCeilingMs = 24000L,
             weight = 1.05,
-            levelTitles = listOf("Missing Boxes", "1-Step Equations", "2-Step Equations", "Ratio Scaling", "SATs Equations")
+            levelTitles = listOf("Missing Boxes", "1-Step Equations", "2-Step Equations", "Ratio Scaling", "SATs Algebra & Ratio")
         ),
         MathCategory(
             id = "mean_averages",
@@ -798,6 +797,8 @@ object CurriculumRegistry {
         AchievementDefinition("eng_first_mastery", "Grammar & Word Master!", "Reached full mastery in an English topic!", "word_master")
     )
 
-    fun achievementById(id: String): AchievementDefinition? =
-        achievements.firstOrNull { it.id == id }
+    private val achievementsById: Map<String, AchievementDefinition> =
+        achievements.associateBy { it.id }
+
+    fun achievementById(id: String): AchievementDefinition? = achievementsById[id]
 }

@@ -112,7 +112,8 @@ sealed interface QuestionVisual {
     data class BeakerDiagram(
         val maxMl: Int,
         val stepMl: Int,
-        val filledMl: Int
+        val filledMl: Int,
+        val minorStepMl: Int = stepMl
     ) : QuestionVisual
 
     data class AnalogueClock(
@@ -161,7 +162,8 @@ sealed interface QuestionVisual {
     data class SymmetryDiagram(
         val shapeType: ShapeType,
         val showMirrorLine: Boolean,
-        val isSymmetricLine: Boolean
+        val isSymmetricLine: Boolean,
+        val lineOrientation: Int = 0 // 0 = vertical, 1 = horizontal, 2 = diagonal
     ) : QuestionVisual
 
     data class Solid3DDiagram(
@@ -235,7 +237,8 @@ sealed interface QuestionVisual {
     data class PieChartDiagram(
         val title: String,
         val sliceLabels: List<String>,
-        val sliceValues: List<Int>
+        val sliceValues: List<Int>,
+        val showPercentLabels: Boolean = false
     ) : QuestionVisual
 
     data class TimetableDiagram(
@@ -266,7 +269,9 @@ enum class Solid3DType(
     CUBOID("Cuboid", 6, 12, 8),
     CYLINDER("Cylinder", 3, 2, 0),
     CONE("Cone", 2, 1, 1),
+    SPHERE("Sphere", 1, 0, 0),
     SQUARE_PYRAMID("Square Pyramid", 5, 8, 5),
+    TETRAHEDRON("Triangular Pyramid", 4, 6, 4),
     TRIANGULAR_PRISM("Triangular Prism", 5, 9, 6)
 }
 
@@ -297,5 +302,6 @@ data class MathQuestion(
     val tilePool: List<String> = emptyList(),
     val sentenceTokens: List<String> = emptyList(),
     val punctuationMarkToPlace: String? = null,
-    val targetSlotCount: Int = 0
+    val targetSlotCount: Int = 0,
+    val actionCue: String? = null
 )

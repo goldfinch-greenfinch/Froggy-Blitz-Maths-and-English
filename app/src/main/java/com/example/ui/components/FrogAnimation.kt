@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -12,13 +13,14 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sin
 
 /**
@@ -51,17 +53,97 @@ data class FrogAnimationState(
     }
 }
 
+/**
+ * Defers reading animated [State] values until the draw phase (`Canvas { driver.currentState() }`),
+ * avoiding 60fps recomposition of every composable hosting an animated frog or accessory.
+ */
+@Stable
+class FrogAnimationDriver internal constructor(
+    private val isAnimated: Boolean,
+    private val phaseFastState: State<Float>?,
+    private val breathCycleState: State<Float>?,
+    private val lifeClockState: State<Float>?,
+    private val popBounce: Animatable<Float, AnimationVector1D>?,
+    private val popScale: Animatable<Float, AnimationVector1D>?,
+    private val sparkleBurst: Animatable<Float, AnimationVector1D>?
+) {
+    fun currentState(): FrogAnimationState {
+        if (!isAnimated || phaseFastState == null || breathCycleState == null || lifeClockState == null) {
+            return FrogAnimationState.STATIC
+        }
+
+        val phaseFast = phaseFastState.value
+        val breathCycle = breathCycleState.value
+        val lifeClock = lifeClockState.value
+        val fastRad = (phaseFast * 2.0 * PI).toFloat()
+        val lifeRad = (lifeClock * 2.0 * PI).toFloat()
+
+        // Crisp, natural frog blink (eyes open ~88% of the time, swift smooth blink near end of cycle)
+        val blinkAmount = when {
+            lifeClock in 0.78f..0.82f -> ((lifeClock - 0.78f) / 0.04f).coerceIn(0f, 1f)
+            lifeClock in 0.82f..0.86f -> (1f - (lifeClock - 0.82f) / 0.04f).coerceIn(0f, 1f)
+            else -> 0f
+        }
+
+        // Subtle curious glance: look slightly left, center, slightly right, center
+        val pupilLookX = when {
+            lifeClock < 0.22f -> 0f
+            lifeClock < 0.36f -> sin(((lifeClock - 0.22f) / 0.14f) * PI).toFloat() * 0.65f
+            lifeClock < 0.56f -> 0f
+            lifeClock < 0.70f -> -sin(((lifeClock - 0.56f) / 0.14f) * PI).toFloat() * 0.65f
+            else -> 0f
+        }
+        val pupilLookY = -sin(lifeRad) * 0.22f
+
+        // Vocal throat sac pulses at double breath tempo (authentic frog breathing!)
+        val throatPulse = ((sin(fastRad * 1.5f) + 1f) * 0.5f)
+
+        return FrogAnimationState(
+            bobOffsetFrac = -0.024f * breathCycle,
+            breathScaleX = 1f + 0.026f * (1f - breathCycle),
+            breathScaleY = 1f + 0.032f * breathCycle,
+            throatPulse = throatPulse,
+            headTiltDeg = sin(lifeRad) * 2.4f,
+            blinkAmount = blinkAmount,
+            pupilLookX = pupilLookX,
+            pupilLookY = pupilLookY,
+            tailWagDeg = sin(fastRad) * 14f,
+            tongueWiggle = sin(fastRad * 2f),
+            wingFlap = sin(fastRad * 2f),
+            capeWave = fastRad,
+            sparklePhase = phaseFast,
+            ripplePhase = lifeClock,
+            equipBounceY = popBounce?.value ?: 0f,
+            equipScale = popScale?.value ?: 1f,
+            equipSparkle = sparkleBurst?.value ?: 0f,
+            isAnimated = true
+        )
+    }
+
+    companion object {
+        val STATIC = FrogAnimationDriver(
+            isAnimated = false,
+            phaseFastState = null,
+            breathCycleState = null,
+            lifeClockState = null,
+            popBounce = null,
+            popScale = null,
+            sparkleBurst = null
+        )
+    }
+}
+
 @Composable
-fun rememberFrogAnimationState(
+fun rememberFrogAnimationDriver(
     animateIdle: Boolean,
     reactionKey: Any? = null
-): FrogAnimationState {
-    if (!animateIdle) return FrogAnimationState.STATIC
+): FrogAnimationDriver {
+    if (!animateIdle) return FrogAnimationDriver.STATIC
 
     val transition = rememberInfiniteTransition(label = "frog_living_motion")
 
     // Continuous 0..1 linear phase for sparkles, ripples, flames, bubbles, and waves
-    val phaseFast by transition.animateFloat(
+    val phaseFastState = transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -72,7 +154,7 @@ fun rememberFrogAnimationState(
     )
 
     // Smooth breathing & idle bob cycle
-    val breathCycle by transition.animateFloat(
+    val breathCycleState = transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -83,7 +165,7 @@ fun rememberFrogAnimationState(
     )
 
     // Slow character life cycle (blinking, curious eye glance, head tilt, ripples)
-    val lifeClock by transition.animateFloat(
+    val lifeClockState = transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -133,47 +215,24 @@ fun rememberFrogAnimationState(
         sparkleJob.join()
     }
 
-    val fastRad = (phaseFast * 2.0 * PI).toFloat()
-    val lifeRad = (lifeClock * 2.0 * PI).toFloat()
-
-    // Crisp, natural frog blink (eyes open ~88% of the time, swift smooth blink near end of cycle)
-    val blinkAmount = when {
-        lifeClock in 0.78f..0.82f -> ((lifeClock - 0.78f) / 0.04f).coerceIn(0f, 1f)
-        lifeClock in 0.82f..0.86f -> (1f - (lifeClock - 0.82f) / 0.04f).coerceIn(0f, 1f)
-        else -> 0f
+    return remember(phaseFastState, breathCycleState, lifeClockState, popBounce, popScale, sparkleBurst) {
+        FrogAnimationDriver(
+            isAnimated = true,
+            phaseFastState = phaseFastState,
+            breathCycleState = breathCycleState,
+            lifeClockState = lifeClockState,
+            popBounce = popBounce,
+            popScale = popScale,
+            sparkleBurst = sparkleBurst
+        )
     }
-
-    // Subtle curious glance: look slightly left, center, slightly right, center
-    val pupilLookX = when {
-        lifeClock < 0.22f -> 0f
-        lifeClock < 0.36f -> sin(((lifeClock - 0.22f) / 0.14f) * PI).toFloat() * 0.65f
-        lifeClock < 0.56f -> 0f
-        lifeClock < 0.70f -> -sin(((lifeClock - 0.56f) / 0.14f) * PI).toFloat() * 0.65f
-        else -> 0f
-    }
-    val pupilLookY = -sin(lifeRad) * 0.22f
-
-    // Vocal throat sac pulses at double breath tempo (authentic frog breathing!)
-    val throatPulse = ((sin(fastRad * 1.5f) + 1f) * 0.5f)
-
-    return FrogAnimationState(
-        bobOffsetFrac = -0.024f * breathCycle,
-        breathScaleX = 1f + 0.026f * (1f - breathCycle),
-        breathScaleY = 1f + 0.032f * breathCycle,
-        throatPulse = throatPulse,
-        headTiltDeg = sin(lifeRad) * 2.4f,
-        blinkAmount = blinkAmount,
-        pupilLookX = pupilLookX,
-        pupilLookY = pupilLookY,
-        tailWagDeg = sin(fastRad) * 14f,
-        tongueWiggle = sin(fastRad * 2f),
-        wingFlap = sin(fastRad * 2f),
-        capeWave = fastRad,
-        sparklePhase = phaseFast,
-        ripplePhase = lifeClock,
-        equipBounceY = popBounce.value,
-        equipScale = popScale.value,
-        equipSparkle = sparkleBurst.value,
-        isAnimated = true
-    )
 }
+
+@Composable
+fun rememberFrogAnimationState(
+    animateIdle: Boolean,
+    reactionKey: Any? = null
+): FrogAnimationState = rememberFrogAnimationDriver(
+    animateIdle = animateIdle,
+    reactionKey = reactionKey
+).currentState()

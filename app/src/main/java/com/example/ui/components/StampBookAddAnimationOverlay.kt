@@ -50,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,8 +108,9 @@ fun StampBookAddAnimationOverlay(
     val burstProgress = remember(reveal) { Animatable(0f) }
     var showDetails by remember(reveal) { mutableStateOf(false) }
 
+    val currentOnStampSlamSound by rememberUpdatedState(onStampSlamSound)
     val infinite = rememberInfiniteTransition(label = "stamp_celebration_rays")
-    val rayAngle by infinite.animateFloat(
+    val rayAngleState = infinite.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(tween(12000, easing = LinearEasing)),
@@ -141,7 +143,7 @@ fun StampBookAddAnimationOverlay(
         // Phase 2: Wooden rubber stamper drops & SLAMS onto the page!
         stamperAlpha.snapTo(1f)
         stamperDrop.animateTo(0f, tween(170, easing = FastOutSlowInEasing))
-        onStampSlamSound()
+        currentOnStampSlamSound()
 
         // Book impact shake + ink & sparkle burst
         launch {
@@ -166,6 +168,9 @@ fun StampBookAddAnimationOverlay(
     val rarityColor = Color(stamp.rarity.borderHex)
     val rarityBg = Color(stamp.rarity.badgeBgHex)
     val rarityText = Color(stamp.rarity.badgeTextHex)
+    val sparkleColors = remember(rarityColor) {
+        listOf(rarityColor, FrogGold, Color(0xFFFF85A2), Color(0xFF56CFE1))
+    }
 
     Box(
         modifier = Modifier
@@ -242,6 +247,7 @@ fun StampBookAddAnimationOverlay(
                         val cy = size.height * 0.5f
 
                         // Spinning rarity light rays behind the album page
+                        val rayAngle = rayAngleState.value
                         val rayCount = if (stamp.rarity == StampRarity.MYTHIC) 16 else 10
                         for (i in 0 until rayCount) {
                             val angle = (rayAngle + i * (360f / rayCount)) * PI / 180.0
@@ -301,7 +307,6 @@ fun StampBookAddAnimationOverlay(
                                 center = Offset(cx, cy),
                                 style = Stroke(width = (4f * ringAlpha).dp.toPx())
                             )
-                            val sparkleColors = listOf(rarityColor, FrogGold, Color(0xFFFF85A2), Color(0xFF56CFE1))
                             for (i in 0 until 14) {
                                 val a = (i * (360.0 / 14.0)) * PI / 180.0
                                 val dist = (38f + bp * 92f) * density

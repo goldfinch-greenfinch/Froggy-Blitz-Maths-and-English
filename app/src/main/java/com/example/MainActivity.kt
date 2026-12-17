@@ -98,24 +98,13 @@ fun NumberSproutApp(
     val liveActiveProfile by viewModel.activeProfile.collectAsStateWithLifecycle()
     val activeProfileSnapshot by viewModel.activeProfileSnapshot.collectAsStateWithLifecycle()
     val activeProfile = liveActiveProfile ?: activeProfileSnapshot
-    val activeProgress by viewModel.activeProgress.collectAsStateWithLifecycle()
-    val activeAchievements by viewModel.activeAchievements.collectAsStateWithLifecycle()
-    val activeCollectedStamps by viewModel.activeCollectedStamps.collectAsStateWithLifecycle()
-    val activeUnlockedCollectibles by viewModel.activeUnlockedCollectibles.collectAsStateWithLifecycle()
-    val activeClaimedSetBonuses by viewModel.activeClaimedSetBonuses.collectAsStateWithLifecycle()
-    val recentSessions by viewModel.recentSessions.collectAsStateWithLifecycle()
-    val practiceState by viewModel.practiceState.collectAsStateWithLifecycle()
-    val lastSummary by viewModel.lastSummary.collectAsStateWithLifecycle()
-    val drillDownAttempts by viewModel.drillDownAttempts.collectAsStateWithLifecycle()
     val starBurstEvent by viewModel.starBurstEvent.collectAsStateWithLifecycle()
-    val shopState by viewModel.shopState.collectAsStateWithLifecycle()
-    val isSpeaking by viewModel.isSpeaking.collectAsStateWithLifecycle()
 
-    val unlockedCollectibleIds = remember(activeUnlockedCollectibles) {
-        activeUnlockedCollectibles.map { it.collectibleId }.toSet()
+    val hudFrogAppearance = remember(activeProfile?.avatarKey, activeProfile?.equippedSkinId) {
+        activeProfile?.resolvedFrogAppearance()
     }
-    val claimedSetBonusRarities = remember(activeClaimedSetBonuses) {
-        activeClaimedSetBonuses.map { it.rarityId }.toSet()
+    val hudEquippedAccessories = remember(activeProfile?.equippedAccessories) {
+        activeProfile?.parsedEquippedAccessories() ?: EquippedAccessories.EMPTY
     }
 
     val context = LocalContext.current
@@ -166,7 +155,7 @@ fun NumberSproutApp(
                         viewModel.deleteProfile(profileId)
                     },
                     onOpenDevSampler = if (devToolsEnabled) {
-                        { navController.navigate(ROUTE_DEV_SAMPLER) }
+                        { navController.navigate(ROUTE_DEV_SAMPLER) { launchSingleTop = true } }
                     } else null
                 )
             }
@@ -177,8 +166,10 @@ fun NumberSproutApp(
                     title = stringResource(R.string.create_profile_title),
                     confirmLabel = stringResource(R.string.create_profile_save),
                     initialName = "",
-                    initialAppearance = FrogAppearance.starterPresets.first().second,
+                    initialAppearance = FrogAppearance.initialStarterPresets.first().second,
                     equippedAccessories = EquippedAccessories.EMPTY,
+                    isInitialCreation = true,
+                    levelsCompleted = 0,
                     onBack = {
                         if (!isCreating) navController.popBackStack()
                     },
@@ -197,6 +188,13 @@ fun NumberSproutApp(
 
             composable(ROUTE_HOME) {
                 val profile = activeProfile
+                val activeProgress by viewModel.activeProgress.collectAsStateWithLifecycle()
+                val activeAchievements by viewModel.activeAchievements.collectAsStateWithLifecycle()
+                val activeCollectedStamps by viewModel.activeCollectedStamps.collectAsStateWithLifecycle()
+                val activeUnlockedCollectibles by viewModel.activeUnlockedCollectibles.collectAsStateWithLifecycle()
+                val unlockedCollectibleIds = remember(activeUnlockedCollectibles) {
+                    activeUnlockedCollectibles.map { it.collectibleId }.toSet()
+                }
                 if (profile != null) {
                     HomeScreen(
                         profile = profile,
@@ -206,25 +204,25 @@ fun NumberSproutApp(
                         unlockedCollectibleIds = unlockedCollectibleIds,
                         onStartMaths = {
                             viewModel.startPracticeSession(Subject.MATHS) {
-                                navController.navigate(ROUTE_PRACTICE)
+                                navController.navigate(ROUTE_PRACTICE) { launchSingleTop = true }
                             }
                         },
                         onStartEnglish = {
                             viewModel.startPracticeSession(Subject.ENGLISH) {
-                                navController.navigate(ROUTE_PRACTICE)
+                                navController.navigate(ROUTE_PRACTICE) { launchSingleTop = true }
                             }
                         },
                         onOpenStampBook = {
-                            navController.navigate(ROUTE_STAMP_BOOK)
+                            navController.navigate(ROUTE_STAMP_BOOK) { launchSingleTop = true }
                         },
                         onOpenStats = {
-                            navController.navigate(ROUTE_STATS)
+                            navController.navigate(ROUTE_STATS) { launchSingleTop = true }
                         },
                         onOpenWardrobe = {
-                            navController.navigate(ROUTE_WARDROBE)
+                            navController.navigate(ROUTE_WARDROBE) { launchSingleTop = true }
                         },
                         onEditFrog = {
-                            navController.navigate(ROUTE_EDIT_FROG)
+                            navController.navigate(ROUTE_EDIT_FROG) { launchSingleTop = true }
                         },
                         onSwitchProfile = {
                             viewModel.clearActiveProfile()
@@ -243,7 +241,7 @@ fun NumberSproutApp(
                             viewModel.selectRareSkin(skinId)
                         },
                         onOpenDevSampler = if (devToolsEnabled) {
-                            { navController.navigate(ROUTE_DEV_SAMPLER) }
+                            { navController.navigate(ROUTE_DEV_SAMPLER) { launchSingleTop = true } }
                         } else null
                     )
                 }
@@ -252,17 +250,22 @@ fun NumberSproutApp(
             composable(ROUTE_EDIT_FROG) {
                 val profile = activeProfile
                 if (profile != null) {
+                    val initialAppearance = remember(profile.avatarKey) { FrogAppearance.fromKey(profile.avatarKey) }
+                    val equipped = remember(profile.equippedAccessories) { profile.parsedEquippedAccessories() }
                     FrogCreatorScreen(
                         title = "Edit ${profile.name}'s Frog",
                         confirmLabel = "Save Frog!",
                         initialName = profile.name,
-                        initialAppearance = FrogAppearance.fromKey(profile.avatarKey),
-                        equippedAccessories = profile.parsedEquippedAccessories(),
+                        initialAppearance = initialAppearance,
+                        equippedAccessories = equipped,
                         canOpenWardrobe = profile.hasUnlockedWardrobe(),
+                        isInitialCreation = false,
+                        levelsCompleted = profile.levelsCompleted,
+                        preservedAppearance = initialAppearance,
                         onOpenWardrobe = { draftName, draftAppearance ->
                             val safeName = draftName.trim().ifEmpty { profile.name }
                             viewModel.updateProfileDetails(profile.id, safeName, draftAppearance.toKey())
-                            navController.navigate(ROUTE_WARDROBE)
+                            navController.navigate(ROUTE_WARDROBE) { launchSingleTop = true }
                         },
                         onBack = { navController.popBackStack() },
                         onConfirm = { newName, appearance ->
@@ -274,14 +277,19 @@ fun NumberSproutApp(
             }
 
             composable(ROUTE_PRACTICE) {
+                val practiceState by viewModel.practiceState.collectAsStateWithLifecycle()
+                val isSpeaking by viewModel.isSpeaking.collectAsStateWithLifecycle()
+                val activeBiome = remember(activeProfile?.equippedBiomeId) {
+                    activeProfile?.resolvedEquippedBiome() ?: PondCollectibleCatalog.biomes.first()
+                }
                 PracticeScreen(
                     state = practiceState,
                     soundEnabled = activeProfile?.soundEnabled ?: true,
                     isSpeaking = isSpeaking,
                     playerKeys = activeProfile?.keys ?: 0,
-                    activeBiome = activeProfile?.resolvedEquippedBiome() ?: PondCollectibleCatalog.biomes.first(),
-                    frogAppearance = activeProfile?.resolvedFrogAppearance() ?: FrogAppearance.starterPresets.first().second,
-                    equippedAccessories = activeProfile?.parsedEquippedAccessories() ?: EquippedAccessories.EMPTY,
+                    activeBiome = activeBiome,
+                    frogAppearance = hudFrogAppearance ?: FrogAppearance.starterPresets.first().second,
+                    equippedAccessories = hudEquippedAccessories,
                     onAppendDigit = { viewModel.appendKeypadInput(it) },
                     onBackspace = { viewModel.backspaceKeypad() },
                     onSubmitKeypad = { viewModel.submitKeypadAnswer() },
@@ -300,7 +308,7 @@ fun NumberSproutApp(
                     onDismissAchievement = { viewModel.dismissAchievementAndContinue() },
                     onVisitShop = {
                         viewModel.openShopFromMilestone {
-                            navController.navigate(ROUTE_SHOP)
+                            navController.navigate(ROUTE_SHOP) { launchSingleTop = true }
                         }
                     },
                     onSkipShop = {
@@ -330,6 +338,7 @@ fun NumberSproutApp(
                             if (hasSummary) {
                                 navController.navigate(ROUTE_SUMMARY) {
                                     popUpTo(ROUTE_HOME) { inclusive = false }
+                                    launchSingleTop = true
                                 }
                             } else {
                                 navController.popBackStack(ROUTE_HOME, inclusive = false)
@@ -341,6 +350,7 @@ fun NumberSproutApp(
 
             composable(ROUTE_SHOP) {
                 val profile = activeProfile
+                val shopState by viewModel.shopState.collectAsStateWithLifecycle()
                 if (profile != null) {
                     ShopScreen(
                         profile = profile,
@@ -350,7 +360,7 @@ fun NumberSproutApp(
                         onBuyAndEquipItem = { viewModel.buyShopAccessory(it, equipImmediately = true) },
                         onToggleEquipItem = { viewModel.toggleEquipAccessory(it) },
                         onOpenWardrobe = {
-                            navController.navigate(ROUTE_WARDROBE)
+                            navController.navigate(ROUTE_WARDROBE) { launchSingleTop = true }
                         },
                         onContinueNextLevel = {
                             viewModel.leaveShopAndContinuePractice {
@@ -375,6 +385,11 @@ fun NumberSproutApp(
 
             composable(ROUTE_STAMP_BOOK) {
                 val profile = activeProfile
+                val activeCollectedStamps by viewModel.activeCollectedStamps.collectAsStateWithLifecycle()
+                val activeClaimedSetBonuses by viewModel.activeClaimedSetBonuses.collectAsStateWithLifecycle()
+                val claimedSetBonusRarities = remember(activeClaimedSetBonuses) {
+                    activeClaimedSetBonuses.map { it.rarityId }.toSet()
+                }
                 if (profile != null) {
                     StampBookScreen(
                         profile = profile,
@@ -388,15 +403,16 @@ fun NumberSproutApp(
 
             composable(ROUTE_SUMMARY) {
                 val profile = activeProfile
-                val summary = lastSummary
+                val summary by viewModel.lastSummary.collectAsStateWithLifecycle()
                 if (profile != null && summary != null) {
                     SessionSummaryScreen(
                         profile = profile,
-                        summary = summary,
+                        summary = summary!!,
                         onPlayAgain = {
-                            viewModel.startPracticeSession(summary.subject) {
+                            viewModel.startPracticeSession(summary!!.subject) {
                                 navController.navigate(ROUTE_PRACTICE) {
                                     popUpTo(ROUTE_HOME) { inclusive = false }
+                                    launchSingleTop = true
                                 }
                             }
                         },
@@ -409,6 +425,10 @@ fun NumberSproutApp(
 
             composable(ROUTE_STATS) {
                 val profile = activeProfile
+                val activeProgress by viewModel.activeProgress.collectAsStateWithLifecycle()
+                val activeAchievements by viewModel.activeAchievements.collectAsStateWithLifecycle()
+                val recentSessions by viewModel.recentSessions.collectAsStateWithLifecycle()
+                val drillDownAttempts by viewModel.drillDownAttempts.collectAsStateWithLifecycle()
                 if (profile != null) {
                     StatsScreen(
                         profile = profile,
@@ -435,15 +455,16 @@ fun NumberSproutApp(
             }
         }
 
-        // Always-visible Top-Right Current Frog Icon, Star Counter, Key Counter & Flying Star Animations
+        // Always-visible Top-Right Star Counter, Key Counter & Flying Star Animations
+        // (Hide duplicate mini frog icon on Home where the hero frog is already center-stage)
         PersistentStarHudOverlay(
             starCount = displayedStars,
             keyCount = activeProfile?.keys ?: 0,
             visible = showStarHud,
             starBurstEvent = starBurstEvent,
             onBurstConsumed = { viewModel.consumeStarBurst(it) },
-            frogAppearance = activeProfile?.resolvedFrogAppearance(),
-            equippedAccessories = activeProfile?.parsedEquippedAccessories() ?: EquippedAccessories.EMPTY
+            frogAppearance = if (currentRoute == ROUTE_HOME) null else hudFrogAppearance,
+            equippedAccessories = hudEquippedAccessories
         )
     }
 }

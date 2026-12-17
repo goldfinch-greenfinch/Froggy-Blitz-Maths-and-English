@@ -44,8 +44,6 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.Button
@@ -59,6 +57,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -73,6 +72,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -87,16 +87,28 @@ import com.example.domain.gamification.FrogStampCatalog
 import com.example.domain.gamification.StampRarity
 import com.example.domain.gamification.StampSetBonusDefinition
 import com.example.domain.gamification.StampSetBonusEngine
+import com.example.ui.components.AmphibianPondBackdrop
+import com.example.ui.components.AmphibianSectionHeader
 import com.example.ui.components.FrogStampArtwork
+import com.example.ui.components.LilyPadDivider
+import com.example.ui.components.LilyPadEmblemIcon
 import com.example.ui.components.OrnatePondKeyEmblem
 import com.example.ui.components.StampSetBonusCelebrationOverlay
 import com.example.ui.components.StampSetMedallionArtwork
+import com.example.ui.components.WaterRippleProgressBar
+import com.example.ui.components.lilyPadCornerWatermark
 import com.example.ui.theme.FrogGold
 import com.example.ui.theme.InkCharcoal
 import com.example.ui.theme.InkMuted
+import com.example.ui.theme.PondLilyBright
+import com.example.ui.theme.PondParchment
+import com.example.ui.theme.PondParchmentBorder
 import com.example.ui.theme.SkyCerulean
 import com.example.ui.theme.SkyCeruleanOnSoft
 import com.example.ui.theme.SproutEmerald
+import com.example.ui.theme.SunnyAmber
+
+private val CROAK_RIPPLE_DELAYS = listOf(0f, 0.25f, 0.5f)
 
 @Composable
 fun StampBookScreen(
@@ -122,69 +134,71 @@ fun StampBookScreen(
         if (selectedFilter == null) FrogStampCatalog.all else FrogStampCatalog.byRarity(selectedFilter!!)
     }
 
-    val bgBrush = Brush.verticalGradient(
-        colors = listOf(
-            MaterialTheme.colorScheme.background,
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-            MaterialTheme.colorScheme.background
-        )
-    )
-
-    Scaffold(containerColor = Color.Transparent) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(bgBrush)
-                .padding(bottom = innerPadding.calculateBottomPadding()),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            Column(
+    AmphibianPondBackdrop(
+        accentTint = SunnyAmber,
+        warmHighlight = true
+    ) {
+        Scaffold(containerColor = Color.Transparent) { innerPadding ->
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 640.dp)
+                    .padding(bottom = innerPadding.calculateBottomPadding()),
+                contentAlignment = Alignment.TopCenter
             ) {
-                // Top Bar leaving top-right clear for persistent HUD
-                Row(
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(start = 16.dp, end = 152.dp, top = 12.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        .fillMaxSize()
+                        .widthIn(max = 640.dp)
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    // Top Bar leaving top-right clear for persistent HUD
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(start = 16.dp, end = 152.dp, top = 12.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("stamp_book_back_button")
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                            border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+                            shadowElevation = 2.dp
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = MaterialTheme.colorScheme.onSurface
+                            IconButton(
+                                onClick = onBack,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("stamp_book_back_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+
+                        Column {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                LilyPadEmblemIcon(size = 18.dp, tint = SproutEmerald, showBloom = true)
+                                Text(
+                                    text = "Frog Stamp Book",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                            }
+                            Text(
+                                text = "$collectedCount of $totalCount real & mythic frogs",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-
-                    Column {
-                        Text(
-                            text = "Frog Stamp Book",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = "$collectedCount of $totalCount real & mythic frogs",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
 
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
@@ -282,6 +296,7 @@ fun StampBookScreen(
                     )
                 }
             }
+            }
         }
     }
 }
@@ -295,14 +310,20 @@ private fun AlbumSummaryCard(
 ) {
     val progress = if (totalCount > 0) collectedCount.toFloat() / totalCount else 0f
     val foilCount = collectedById.values.count { it.count >= 2 }
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
     Card(
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFDF7)),
-        border = BorderStroke(1.6.dp, Color(0xFFE5D4B3)),
+        colors = CardDefaults.cardColors(containerColor = if (isDark) MaterialTheme.colorScheme.surface else PondParchment),
+        border = BorderStroke(1.6.dp, if (isDark) SunnyAmber.copy(alpha = 0.45f) else PondParchmentBorder),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .lilyPadCornerWatermark(tint = SunnyAmber, alpha = 0.08f, topRight = true, scaleFraction = 0.44f)
+                .padding(16.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -313,12 +334,12 @@ private fun AlbumSummaryCard(
                         text = "Collector's Album",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = InkCharcoal
+                        color = if (isDark) MaterialTheme.colorScheme.onSurface else InkCharcoal
                     )
                     Text(
                         text = if (foilCount > 0) "$foilCount Shiny Foil upgrades" else "Win stamps from Slot Machines & Chests!",
                         style = MaterialTheme.typography.bodySmall,
-                        color = InkMuted
+                        color = if (isDark) MaterialTheme.colorScheme.onSurfaceVariant else InkMuted
                     )
                 }
 
@@ -347,14 +368,12 @@ private fun AlbumSummaryCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(10.dp)
-                    .clip(RoundedCornerShape(50)),
-                color = SproutEmerald,
-                trackColor = Color(0xFFE9E2D0)
+            WaterRippleProgressBar(
+                progress = progress,
+                fillColor = SproutEmerald,
+                secondaryFillColor = PondLilyBright,
+                trackColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant else Color(0xFFE9E2D0),
+                height = 11.dp
             )
         }
     }
@@ -366,18 +385,15 @@ private fun StampSetCompletionBonusStrip(
     claimedSetBonusRarities: Set<String>,
     onInspectBonus: (StampSetBonusDefinition) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = "Set Completion Bonuses",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.onBackground
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AmphibianSectionHeader(
+            title = "Set Completion Bonuses",
+            accent = FrogGold
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(StampSetBonusEngine.allDefinitions, key = { it.rarity.name }) { def ->
                 val (owned, total) = StampSetBonusEngine.setProgress(def.rarity, ownedStampIds)
                 val isCompleted = owned >= total || def.rarity.name in claimedSetBonusRarities
-                val accent = Color(def.badgeAccentHex)
                 Surface(
                     onClick = { if (isCompleted) onInspectBonus(def) },
                     shape = RoundedCornerShape(18.dp),
@@ -453,7 +469,8 @@ private fun RarityFilterPill(
         onClick = onClick,
         shape = RoundedCornerShape(50),
         color = if (selected) accentColor else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.3.dp, if (selected) accentColor else MaterialTheme.colorScheme.outline)
+        border = BorderStroke(1.3.dp, if (selected) accentColor else MaterialTheme.colorScheme.outline),
+        modifier = Modifier.minimumInteractiveComponentSize()
     ) {
         Text(
             text = label,
@@ -472,13 +489,19 @@ private fun StampAlbumSlotCard(
     duplicateCount: Int,
     onClick: () -> Unit
 ) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
-        color = if (collected) Color(0xFFFFFDF7) else Color(0xFFF3F6F2),
+        color = when {
+            collected && isDark -> MaterialTheme.colorScheme.surface
+            collected -> PondParchment
+            isDark -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+            else -> Color(0xFFF3F6F2)
+        },
         border = BorderStroke(
             width = if (collected && stamp.rarity == StampRarity.MYTHIC) 2.dp else 1.2.dp,
-            color = if (collected) Color(stamp.rarity.borderHex).copy(alpha = 0.7f) else Color(0xFFD6E2D8)
+            color = if (collected) Color(stamp.rarity.borderHex).copy(alpha = 0.72f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
         ),
         shadowElevation = if (collected) 3.dp else 0.dp,
         modifier = Modifier.testTag("stamp_slot_${stamp.id}")
@@ -486,22 +509,50 @@ private fun StampAlbumSlotCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .lilyPadCornerWatermark(
+                    tint = Color(stamp.rarity.borderHex),
+                    alpha = if (collected) 0.075f else 0.03f,
+                    topRight = true,
+                    scaleFraction = 0.42f
+                )
                 .padding(horizontal = 6.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            FrogStampArtwork(
-                stamp = stamp,
-                collected = collected,
-                duplicateCount = duplicateCount,
-                size = 86.dp,
-                animateEffects = collected
-            )
+            Box(contentAlignment = Alignment.Center) {
+                FrogStampArtwork(
+                    stamp = stamp,
+                    collected = collected,
+                    duplicateCount = duplicateCount,
+                    size = 86.dp,
+                    animateEffects = collected
+                )
+                if (!collected) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xCC1E293B),
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = "Locked",
+                                tint = Color.White,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(5.dp))
             Text(
-                text = if (collected) stamp.name else "Mystery Frog",
+                text = if (collected) stamp.name else "Locked Frog",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = if (collected) InkCharcoal else InkMuted,
+                color = if (collected) {
+                    if (isDark) MaterialTheme.colorScheme.onSurface else InkCharcoal
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
@@ -548,13 +599,19 @@ private fun StampDetailOverlay(
                 .padding(horizontal = 22.dp)
                 .clickable(enabled = false) {},
             shape = RoundedCornerShape(30.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFCF4)),
+            colors = CardDefaults.cardColors(containerColor = PondParchment),
             border = BorderStroke(3.dp, if (isCollected) rarityColor else Color(0xFFB5C7BA)),
             elevation = CardDefaults.cardElevation(defaultElevation = 14.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .lilyPadCornerWatermark(
+                        tint = if (isCollected) rarityColor else SproutEmerald,
+                        alpha = 0.065f,
+                        topRight = true,
+                        scaleFraction = 0.30f
+                    )
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 22.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -612,7 +669,7 @@ private fun StampDetailOverlay(
                             val center = Offset(size.width * 0.5f, size.height * 0.5f)
                             val maxR = size.minDimension * 0.50f
                             val p = rippleProgress.value
-                            listOf(0f, 0.25f, 0.5f).forEach { delayFrac ->
+                            CROAK_RIPPLE_DELAYS.forEach { delayFrac ->
                                 val localP = ((p - delayFrac) / (1f - delayFrac)).coerceIn(0f, 1f)
                                 if (localP > 0f) {
                                     drawCircle(
@@ -719,7 +776,12 @@ private fun StampDetailOverlay(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
+                    LilyPadDivider(
+                        color = Color(0xFFDCE6D8),
+                        emblemColor = rarityColor.copy(alpha = 0.65f)
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     Surface(
                         shape = RoundedCornerShape(16.dp),

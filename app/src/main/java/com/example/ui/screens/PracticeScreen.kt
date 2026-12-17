@@ -3,11 +3,6 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -17,10 +12,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,10 +38,10 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -57,6 +49,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -65,10 +58,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,6 +72,7 @@ import com.example.domain.curriculum.CurriculumRegistry
 import com.example.domain.curriculum.Subject
 import com.example.domain.model.InputMode
 import com.example.domain.model.MathQuestion
+import com.example.ui.components.EnglishActionCuePill
 import com.example.ui.components.EnglishVisualContent
 import com.example.ui.components.FrogTrophyCelebrationOverlay
 import com.example.ui.components.LetterTileScramblePad
@@ -98,11 +93,6 @@ import com.example.ui.theme.SproutEmerald
 import com.example.ui.theme.SunnyAmber
 import com.example.ui.viewmodel.AnswerFeedback
 import com.example.ui.viewmodel.PracticeUiState
-
-import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.text.font.FontWeight
 import com.example.domain.frog.AccessoryCatalog
 import com.example.domain.frog.EquippedAccessories
 import com.example.domain.frog.FrogAppearance
@@ -111,6 +101,12 @@ import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.domain.gamification.SlotOutcome
 import com.example.domain.gamification.TadpoleWheelOutcome
 import com.example.domain.gamification.WorldEncounter
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.ui.components.LilyPadEmblemIcon
 import com.example.ui.components.LuckyLilyPadEncounterOverlay
 import com.example.ui.components.PondBiomeBackdrop
 import com.example.ui.components.RiskOrKeepHopEncounterOverlay
@@ -119,7 +115,10 @@ import com.example.ui.components.StampBookAddAnimationOverlay
 import com.example.ui.components.StampSetBonusCelebrationOverlay
 import com.example.ui.components.TadpoleWheelEncounterOverlay
 import com.example.ui.components.TreasureChestEncounterOverlay
+import com.example.ui.components.drawTactilePondKeycap
+import com.example.ui.components.lilyPadCornerWatermark
 import com.example.ui.theme.FrogGold
+import com.example.ui.theme.SproutEmeraldDark
 
 @Composable
 fun PracticeScreen(
@@ -223,12 +222,13 @@ fun PracticeScreen(
                     Surface(
                         onClick = onFinishSession,
                         shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                        border = BorderStroke(1.3.dp, MaterialTheme.colorScheme.outline),
+                        shadowElevation = 2.dp,
                         modifier = Modifier.testTag("finish_session_button")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
@@ -248,8 +248,9 @@ fun PracticeScreen(
 
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                        border = BorderStroke(1.3.dp, MaterialTheme.colorScheme.outline),
+                        shadowElevation = 2.dp
                     ) {
                         IconButton(
                             onClick = onToggleSound,
@@ -268,15 +269,23 @@ fun PracticeScreen(
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = MaterialTheme.colorScheme.primaryContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        shadowElevation = 1.dp,
                         modifier = Modifier.testTag("practice_level_pill")
                     ) {
-                        Text(
-                            text = "Lvl ${state.currentLevelNumber}",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            LilyPadEmblemIcon(size = 13.dp, tint = MaterialTheme.colorScheme.primary)
+                            Text(
+                                text = "Lvl ${state.currentLevelNumber}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
                     }
                 }
 
@@ -304,7 +313,7 @@ fun PracticeScreen(
                             ) {
                                 Text(
                                     text = cat.shortTitle,
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (isEnglish) BerryPlumOnSoft else MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
@@ -330,7 +339,7 @@ fun PracticeScreen(
                                     Spacer(modifier = Modifier.width(3.dp))
                                     Text(
                                         text = "${state.currentStreak}",
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
                                         color = MaterialTheme.colorScheme.onTertiaryContainer
                                     )
                                 }
@@ -340,7 +349,7 @@ fun PracticeScreen(
 
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
                         modifier = Modifier.testTag("shop_countdown_pill")
                     ) {
                         Row(
@@ -352,11 +361,11 @@ fun PracticeScreen(
                                 imageVector = Icons.Filled.Storefront,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(14.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                             Text(
                                 text = "Shop in $lvlsToShop",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -538,7 +547,8 @@ fun PracticeScreen(
                                         sentenceTokens = q.sentenceTokens,
                                         selectedWord = state.userInput,
                                         feedback = state.feedback,
-                                        onTapWord = onTapWord
+                                        onTapWord = onTapWord,
+                                        actionCue = q.actionCue
                                     )
                                 }
                                 InputMode.PUNCTUATION_DROP -> {
@@ -695,46 +705,61 @@ internal fun ShopOfferMilestoneOverlay(
             border = BorderStroke(3.dp, FrogGold),
             elevation = CardDefaults.cardElevation(defaultElevation = 14.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                FrogGold.copy(alpha = 0.16f),
-                                MaterialTheme.colorScheme.surface,
-                                SproutEmerald.copy(alpha = 0.08f)
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_pond_shop_banner_1797429547702),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(132.dp)
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(132.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.25f),
+                                    MaterialTheme.colorScheme.surface
+                                )
                             )
                         )
-                    )
-                    .padding(horizontal = 24.dp, vertical = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                    border = BorderStroke(1.2.dp, FrogGold)
-                ) {
-                    Text(
-                        text = "LEVEL $milestoneLevel MILESTONE!",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                MysteryPondShopBadge(
-                    size = 94.dp,
-                    circular = true,
-                    contentDescriptionText = "Mystery Pond Shop"
                 )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 24.dp, vertical = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.96f),
+                        border = BorderStroke(1.3.dp, FrogGold),
+                        shadowElevation = 3.dp
+                    ) {
+                        Text(
+                            text = "LEVEL $milestoneLevel MILESTONE!",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        )
+                    }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    MysteryPondShopBadge(
+                        size = 92.dp,
+                        circular = true,
+                        contentDescriptionText = "Mystery Pond Shop"
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
                     text = "Mystery Pond Shop Open!",
@@ -772,18 +797,19 @@ internal fun ShopOfferMilestoneOverlay(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                OutlinedButton(
-                    onClick = onSkipShop,
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                        .testTag("skip_shop_button")
-                ) {
-                    Text(
-                        text = "Skip to Level ${milestoneLevel + 1}",
-                        style = MaterialTheme.typography.titleSmall
-                    )
+                    OutlinedButton(
+                        onClick = onSkipShop,
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("skip_shop_button")
+                    ) {
+                        Text(
+                            text = "Skip to Level ${milestoneLevel + 1}",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                    }
                 }
             }
         }
@@ -801,16 +827,16 @@ private fun QuestionPromptHeader(
 ) {
     val isLongPrompt = prompt.length > 68
     val fontSize = when {
-        emphasized && isLongPrompt -> 21.sp
-        emphasized -> 25.sp
-        isLongPrompt -> 17.sp
-        else -> 20.sp
+        emphasized && isLongPrompt -> 22.sp
+        emphasized -> 26.sp
+        isLongPrompt -> 18.sp
+        else -> 21.sp
     }
     val lineHeight = when {
-        emphasized && isLongPrompt -> 28.sp
-        emphasized -> 32.sp
-        isLongPrompt -> 23.sp
-        else -> 26.sp
+        emphasized && isLongPrompt -> 29.sp
+        emphasized -> 33.sp
+        isLongPrompt -> 24.sp
+        else -> 27.sp
     }
 
     Row(
@@ -902,7 +928,7 @@ internal fun QuestionCardContent(
                 .fillMaxWidth()
                 .testTag("question_card"),
             shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f)),
             border = BorderStroke(
                 width = 2.dp,
                 color = when (feedback) {
@@ -911,11 +937,21 @@ internal fun QuestionCardContent(
                     AnswerFeedback.Idle -> MaterialTheme.colorScheme.outline
                 }
             ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .lilyPadCornerWatermark(
+                        tint = when (feedback) {
+                            is AnswerFeedback.Correct -> SproutEmerald
+                            is AnswerFeedback.Incorrect -> GentleCoral
+                            AnswerFeedback.Idle -> MaterialTheme.colorScheme.primary
+                        },
+                        alpha = 0.05f,
+                        topRight = true,
+                        scaleFraction = 0.28f
+                    )
                     .verticalScroll(rememberScrollState())
                     .padding(
                         horizontal = if (question.visual != null || question.englishVisual != null) 14.dp else 20.dp,
@@ -925,6 +961,12 @@ internal fun QuestionCardContent(
                 verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
             ) {
                 if (!hasCenterFocus) {
+                    if (!question.actionCue.isNullOrBlank() &&
+                        question.inputMode != InputMode.TAP_WORD_IN_SENTENCE &&
+                        question.inputMode != InputMode.PUNCTUATION_DROP
+                    ) {
+                        EnglishActionCuePill(cue = question.actionCue)
+                    }
                     QuestionPromptHeader(
                         prompt = question.prompt,
                         isSpeaking = isSpeaking,
@@ -942,12 +984,13 @@ internal fun QuestionCardContent(
                         visual = question.englishVisual,
                         selectedPreview = if (question.inputMode == InputMode.MISSING_LETTERS || question.inputMode == InputMode.MULTIPLE_CHOICE) {
                             userInput.takeIf { it.isNotBlank() && feedback !is AnswerFeedback.Idle }
-                        } else null
+                        } else null,
+                        actionCue = question.actionCue
                     )
                 }
 
                 if (!question.expression.isNullOrBlank()) {
-                    val exprFontSize = if (question.expression.length > 16) 32.sp else 40.sp
+                    val exprFontSize = if (question.expression.length > 16) 34.sp else 44.sp
                     Text(
                         text = question.expression,
                         style = MaterialTheme.typography.displayMedium.copy(
@@ -1062,6 +1105,12 @@ internal fun QuestionCardContent(
     }
 }
 
+private val KEYPAD_ROWS = listOf(
+    listOf("1", "2", "3"),
+    listOf("4", "5", "6"),
+    listOf("7", "8", "9")
+)
+
 @Composable
 internal fun KidNumberPad(
     allowDecimal: Boolean,
@@ -1074,12 +1123,7 @@ internal fun KidNumberPad(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        val rows = listOf(
-            listOf("1", "2", "3"),
-            listOf("4", "5", "6"),
-            listOf("7", "8", "9")
-        )
-        rows.forEach { row ->
+        KEYPAD_ROWS.forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1193,18 +1237,34 @@ private fun KeypadButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val topColor = MaterialTheme.colorScheme.surface
+    val lipColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.72f)
+    val borderColor = MaterialTheme.colorScheme.outline
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
-        shadowElevation = 1.dp,
-        modifier = modifier.height(54.dp)
+        color = Color.Transparent,
+        modifier = modifier
+            .height(58.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .drawBehind {
+                drawTactilePondKeycap(
+                    topColor = topColor,
+                    bottomLipColor = lipColor,
+                    borderColor = borderColor,
+                    cornerRadiusPx = 18.dp.toPx(),
+                    lipDepthPx = 3.5.dp.toPx()
+                )
+            }
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(bottom = 3.dp)
+        ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 27.sp),
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
         }

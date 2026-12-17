@@ -33,16 +33,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Casino
-import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Pets
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -58,6 +54,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,7 +84,6 @@ import com.example.ui.theme.InkMuted
 import com.example.ui.theme.SkyCerulean
 import com.example.ui.theme.SkyCeruleanOnSoft
 import com.example.ui.theme.SproutEmerald
-import com.example.ui.theme.SproutEmeraldOnSoft
 import com.example.ui.theme.SunnyAmberOnSoft
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -95,6 +91,8 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
+
+private val WHEEL_BURST_COLORS = listOf(FrogGold, Color(0xFFFF85A2), SkyCerulean, Color.White)
 
 @Composable
 fun TadpoleWheelEncounterOverlay(
@@ -114,14 +112,17 @@ fun TadpoleWheelEncounterOverlay(
     var lastCrossedWedge by remember { mutableIntStateOf(-1) }
     var prevAngle by remember { mutableFloatStateOf(0f) }
 
+    val currentOnWheelTick by rememberUpdatedState(onWheelTick)
+    val currentOnRevealComplete by rememberUpdatedState(onRevealComplete)
+
     val ambient = rememberInfiniteTransition(label = "wheel_ambient")
-    val idleLightPhase by ambient.animateFloat(
+    val idleLightPhaseState = ambient.animateFloat(
         initialValue = 0f,
         targetValue = 16f,
         animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart),
         label = "idle_lights"
     )
-    val winGlowPulse by ambient.animateFloat(
+    val winGlowPulseState = ambient.animateFloat(
         initialValue = 0.25f,
         targetValue = 0.72f,
         animationSpec = infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse),
@@ -153,7 +154,7 @@ fun TadpoleWheelEncounterOverlay(
                 if (wedgeIdx != lastCrossedWedge) {
                     lastCrossedWedge = wedgeIdx
                     val speedRatio = ((value - prevAngle).coerceIn(0f, 25f) / 25f).toDouble()
-                    onWheelTick(speedRatio * 240.0)
+                    currentOnWheelTick(speedRatio * 240.0)
                 }
                 prevAngle = value
             }
@@ -162,19 +163,26 @@ fun TadpoleWheelEncounterOverlay(
             launch { winSparkle.animateTo(1f, tween(760, easing = FastOutSlowInEasing)) }
             delay(110)
             revealFinished = true
-            onRevealComplete(outcome)
+            currentOnRevealComplete(outcome)
         }
     }
 
-    // Subtle real-time pointer deflection during active spin
-    val activePointerDeg = if (outcome != null && !revealFinished) {
-        val localFrac = ((wheelRotation.value % sliceSweep) + sliceSweep) % sliceSweep / sliceSweep
-        -22f * sin(localFrac * PI).toFloat()
-    } else {
-        pointerTilt.value
-    }
-
     val textMeasurer = rememberTextMeasurer()
+    // Pre-measure all slice labels once rather than re-running TextLayout 8x every animation frame
+    val measuredSliceLabels = remember(textMeasurer, slices) {
+        slices.map { slice ->
+            textMeasurer.measure(
+                text = slice.shortLabel,
+                style = TextStyle(
+                    color = Color(slice.textHex),
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            )
+        }
+    }
+    val tailPath = remember { Path() }
+    val pointerPath = remember { Path() }
 
     Box(
         modifier = Modifier
@@ -286,8 +294,12 @@ fun TadpoleWheelEncounterOverlay(
                             center = Offset(cx, cy)
                         )
 
+                        val currentRotation = wheelRotation.value
+                        val winGlowPulse = winGlowPulseState.value
+                        val idleLightPhase = idleLightPhaseState.value
+
                         // Rotating wheel slices + dynamically centered wedge labels (never clip!)
-                        rotate(degrees = wheelRotation.value, pivot = Offset(cx, cy)) {
+                        rotate(degrees = currentRotation, pivot = Offset(cx, cy)) {
                             slices.forEachIndexed { idx, slice ->
                                 val startAngle = idx * sliceSweep
                                 drawArc(
@@ -319,16 +331,9 @@ fun TadpoleWheelEncounterOverlay(
                                     style = Stroke(1.8.dp.toPx())
                                 )
 
-                                // Center label radially between hub edge and outer rim
+                                // Center pre-measured label radially between hub edge and outer rim
                                 val midAngle = startAngle + sliceSweep * 0.5f
-                                val measured = textMeasurer.measure(
-                                    text = slice.shortLabel,
-                                    style = TextStyle(
-                                        color = Color(slice.textHex),
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                )
+                                val measured = measuredSliceLabels[idx]
                                 val innerEdge = hubOuterR + 6.dp.toPx()
                                 val outerEdge = wheelR - 7.dp.toPx()
                                 val radialSpan = (outerEdge - innerEdge).coerceAtLeast(1f)
@@ -364,11 +369,10 @@ fun TadpoleWheelEncounterOverlay(
                         drawCircle(color = FrogGold, radius = hubOuterR, center = Offset(cx, cy))
                         drawCircle(color = SproutEmerald, radius = 19.dp.toPx(), center = Offset(cx, cy))
                         drawCircle(color = Color.White, radius = 5.5.dp.toPx(), center = Offset(cx - 2.dp.toPx(), cy))
-                        val tail = Path().apply {
-                            moveTo(cx + 3.dp.toPx(), cy)
-                            quadraticTo(cx + 9.5.dp.toPx(), cy - 5.dp.toPx(), cx + 12.5.dp.toPx(), cy + 2.dp.toPx())
-                        }
-                        drawPath(tail, Color.White, style = Stroke(2.4.dp.toPx()))
+                        tailPath.reset()
+                        tailPath.moveTo(cx + 3.dp.toPx(), cy)
+                        tailPath.quadraticTo(cx + 9.5.dp.toPx(), cy - 5.dp.toPx(), cx + 12.5.dp.toPx(), cy + 2.dp.toPx())
+                        drawPath(tailPath, Color.White, style = Stroke(2.4.dp.toPx()))
                         drawCircle(color = Color(0xFF0A3D22), radius = 1.6.dp.toPx(), center = Offset(cx - 4.dp.toPx(), cy - 1.5.dp.toPx()))
 
                         // Pointer sparkle burst on settle!
@@ -376,12 +380,11 @@ fun TadpoleWheelEncounterOverlay(
                         if (sp > 0.02f && sp < 0.99f) {
                             val alpha = (1f - sp).coerceIn(0f, 1f)
                             val burstOrigin = Offset(cx, cy - wheelR + 8.dp.toPx())
-                            val burstColors = listOf(FrogGold, Color(0xFFFF85A2), SkyCerulean, Color.White)
                             for (p in 0 until 10) {
                                 val a = (-165.0 + p * 17.0) * PI / 180.0
                                 val dist = (10f + sp * 42f).dp.toPx()
                                 drawCircle(
-                                    color = burstColors[p % burstColors.size].copy(alpha = alpha),
+                                    color = WHEEL_BURST_COLORS[p % WHEEL_BURST_COLORS.size].copy(alpha = alpha),
                                     radius = (4.2f * alpha + 1f).dp.toPx(),
                                     center = Offset(
                                         burstOrigin.x + (cos(a) * dist).toFloat(),
@@ -391,15 +394,22 @@ fun TadpoleWheelEncounterOverlay(
                             }
                         }
 
+                        // Subtle real-time pointer deflection during active spin (evaluated in draw phase)
+                        val activePointerDeg = if (outcome != null && !revealFinished) {
+                            val localFrac = ((currentRotation % sliceSweep) + sliceSweep) % sliceSweep / sliceSweep
+                            -22f * sin(localFrac * PI).toFloat()
+                        } else {
+                            pointerTilt.value
+                        }
+
                         // Animated top pointer clacker
                         val pointerPivot = Offset(cx, cy - outerR - 4.dp.toPx())
                         rotate(degrees = activePointerDeg, pivot = pointerPivot) {
-                            val pointerPath = Path().apply {
-                                moveTo(cx, cy - wheelR + 10.dp.toPx())
-                                lineTo(cx - 12.dp.toPx(), cy - outerR - 6.dp.toPx())
-                                lineTo(cx + 12.dp.toPx(), cy - outerR - 6.dp.toPx())
-                                close()
-                            }
+                            pointerPath.reset()
+                            pointerPath.moveTo(cx, cy - wheelR + 10.dp.toPx())
+                            pointerPath.lineTo(cx - 12.dp.toPx(), cy - outerR - 6.dp.toPx())
+                            pointerPath.lineTo(cx + 12.dp.toPx(), cy - outerR - 6.dp.toPx())
+                            pointerPath.close()
                             drawPath(pointerPath, Color(0xFFE8483C))
                             drawPath(pointerPath, Color.White, style = Stroke(2.dp.toPx()))
                         }
@@ -408,13 +418,16 @@ fun TadpoleWheelEncounterOverlay(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                if (revealFinished && outcome != null) {
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = fadeIn(tween(240)) + scaleIn(spring(dampingRatio = 0.7f))
-                    ) {
+                AnimatedVisibility(
+                    visible = revealFinished && outcome != null,
+                    enter = fadeIn(tween(240)) + scaleIn(spring(dampingRatio = 0.7f))
+                ) {
+                    if (outcome != null) {
                         TadpoleWheelOutcomeCard(outcome = outcome)
                     }
+                }
+
+                if (revealFinished && outcome != null) {
                     Spacer(modifier = Modifier.height(14.dp))
                     val isStamp = outcome.prize is TadpoleWheelPrize.Stamp
                     Button(

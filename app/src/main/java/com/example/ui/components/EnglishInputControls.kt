@@ -30,7 +30,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -98,6 +100,18 @@ fun LetterTileScramblePad(
                     else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
                 }
 
+                val slotWidth = when {
+                    slotCount >= 9 -> 42.dp
+                    slotCount >= 7 -> 46.dp
+                    else -> 52.dp
+                }
+                val slotHeight = if (slotCount >= 9) 54.dp else 58.dp
+                val slotFontSize = when {
+                    slotCount >= 9 -> 25.sp
+                    slotCount >= 7 -> 28.sp
+                    else -> 32.sp
+                }
+
                 Surface(
                     onClick = { if (isInteractive && letter != null) onRemoveSlotAt(slotPos) },
                     enabled = isInteractive && letter != null,
@@ -105,14 +119,14 @@ fun LetterTileScramblePad(
                     color = bgColor,
                     border = BorderStroke(2.dp, borderColor),
                     modifier = Modifier
-                        .size(width = if (slotCount >= 9) 38.dp else 46.dp, height = 50.dp)
+                        .size(width = slotWidth, height = slotHeight)
                         .testTag("letter_slot_$slotPos")
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = letter ?: "",
                             style = MaterialTheme.typography.headlineSmall.copy(
-                                fontSize = if (slotCount >= 9) 22.sp else 26.sp
+                                fontSize = slotFontSize
                             ),
                             fontWeight = FontWeight.ExtraBold,
                             color = if (feedback is AnswerFeedback.Correct) SproutEmeraldOnSoft else BerryPlumOnSoft
@@ -132,26 +146,37 @@ fun LetterTileScramblePad(
         ) {
             tilePool.forEachIndexed { idx, letter ->
                 val isUsed = idx in selectedSet
+                val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+                val faceColor = if (isUsed) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
+                val lipColor = if (isDark) Color(0xFF1F382E) else BerryPlum.copy(alpha = 0.24f)
+                val outlineColor = if (isUsed) MaterialTheme.colorScheme.outline.copy(alpha = 0.35f) else BerryPlum.copy(alpha = 0.52f)
                 Surface(
                     onClick = { if (isInteractive && !isUsed) onTapBankTile(idx) },
                     enabled = isInteractive && !isUsed,
                     shape = RoundedCornerShape(16.dp),
-                    color = if (isUsed) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(
-                        2.dp,
-                        if (isUsed) MaterialTheme.colorScheme.outline.copy(alpha = 0.35f) else BerryPlum.copy(alpha = 0.55f)
-                    ),
-                    shadowElevation = if (isUsed) 0.dp else 2.dp,
+                    color = Color.Transparent,
                     modifier = Modifier
-                        .size(width = 48.dp, height = 52.dp)
-                        .alpha(if (isUsed) 0.3f else 1f)
+                        .size(width = 54.dp, height = 60.dp)
+                        .alpha(if (isUsed) 0.32f else 1f)
+                        .drawBehind {
+                            drawTactilePondKeycap(
+                                topColor = faceColor,
+                                bottomLipColor = if (isUsed) faceColor else lipColor,
+                                borderColor = outlineColor,
+                                cornerRadiusPx = 16.dp.toPx(),
+                                lipDepthPx = if (isUsed) 0f else 3.5.dp.toPx()
+                            )
+                        }
                         .testTag("letter_tile_$idx")
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(bottom = if (isUsed) 0.dp else 3.dp)
+                    ) {
                         Text(
                             text = letter,
-                            style = MaterialTheme.typography.headlineSmall.copy(fontSize = 25.sp),
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 29.sp),
+                            fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -187,7 +212,8 @@ fun LetterTileScramblePad(
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "Clear",
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -200,7 +226,7 @@ fun LetterTileScramblePad(
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier
                     .weight(0.75f)
-                    .height(50.dp)
+                    .height(52.dp)
                     .testTag("english_backspace_tile")
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -219,14 +245,14 @@ fun LetterTileScramblePad(
                 colors = ButtonDefaults.buttonColors(containerColor = BerryPlum),
                 modifier = Modifier
                     .weight(1.2f)
-                    .height(50.dp)
+                    .height(52.dp)
                     .testTag("english_check_tiles")
             ) {
                 Icon(Icons.Filled.Check, contentDescription = null)
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "Check",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -280,13 +306,20 @@ fun SentenceOrderBuilderPad(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .lilyPadCornerWatermark(
+                        tint = if (feedback is AnswerFeedback.Correct) SproutEmerald else BerryPlum,
+                        alpha = 0.06f,
+                        topRight = true,
+                        scaleFraction = 0.42f
+                    )
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
                 if (selectedIndices.isEmpty()) {
                     Text(
                         text = "Tap the tiles below in the right order...",
-                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp),
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
@@ -304,25 +337,25 @@ fun SentenceOrderBuilderPad(
                                 shape = RoundedCornerShape(14.dp),
                                 color = BerryPlum,
                                 modifier = Modifier
-                                    .heightIn(min = 40.dp)
+                                    .heightIn(min = 44.dp)
                                     .testTag("sentence_slot_$slotPos")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     if (isLongChips) {
                                         Text(
                                             text = "${slotPos + 1}.",
-                                            style = MaterialTheme.typography.labelMedium,
+                                            style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = Color.White.copy(alpha = 0.85f)
+                                            color = Color.White.copy(alpha = 0.9f)
                                         )
                                     }
                                     Text(
                                         text = chipText,
-                                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp, lineHeight = 25.sp),
+                                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 21.sp, lineHeight = 27.sp),
                                         fontWeight = FontWeight.Bold,
                                         color = Color.White
                                     )
@@ -355,17 +388,17 @@ fun SentenceOrderBuilderPad(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 52.dp)
                             .alpha(if (isUsed) 0.35f else 1f)
                             .testTag("sentence_tile_$idx")
                     ) {
                         Box(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
                             contentAlignment = Alignment.CenterStart
                         ) {
                             Text(
                                 text = stepText,
-                                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 19.sp, lineHeight = 25.sp),
+                                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp, lineHeight = 27.sp),
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -383,28 +416,36 @@ fun SentenceOrderBuilderPad(
             ) {
                 tilePool.forEachIndexed { idx, word ->
                     val isUsed = idx in selectedSet
+                    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+                    val faceColor = if (isUsed) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
+                    val lipColor = if (isDark) Color(0xFF1F382E) else SkyCerulean.copy(alpha = 0.25f)
+                    val outlineColor = if (isUsed) MaterialTheme.colorScheme.outline.copy(alpha = 0.3f) else SkyCerulean.copy(alpha = 0.58f)
                     Surface(
                         onClick = { if (isInteractive && !isUsed) onTapBankTile(idx) },
                         enabled = isInteractive && !isUsed,
                         shape = RoundedCornerShape(16.dp),
-                        color = if (isUsed) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(
-                            2.dp,
-                            if (isUsed) MaterialTheme.colorScheme.outline.copy(alpha = 0.3f) else SkyCerulean.copy(alpha = 0.6f)
-                        ),
-                        shadowElevation = if (isUsed) 0.dp else 2.dp,
+                        color = Color.Transparent,
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 54.dp)
                             .alpha(if (isUsed) 0.3f else 1f)
+                            .drawBehind {
+                                drawTactilePondKeycap(
+                                    topColor = faceColor,
+                                    bottomLipColor = if (isUsed) faceColor else lipColor,
+                                    borderColor = outlineColor,
+                                    cornerRadiusPx = 16.dp.toPx(),
+                                    lipDepthPx = if (isUsed) 0f else 3.5.dp.toPx()
+                                )
+                            }
                             .testTag("sentence_tile_$idx")
                     ) {
                         Box(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = if (isUsed) 10.dp else 13.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = word,
-                                style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp),
+                                style = MaterialTheme.typography.titleLarge.copy(fontSize = 23.sp),
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -480,27 +521,18 @@ fun TapWordSentencePad(
     selectedWord: String,
     feedback: AnswerFeedback,
     onTapWord: (String) -> Unit,
+    actionCue: String? = null,
     modifier: Modifier = Modifier
 ) {
     val isInteractive = feedback is AnswerFeedback.Idle
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = BerryPlumSoft,
-            border = BorderStroke(1.5.dp, BerryPlum.copy(alpha = 0.55f))
-        ) {
-            Text(
-                text = "Tap the matching word:",
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
-                fontWeight = FontWeight.Bold,
-                color = BerryPlumOnSoft,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-            )
-        }
+        EnglishActionCuePill(
+            cue = actionCue?.takeIf { it.isNotBlank() } ?: "Tap the MATCHING word"
+        )
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -531,16 +563,16 @@ fun TapWordSentencePad(
                     border = BorderStroke(2.dp, border),
                     shadowElevation = 2.dp,
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 52.dp)
                         .testTag("tap_word_$idx")
                 ) {
                     Box(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = rawToken,
-                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp),
+                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 23.sp),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -569,22 +601,10 @@ fun PunctuationDropPad(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = BerryPlumSoft,
-            border = BorderStroke(1.5.dp, BerryPlum.copy(alpha = 0.55f))
-        ) {
-            Text(
-                text = "Tap the gap where  $markToPlace  belongs",
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
-                fontWeight = FontWeight.Bold,
-                color = BerryPlumOnSoft,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-            )
-        }
+        EnglishActionCuePill(cue = "Tap GAP for  $markToPlace")
 
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
                 .fillMaxWidth()
@@ -596,15 +616,15 @@ fun PunctuationDropPad(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.heightIn(min = 46.dp)
+                    modifier = Modifier.heightIn(min = 50.dp)
                 ) {
                     Box(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = token,
-                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp),
+                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 23.sp),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -621,17 +641,17 @@ fun PunctuationDropPad(
                         border = BorderStroke(2.dp, BerryPlum),
                         shadowElevation = 2.dp,
                         modifier = Modifier
-                            .widthIn(min = 48.dp)
-                            .heightIn(min = 48.dp)
+                            .widthIn(min = 50.dp)
+                            .heightIn(min = 50.dp)
                             .testTag("punctuation_gap_$idx")
                     ) {
                         Box(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = markToPlace,
-                                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp),
+                                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 27.sp),
                                 fontWeight = FontWeight.ExtraBold,
                                 color = BerryPlumOnSoft
                             )
@@ -659,21 +679,34 @@ fun MissingLettersChoicePad(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             choices.forEach { chunk ->
+                val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+                val faceColor = MaterialTheme.colorScheme.surface
+                val lipColor = if (isDark) Color(0xFF1F382E) else BerryPlum.copy(alpha = 0.24f)
                 Surface(
                     onClick = { onSelect(chunk) },
                     shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(2.dp, BerryPlum.copy(alpha = 0.6f)),
-                    shadowElevation = 2.dp,
+                    color = Color.Transparent,
                     modifier = Modifier
                         .weight(1f)
-                        .height(62.dp)
+                        .height(72.dp)
+                        .drawBehind {
+                            drawTactilePondKeycap(
+                                topColor = faceColor,
+                                bottomLipColor = lipColor,
+                                borderColor = BerryPlum.copy(alpha = 0.55f),
+                                cornerRadiusPx = 20.dp.toPx(),
+                                lipDepthPx = 4.dp.toPx()
+                            )
+                        }
                         .testTag("missing_letter_choice_$chunk")
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(bottom = 3.dp)
+                    ) {
                         Text(
                             text = chunk,
-                            style = MaterialTheme.typography.headlineSmall.copy(fontSize = 25.sp),
+                            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp),
                             fontWeight = FontWeight.ExtraBold,
                             color = BerryPlum
                         )
@@ -711,43 +744,55 @@ fun ResponsiveChoiceCards(
     ) {
         if (useStackedLayout) {
             choices.forEachIndexed { idx, option ->
+                val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+                val faceColor = MaterialTheme.colorScheme.surface
+                val lipColor = if (isDark) Color(0xFF1B332A) else accentColor.copy(alpha = 0.22f)
                 Surface(
                     onClick = { onSelect(option) },
                     shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(2.dp, accentColor.copy(alpha = 0.5f)),
-                    shadowElevation = 2.dp,
+                    color = Color.Transparent,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 52.dp)
+                        .heightIn(min = 58.dp)
+                        .drawBehind {
+                            drawTactilePondKeycap(
+                                topColor = faceColor,
+                                bottomLipColor = lipColor,
+                                borderColor = accentColor.copy(alpha = 0.48f),
+                                cornerRadiusPx = 18.dp.toPx(),
+                                lipDepthPx = 3.5.dp.toPx()
+                            )
+                        }
                         .testTag("choice_$option")
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 11.dp),
+                            .lilyPadCornerWatermark(tint = accentColor, alpha = 0.055f, topRight = true, scaleFraction = 0.42f)
+                            .padding(start = 16.dp, end = 16.dp, top = 11.dp, bottom = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = SkyCeruleanSoft.copy(alpha = 0.8f),
-                            modifier = Modifier.size(28.dp)
+                            color = accentColor.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
+                            modifier = Modifier.size(32.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
                                     text = ('A' + idx).toString(),
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp),
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = SkyCeruleanOnSoft
+                                    color = accentColor
                                 )
                             }
                         }
                         Text(
                             text = option,
                             style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 20.sp,
-                                lineHeight = 26.sp,
+                                fontSize = 21.sp,
+                                lineHeight = 28.sp,
                                 fontWeight = FontWeight.Bold
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
@@ -759,6 +804,9 @@ fun ResponsiveChoiceCards(
             }
         } else {
             val chunkSize = if (choices.size == 3) 3 else 2
+            val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+            val faceColor = MaterialTheme.colorScheme.surface
+            val lipColor = if (isDark) Color(0xFF1B332A) else accentColor.copy(alpha = 0.24f)
             choices.chunked(chunkSize).forEach { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -768,25 +816,48 @@ fun ResponsiveChoiceCards(
                         Surface(
                             onClick = { onSelect(option) },
                             shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(2.dp, accentColor.copy(alpha = 0.5f)),
-                            shadowElevation = 2.dp,
+                            color = Color.Transparent,
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 64.dp)
+                                .heightIn(min = 70.dp)
+                                .drawBehind {
+                                    drawTactilePondKeycap(
+                                        topColor = faceColor,
+                                        bottomLipColor = lipColor,
+                                        borderColor = accentColor.copy(alpha = 0.48f),
+                                        cornerRadiusPx = 20.dp.toPx(),
+                                        lipDepthPx = 4.dp.toPx()
+                                    )
+                                }
                                 .testTag("choice_$option")
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .lilyPadCornerWatermark(tint = accentColor, alpha = 0.05f, topRight = true, scaleFraction = 0.36f)
+                                    .padding(start = 10.dp, end = 10.dp, top = 11.dp, bottom = 14.dp)
                             ) {
+                                val optionStyle = when {
+                                    option.length <= 3 -> MaterialTheme.typography.headlineMedium.copy(
+                                        fontSize = 32.sp,
+                                        lineHeight = 36.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    option.length <= 10 -> MaterialTheme.typography.headlineSmall.copy(
+                                        fontSize = 26.sp,
+                                        lineHeight = 31.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    else -> MaterialTheme.typography.titleLarge.copy(
+                                        fontSize = 22.sp,
+                                        lineHeight = 27.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                                 Text(
                                     text = option,
-                                    style = if (option.length > 10) {
-                                        MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold)
-                                    } else {
-                                        MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold)
-                                    },
+                                    style = optionStyle,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     textAlign = TextAlign.Center
                                 )

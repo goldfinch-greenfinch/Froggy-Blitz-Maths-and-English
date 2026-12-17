@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Offline British English (Locale.UK) Text-to-Speech wrapper for KS1 & KS2 phonics,
@@ -16,7 +17,10 @@ import java.util.UUID
  */
 class UkSpeechEngine(context: Context) {
 
+    private val lock = Any()
     private var tts: TextToSpeech? = null
+    private var initSucceeded = false
+    private var isShutDown = false
 
     private val _isReady = MutableStateFlow(false)
     val isReady: StateFlow<Boolean> = _isReady.asStateFlow()
@@ -24,25 +28,40 @@ class UkSpeechEngine(context: Context) {
     private val _isSpeaking = MutableStateFlow(false)
     val isSpeaking: StateFlow<Boolean> = _isSpeaking.asStateFlow()
 
+    private val activeUtteranceId = AtomicReference<String?>(null)
+
     @Volatile
     var isEnabled: Boolean = true
 
     private var pendingText: String? = null
     private var pendingRate: Float = NORMAL_RATE
+    private var pendingForce: Boolean = false
 
     init {
         runCatching {
             val appCtx = context.applicationContext
-            var engine: TextToSpeech? = null
-            engine = TextToSpeech(appCtx) { status ->
-                if (status == TextToSpeech.SUCCESS) {
-                    val active = engine ?: tts
-                    active?.let { configureEngine(it) }
-                } else {
-                    _isReady.value = false
+            val createdEngine = TextToSpeech(appCtx) { status ->
+                val engineToConfigure: TextToSpeech? = synchronized(lock) {
+                    if (isShutDown) return@synchronized null
+                    if (status == TextToSpeech.SUCCESS) {
+                        initSucceeded = true
+                        tts
+                    } else {
+                        _isReady.value = false
+                        null
+                    }
                 }
+                engineToConfigure?.let { configureEngine(it) }
             }
-            tts = engine
+            val configureImmediately: TextToSpeech? = synchronized(lock) {
+                if (isShutDown) {
+                    runCatching { createdEngine.shutdown() }
+                    return@synchronized null
+                }
+                tts = createdEngine
+                if (initSucceeded && !_isReady.value) createdEngine else null
+            }
+            configureImmediately?.let { configureEngine(it) }
         }
     }
 
@@ -55,44 +74,69 @@ class UkSpeechEngine(context: Context) {
             engine.setPitch(1.03f)
             engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
-                    _isSpeaking.value = true
+                    if (utteranceId == null || utteranceId == activeUtteranceId.get()) {
+                        _isSpeaking.value = true
+                    }
                 }
 
                 override fun onDone(utteranceId: String?) {
-                    _isSpeaking.value = false
+                    if (utteranceId == null || utteranceId == activeUtteranceId.get()) {
+                        _isSpeaking.value = false
+                    }
                 }
 
                 @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) {
-                    _isSpeaking.value = false
+                    if (utteranceId == null || utteranceId == activeUtteranceId.get()) {
+                        _isSpeaking.value = false
+                    }
                 }
 
                 override fun onError(utteranceId: String?, errorCode: Int) {
-                    _isSpeaking.value = false
+                    if (utteranceId == null || utteranceId == activeUtteranceId.get()) {
+                        _isSpeaking.value = false
+                    }
                 }
             })
         }
-        _isReady.value = true
-        val queued = pendingText
-        if (queued != null && isEnabled) {
-            val rate = pendingRate
-            pendingText = null
-            speak(queued, rate)
+
+        val queued: Triple<String, Float, Boolean>? = synchronized(lock) {
+            if (isShutDown) return@synchronized null
+            _isReady.value = true
+            val text = pendingText
+            if (text != null) {
+                val result = Triple(text, pendingRate, pendingForce)
+                pendingText = null
+                pendingForce = false
+                result
+            } else {
+                null
+            }
+        }
+        if (queued != null && (isEnabled || queued.third)) {
+            speak(queued.first, queued.second, queued.third)
         }
     }
 
     fun speak(text: String, speechRate: Float = NORMAL_RATE, force: Boolean = false) {
         val clean = text.trim()
         if ((!isEnabled && !force) || clean.isEmpty()) return
-        val engine = tts ?: return
-        if (!_isReady.value) {
-            pendingText = clean
-            pendingRate = speechRate
-            return
+        val engine: TextToSpeech = synchronized(lock) {
+            if (isShutDown) return
+            val current = tts ?: return
+            if (!_isReady.value) {
+                pendingText = clean
+                pendingRate = speechRate
+                pendingForce = force
+                return
+            }
+            current
         }
+        val utteranceId = UUID.randomUUID().toString()
+        activeUtteranceId.set(utteranceId)
         runCatching {
             engine.setSpeechRate(speechRate.coerceIn(0.55f, 1.25f))
-            engine.speak(clean, TextToSpeech.QUEUE_FLUSH, null, UUID.randomUUID().toString())
+            engine.speak(clean, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
         }
     }
 
@@ -101,20 +145,32 @@ class UkSpeechEngine(context: Context) {
     }
 
     fun stop() {
-        pendingText = null
+        val engine = synchronized(lock) {
+            pendingText = null
+            pendingForce = false
+            tts
+        }
+        activeUtteranceId.set(null)
         _isSpeaking.value = false
-        runCatching { tts?.stop() }
+        runCatching { engine?.stop() }
     }
 
     fun shutdown() {
-        pendingText = null
+        val engine = synchronized(lock) {
+            isShutDown = true
+            pendingText = null
+            pendingForce = false
+            val current = tts
+            tts = null
+            current
+        }
+        activeUtteranceId.set(null)
         _isSpeaking.value = false
         _isReady.value = false
         runCatching {
-            tts?.stop()
-            tts?.shutdown()
+            engine?.stop()
+            engine?.shutdown()
         }
-        tts = null
     }
 
     companion object {

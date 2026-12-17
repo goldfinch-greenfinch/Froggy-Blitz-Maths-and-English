@@ -2,31 +2,110 @@ package com.example.domain.frog
 
 import kotlin.random.Random
 
-enum class FrogHeadStyle(val label: String, val subtitle: String) {
-    CLASSIC_DOME("Classic Pond", "Bright round eyes"),
-    BIG_EYED_TREE("Starry Tree", "Big glossy eyes"),
-    HORNED_PACMAN("Horned Frog", "Cute brow horns"),
-    SLEEPY_CHILL("Chill Zen", "Relaxed happy eyes"),
-    ROUND_RAIN("Rain Pebble", "Button eyes & pout"),
-    CHEEKY_DART("Cheeky Bleps", "Rosy cheeks & blep")
+enum class FrogTraitTier(
+    val label: String,
+    val badgeBgHex: Long,
+    val badgeTextHex: Long,
+    val borderHex: Long
+) {
+    STARTER("Starter", 0xFFD6F7E2, 0xFF0A5C34, 0xFF56B87F),
+    UNCOMMON("Uncommon", 0xFFD6F3FA, 0xFF095169, 0xFF2FA8CC),
+    RARE("Rare", 0xFFECE7FF, 0xFF4B2FD4, 0xFF8C6EFF),
+    EPIC("Epic", 0xFFFFE0F0, 0xFF8F1D58, 0xFFE0578A),
+    LEGENDARY("Legendary", 0xFFFFF0C2, 0xFF8A4B00, 0xFFFFB703),
+    MYTHIC("Mythic", 0xFF1E1B4B, 0xFFFFE66D, 0xFF64DFDF);
+
+    companion object {
+        fun forLevel(requiredLevels: Int): FrogTraitTier = when {
+            requiredLevels <= 0 -> STARTER
+            requiredLevels <= 90 -> UNCOMMON
+            requiredLevels <= 240 -> RARE
+            requiredLevels <= 460 -> EPIC
+            requiredLevels <= 700 -> LEGENDARY
+            else -> MYTHIC
+        }
+    }
 }
 
-enum class FrogBodyStyle(val label: String, val subtitle: String) {
-    PLUMP_PEAR("Classic Plump", "Friendly pear belly"),
-    ROUND_CHUBBY("Chubby Orb", "Super round pebble"),
-    SLEEK_ATHLETIC("Nimble Tree", "Agile jumper torso"),
-    WIDE_BULLFROG("Mighty Bull", "Wide proud chest"),
-    TINY_TADPOLE("Tadpole Tail", "Cute curled pond tail"),
-    ROYAL_PUFF("Puffy Chest", "Soft heart belly")
+enum class FrogHeadStyle(val label: String, val subtitle: String, val unlockLevels: Int = 0) {
+    CLASSIC_DOME("Classic Pond", "Sculpted brow & cheeks", 0),
+    SLEEPY_CHILL("Chill Zen", "Soft mellow dome", 0),
+    ROUND_RAIN("Rain Pebble", "Plump round pebble", 0),
+    BIG_EYED_TREE("Starry Tree", "Tall glossy eye turrets", 20),
+    CHEEKY_DART("Cheeky Dart", "Tapered snout & dimples", 65),
+    LONG_SNOUT("Explorer Snout", "Pointy Pinocchio nose", 135),
+    MOSSY_CREST("Mossy Leaf", "Fringed leafy ear tufts", 220),
+    HORNED_PACMAN("Horned Frog", "Wide jaw & ivory horns", 330),
+    LOTUS_BLOOM("Lotus Crest", "Blooming waterlily petals", 440),
+    CROWNED_TOAD("Crowned Toad", "Regal bony brow ridges", 550),
+    DRAGON_CREST("Pond Dragon", "Jade horns & flowing whiskers", 650),
+    AXOLOTL_GILL("Water Sprite", "Feathery glowing gills", 760),
+    CELESTIAL_HALO("Star Sovereign", "Orbiting golden starlight halo", 910);
+
+    val tier: FrogTraitTier get() = FrogTraitTier.forLevel(unlockLevels)
 }
 
-enum class FrogLegStyle(val label: String, val subtitle: String) {
-    CLASSIC_WEBBED("Webbed Hop", "Classic 3-toe pads"),
-    TREE_SUCKER("Sticky Pads", "Bright round suckers"),
-    CHUBBY_STUBBY("Stubby Paws", "Tiny tucked toes"),
-    SPRINGY_LONG("High Jumper", "Long springy knees"),
-    FINNED_SWIMMER("Pond Flippers", "Wide aqua paddles"),
-    ROYAL_BOOTED("Tufted Toes", "Curled golden tips")
+enum class FrogEyeStyle(val label: String, val subtitle: String, val unlockLevels: Int = 0) {
+    BRIGHT_POND("Bright Pond", "Glossy round catchlights", 0),
+    SLEEPY_ZEN("Chill Lids", "Relaxed half-closed lids", 0),
+    BUTTON_PEBBLE("Button Beads", "Glossy plush bead eyes", 0),
+    RED_EYED_TREE("Ruby Tree", "Vibrant ruby vertical slit", 35),
+    HEART_SHINE("Sweet Hearts", "Glowing heart catchlights", 105),
+    GOLDEN_CAT("Golden Amber", "Metallic gold slit iris", 195),
+    HYPNO_SWIRL("Pond Ripple", "Shimmering aqua rings", 310),
+    SOLAR_FLARE("Solar Flare", "Blazing rotating sun iris", 490),
+    STARRY_SPARKLE("Starry Eyes", "Twin starlight sparkles", 610),
+    PRISM_GEM("Prism Gem", "Shifting rainbow crystal iris", 740),
+    GALAXY_VORTEX("Cosmic Swirl", "Spinning nebula vortex", 940);
+
+    val tier: FrogTraitTier get() = FrogTraitTier.forLevel(unlockLevels)
+}
+
+enum class FrogMouthStyle(val label: String, val subtitle: String, val unlockLevels: Int = 0) {
+    HAPPY_SMILE("Pond Smile", "Classic cheerful grin", 0),
+    GRUMPY_POUT("Rain Pout", "Adorable grumpy frown", 0),
+    WHISTLE_O("Curious O", "Cute little humming O", 0),
+    CAT_SMILE("Bouncy :3", "Sweet curled W-smile", 15),
+    OPEN_CROAK("Joyful Croak", "Singing open smile", 55),
+    WIDE_PACMAN("Big Grin", "Extra-wide happy mouth", 125),
+    CHEEKY_BLEP("Cheeky Blep", "Wiggling pink tongue", 210),
+    BUBBLE_BLOW("Bubble Pop", "Shimmering floating bubble", 295),
+    TOOTHY_GRIN("Tiny Fang", "Playful little baby fang", 410),
+    SPARKLE_SMILE("Dazzle Grin", "Gleaming star-flash smile", 580),
+    DRAGON_PUFF("Ember Puff", "Dancing magic flame wisps", 825);
+
+    val tier: FrogTraitTier get() = FrogTraitTier.forLevel(unlockLevels)
+}
+
+enum class FrogBodyStyle(val label: String, val subtitle: String, val unlockLevels: Int = 0) {
+    PLUMP_PEAR("Classic Plump", "Friendly pear belly", 0),
+    ROUND_CHUBBY("Chubby Orb", "Super round pebble", 0),
+    SLEEK_ATHLETIC("Nimble Tree", "Agile jumper torso", 0),
+    LONG_DART("Slender Dart", "Graceful arched torso", 45),
+    WIDE_BULLFROG("Mighty Bull", "Wide proud chest", 115),
+    MOSSY_HUNCH("Forest Toad", "Broad mossy shoulders", 200),
+    TINY_TADPOLE("Tadpole Tail", "Curled pond swimmer tail", 305),
+    BUBBLE_SAC("Vocal Croaker", "Giant shimmering sac", 475),
+    CRYSTAL_SHELL("Crystal Back", "Glowing amethyst gem ridges", 565),
+    ROYAL_PUFF("Puffy Chest", "Plush scalloped belly", 675),
+    ASTRAL_CLOAK("Nebula Float", "Orbiting cosmic rune ring", 855);
+
+    val tier: FrogTraitTier get() = FrogTraitTier.forLevel(unlockLevels)
+}
+
+enum class FrogLegStyle(val label: String, val subtitle: String, val unlockLevels: Int = 0) {
+    CLASSIC_WEBBED("Webbed Hop", "Classic 3-toe webs", 0),
+    CHUBBY_STUBBY("Stubby Paws", "Tiny tucked toe beans", 0),
+    TREE_SUCKER("Sticky Pads", "Bright round suckers", 25),
+    SPRINGY_LONG("High Jumper", "Long springy knees", 80),
+    FINNED_SWIMMER("Pond Flippers", "Wide aqua paddles", 175),
+    MOSSY_FRINGED("Leafy Fringes", "Camo leaf-fringed legs", 280),
+    ROYAL_BOOTED("Tufted Toes", "Curled golden tips", 505),
+    CLOUD_BOUNCE("Cloud Hoppers", "Floating puffy cloud paws", 620),
+    GLIDING_PARACHUTE("Glider Webs", "Huge flying-frog fans", 720),
+    STARLIGHT_STEP("Astral Steps", "Orbiting comet-ring boots", 885);
+
+    val tier: FrogTraitTier get() = FrogTraitTier.forLevel(unlockLevels)
 }
 
 enum class FrogColorPalette(
@@ -37,7 +116,8 @@ enum class FrogColorPalette(
     val cheekHex: Long,
     val eyeIrisHex: Long,
     val badgeBgHex: Long,
-    val patternHex: Long
+    val patternHex: Long,
+    val unlockLevels: Int = 0
 ) {
     EMERALD(
         label = "Lily Green",
@@ -47,77 +127,19 @@ enum class FrogColorPalette(
         cheekHex = 0xFFFF9898,
         eyeIrisHex = 0xFFFFF8D6,
         badgeBgHex = 0xFFDFF7E2,
-        patternHex = 0xFF156E38
+        patternHex = 0xFF156E38,
+        unlockLevels = 0
     ),
-    CERULEAN(
-        label = "Blue Dart",
-        skinHex = 0xFF2C7BE5,
-        skinDarkHex = 0xFF15499C,
-        bellyHex = 0xFFC7E4FF,
-        cheekHex = 0xFFFF9EC5,
-        eyeIrisHex = 0xFFFFF5CC,
-        badgeBgHex = 0xFFD9EEFF,
-        patternHex = 0xFF10326E
-    ),
-    STRAWBERRY(
-        label = "Berry Red",
-        skinHex = 0xFFE6485A,
-        skinDarkHex = 0xFFA61F31,
-        bellyHex = 0xFFFFCBD3,
-        cheekHex = 0xFFFFD166,
-        eyeIrisHex = 0xFFFFFFFF,
-        badgeBgHex = 0xFFFFE3E7,
-        patternHex = 0xFF7D1422
-    ),
-    SUNBURST(
-        label = "Golden Toad",
-        skinHex = 0xFFF5A623,
-        skinDarkHex = 0xFFB86C04,
-        bellyHex = 0xFFFFF1B8,
-        cheekHex = 0xFFFF7B54,
-        eyeIrisHex = 0xFFFFFCE6,
-        badgeBgHex = 0xFFFFF3C7,
-        patternHex = 0xFFA35400
-    ),
-    MINT_GLASS(
-        label = "Aqua Glass",
-        skinHex = 0xFF20C2A5,
-        skinDarkHex = 0xFF0E7D6A,
-        bellyHex = 0xFFC4FFF0,
-        cheekHex = 0xFFFF9EB8,
-        eyeIrisHex = 0xFFE8FFF9,
-        badgeBgHex = 0xFFD7FAF2,
-        patternHex = 0xFF0A6656
-    ),
-    BERRY_PLUM(
-        label = "Galaxy Plum",
-        skinHex = 0xFF8B63F6,
-        skinDarkHex = 0xFF532EB8,
-        bellyHex = 0xFFE6DCFF,
-        cheekHex = 0xFFFF94CC,
-        eyeIrisHex = 0xFFFFF0A6,
-        badgeBgHex = 0xFFEDE6FF,
-        patternHex = 0xFF3E1C96
-    ),
-    TANGERINE(
-        label = "Sunset Hop",
-        skinHex = 0xFFF27435,
-        skinDarkHex = 0xFFB34410,
-        bellyHex = 0xFFFFDFC2,
-        cheekHex = 0xFFFFD166,
-        eyeIrisHex = 0xFFFFFBEB,
-        badgeBgHex = 0xFFFFE8D6,
-        patternHex = 0xFF8C3108
-    ),
-    SAKURA(
-        label = "Lotus Pink",
-        skinHex = 0xFFF073A6,
-        skinDarkHex = 0xFFB0386B,
-        bellyHex = 0xFFFFDFEC,
-        cheekHex = 0xFFFFB5C8,
-        eyeIrisHex = 0xFFFFFFFF,
-        badgeBgHex = 0xFFFFE3F0,
-        patternHex = 0xFF942454
+    LIME_TREE(
+        label = "Neon Leaf",
+        skinHex = 0xFF7AD92B,
+        skinDarkHex = 0xFF3F8A12,
+        bellyHex = 0xFFF2FFBA,
+        cheekHex = 0xFFFF8A80,
+        eyeIrisHex = 0xFFFFF3B0,
+        badgeBgHex = 0xFFE9FBD4,
+        patternHex = 0xFF2E6B0C,
+        unlockLevels = 0
     ),
     SANDY_PEACH(
         label = "Desert Sand",
@@ -127,47 +149,370 @@ enum class FrogColorPalette(
         cheekHex = 0xFFFF8A80,
         eyeIrisHex = 0xFFFFF9E6,
         badgeBgHex = 0xFFFFEBDC,
-        patternHex = 0xFF7D431A
+        patternHex = 0xFF7D431A,
+        unlockLevels = 0
+    ),
+    MOSS_FOREST(
+        label = "Forest Moss",
+        skinHex = 0xFF56824B,
+        skinDarkHex = 0xFF2B4A26,
+        bellyHex = 0xFFE6EBC8,
+        cheekHex = 0xFFE5987C,
+        eyeIrisHex = 0xFFFFE082,
+        badgeBgHex = 0xFFE1ECDC,
+        patternHex = 0xFF263B1F,
+        unlockLevels = 0
     ),
     MIDNIGHT_TEAL(
         label = "Pond Teal",
-        skinHex = 0xFF158A7D,
-        skinDarkHex = 0xFF09524A,
-        bellyHex = 0xFFC2F5E8,
+        skinHex = 0xFF0E6B74,
+        skinDarkHex = 0xFF063B42,
+        bellyHex = 0xFFB8E6E0,
         cheekHex = 0xFFFF9E80,
         eyeIrisHex = 0xFFFFE57F,
         badgeBgHex = 0xFFD4F3EE,
-        patternHex = 0xFF063D37
-    )
+        patternHex = 0xFF042B30,
+        unlockLevels = 10
+    ),
+    TANGERINE(
+        label = "Sunset Hop",
+        skinHex = 0xFFFF6B1A,
+        skinDarkHex = 0xFFB53B00,
+        bellyHex = 0xFFFFE2C4,
+        cheekHex = 0xFFFFD166,
+        eyeIrisHex = 0xFFFFFBEB,
+        badgeBgHex = 0xFFFFE8D6,
+        patternHex = 0xFF8C2800,
+        unlockLevels = 30
+    ),
+    STRAWBERRY(
+        label = "Berry Red",
+        skinHex = 0xFFD92B48,
+        skinDarkHex = 0xFF8F1228,
+        bellyHex = 0xFFFFCBD5,
+        cheekHex = 0xFFFFD166,
+        eyeIrisHex = 0xFFFFFFFF,
+        badgeBgHex = 0xFFFFE3E7,
+        patternHex = 0xFF630A1A,
+        unlockLevels = 60
+    ),
+    CERULEAN(
+        label = "Blue Dart",
+        skinHex = 0xFF1D5FD6,
+        skinDarkHex = 0xFF0E3482,
+        bellyHex = 0xFFC2DFFF,
+        cheekHex = 0xFFFF9EC5,
+        eyeIrisHex = 0xFFFFF5CC,
+        badgeBgHex = 0xFFD9EEFF,
+        patternHex = 0xFF091E4D,
+        unlockLevels = 95
+    ),
+    CORAL_REEF(
+        label = "Coral Reef",
+        skinHex = 0xFFFF785A,
+        skinDarkHex = 0xFFC44029,
+        bellyHex = 0xFFBDF7F2,
+        cheekHex = 0xFFFFD166,
+        eyeIrisHex = 0xFFE0FBFC,
+        badgeBgHex = 0xFFFFE8E0,
+        patternHex = 0xFF0D8A8A,
+        unlockLevels = 150
+    ),
+    SAKURA(
+        label = "Lotus Pink",
+        skinHex = 0xFFF279B4,
+        skinDarkHex = 0xFFB33977,
+        bellyHex = 0xFFFFE8F3,
+        cheekHex = 0xFFFFA8C8,
+        eyeIrisHex = 0xFFFFFFFF,
+        badgeBgHex = 0xFFFFE3F0,
+        patternHex = 0xFF8C2058,
+        unlockLevels = 215
+    ),
+    ARCTIC_FROST(
+        label = "Glacier Ice",
+        skinHex = 0xFF8BD8FF,
+        skinDarkHex = 0xFF3378AD,
+        bellyHex = 0xFFF5FBFF,
+        cheekHex = 0xFFFFB5D8,
+        eyeIrisHex = 0xFFFFFFFF,
+        badgeBgHex = 0xFFE6F7FF,
+        patternHex = 0xFF2B6CB0,
+        unlockLevels = 270
+    ),
+    MINT_GLASS(
+        label = "Aqua Glass",
+        skinHex = 0xFF4BEBC4,
+        skinDarkHex = 0xFF13947A,
+        bellyHex = 0xFFE6FFF9,
+        cheekHex = 0xFFFF9EB8,
+        eyeIrisHex = 0xFFE8FFF9,
+        badgeBgHex = 0xFFD9FFF5,
+        patternHex = 0xFF0E87C9,
+        unlockLevels = 360
+    ),
+    SAKURA_GOLD(
+        label = "Royal Blossom",
+        skinHex = 0xFFD9388A,
+        skinDarkHex = 0xFF8C1454,
+        bellyHex = 0xFFFFF2B2,
+        cheekHex = 0xFFFFB347,
+        eyeIrisHex = 0xFFFFF8DC,
+        badgeBgHex = 0xFFFFE3F3,
+        patternHex = 0xFFD4920B,
+        unlockLevels = 450
+    ),
+    POISON_GOLD(
+        label = "Bumble Dart",
+        skinHex = 0xFFFFE429,
+        skinDarkHex = 0xFFB59200,
+        bellyHex = 0xFFFFFBD6,
+        cheekHex = 0xFFFF7F50,
+        eyeIrisHex = 0xFFFFFFFF,
+        badgeBgHex = 0xFFFFF8CC,
+        patternHex = 0xFF181A20,
+        unlockLevels = 525
+    ),
+    BERRY_PLUM(
+        label = "Galaxy Plum",
+        skinHex = 0xFF8B5CF6,
+        skinDarkHex = 0xFF4C1D95,
+        bellyHex = 0xFFE9DDFF,
+        cheekHex = 0xFFFF94CC,
+        eyeIrisHex = 0xFFFFF0A6,
+        badgeBgHex = 0xFFEDE6FF,
+        patternHex = 0xFF3B1385,
+        unlockLevels = 640
+    ),
+    AURORA_NEON(
+        label = "Aurora Neon",
+        skinHex = 0xFF00D4A8,
+        skinDarkHex = 0xFF007A68,
+        bellyHex = 0xFFE6D9FF,
+        cheekHex = 0xFFF472B6,
+        eyeIrisHex = 0xFFE0F7FF,
+        badgeBgHex = 0xFFD5FFF7,
+        patternHex = 0xFF7C3AED,
+        unlockLevels = 730
+    ),
+    SUNBURST(
+        label = "Golden Toad",
+        skinHex = 0xFFE89B1C,
+        skinDarkHex = 0xFF8F5100,
+        bellyHex = 0xFFFFF6D1,
+        cheekHex = 0xFFFF7B54,
+        eyeIrisHex = 0xFFFFFCE6,
+        badgeBgHex = 0xFFFFF2C2,
+        patternHex = 0xFF9C4B00,
+        unlockLevels = 800
+    ),
+    OBSIDIAN_STAR(
+        label = "Midnight Ink",
+        skinHex = 0xFF2B2F5C,
+        skinDarkHex = 0xFF12142E,
+        bellyHex = 0xFFD0D9FF,
+        cheekHex = 0xFFFF7EB6,
+        eyeIrisHex = 0xFF72EFDD,
+        badgeBgHex = 0xFFE2E5F8,
+        patternHex = 0xFF72EFDD,
+        unlockLevels = 925
+    ),
+    SOLAR_PHOENIX(
+        label = "Solar Phoenix",
+        skinHex = 0xFF9E1930,
+        skinDarkHex = 0xFF5C0A18,
+        bellyHex = 0xFFFFE66D,
+        cheekHex = 0xFFFFA938,
+        eyeIrisHex = 0xFFFFF5B8,
+        badgeBgHex = 0xFFFFE2DC,
+        patternHex = 0xFFFF8C00,
+        unlockLevels = 985
+    );
+
+    val tier: FrogTraitTier get() = FrogTraitTier.forLevel(unlockLevels)
 }
 
-enum class FrogTexture(val label: String, val subtitle: String) {
-    SMOOTH("Smooth", "Soft satin pond skin"),
-    GLOSSY("Dewy Gloss", "Wet glossy droplets"),
-    BUMPY("Bumpy Toad", "3D warts & knobby ridges"),
-    PEBBLED("Pebbled", "River stone dimples"),
-    SCALY("Pond Scales", "Overlapping dragon scales"),
-    FUZZY("Mossy Plush", "Soft fuzzy pond tufts"),
-    SHIMMER("Stardust", "Twinkling magic sheen"),
-    CRYSTAL("Crystal", "Prismatic glass facets")
+enum class FrogTexture(val label: String, val subtitle: String, val unlockLevels: Int = 0) {
+    SMOOTH("Smooth", "Soft satin pond skin", 0),
+    GLOSSY("Dewy Gloss", "Wet glossy droplets", 0),
+    PEBBLED("Pebbled", "River stone dimples", 40),
+    BUMPY("Bumpy Toad", "3D warts & knobby ridges", 90),
+    FUZZY("Mossy Plush", "Soft fuzzy pond tufts", 165),
+    SCALY("Pond Scales", "Overlapping dragon scales", 260),
+    CERAMIC_GLAZE("Porcelain", "Crisp painted studio glaze", 390),
+    SHIMMER("Stardust", "Twinkling magic sheen", 600),
+    HOLOGRAPHIC("Holo Prism", "Shifting rainbow foil sheen", 710),
+    CRYSTAL("Crystal", "Prismatic glass facets", 785),
+    BIOLUMINESCENT("Firefly Glow", "Luminous neon speckles", 955),
+    NEBULA_AURA("Cosmic Mist", "Swirling nebula & stardust", 1000);
+
+    val tier: FrogTraitTier get() = FrogTraitTier.forLevel(unlockLevels)
 }
 
-enum class FrogPattern(val label: String, val subtitle: String) {
-    NONE("Solid", "Clean classic skin"),
-    SPOTS("Polka Spots", "Dart-frog speckles"),
-    STRIPES("Pond Stripes", "Playful tiger bands"),
-    FRECKLES("Freckles", "Cute cheek dots"),
-    DIAMONDS("Diamonds", "Tropical patches"),
-    HEART_BELLY("Heart Belly", "Sweet belly emblem")
+enum class FrogPattern(val label: String, val subtitle: String, val unlockLevels: Int = 0) {
+    NONE("Solid", "Clean classic skin", 0),
+    FRECKLES("Freckles", "Cute cheek dots", 0),
+    SPOTS("Polka Spots", "Dart-frog speckles", 12),
+    STRIPES("Pond Stripes", "Playful tiger bands", 50),
+    COW_PATCHES("Lily Patches", "Dappled pond camo", 110),
+    DIAMONDS("Diamonds", "Tropical patches", 185),
+    HEART_BELLY("Heart Belly", "Sweet belly emblem", 250),
+    CHEVRON_BACK("Chevrons", "Layered jungle V-stripes", 350),
+    MASK_BANDIT("Eye Mask", "Sleek rainforest mask", 535),
+    DART_SADDLE("Dart Marble", "Bold poison-dart blotches", 690),
+    AURORA_RIBBONS("Aurora Waves", "Flowing northern-lights ribbons", 770),
+    STAR_GALAXY("Starry Sky", "Twinkling moon & stars", 895),
+    SACRED_RUNES("Mystic Runes", "Pulsing astral sigils", 970);
+
+    val tier: FrogTraitTier get() = FrogTraitTier.forLevel(unlockLevels)
 }
 
 enum class FrogCustomizationTab(val label: String) {
     HEAD("Head"),
+    EYES("Eyes"),
+    MOUTH("Mouth"),
     BODY("Body"),
     LEGS("Legs"),
     COLOR("Colour"),
     TEXTURE("Texture"),
     PATTERN("Pattern")
+}
+
+data class FrogTraitUnlockEvent(
+    val tabLabel: String,
+    val traitName: String,
+    val requiredLevels: Int,
+    val tier: FrogTraitTier
+)
+
+object FrogAppearanceUnlocks {
+
+    val totalTraitCount: Int =
+        FrogHeadStyle.entries.size +
+            FrogEyeStyle.entries.size +
+            FrogMouthStyle.entries.size +
+            FrogBodyStyle.entries.size +
+            FrogLegStyle.entries.size +
+            FrogColorPalette.entries.size +
+            FrogTexture.entries.size +
+            FrogPattern.entries.size
+
+    fun isHeadUnlocked(style: FrogHeadStyle, levelsCompleted: Int, preserved: FrogAppearance? = null): Boolean =
+        levelsCompleted >= style.unlockLevels || preserved?.head == style
+
+    fun isEyeUnlocked(style: FrogEyeStyle, levelsCompleted: Int, preserved: FrogAppearance? = null): Boolean =
+        levelsCompleted >= style.unlockLevels || preserved?.eyes == style
+
+    fun isMouthUnlocked(style: FrogMouthStyle, levelsCompleted: Int, preserved: FrogAppearance? = null): Boolean =
+        levelsCompleted >= style.unlockLevels || preserved?.mouth == style
+
+    fun isBodyUnlocked(style: FrogBodyStyle, levelsCompleted: Int, preserved: FrogAppearance? = null): Boolean =
+        levelsCompleted >= style.unlockLevels || preserved?.body == style
+
+    fun isLegUnlocked(style: FrogLegStyle, levelsCompleted: Int, preserved: FrogAppearance? = null): Boolean =
+        levelsCompleted >= style.unlockLevels || preserved?.legs == style
+
+    fun isColorUnlocked(palette: FrogColorPalette, levelsCompleted: Int, preserved: FrogAppearance? = null): Boolean =
+        levelsCompleted >= palette.unlockLevels || preserved?.color == palette
+
+    fun isTextureUnlocked(texture: FrogTexture, levelsCompleted: Int, preserved: FrogAppearance? = null): Boolean =
+        levelsCompleted >= texture.unlockLevels || preserved?.texture == texture
+
+    fun isPatternUnlocked(pattern: FrogPattern, levelsCompleted: Int, preserved: FrogAppearance? = null): Boolean =
+        levelsCompleted >= pattern.unlockLevels || preserved?.pattern == pattern
+
+    fun requiredLevelsForAppearance(appearance: FrogAppearance): Int = maxOf(
+        appearance.head.unlockLevels,
+        appearance.eyes.unlockLevels,
+        appearance.mouth.unlockLevels,
+        appearance.body.unlockLevels,
+        appearance.legs.unlockLevels,
+        appearance.color.unlockLevels,
+        appearance.texture.unlockLevels,
+        appearance.pattern.unlockLevels
+    )
+
+    fun isAppearanceUnlocked(
+        appearance: FrogAppearance,
+        levelsCompleted: Int,
+        preserved: FrogAppearance? = null
+    ): Boolean =
+        isHeadUnlocked(appearance.head, levelsCompleted, preserved) &&
+            isEyeUnlocked(appearance.eyes, levelsCompleted, preserved) &&
+            isMouthUnlocked(appearance.mouth, levelsCompleted, preserved) &&
+            isBodyUnlocked(appearance.body, levelsCompleted, preserved) &&
+            isLegUnlocked(appearance.legs, levelsCompleted, preserved) &&
+            isColorUnlocked(appearance.color, levelsCompleted, preserved) &&
+            isTextureUnlocked(appearance.texture, levelsCompleted, preserved) &&
+            isPatternUnlocked(appearance.pattern, levelsCompleted, preserved)
+
+    fun unlockedTraitCount(levelsCompleted: Int): Int =
+        FrogHeadStyle.entries.count { levelsCompleted >= it.unlockLevels } +
+            FrogEyeStyle.entries.count { levelsCompleted >= it.unlockLevels } +
+            FrogMouthStyle.entries.count { levelsCompleted >= it.unlockLevels } +
+            FrogBodyStyle.entries.count { levelsCompleted >= it.unlockLevels } +
+            FrogLegStyle.entries.count { levelsCompleted >= it.unlockLevels } +
+            FrogColorPalette.entries.count { levelsCompleted >= it.unlockLevels } +
+            FrogTexture.entries.count { levelsCompleted >= it.unlockLevels } +
+            FrogPattern.entries.count { levelsCompleted >= it.unlockLevels }
+
+    /**
+     * Returns any frog appearance traits newly unlocked strictly at [newLevelsCompleted].
+     */
+    fun newlyUnlockedAtLevel(newLevelsCompleted: Int): List<FrogTraitUnlockEvent> {
+        if (newLevelsCompleted <= 0) return emptyList()
+        val events = mutableListOf<FrogTraitUnlockEvent>()
+        FrogHeadStyle.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach {
+            events += FrogTraitUnlockEvent("Head", it.label, it.unlockLevels, it.tier)
+        }
+        FrogEyeStyle.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach {
+            events += FrogTraitUnlockEvent("Eyes", it.label, it.unlockLevels, it.tier)
+        }
+        FrogMouthStyle.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach {
+            events += FrogTraitUnlockEvent("Mouth", it.label, it.unlockLevels, it.tier)
+        }
+        FrogBodyStyle.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach {
+            events += FrogTraitUnlockEvent("Body", it.label, it.unlockLevels, it.tier)
+        }
+        FrogLegStyle.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach {
+            events += FrogTraitUnlockEvent("Legs", it.label, it.unlockLevels, it.tier)
+        }
+        FrogColorPalette.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach {
+            events += FrogTraitUnlockEvent("Colour", it.label, it.unlockLevels, it.tier)
+        }
+        FrogTexture.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach {
+            events += FrogTraitUnlockEvent("Texture", it.label, it.unlockLevels, it.tier)
+        }
+        FrogPattern.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach {
+            events += FrogTraitUnlockEvent("Pattern", it.label, it.unlockLevels, it.tier)
+        }
+        return events
+    }
+
+    fun randomUnlocked(
+        levelsCompleted: Int,
+        preserved: FrogAppearance? = null,
+        rng: Random = Random.Default
+    ): FrogAppearance {
+        val heads = FrogHeadStyle.entries.filter { isHeadUnlocked(it, levelsCompleted, preserved) }
+        val eyes = FrogEyeStyle.entries.filter { isEyeUnlocked(it, levelsCompleted, preserved) }
+        val mouths = FrogMouthStyle.entries.filter { isMouthUnlocked(it, levelsCompleted, preserved) }
+        val bodies = FrogBodyStyle.entries.filter { isBodyUnlocked(it, levelsCompleted, preserved) }
+        val legs = FrogLegStyle.entries.filter { isLegUnlocked(it, levelsCompleted, preserved) }
+        val colors = FrogColorPalette.entries.filter { isColorUnlocked(it, levelsCompleted, preserved) }
+        val textures = FrogTexture.entries.filter { isTextureUnlocked(it, levelsCompleted, preserved) }
+        val patterns = FrogPattern.entries.filter { isPatternUnlocked(it, levelsCompleted, preserved) }
+        return FrogAppearance(
+            head = heads[rng.nextInt(heads.size)],
+            body = bodies[rng.nextInt(bodies.size)],
+            legs = legs[rng.nextInt(legs.size)],
+            color = colors[rng.nextInt(colors.size)],
+            texture = textures[rng.nextInt(textures.size)],
+            pattern = patterns[rng.nextInt(patterns.size)],
+            eyes = eyes[rng.nextInt(eyes.size)],
+            mouth = mouths[rng.nextInt(mouths.size)]
+        )
+    }
 }
 
 data class FrogAppearance(
@@ -176,45 +521,127 @@ data class FrogAppearance(
     val legs: FrogLegStyle = FrogLegStyle.CLASSIC_WEBBED,
     val color: FrogColorPalette = FrogColorPalette.EMERALD,
     val texture: FrogTexture = FrogTexture.GLOSSY,
-    val pattern: FrogPattern = FrogPattern.SPOTS
+    val pattern: FrogPattern = FrogPattern.NONE,
+    val eyes: FrogEyeStyle = FrogEyeStyle.BRIGHT_POND,
+    val mouth: FrogMouthStyle = FrogMouthStyle.HAPPY_SMILE
 ) {
     fun toKey(): String =
-        "$PREFIX|head=${head.name}|body=${body.name}|legs=${legs.name}|color=${color.name}|tex=${texture.name}|pat=${pattern.name}"
+        "$PREFIX|head=${head.name}|body=${body.name}|legs=${legs.name}|color=${color.name}|tex=${texture.name}|pat=${pattern.name}|eyes=${eyes.name}|mouth=${mouth.name}"
 
-    fun shortDescription(): String = "${color.label} • ${texture.label}"
+    fun shortDescription(): String = "${head.label} • ${color.label}"
+
+    fun detailedSummary(): String = "${head.label} • ${color.label} • ${texture.label}"
 
     fun withRareSkin(skinId: String?): FrogAppearance {
         val skin = com.example.domain.gamification.PondCollectibleCatalog.skinById(skinId)
         return skin?.applyTo(this) ?: this
     }
 
+    /** Highest rarity tier among all 8 equipped anatomical parts, driving progressive aura/sparkle FX. */
+    fun highestTraitTier(): FrogTraitTier = listOf(
+        head.tier,
+        eyes.tier,
+        mouth.tier,
+        body.tier,
+        legs.tier,
+        color.tier,
+        texture.tier,
+        pattern.tier
+    ).maxBy { it.ordinal }
+
+    /** Counts how many Epic+ traits are active so stacking multiple high-level parts amplifies magic sparkles. */
+    fun highTierTraitCount(): Int = listOf(
+        head.tier,
+        eyes.tier,
+        mouth.tier,
+        body.tier,
+        legs.tier,
+        color.tier,
+        texture.tier,
+        pattern.tier
+    ).count { it.ordinal >= FrogTraitTier.EPIC.ordinal }
+
     companion object {
         private const val PREFIX = "frog:v1"
+
+        /**
+         * Curated 4 Level-0 starter frogs built strictly from starter traits.
+         * Shown on initial frog creation so new players start with friendly pond classics
+         * and unlock wilder species as they level up!
+         */
+        val initialStarterPresets: List<Pair<String, FrogAppearance>> = listOf(
+            "Pond Hopper" to FrogAppearance(
+                head = FrogHeadStyle.CLASSIC_DOME,
+                body = FrogBodyStyle.PLUMP_PEAR,
+                legs = FrogLegStyle.CLASSIC_WEBBED,
+                color = FrogColorPalette.EMERALD,
+                texture = FrogTexture.GLOSSY,
+                pattern = FrogPattern.NONE,
+                eyes = FrogEyeStyle.BRIGHT_POND,
+                mouth = FrogMouthStyle.HAPPY_SMILE
+            ),
+            "Leaf Jumper" to FrogAppearance(
+                head = FrogHeadStyle.CLASSIC_DOME,
+                body = FrogBodyStyle.SLEEK_ATHLETIC,
+                legs = FrogLegStyle.CLASSIC_WEBBED,
+                color = FrogColorPalette.LIME_TREE,
+                texture = FrogTexture.GLOSSY,
+                pattern = FrogPattern.FRECKLES,
+                eyes = FrogEyeStyle.BRIGHT_POND,
+                mouth = FrogMouthStyle.HAPPY_SMILE
+            ),
+            "Rain Pebble" to FrogAppearance(
+                head = FrogHeadStyle.ROUND_RAIN,
+                body = FrogBodyStyle.ROUND_CHUBBY,
+                legs = FrogLegStyle.CHUBBY_STUBBY,
+                color = FrogColorPalette.SANDY_PEACH,
+                texture = FrogTexture.SMOOTH,
+                pattern = FrogPattern.FRECKLES,
+                eyes = FrogEyeStyle.BUTTON_PEBBLE,
+                mouth = FrogMouthStyle.GRUMPY_POUT
+            ),
+            "Chill Moss" to FrogAppearance(
+                head = FrogHeadStyle.SLEEPY_CHILL,
+                body = FrogBodyStyle.PLUMP_PEAR,
+                legs = FrogLegStyle.CHUBBY_STUBBY,
+                color = FrogColorPalette.MOSS_FOREST,
+                texture = FrogTexture.SMOOTH,
+                pattern = FrogPattern.NONE,
+                eyes = FrogEyeStyle.SLEEPY_ZEN,
+                mouth = FrogMouthStyle.WHISTLE_O
+            )
+        )
 
         val starterPresets: List<Pair<String, FrogAppearance>> = listOf(
             "Tree Frog" to FrogAppearance(
                 head = FrogHeadStyle.BIG_EYED_TREE,
                 body = FrogBodyStyle.SLEEK_ATHLETIC,
                 legs = FrogLegStyle.TREE_SUCKER,
-                color = FrogColorPalette.EMERALD,
+                color = FrogColorPalette.LIME_TREE,
                 texture = FrogTexture.GLOSSY,
-                pattern = FrogPattern.NONE
+                pattern = FrogPattern.NONE,
+                eyes = FrogEyeStyle.RED_EYED_TREE,
+                mouth = FrogMouthStyle.HAPPY_SMILE
             ),
             "Blue Dart" to FrogAppearance(
                 head = FrogHeadStyle.CHEEKY_DART,
-                body = FrogBodyStyle.SLEEK_ATHLETIC,
+                body = FrogBodyStyle.LONG_DART,
                 legs = FrogLegStyle.SPRINGY_LONG,
                 color = FrogColorPalette.CERULEAN,
                 texture = FrogTexture.GLOSSY,
-                pattern = FrogPattern.SPOTS
+                pattern = FrogPattern.DART_SADDLE,
+                eyes = FrogEyeStyle.BRIGHT_POND,
+                mouth = FrogMouthStyle.CHEEKY_BLEP
             ),
             "Bumpy Toad" to FrogAppearance(
-                head = FrogHeadStyle.CLASSIC_DOME,
+                head = FrogHeadStyle.CROWNED_TOAD,
                 body = FrogBodyStyle.WIDE_BULLFROG,
                 legs = FrogLegStyle.CLASSIC_WEBBED,
                 color = FrogColorPalette.EMERALD,
                 texture = FrogTexture.BUMPY,
-                pattern = FrogPattern.DIAMONDS
+                pattern = FrogPattern.DIAMONDS,
+                eyes = FrogEyeStyle.GOLDEN_CAT,
+                mouth = FrogMouthStyle.WIDE_PACMAN
             ),
             "Berry Frog" to FrogAppearance(
                 head = FrogHeadStyle.CHEEKY_DART,
@@ -222,7 +649,9 @@ data class FrogAppearance(
                 legs = FrogLegStyle.TREE_SUCKER,
                 color = FrogColorPalette.STRAWBERRY,
                 texture = FrogTexture.GLOSSY,
-                pattern = FrogPattern.FRECKLES
+                pattern = FrogPattern.FRECKLES,
+                eyes = FrogEyeStyle.HEART_SHINE,
+                mouth = FrogMouthStyle.CAT_SMILE
             ),
             "Golden Toad" to FrogAppearance(
                 head = FrogHeadStyle.CLASSIC_DOME,
@@ -230,7 +659,9 @@ data class FrogAppearance(
                 legs = FrogLegStyle.ROYAL_BOOTED,
                 color = FrogColorPalette.SUNBURST,
                 texture = FrogTexture.SHIMMER,
-                pattern = FrogPattern.HEART_BELLY
+                pattern = FrogPattern.HEART_BELLY,
+                eyes = FrogEyeStyle.STARRY_SPARKLE,
+                mouth = FrogMouthStyle.HAPPY_SMILE
             ),
             "Glass Frog" to FrogAppearance(
                 head = FrogHeadStyle.BIG_EYED_TREE,
@@ -238,7 +669,9 @@ data class FrogAppearance(
                 legs = FrogLegStyle.FINNED_SWIMMER,
                 color = FrogColorPalette.MINT_GLASS,
                 texture = FrogTexture.CRYSTAL,
-                pattern = FrogPattern.SPOTS
+                pattern = FrogPattern.SPOTS,
+                eyes = FrogEyeStyle.HYPNO_SWIRL,
+                mouth = FrogMouthStyle.WHISTLE_O
             ),
             "Horned Frog" to FrogAppearance(
                 head = FrogHeadStyle.HORNED_PACMAN,
@@ -246,7 +679,9 @@ data class FrogAppearance(
                 legs = FrogLegStyle.CHUBBY_STUBBY,
                 color = FrogColorPalette.TANGERINE,
                 texture = FrogTexture.SCALY,
-                pattern = FrogPattern.STRIPES
+                pattern = FrogPattern.CHEVRON_BACK,
+                eyes = FrogEyeStyle.GOLDEN_CAT,
+                mouth = FrogMouthStyle.TOOTHY_GRIN
             ),
             "Rain Frog" to FrogAppearance(
                 head = FrogHeadStyle.ROUND_RAIN,
@@ -254,9 +689,100 @@ data class FrogAppearance(
                 legs = FrogLegStyle.CHUBBY_STUBBY,
                 color = FrogColorPalette.SANDY_PEACH,
                 texture = FrogTexture.FUZZY,
-                pattern = FrogPattern.FRECKLES
+                pattern = FrogPattern.FRECKLES,
+                eyes = FrogEyeStyle.BUTTON_PEBBLE,
+                mouth = FrogMouthStyle.GRUMPY_POUT
+            ),
+            "Mossy Frog" to FrogAppearance(
+                head = FrogHeadStyle.MOSSY_CREST,
+                body = FrogBodyStyle.MOSSY_HUNCH,
+                legs = FrogLegStyle.MOSSY_FRINGED,
+                color = FrogColorPalette.MOSS_FOREST,
+                texture = FrogTexture.BUMPY,
+                pattern = FrogPattern.COW_PATCHES,
+                eyes = FrogEyeStyle.GOLDEN_CAT,
+                mouth = FrogMouthStyle.HAPPY_SMILE
+            ),
+            "Water Sprite" to FrogAppearance(
+                head = FrogHeadStyle.AXOLOTL_GILL,
+                body = FrogBodyStyle.TINY_TADPOLE,
+                legs = FrogLegStyle.FINNED_SWIMMER,
+                color = FrogColorPalette.SAKURA,
+                texture = FrogTexture.BIOLUMINESCENT,
+                pattern = FrogPattern.FRECKLES,
+                eyes = FrogEyeStyle.STARRY_SPARKLE,
+                mouth = FrogMouthStyle.CAT_SMILE
+            ),
+            "Glider Frog" to FrogAppearance(
+                head = FrogHeadStyle.LONG_SNOUT,
+                body = FrogBodyStyle.LONG_DART,
+                legs = FrogLegStyle.GLIDING_PARACHUTE,
+                color = FrogColorPalette.POISON_GOLD,
+                texture = FrogTexture.CERAMIC_GLAZE,
+                pattern = FrogPattern.MASK_BANDIT,
+                eyes = FrogEyeStyle.RED_EYED_TREE,
+                mouth = FrogMouthStyle.OPEN_CROAK
+            ),
+            "Cosmic Frog" to FrogAppearance(
+                head = FrogHeadStyle.BIG_EYED_TREE,
+                body = FrogBodyStyle.BUBBLE_SAC,
+                legs = FrogLegStyle.SPRINGY_LONG,
+                color = FrogColorPalette.OBSIDIAN_STAR,
+                texture = FrogTexture.BIOLUMINESCENT,
+                pattern = FrogPattern.STAR_GALAXY,
+                eyes = FrogEyeStyle.STARRY_SPARKLE,
+                mouth = FrogMouthStyle.OPEN_CROAK
+            ),
+            "Lotus Spirit" to FrogAppearance(
+                head = FrogHeadStyle.LOTUS_BLOOM,
+                body = FrogBodyStyle.CRYSTAL_SHELL,
+                legs = FrogLegStyle.CLOUD_BOUNCE,
+                color = FrogColorPalette.SAKURA_GOLD,
+                texture = FrogTexture.SHIMMER,
+                pattern = FrogPattern.HEART_BELLY,
+                eyes = FrogEyeStyle.HEART_SHINE,
+                mouth = FrogMouthStyle.BUBBLE_BLOW
+            ),
+            "Pond Dragon" to FrogAppearance(
+                head = FrogHeadStyle.DRAGON_CREST,
+                body = FrogBodyStyle.CRYSTAL_SHELL,
+                legs = FrogLegStyle.ROYAL_BOOTED,
+                color = FrogColorPalette.SOLAR_PHOENIX,
+                texture = FrogTexture.SCALY,
+                pattern = FrogPattern.SACRED_RUNES,
+                eyes = FrogEyeStyle.SOLAR_FLARE,
+                mouth = FrogMouthStyle.DRAGON_PUFF
+            ),
+            "Aurora Mystic" to FrogAppearance(
+                head = FrogHeadStyle.AXOLOTL_GILL,
+                body = FrogBodyStyle.ASTRAL_CLOAK,
+                legs = FrogLegStyle.STARLIGHT_STEP,
+                color = FrogColorPalette.AURORA_NEON,
+                texture = FrogTexture.HOLOGRAPHIC,
+                pattern = FrogPattern.AURORA_RIBBONS,
+                eyes = FrogEyeStyle.PRISM_GEM,
+                mouth = FrogMouthStyle.SPARKLE_SMILE
+            ),
+            "Star Sovereign" to FrogAppearance(
+                head = FrogHeadStyle.CELESTIAL_HALO,
+                body = FrogBodyStyle.ASTRAL_CLOAK,
+                legs = FrogLegStyle.STARLIGHT_STEP,
+                color = FrogColorPalette.OBSIDIAN_STAR,
+                texture = FrogTexture.NEBULA_AURA,
+                pattern = FrogPattern.SACRED_RUNES,
+                eyes = FrogEyeStyle.GALAXY_VORTEX,
+                mouth = FrogMouthStyle.SPARKLE_SMILE
             )
         )
+
+        /**
+         * All presets sorted by unlock requirement: the 4 classic starter frogs first,
+         * followed by the 12 exotic species presets from easiest to hardest.
+         */
+        val allPresetsByProgression: List<Pair<String, FrogAppearance>> =
+            initialStarterPresets + starterPresets.sortedBy {
+                FrogAppearanceUnlocks.requiredLevelsForAppearance(it.second)
+            }
 
         fun random(rng: Random = Random.Default): FrogAppearance = FrogAppearance(
             head = FrogHeadStyle.entries[rng.nextInt(FrogHeadStyle.entries.size)],
@@ -264,19 +790,35 @@ data class FrogAppearance(
             legs = FrogLegStyle.entries[rng.nextInt(FrogLegStyle.entries.size)],
             color = FrogColorPalette.entries[rng.nextInt(FrogColorPalette.entries.size)],
             texture = FrogTexture.entries[rng.nextInt(FrogTexture.entries.size)],
-            pattern = FrogPattern.entries[rng.nextInt(FrogPattern.entries.size)]
+            pattern = FrogPattern.entries[rng.nextInt(FrogPattern.entries.size)],
+            eyes = FrogEyeStyle.entries[rng.nextInt(FrogEyeStyle.entries.size)],
+            mouth = FrogMouthStyle.entries[rng.nextInt(FrogMouthStyle.entries.size)]
         )
 
+        private fun defaultEyesForHead(head: FrogHeadStyle): FrogEyeStyle = when (head) {
+            FrogHeadStyle.SLEEPY_CHILL -> FrogEyeStyle.SLEEPY_ZEN
+            FrogHeadStyle.ROUND_RAIN -> FrogEyeStyle.BUTTON_PEBBLE
+            else -> FrogEyeStyle.BRIGHT_POND
+        }
+
+        private fun defaultMouthForHead(head: FrogHeadStyle): FrogMouthStyle = when (head) {
+            FrogHeadStyle.ROUND_RAIN -> FrogMouthStyle.GRUMPY_POUT
+            FrogHeadStyle.HORNED_PACMAN -> FrogMouthStyle.WIDE_PACMAN
+            FrogHeadStyle.CHEEKY_DART -> FrogMouthStyle.CHEEKY_BLEP
+            else -> FrogMouthStyle.HAPPY_SMILE
+        }
+
         fun fromKey(key: String?): FrogAppearance {
-            if (key.isNullOrBlank()) return starterPresets.first().second
+            if (key.isNullOrBlank()) return initialStarterPresets.first().second
             if (key.startsWith("$PREFIX|")) {
                 val parts = key.split("|").drop(1).associate { token ->
                     val idx = token.indexOf('=')
                     if (idx > 0) token.substring(0, idx) to token.substring(idx + 1) else "" to ""
                 }
+                val head = parts["head"]?.let { runCatching { FrogHeadStyle.valueOf(it) }.getOrNull() }
+                    ?: FrogHeadStyle.CLASSIC_DOME
                 return FrogAppearance(
-                    head = parts["head"]?.let { runCatching { FrogHeadStyle.valueOf(it) }.getOrNull() }
-                        ?: FrogHeadStyle.CLASSIC_DOME,
+                    head = head,
                     body = parts["body"]?.let { runCatching { FrogBodyStyle.valueOf(it) }.getOrNull() }
                         ?: FrogBodyStyle.PLUMP_PEAR,
                     legs = parts["legs"]?.let { runCatching { FrogLegStyle.valueOf(it) }.getOrNull() }
@@ -286,7 +828,11 @@ data class FrogAppearance(
                     texture = parts["tex"]?.let { runCatching { FrogTexture.valueOf(it) }.getOrNull() }
                         ?: FrogTexture.GLOSSY,
                     pattern = parts["pat"]?.let { runCatching { FrogPattern.valueOf(it) }.getOrNull() }
-                        ?: FrogPattern.SPOTS
+                        ?: FrogPattern.SPOTS,
+                    eyes = parts["eyes"]?.let { runCatching { FrogEyeStyle.valueOf(it) }.getOrNull() }
+                        ?: defaultEyesForHead(head),
+                    mouth = parts["mouth"]?.let { runCatching { FrogMouthStyle.valueOf(it) }.getOrNull() }
+                        ?: defaultMouthForHead(head)
                 )
             }
 
@@ -306,9 +852,11 @@ data class FrogAppearance(
                     legs = FrogLegStyle.SPRINGY_LONG,
                     color = FrogColorPalette.MIDNIGHT_TEAL,
                     texture = FrogTexture.SMOOTH,
-                    pattern = FrogPattern.STRIPES
+                    pattern = FrogPattern.MASK_BANDIT,
+                    eyes = FrogEyeStyle.SLEEPY_ZEN,
+                    mouth = FrogMouthStyle.HAPPY_SMILE
                 )
-                else -> starterPresets.first().second
+                else -> initialStarterPresets.first().second
             }
         }
     }

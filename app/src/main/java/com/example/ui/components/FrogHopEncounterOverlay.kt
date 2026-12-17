@@ -39,11 +39,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Spa
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -68,6 +65,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -85,7 +83,6 @@ import com.example.ui.theme.GentleCoral
 import com.example.ui.theme.GentleCoralOnSoft
 import com.example.ui.theme.InkCharcoal
 import com.example.ui.theme.InkMuted
-import com.example.ui.theme.SkyCerulean
 import com.example.ui.theme.SproutEmerald
 import com.example.ui.theme.SproutEmeraldOnSoft
 import com.example.ui.theme.SproutEmeraldSoft
@@ -95,6 +92,8 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+
+private val FROG_HOP_CONFETTI_COLORS = listOf(FrogGold, Color(0xFFFF85A2), Color(0xFF7BE8E0), Color(0xFFA7F3D0))
 
 /**
  * Push-your-luck Risk-or-Keep Frog Hop encounter!
@@ -126,18 +125,19 @@ fun RiskOrKeepHopEncounterOverlay(
     )
 
     val ambient = rememberInfiniteTransition(label = "frog_hop_pond")
-    val waterPhase by ambient.animateFloat(
+    val waterPhaseState = ambient.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
         animationSpec = infiniteRepeatable(tween(2800, easing = LinearEasing), RepeatMode.Restart),
         label = "water_phase"
     )
-    val crownPulse by ambient.animateFloat(
+    val crownPulseState = ambient.animateFloat(
         initialValue = 0.72f,
         targetValue = 1.0f,
         animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "crown_pulse"
     )
+    val padPath = remember { Path() }
 
     // Smooth parabolic leap + squash-and-stretch landing whenever currentStep changes
     LaunchedEffect(encounter.currentStep) {
@@ -342,10 +342,12 @@ fun RiskOrKeepHopEncounterOverlay(
                     ) {
                         val trackW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
                         val trackH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
-                        val padCenters = List(4) { i -> trackW * (0.13f + i * 0.246f) }
+                        val padCenters = remember(trackW) { List(4) { i -> trackW * (0.13f + i * 0.246f) } }
                         val padBaseY = trackH * 0.68f
 
                         Canvas(modifier = Modifier.fillMaxSize()) {
+                            val waterPhase = waterPhaseState.value
+                            val crownPulse = crownPulseState.value
                             // Water gradient
                             drawRect(
                                 brush = Brush.verticalGradient(
@@ -398,16 +400,15 @@ fun RiskOrKeepHopEncounterOverlay(
                                     isReached -> SproutEmerald
                                     else -> Color(0xFF288E5D)
                                 }
-                                val padPath = Path().apply {
-                                    moveTo(cx, cy)
-                                    arcTo(
-                                        rect = Rect(cx - padW * 0.5f, cy - padH * 0.5f, cx + padW * 0.5f, cy + padH * 0.5f),
-                                        startAngleDegrees = 20f,
-                                        sweepAngleDegrees = 320f,
-                                        forceMoveTo = false
-                                    )
-                                    close()
-                                }
+                                padPath.reset()
+                                padPath.moveTo(cx, cy)
+                                padPath.arcTo(
+                                    rect = Rect(cx - padW * 0.5f, cy - padH * 0.5f, cx + padW * 0.5f, cy + padH * 0.5f),
+                                    startAngleDegrees = 20f,
+                                    sweepAngleDegrees = 320f,
+                                    forceMoveTo = false
+                                )
+                                padPath.close()
                                 drawPath(padPath, padColor)
                                 drawPath(
                                     padPath,
@@ -447,12 +448,11 @@ fun RiskOrKeepHopEncounterOverlay(
                                 val alpha = (1f - vb).coerceIn(0f, 1f)
                                 val originX = padCenters[3]
                                 val originY = padBaseY - 22.dp.toPx()
-                                val confettiColors = listOf(FrogGold, Color(0xFFFF85A2), Color(0xFF7BE8E0), Color(0xFFA7F3D0))
                                 for (c in 0 until 12) {
                                     val ang = (c * 30.0) * PI / 180.0
                                     val dist = (16f + vb * 56f).dp.toPx()
                                     drawCircle(
-                                        color = confettiColors[c % confettiColors.size].copy(alpha = alpha),
+                                        color = FROG_HOP_CONFETTI_COLORS[c % FROG_HOP_CONFETTI_COLORS.size].copy(alpha = alpha),
                                         radius = (4.2f * alpha + 1f).dp.toPx(),
                                         center = Offset(
                                             originX + (cos(ang) * dist).toFloat(),
@@ -463,25 +463,28 @@ fun RiskOrKeepHopEncounterOverlay(
                             }
                         }
 
-                        // Frog Avatar riding smoothly along the exact pad pixel coordinates!
-                        val clampedIdx = frogTrackPos.value.coerceIn(0f, 3f)
-                        val lowerIdx = clampedIdx.toInt().coerceIn(0, 2)
-                        val frac = clampedIdx - lowerIdx
-                        val frogCenterX = lerpFloat(padCenters[lowerIdx], padCenters[lowerIdx + 1], frac)
-                        val jumpLiftPx = sin(hopArc.value * PI).toFloat() * (trackH * 0.36f)
-                        val idleBobPx = if (!encounter.hasSplashed && hopArc.value == 0f) {
-                            sin(waterPhase + clampedIdx * 1.15f) * 3f
-                        } else 0f
-                        val splashSinkPx = if (encounter.hasSplashed) splashProgress.value * (trackH * 0.24f) else 0f
+                        // Frog Avatar riding smoothly along the exact pad pixel coordinates (deferred to layout/draw phases)
                         val frogSizeDp = 58.dp
-                        val frogSizePx = with(androidx.compose.ui.platform.LocalDensity.current) { frogSizeDp.toPx() }
-
-                        val offsetX = (frogCenterX - frogSizePx * 0.5f).roundToInt()
-                        val offsetY = (padBaseY - frogSizePx * 0.82f - jumpLiftPx + idleBobPx + splashSinkPx).roundToInt()
+                        val frogSizePx = with(LocalDensity.current) { frogSizeDp.toPx() }
 
                         Box(
                             modifier = Modifier
-                                .offset { IntOffset(offsetX, offsetY) }
+                                .offset {
+                                    val clampedIdx = frogTrackPos.value.coerceIn(0f, 3f)
+                                    val lowerIdx = clampedIdx.toInt().coerceIn(0, 2)
+                                    val frac = clampedIdx - lowerIdx
+                                    val frogCenterX = lerpFloat(padCenters[lowerIdx], padCenters[lowerIdx + 1], frac)
+                                    val arc = hopArc.value
+                                    val jumpLiftPx = sin(arc * PI).toFloat() * (trackH * 0.36f)
+                                    val idleBobPx = if (!encounter.hasSplashed && arc == 0f) {
+                                        sin(waterPhaseState.value + clampedIdx * 1.15f) * 3f
+                                    } else 0f
+                                    val splashSinkPx = if (encounter.hasSplashed) splashProgress.value * (trackH * 0.24f) else 0f
+                                    IntOffset(
+                                        x = (frogCenterX - frogSizePx * 0.5f).roundToInt(),
+                                        y = (padBaseY - frogSizePx * 0.82f - jumpLiftPx + idleBobPx + splashSinkPx).roundToInt()
+                                    )
+                                }
                                 .size(frogSizeDp)
                                 .graphicsLayer {
                                     scaleX = frogScaleX.value
@@ -500,7 +503,7 @@ fun RiskOrKeepHopEncounterOverlay(
                         }
 
                         // Water droplet badge over splash spot after tumble
-                        if (encounter.hasSplashed && splashProgress.value > 0.35f) {
+                        if (encounter.hasSplashed) {
                             Icon(
                                 imageVector = Icons.Filled.WaterDrop,
                                 contentDescription = "Splashed in pond",
@@ -509,6 +512,9 @@ fun RiskOrKeepHopEncounterOverlay(
                                     .align(Alignment.BottomCenter)
                                     .padding(bottom = 14.dp)
                                     .size(30.dp)
+                                    .graphicsLayer {
+                                        alpha = if (splashProgress.value > 0.35f) 1f else 0f
+                                    }
                             )
                         }
                     }
@@ -542,63 +548,66 @@ fun RiskOrKeepHopEncounterOverlay(
                 }
 
                 // Pad 3 Bonus Prize Banner (dark-mode-safe explicit InkCharcoal & BerryPlumOnSoft)
-                encounter.bonusPrize?.let { bonus ->
-                    Spacer(modifier = Modifier.height(12.dp))
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = fadeIn(tween(240)) + scaleIn(spring(dampingRatio = 0.68f))
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = Color(0xFFECE7FF),
-                            border = BorderStroke(2.dp, BerryPlum),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                val bonusPrize = encounter.bonusPrize
+                AnimatedVisibility(
+                    visible = bonusPrize != null,
+                    enter = fadeIn(tween(240)) + scaleIn(spring(dampingRatio = 0.68f))
+                ) {
+                    if (bonusPrize != null) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = Color(0xFFECE7FF),
+                                border = BorderStroke(2.dp, BerryPlum),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                when (bonus) {
-                                    is FrogHopBonusPrize.Key -> {
-                                        OrnatePondKeyEmblem(size = 42.dp)
-                                        Text(
-                                            text = "Pad 3 Bonus: +1 Mystery Key!",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = InkCharcoal,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                    is FrogHopBonusPrize.Stamp -> {
-                                        FrogStampArtwork(stamp = bonus.stamp, collected = true, size = 44.dp, animateEffects = false)
-                                        Text(
-                                            text = "Pad 3 Bonus: ${bonus.stamp.name} Stamp!",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = BerryPlumOnSoft,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                    is FrogHopBonusPrize.Collectible -> {
-                                        PondCollectiblePreviewBadge(item = bonus.item, size = 44.dp)
-                                        Text(
-                                            text = "Pad 3 Bonus: ${bonus.item.name}!",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = SproutEmeraldOnSoft,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                    is FrogHopBonusPrize.ExtraGold -> {
-                                        GoldStarTreasureEmblem(size = 42.dp)
-                                        Text(
-                                            text = "Pad 3 Bonus: +${bonus.amount} Extra Gold Stars!",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = SunnyAmberOnSoft,
-                                            modifier = Modifier.weight(1f)
-                                        )
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    when (bonusPrize) {
+                                        is FrogHopBonusPrize.Key -> {
+                                            OrnatePondKeyEmblem(size = 42.dp)
+                                            Text(
+                                                text = "Pad 3 Bonus: +1 Mystery Key!",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = InkCharcoal,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                        is FrogHopBonusPrize.Stamp -> {
+                                            FrogStampArtwork(stamp = bonusPrize.stamp, collected = true, size = 44.dp, animateEffects = false)
+                                            Text(
+                                                text = "Pad 3 Bonus: ${bonusPrize.stamp.name} Stamp!",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = BerryPlumOnSoft,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                        is FrogHopBonusPrize.Collectible -> {
+                                            PondCollectiblePreviewBadge(item = bonusPrize.item, size = 44.dp)
+                                            Text(
+                                                text = "Pad 3 Bonus: ${bonusPrize.item.name}!",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = SproutEmeraldOnSoft,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                        is FrogHopBonusPrize.ExtraGold -> {
+                                            GoldStarTreasureEmblem(size = 42.dp)
+                                            Text(
+                                                text = "Pad 3 Bonus: +${bonusPrize.amount} Extra Gold Stars!",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = SunnyAmberOnSoft,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
                                     }
                                 }
                             }

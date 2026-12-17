@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -36,7 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -60,6 +59,8 @@ import com.example.ui.theme.SproutEmerald
 import com.example.ui.theme.SunnyAmber
 import kotlin.math.sin
 
+private val TROPHY_CONFETTI_COLORS = listOf(SunnyAmber, SproutEmerald, SkyCerulean, Color(0xFFFF9EC5), GentleCoral)
+
 /**
  * Full-screen celebratory Frog Trophy Achievement Unlocked overlay used during practice
  * and when tapping an earned frog achievement on the Frog Pond stats screen.
@@ -70,13 +71,13 @@ fun FrogTrophyCelebrationOverlay(
     onContinue: () -> Unit
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "frog_trophy_fx")
-    val phase by infiniteTransition.animateFloat(
+    val phaseState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart),
         label = "confetti_phase"
     )
-    val trophyBobY by infiniteTransition.animateFloat(
+    val trophyBobYState = infiniteTransition.animateFloat(
         initialValue = -5f,
         targetValue = 5f,
         animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
@@ -100,12 +101,12 @@ fun FrogTrophyCelebrationOverlay(
     ) {
         // Falling pond sparkles & golden firefly confetti
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val colors = listOf(SunnyAmber, SproutEmerald, SkyCerulean, Color(0xFFFF9EC5), GentleCoral)
+            val phase = phaseState.value
             for (i in 0 until 32) {
                 val x = ((i * 73) % 100) / 100f * size.width + sin(phase * 6.28f + i) * 26f
                 val y = ((phase + (i * 0.13f)) % 1f) * size.height
                 drawCircle(
-                    color = colors[i % colors.size],
+                    color = TROPHY_CONFETTI_COLORS[i % TROPHY_CONFETTI_COLORS.size],
                     radius = (6f + (i % 4) * 3.2f),
                     center = Offset(x, y)
                 )
@@ -167,7 +168,9 @@ fun FrogTrophyCelebrationOverlay(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .offset(y = trophyBobY.dp)
+                            .graphicsLayer {
+                                translationY = trophyBobYState.value * density
+                            }
                             .size(trophySize)
                             .clip(RoundedCornerShape(32.dp))
                             .border(

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -59,16 +60,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.ChildProfileEntity
-import com.example.data.local.hasUnlockedWardrobe
 import com.example.data.local.parsedEquippedAccessories
 import com.example.data.local.parsedOwnedAccessories
 import com.example.data.local.resolvedFrogAppearance
 import com.example.domain.frog.AccessoryCatalog
 import com.example.domain.frog.FrogAccessory
 import com.example.domain.frog.FrogAppearance
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import com.example.ui.components.AccessoryIconPreview
+import com.example.ui.components.AmphibianPondBackdrop
 import com.example.ui.components.ModularFrogCanvas
 import com.example.ui.components.MysteryPondShopBadge
+import com.example.ui.components.lilyPadCornerWatermark
 import com.example.ui.theme.FrogGold
 import com.example.ui.theme.SproutEmerald
 import com.example.ui.theme.SunnyAmber
@@ -110,16 +116,10 @@ fun ShopScreen(
         }
     }
 
-    val anyAffordable = shopState.offeredItems.any { it.id !in ownedIds && profile.stars >= it.price }
+    val anyAffordable = remember(shopState.offeredItems, ownedIds, profile.stars) {
+        shopState.offeredItems.any { it.id !in ownedIds && profile.stars >= it.price }
+    }
     val nextLevelNum = profile.levelsCompleted + 1
-
-    val bgBrush = Brush.verticalGradient(
-        colors = listOf(
-            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f),
-            MaterialTheme.colorScheme.background,
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-        )
-    )
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -136,7 +136,7 @@ fun ShopScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (profile.hasUnlockedWardrobe()) {
+                    if (ownedIds.isNotEmpty()) {
                         OutlinedButton(
                             onClick = onOpenWardrobe,
                             shape = RoundedCornerShape(18.dp),
@@ -184,21 +184,25 @@ fun ShopScreen(
             }
         }
     ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(bgBrush)
-                .padding(bottom = innerPadding.calculateBottomPadding()),
-            contentAlignment = Alignment.TopCenter
+        AmphibianPondBackdrop(
+            accentTint = SunnyAmber,
+            warmHighlight = true,
+            modifier = Modifier.fillMaxSize()
         ) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 620.dp)
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(bottom = innerPadding.calculateBottomPadding()),
+                contentAlignment = Alignment.TopCenter
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 620.dp)
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                 // Header leaving clear space on top-right for persistent Star Counter Pill
                 Row(
                     modifier = Modifier
@@ -212,6 +216,9 @@ fun ShopScreen(
                         circular = false,
                         contentDescriptionText = null
                     )
+                    val maxShopTier = remember(profile.levelsCompleted) {
+                        AccessoryCatalog.maxShopRarityForLevels(profile.levelsCompleted)
+                    }
                     Column {
                         Text(
                             text = "Mystery Pond Shop",
@@ -220,7 +227,7 @@ fun ShopScreen(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "Level ${shopState.milestoneLevel} Milestone • 4 random finds!",
+                            text = "Lvl ${shopState.milestoneLevel} • Up to ${maxShopTier.label} gear",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -229,20 +236,44 @@ fun ShopScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Live Try-On Frog Stage
+                // Live Try-On Frog Stage framed with subtle Pond Boutique artwork
+                val surfaceColor = MaterialTheme.colorScheme.surface
+                val isDark = surfaceColor.luminance() < 0.5f
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.5.dp, FrogGold.copy(alpha = 0.6f))
+                    colors = CardDefaults.cardColors(containerColor = surfaceColor),
+                    border = BorderStroke(1.6.dp, FrogGold.copy(alpha = 0.65f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_pond_shop_banner_1797429547702),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            alpha = if (isDark) 0.16f else 0.22f,
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clip(RoundedCornerShape(24.dp))
+                        )
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        0.0f to surfaceColor.copy(alpha = 0.78f),
+                                        0.55f to surfaceColor.copy(alpha = 0.90f),
+                                        1.0f to surfaceColor.copy(alpha = 0.72f)
+                                    )
+                                )
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
                         Box(
                             modifier = Modifier
                                 .size(104.dp)
@@ -321,6 +352,7 @@ fun ShopScreen(
                                 }
                             }
                         }
+                    }
                     }
                 }
 
@@ -441,6 +473,7 @@ fun ShopScreen(
                 }
             }
         }
+        }
     }
 }
 
@@ -500,6 +533,11 @@ private fun ShopAccessoryCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .lilyPadCornerWatermark(
+                    tint = if (isDarkMythicCard) FrogGold else rarityBorder,
+                    alpha = if (isDarkMythicCard) 0.10f else 0.06f,
+                    topRight = false
+                )
                 .padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -607,7 +645,7 @@ private fun ShopAccessoryCard(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(40.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("shop_toggle_equip_${accessory.id}")
                     ) {
                         Icon(
@@ -631,7 +669,7 @@ private fun ShopAccessoryCard(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(40.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("shop_toggle_equip_${accessory.id}")
                     ) {
                         Icon(
@@ -665,7 +703,7 @@ private fun ShopAccessoryCard(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(40.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("buy_and_equip_item_${accessory.id}")
                     ) {
                         Icon(
@@ -693,7 +731,7 @@ private fun ShopAccessoryCard(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(36.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("buy_item_${accessory.id}")
                     ) {
                         Icon(
@@ -724,7 +762,7 @@ private fun ShopAccessoryCard(
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(40.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("buy_item_${accessory.id}")
                 ) {
                     Icon(

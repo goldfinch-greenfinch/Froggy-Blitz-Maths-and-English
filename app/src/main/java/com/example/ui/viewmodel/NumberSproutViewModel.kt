@@ -23,10 +23,11 @@ import com.example.domain.curriculum.AchievementDefinition
 import com.example.domain.curriculum.CurriculumRegistry
 import com.example.domain.curriculum.Subject
 import com.example.domain.engine.AdaptiveEngine
-import com.example.domain.engine.SelectionReason
+import com.example.domain.engine.AnswerMatcher
 import com.example.domain.frog.AccessoryCatalog
 import com.example.domain.frog.AccessoryCategory
 import com.example.domain.frog.FrogAccessory
+import com.example.domain.frog.FrogAppearanceUnlocks
 import com.example.domain.gamification.ChestLootItem
 import com.example.domain.gamification.FrogHopBonusPrize
 import com.example.domain.gamification.FrogHopStepOutcome
@@ -57,75 +58,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-sealed interface AnswerFeedback {
-    data object Idle : AnswerFeedback
-    data class Correct(val message: String, val isFast: Boolean) : AnswerFeedback
-    data class Incorrect(val correctAnswer: String, val explanation: String) : AnswerFeedback
-}
-
-data class StarBurstEvent(
-    val id: Long,
-    val amount: Int,
-    val label: String
-)
-
-data class ShopUiState(
-    val isActive: Boolean = false,
-    val milestoneLevel: Int = 10,
-    val offeredItems: List<FrogAccessory> = emptyList(),
-    val purchasedIds: Set<String> = emptySet(),
-    val previewAccessoryId: String? = null,
-    val justUnlockedWardrobe: Boolean = false
-)
-
-data class PracticeUiState(
-    val isActive: Boolean = false,
-    val activeSubject: Subject = Subject.MATHS,
-    val currentQuestion: MathQuestion? = null,
-    val selectionReason: SelectionReason = SelectionReason.FRONTIER,
-    val userInput: String = "",
-    val selectedTileIndices: List<Int> = emptyList(),
-    val feedback: AnswerFeedback = AnswerFeedback.Idle,
-    val currentStreak: Int = 0,
-    val bestSessionStreak: Int = 0,
-    val sessionQuestionsCount: Int = 0,
-    val sessionCorrectCount: Int = 0,
-    val currentLevelNumber: Int = 1,
-    val levelsCompletedTotal: Int = 0,
-    val pendingAchievement: AchievementDefinition? = null,
-    val pendingShopOfferMilestone: Int? = null,
-    val pendingEncounter: WorldEncounter? = null,
-    val pendingStampReveal: PendingStampReveal? = null,
-    val pendingSetBonus: StampSetBonusDefinition? = null,
-    val newlyUnlockedTopicNotice: String? = null
-)
-
-data class CategoryDiffUi(
-    val categoryId: String,
-    val title: String,
-    val startScore: Double,
-    val endScore: Double,
-    val startLevel: Int,
-    val endLevel: Int,
-    val questionsAnswered: Int,
-    val correctCount: Int
-) {
-    val scoreDelta: Double get() = endScore - startScore
-    val levelDelta: Int get() = endLevel - startLevel
-}
-
-data class SessionSummaryUiState(
-    val subject: Subject = Subject.MATHS,
-    val questionsCount: Int,
-    val correctCount: Int,
-    val bestStreak: Int,
-    val startMathsAgeMonths: Int,
-    val endMathsAgeMonths: Int,
-    val categoryDiffs: List<CategoryDiffUi>,
-    val achievementsEarned: List<AchievementDefinition>,
-    val starsEarnedInSession: Int = 0
-)
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class NumberSproutViewModel(application: Application) : AndroidViewModel(application) {
@@ -226,6 +158,11 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
     private var isEvaluatingAnswer: Boolean = false
     private var isAdvancingTurn: Boolean = false
     private var isEncounterActionInFlight: Boolean = false
+    private var isStartingSession: Boolean = false
+    private var isFinishingSession: Boolean = false
+    private var slotOutcomeRevealed: Boolean = false
+    private var wheelOutcomeRevealed: Boolean = false
+    private val purchasingAccessoryIds = mutableSetOf<String>()
 
     init {
         viewModelScope.launch {
@@ -305,92 +242,102 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun startPracticeSession(subject: Subject = Subject.MATHS, onReady: () -> Unit = {}) {
+        if (isStartingSession) return
         val profileId = _activeProfileId.value ?: return
+        isStartingSession = true
         autoAdvanceJob?.cancel()
         speechEngine.stop()
         viewModelScope.launch {
-            val profile = repository.getProfile(profileId) ?: return@launch
-            var progress = repository.ensureAllCategoriesSeeded(profileId)
-            if (progress.isEmpty()) {
-                progress = AdaptiveEngine.seedInitialProgress(profileId, profile.startingYearGroup)
-                repository.upsertAllProgress(progress)
-            }
-
-            activeSubject = subject
-            sessionStartedAt = System.currentTimeMillis()
-            sessionStartMathsAgeMonths = if (subject == Subject.ENGLISH) {
-                profile.englishAgeMonths
-            } else {
-                profile.mathsAgeMonths
-            }
-            // Session row is created atomically on the first answered turn so 0-question exits never leave orphan rows.
-            currentSessionId = 0L
-            globalConsecutiveWrong = 0
-            lastCategoryId = null
-            secondLastCategoryId = null
-            sessionFastCount = 0
-            sessionStarsEarned = 0
-            queuedShopMilestone = null
-            correctSinceLastEncounter = 0
-            queuedEncounter = null
-            pendingStampRevealQueue.clear()
-            pendingSetBonusQueue.clear()
-            pendingCollectibleNotice = null
-            val answeredHistory = repository.getAnsweredQuestions(profileId)
-            correctlyAnsweredSignatures.clear()
-            answeredTimestamps.clear()
-            for (entry in answeredHistory) {
-                if (entry.lastWasCorrect) {
-                    correctlyAnsweredSignatures.add(entry.signature)
+            try {
+                // Let any in-flight autosave finish before starting a new session
+                evaluateTurnJob?.join()
+                val profile = repository.getProfile(profileId) ?: return@launch
+                var progress = repository.ensureAllCategoriesSeeded(profileId)
+                if (progress.isEmpty()) {
+                    progress = AdaptiveEngine.seedInitialProgress(profileId, profile.startingYearGroup)
+                    repository.upsertAllProgress(progress)
                 }
-                answeredTimestamps[entry.signature] = entry.lastAnsweredAt
+
+                activeSubject = subject
+                sessionStartedAt = System.currentTimeMillis()
+                sessionStartMathsAgeMonths = if (subject == Subject.ENGLISH) {
+                    profile.englishAgeMonths
+                } else {
+                    profile.mathsAgeMonths
+                }
+                // Session row is created atomically on the first answered turn so 0-question exits never leave orphan rows.
+                currentSessionId = 0L
+                globalConsecutiveWrong = 0
+                lastCategoryId = null
+                secondLastCategoryId = null
+                sessionFastCount = 0
+                sessionStarsEarned = 0
+                queuedShopMilestone = null
+                correctSinceLastEncounter = 0
+                queuedEncounter = null
+                pendingStampRevealQueue.clear()
+                pendingSetBonusQueue.clear()
+                pendingCollectibleNotice = null
+                val answeredHistory = repository.getAnsweredQuestions(profileId)
+                correctlyAnsweredSignatures.clear()
+                answeredTimestamps.clear()
+                for (entry in answeredHistory) {
+                    if (entry.lastWasCorrect) {
+                        correctlyAnsweredSignatures.add(entry.signature)
+                    }
+                    answeredTimestamps[entry.signature] = entry.lastAnsweredAt
+                }
+                lastQuestionSignature = null
+                sessionCategoryStartSnapshot.clear()
+                sessionCategoryAttempts.clear()
+                sessionAchievementsEarned.clear()
+                pendingAchievementQueue.clear()
+                isEvaluatingAnswer = false
+                isAdvancingTurn = false
+                isEncounterActionInFlight = false
+                slotOutcomeRevealed = false
+                wheelOutcomeRevealed = false
+
+                progress.forEach { sessionCategoryStartSnapshot[it.categoryId] = it }
+
+                val plan = AdaptiveEngine.selectNextQuestion(
+                    progressList = progress,
+                    globalConsecutiveWrong = 0,
+                    lastCategoryId = null,
+                    secondLastCategoryId = null,
+                    subject = subject,
+                    recentQuestionSignatures = correctlyAnsweredSignatures.toSet(),
+                    lastQuestionSignature = lastQuestionSignature,
+                    answeredTimestamps = answeredTimestamps.toMap()
+                )
+                persistNewlyUnlocked(profileId, progress, plan.newlyUnlockedCategoryIds)
+                lastQuestionSignature = AdaptiveEngine.questionSignature(plan.question)
+
+                questionShownAtMs = System.currentTimeMillis()
+                _practiceState.value = PracticeUiState(
+                    isActive = true,
+                    activeSubject = subject,
+                    currentQuestion = plan.question,
+                    selectionReason = plan.reason,
+                    userInput = "",
+                    selectedTileIndices = emptyList(),
+                    feedback = AnswerFeedback.Idle,
+                    currentStreak = 0,
+                    bestSessionStreak = 0,
+                    sessionQuestionsCount = 0,
+                    sessionCorrectCount = 0,
+                    currentLevelNumber = profile.levelsCompleted + 1,
+                    levelsCompletedTotal = profile.levelsCompleted,
+                    pendingAchievement = null,
+                    pendingShopOfferMilestone = null,
+                    newlyUnlockedTopicNotice = null
+                )
+                soundPlayer.playTap()
+                speakIfAuto(plan.question)
+                onReady()
+            } finally {
+                isStartingSession = false
             }
-            lastQuestionSignature = null
-            sessionCategoryStartSnapshot.clear()
-            sessionCategoryAttempts.clear()
-            sessionAchievementsEarned.clear()
-            pendingAchievementQueue.clear()
-            isEvaluatingAnswer = false
-            isAdvancingTurn = false
-            isEncounterActionInFlight = false
-
-            progress.forEach { sessionCategoryStartSnapshot[it.categoryId] = it }
-
-            val plan = AdaptiveEngine.selectNextQuestion(
-                progressList = progress,
-                globalConsecutiveWrong = 0,
-                lastCategoryId = null,
-                secondLastCategoryId = null,
-                subject = subject,
-                recentQuestionSignatures = correctlyAnsweredSignatures.toSet(),
-                lastQuestionSignature = lastQuestionSignature,
-                answeredTimestamps = answeredTimestamps.toMap()
-            )
-            persistNewlyUnlocked(profileId, progress, plan.newlyUnlockedCategoryIds)
-            lastQuestionSignature = AdaptiveEngine.questionSignature(plan.question)
-
-            questionShownAtMs = System.currentTimeMillis()
-            _practiceState.value = PracticeUiState(
-                isActive = true,
-                activeSubject = subject,
-                currentQuestion = plan.question,
-                selectionReason = plan.reason,
-                userInput = "",
-                selectedTileIndices = emptyList(),
-                feedback = AnswerFeedback.Idle,
-                currentStreak = 0,
-                bestSessionStreak = 0,
-                sessionQuestionsCount = 0,
-                sessionCorrectCount = 0,
-                currentLevelNumber = profile.levelsCompleted + 1,
-                levelsCompletedTotal = profile.levelsCompleted,
-                pendingAchievement = null,
-                pendingShopOfferMilestone = null,
-                newlyUnlockedTopicNotice = null
-            )
-            soundPlayer.playTap()
-            speakIfAuto(plan.question)
-            onReady()
         }
     }
 
@@ -444,13 +391,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         _practiceState.update { it.copy(userInput = nextText) }
 
         val question = current.currentQuestion
-        if (question != null) {
-            val expectedLength = question.correctAnswer.trim().length
-            when {
-                answersMatch(nextText, question.correctAnswer) -> evaluateAnswer(nextText)
-                nextText.length >= expectedLength -> evaluateAnswer(nextText)
-                else -> soundPlayer.playTap()
-            }
+        if (question != null && AnswerMatcher.shouldAutoSubmitKeypad(nextText, question.correctAnswer)) {
+            evaluateAnswer(nextText)
         } else {
             soundPlayer.playTap()
         }
@@ -516,7 +458,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         val assembled = assembleSelectedTiles(question, nextIndices)
         _practiceState.update { it.copy(selectedTileIndices = nextIndices, userInput = assembled) }
 
-        if (nextIndices.size >= maxSlots && answersMatch(assembled, question.correctAnswer)) {
+        if (nextIndices.size >= maxSlots && AnswerMatcher.answersMatch(assembled, question.correctAnswer)) {
             evaluateAnswer(assembled)
         } else {
             soundPlayer.playTap()
@@ -593,7 +535,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
 
         val isCaseSensitiveChoice = question.inputMode == InputMode.MULTIPLE_CHOICE &&
             question.choices.any { it != question.correctAnswer && it.equals(question.correctAnswer, ignoreCase = true) }
-        val isCorrect = answersMatch(submittedRaw, question.correctAnswer, caseSensitive = isCaseSensitiveChoice)
+        val isCorrect = AnswerMatcher.answersMatch(submittedRaw, question.correctAnswer, caseSensitive = isCaseSensitiveChoice)
 
         evaluateTurnJob = viewModelScope.launch {
             try {
@@ -758,6 +700,13 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 if (milestoneCollectibles.isNotEmpty()) {
                     val first = milestoneCollectibles.first()
                     pendingCollectibleNotice = "Unlocked ${first.name} (${first.type.label}) in Pets & Pond!"
+                } else {
+                    val unlockedLooks = FrogAppearanceUnlocks.newlyUnlockedAtLevel(newLevelsCompleted)
+                    if (unlockedLooks.isNotEmpty()) {
+                        val first = unlockedLooks.first()
+                        val extra = if (unlockedLooks.size > 1) " +${unlockedLooks.size - 1} more" else ""
+                        pendingCollectibleNotice = "New Frog Look unlocked: ${first.traitName}$extra! Visit Customise Frog!"
+                    }
                 }
             } else {
                 // Missed questions remain eligible for future review
@@ -773,7 +722,6 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
             secondLastCategoryId = lastCategoryId
             lastCategoryId = question.categoryId
 
-            val praise = listOf("Brilliant!", "Spot on!", "Super fast!", "Awesome!", "Well done!", "Nailed it!")
             val feedback = if (isCorrect) {
                 soundPlayer.playCorrect(newStreak)
                 emitStarBurst(
@@ -781,7 +729,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                     label = "+1 ★"
                 )
                 AnswerFeedback.Correct(
-                    message = if (outcome.isFastFluency) "Lightning fast!" else praise[newStreak % praise.size],
+                    message = if (outcome.isFastFluency) "Lightning fast!" else PRAISE_MESSAGES[newStreak % PRAISE_MESSAGES.size],
                     isFast = outcome.isFastFluency
                 )
             } else {
@@ -958,6 +906,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         val currentEncounter = _practiceState.value.pendingEncounter as? WorldEncounter.SlotMachine ?: return
         if (currentEncounter.hasSpun) return
         isEncounterActionInFlight = true
+        slotOutcomeRevealed = false
 
         viewModelScope.launch {
             try {
@@ -986,6 +935,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun onSlotRevealComplete(outcome: SlotOutcome) {
+        if (slotOutcomeRevealed) return
+        slotOutcomeRevealed = true
         when (outcome) {
             is SlotOutcome.Nothing -> soundPlayer.playSlotMiss()
             is SlotOutcome.GoldStars -> {
@@ -1008,13 +959,13 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         val profileId = _activeProfileId.value ?: return
         val slot = _practiceState.value.pendingEncounter as? WorldEncounter.SlotMachine ?: return
         isAdvancingTurn = true
+        slotOutcomeRevealed = false
         soundPlayer.playTap()
         viewModelScope.launch {
             try {
                 val outcome = slot.outcome
                 if (outcome is SlotOutcome.Stamp) {
-                    val savedCount = repository.getCollectedStamps(profileId)
-                        .firstOrNull { it.stampId == outcome.stamp.id }?.count ?: 1
+                    val savedCount = repository.getCollectedStamp(profileId, outcome.stamp.id)?.count ?: 1
                     val reveal = PendingStampReveal(
                         stamp = outcome.stamp,
                         isDuplicate = outcome.isDuplicate,
@@ -1055,7 +1006,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                     tier = chest.tier,
                     ownedAccessoryIds = ownedAcc,
                     ownedStampIds = ownedStamps,
-                    ownedCollectibleIds = ownedCollectibles
+                    ownedCollectibleIds = ownedCollectibles,
+                    levelsCompleted = profile.levelsCompleted
                 )
                 val result = withContext(NonCancellable) {
                     repository.unlockChestAndApplyLoot(
@@ -1173,8 +1125,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
             try {
                 val pickedPrize = lily.pickedIndex?.let { lily.pads.getOrNull(it) }
                 if (pickedPrize is LilyPadPrize.Stamp) {
-                    val savedCount = repository.getCollectedStamps(profileId)
-                        .firstOrNull { it.stampId == pickedPrize.stamp.id }?.count ?: 1
+                    val savedCount = repository.getCollectedStamp(profileId, pickedPrize.stamp.id)?.count ?: 1
                     val reveal = PendingStampReveal(
                         stamp = pickedPrize.stamp,
                         isDuplicate = pickedPrize.isDuplicate,
@@ -1202,13 +1153,15 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
 
         viewModelScope.launch {
             try {
+                val profileLevels = repository.getProfile(profileId)?.levelsCompleted ?: 0
                 val ownedStamps = repository.getCollectedStamps(profileId).map { it.stampId }.toSet()
                 val ownedCollectibles = repository.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
                 when (val stepOutcome = WorldEncounterEngine.rollFrogHopStep(
                     currentStep = hop.currentStep,
                     currentPotStars = hop.potStars,
                     ownedStampIds = ownedStamps,
-                    ownedCollectibleIds = ownedCollectibles
+                    ownedCollectibleIds = ownedCollectibles,
+                    levelsCompleted = profileLevels
                 )) {
                     is FrogHopStepOutcome.Splashed -> {
                         soundPlayer.playFrogHopSplash()
@@ -1241,6 +1194,9 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                             val dupStars = (stepOutcome.bonusPrize as? FrogHopBonusPrize.Stamp)?.duplicateBonusStars ?: 0
                             val totalStars = stepOutcome.newPotStars + extraGold + dupStars
                             sessionStarsEarned += totalStars
+                            if (stepOutcome.bonusPrize is FrogHopBonusPrize.Key) {
+                                soundPlayer.playKeyCollect()
+                            }
                             soundPlayer.playSlotWin(isBig = true)
                             emitStarBurst(totalStars, "+$totalStars ★ Triple Hop!")
                         }
@@ -1312,8 +1268,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
             try {
                 val bonus = hop.bonusPrize
                 if (!hop.hasSplashed && bonus is FrogHopBonusPrize.Stamp) {
-                    val savedCount = repository.getCollectedStamps(profileId)
-                        .firstOrNull { it.stampId == bonus.stamp.id }?.count ?: 1
+                    val savedCount = repository.getCollectedStamp(profileId, bonus.stamp.id)?.count ?: 1
                     val reveal = PendingStampReveal(
                         stamp = bonus.stamp,
                         isDuplicate = bonus.isDuplicate,
@@ -1338,14 +1293,17 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         val wheel = _practiceState.value.pendingEncounter as? WorldEncounter.TadpoleWheel ?: return
         if (wheel.hasSpun) return
         isEncounterActionInFlight = true
+        wheelOutcomeRevealed = false
 
         viewModelScope.launch {
             try {
+                val profileLevels = repository.getProfile(profileId)?.levelsCompleted ?: 0
                 val ownedStamps = repository.getCollectedStamps(profileId).map { it.stampId }.toSet()
                 val ownedCollectibles = repository.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
                 val outcome = WorldEncounterEngine.rollTadpoleWheelOutcome(
                     ownedStampIds = ownedStamps,
-                    ownedCollectibleIds = ownedCollectibles
+                    ownedCollectibleIds = ownedCollectibles,
+                    levelsCompleted = profileLevels
                 )
                 val result = withContext(NonCancellable) {
                     repository.applyTadpoleWheelOutcome(profileId, outcome)
@@ -1368,6 +1326,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun onTadpoleWheelRevealComplete(outcome: TadpoleWheelOutcome) {
+        if (wheelOutcomeRevealed) return
+        wheelOutcomeRevealed = true
         when (val prize = outcome.prize) {
             is TadpoleWheelPrize.GoldStars -> {
                 soundPlayer.playSlotWin(isBig = prize.amount >= 12)
@@ -1390,13 +1350,13 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         val profileId = _activeProfileId.value ?: return
         val wheel = _practiceState.value.pendingEncounter as? WorldEncounter.TadpoleWheel ?: return
         isAdvancingTurn = true
+        wheelOutcomeRevealed = false
         soundPlayer.playTap()
         viewModelScope.launch {
             try {
                 val prize = wheel.outcome?.prize
                 if (prize is TadpoleWheelPrize.Stamp) {
-                    val savedCount = repository.getCollectedStamps(profileId)
-                        .firstOrNull { it.stampId == prize.stamp.id }?.count ?: 1
+                    val savedCount = repository.getCollectedStamp(profileId, prize.stamp.id)?.count ?: 1
                     val reveal = PendingStampReveal(
                         stamp = prize.stamp,
                         isDuplicate = prize.isDuplicate,
@@ -1490,7 +1450,10 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
             try {
                 val profile = repository.getProfile(profileId) ?: return@launch
                 val owned = profile.parsedOwnedAccessories()
-                val rolled = AccessoryCatalog.rollShopItems(ownedIds = owned)
+                val rolled = AccessoryCatalog.rollShopItems(
+                    ownedIds = owned,
+                    levelsCompleted = profile.levelsCompleted
+                )
                 _practiceState.update { it.copy(pendingShopOfferMilestone = null) }
                 _shopState.value = ShopUiState(
                     isActive = true,
@@ -1533,26 +1496,31 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
 
     fun buyShopAccessory(accessory: FrogAccessory, equipImmediately: Boolean = false) {
         val profileId = _activeProfileId.value ?: return
+        if (!purchasingAccessoryIds.add(accessory.id)) return
         viewModelScope.launch {
-            val before = repository.getProfile(profileId) ?: return@launch
-            val hadWardrobeBefore = before.parsedOwnedAccessories().isNotEmpty()
-            val updated = repository.purchaseAccessory(
-                profileId = profileId,
-                accessory = accessory,
-                equipImmediately = equipImmediately,
-                autoEquipIfSlotEmpty = false
-            )
-            if (updated != null) {
-                soundPlayer.playShopBuy()
-                _shopState.update { current ->
-                    current.copy(
-                        purchasedIds = current.purchasedIds + accessory.id,
-                        previewAccessoryId = if (equipImmediately) accessory.id else current.previewAccessoryId?.takeUnless { it == accessory.id },
-                        justUnlockedWardrobe = current.justUnlockedWardrobe || !hadWardrobeBefore
-                    )
+            try {
+                val before = repository.getProfile(profileId) ?: return@launch
+                val hadWardrobeBefore = before.parsedOwnedAccessories().isNotEmpty()
+                val updated = repository.purchaseAccessory(
+                    profileId = profileId,
+                    accessory = accessory,
+                    equipImmediately = equipImmediately,
+                    autoEquipIfSlotEmpty = false
+                )
+                if (updated != null) {
+                    soundPlayer.playShopBuy()
+                    _shopState.update { current ->
+                        current.copy(
+                            purchasedIds = current.purchasedIds + accessory.id,
+                            previewAccessoryId = if (equipImmediately) accessory.id else current.previewAccessoryId?.takeUnless { it == accessory.id },
+                            justUnlockedWardrobe = current.justUnlockedWardrobe || !hadWardrobeBefore
+                        )
+                    }
+                } else {
+                    soundPlayer.playWrong()
                 }
-            } else {
-                soundPlayer.playWrong()
+            } finally {
+                purchasingAccessoryIds.remove(accessory.id)
             }
         }
     }
@@ -1703,108 +1671,111 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun finishPracticeSession(onFinished: (hasSummary: Boolean) -> Unit) {
+        if (isFinishingSession) return
+        isFinishingSession = true
         autoAdvanceJob?.cancel()
         speechEngine.stop()
         val profileId = _activeProfileId.value ?: run {
+            isFinishingSession = false
             onFinished(false)
             return
         }
 
         viewModelScope.launch {
-            // Wait for any in-flight answer turn to complete its atomic autosave before summarizing.
-            evaluateTurnJob?.join()
-            val state = _practiceState.value
-            isAdvancingTurn = false
-            isEvaluatingAnswer = false
-            isEncounterActionInFlight = false
-            _practiceState.update {
-                it.copy(
-                    isActive = false,
-                    pendingAchievement = null,
-                    pendingShopOfferMilestone = null,
-                    pendingEncounter = null,
-                    pendingStampReveal = null,
-                    pendingSetBonus = null
-                )
-            }
+            try {
+                // Wait for any in-flight answer turn to complete its atomic autosave before summarizing.
+                evaluateTurnJob?.join()
+                val state = _practiceState.value
+                isAdvancingTurn = false
+                isEvaluatingAnswer = false
+                isEncounterActionInFlight = false
+                slotOutcomeRevealed = false
+                wheelOutcomeRevealed = false
+                _practiceState.update {
+                    it.copy(
+                        isActive = false,
+                        pendingAchievement = null,
+                        pendingShopOfferMilestone = null,
+                        pendingEncounter = null,
+                        pendingStampReveal = null,
+                        pendingSetBonus = null
+                    )
+                }
 
-            if (state.sessionQuestionsCount == 0) {
+                if (state.sessionQuestionsCount == 0) {
+                    currentSessionId = 0L
+                    onFinished(false)
+                    return@launch
+                }
+
+                val profile = repository.getProfile(profileId)
+                val endProgressById = repository.getCategoryProgress(profileId).associateBy { it.categoryId }
+                val endSubjectAge = if (activeSubject == Subject.ENGLISH) {
+                    profile?.englishAgeMonths ?: sessionStartMathsAgeMonths
+                } else {
+                    profile?.mathsAgeMonths ?: sessionStartMathsAgeMonths
+                }
+
+                val diffEntities = buildSessionCategoryDiffEntities(endProgressById)
+                val diffUis = diffEntities.map { diff ->
+                    CategoryDiffUi(
+                        categoryId = diff.categoryId,
+                        title = CurriculumRegistry.getCategory(diff.categoryId).title,
+                        startScore = diff.startMasteryScore,
+                        endScore = diff.endMasteryScore,
+                        startLevel = diff.startLevel,
+                        endLevel = diff.endLevel,
+                        questionsAnswered = diff.questionsAnswered,
+                        correctCount = diff.correctCount
+                    )
+                }
+
+                val sortedDiffs = diffUis.sortedByDescending { kotlin.math.abs(it.scoreDelta) }
+
+                withContext(NonCancellable) {
+                    repository.finishSession(
+                        session = SessionRecordEntity(
+                            id = currentSessionId,
+                            profileId = profileId,
+                            subject = activeSubject.id,
+                            startedAt = sessionStartedAt,
+                            endedAt = System.currentTimeMillis(),
+                            questionsCount = state.sessionQuestionsCount,
+                            correctCount = state.sessionCorrectCount,
+                            bestStreak = state.bestSessionStreak,
+                            startMathsAgeMonths = sessionStartMathsAgeMonths,
+                            endMathsAgeMonths = endSubjectAge
+                        ),
+                        diffs = diffEntities
+                    )
+                }
                 currentSessionId = 0L
-                onFinished(false)
-                return@launch
-            }
 
-            val profile = repository.getProfile(profileId)
-            val endProgressById = repository.getCategoryProgress(profileId).associateBy { it.categoryId }
-            val endSubjectAge = if (activeSubject == Subject.ENGLISH) {
-                profile?.englishAgeMonths ?: sessionStartMathsAgeMonths
-            } else {
-                profile?.mathsAgeMonths ?: sessionStartMathsAgeMonths
-            }
-
-            val diffEntities = buildSessionCategoryDiffEntities(endProgressById)
-            val diffUis = diffEntities.map { diff ->
-                CategoryDiffUi(
-                    categoryId = diff.categoryId,
-                    title = CurriculumRegistry.getCategory(diff.categoryId).title,
-                    startScore = diff.startMasteryScore,
-                    endScore = diff.endMasteryScore,
-                    startLevel = diff.startLevel,
-                    endLevel = diff.endLevel,
-                    questionsAnswered = diff.questionsAnswered,
-                    correctCount = diff.correctCount
+                _lastSummary.value = SessionSummaryUiState(
+                    subject = activeSubject,
+                    questionsCount = state.sessionQuestionsCount,
+                    correctCount = state.sessionCorrectCount,
+                    bestStreak = state.bestSessionStreak,
+                    startMathsAgeMonths = sessionStartMathsAgeMonths,
+                    endMathsAgeMonths = endSubjectAge,
+                    categoryDiffs = sortedDiffs,
+                    achievementsEarned = sessionAchievementsEarned.toList(),
+                    starsEarnedInSession = sessionStarsEarned
                 )
+                soundPlayer.playSessionFinish()
+                onFinished(true)
+            } finally {
+                isFinishingSession = false
             }
-
-            val sortedDiffs = diffUis.sortedByDescending { kotlin.math.abs(it.scoreDelta) }
-
-            withContext(NonCancellable) {
-                repository.finishSession(
-                    session = SessionRecordEntity(
-                        id = currentSessionId,
-                        profileId = profileId,
-                        subject = activeSubject.id,
-                        startedAt = sessionStartedAt,
-                        endedAt = System.currentTimeMillis(),
-                        questionsCount = state.sessionQuestionsCount,
-                        correctCount = state.sessionCorrectCount,
-                        bestStreak = state.bestSessionStreak,
-                        startMathsAgeMonths = sessionStartMathsAgeMonths,
-                        endMathsAgeMonths = endSubjectAge
-                    ),
-                    diffs = diffEntities
-                )
-            }
-            currentSessionId = 0L
-
-            _lastSummary.value = SessionSummaryUiState(
-                subject = activeSubject,
-                questionsCount = state.sessionQuestionsCount,
-                correctCount = state.sessionCorrectCount,
-                bestStreak = state.bestSessionStreak,
-                startMathsAgeMonths = sessionStartMathsAgeMonths,
-                endMathsAgeMonths = endSubjectAge,
-                categoryDiffs = sortedDiffs,
-                achievementsEarned = sessionAchievementsEarned.toList(),
-                starsEarnedInSession = sessionStarsEarned
-            )
-            soundPlayer.playSessionFinish()
-            onFinished(true)
         }
-    }
-
-    private fun answersMatch(submitted: String, expected: String, caseSensitive: Boolean = false): Boolean {
-        val cleanSub = submitted.trim().replace('’', '\'').replace('‘', '\'').replace(Regex("\\s+"), " ")
-        val cleanExp = expected.trim().replace('’', '\'').replace('‘', '\'').replace(Regex("\\s+"), " ")
-        if (if (caseSensitive) cleanSub == cleanExp else cleanSub.equals(cleanExp, ignoreCase = true)) return true
-        val numSub = cleanSub.toDoubleOrNull()
-        val numExp = cleanExp.toDoubleOrNull()
-        if (numSub != null && numExp != null) {
-            return kotlin.math.abs(numSub - numExp) < 0.0001
-        }
-        return false
     }
 
     private fun formatAnswerWithUnit(answer: String, suffix: String?): String =
         if (suffix.isNullOrBlank()) answer else "$answer $suffix"
+
+    companion object {
+        private val PRAISE_MESSAGES = listOf(
+            "Brilliant!", "Spot on!", "Super fast!", "Awesome!", "Well done!", "Nailed it!"
+        )
+    }
 }

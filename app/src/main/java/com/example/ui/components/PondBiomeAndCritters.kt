@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.domain.gamification.CritterMotion
 import com.example.domain.gamification.PondBiome
 import com.example.domain.gamification.PondCritter
 import kotlin.math.PI
@@ -181,24 +182,70 @@ fun PondBiomeBackdrop(
                     }
                 }
                 else -> {
-                    // Classic Sunny Lily Pond: warm sunbeam glow + gentle pond ripples
+                    // Classic Sunny Lily Pond: warm sunbeam glow + gentle pond ripples + corner lily pads
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0x44FFE57F).copy(alpha = 0.50f * alphaScale), Color.Transparent),
-                            center = Offset(w * 0.18f, h * 0.08f),
-                            radius = 120.dp.toPx()
+                            colors = listOf(Color(0x55FFE57F).copy(alpha = 0.55f * alphaScale), Color.Transparent),
+                            center = Offset(w * 0.16f, h * 0.08f),
+                            radius = 148.dp.toPx()
                         ),
-                        radius = 120.dp.toPx(),
-                        center = Offset(w * 0.18f, h * 0.08f)
+                        radius = 148.dp.toPx(),
+                        center = Offset(w * 0.16f, h * 0.08f)
                     )
-                    val rippleScale = 0.85f + 0.15f * glowPulse
+                    val rippleScale = 0.86f + 0.14f * glowPulse
                     drawOval(
-                        color = accentColor.copy(alpha = 0.09f * alphaScale),
-                        topLeft = Offset(w * 0.18f, h * 0.80f),
-                        size = Size(w * 0.64f * rippleScale, h * 0.12f),
+                        color = accentColor.copy(alpha = 0.10f * alphaScale),
+                        topLeft = Offset(w * 0.16f, h * 0.78f),
+                        size = Size(w * 0.68f * rippleScale, h * 0.12f),
                         style = Stroke(2.dp.toPx())
                     )
+                    drawOval(
+                        color = accentColor.copy(alpha = 0.055f * alphaScale),
+                        topLeft = Offset(w * 0.08f, h * 0.75f),
+                        size = Size(w * 0.84f * rippleScale, h * 0.17f),
+                        style = Stroke(1.4.dp.toPx())
+                    )
+                    // Subtle floating botanical lily pads along screen edges
+                    drawNotchedLilyPad(
+                        center = Offset(w * 0.04f, h * 0.30f),
+                        radius = w * 0.11f,
+                        notchAngleDeg = 18f,
+                        fill = accentColor.copy(alpha = 0.10f * alphaScale),
+                        veinColor = Color.White.copy(alpha = 0.14f * alphaScale)
+                    )
+                    drawNotchedLilyPad(
+                        center = Offset(w * 0.96f, h * 0.82f),
+                        radius = w * 0.15f,
+                        notchAngleDeg = 195f,
+                        fill = accentColor.copy(alpha = 0.11f * alphaScale),
+                        veinColor = Color.White.copy(alpha = 0.14f * alphaScale)
+                    )
+                    drawMiniLotusBloom(
+                        center = Offset(w * 0.91f, h * 0.78f),
+                        radius = 14.dp.toPx(),
+                        petalColor = Color(0xFFF47C9B).copy(alpha = 0.24f * alphaScale),
+                        coreColor = Color(0xFFFFC837).copy(alpha = 0.30f * alphaScale)
+                    )
                 }
+            }
+
+            // Subtle signature notched lily-pad framing on all non-classic biomes as well
+            if (biome.id != "biome_sunny_pond") {
+                val edgePadAlpha = if (biome.isDarkBackdrop) 0.14f else 0.10f
+                drawNotchedLilyPad(
+                    center = Offset(w * 0.05f, h * 0.86f),
+                    radius = w * 0.13f,
+                    notchAngleDeg = -28f,
+                    fill = accentColor.copy(alpha = edgePadAlpha * alphaScale),
+                    veinColor = particleColor.copy(alpha = edgePadAlpha * 1.4f * alphaScale)
+                )
+                drawNotchedLilyPad(
+                    center = Offset(w * 0.95f, h * 0.28f),
+                    radius = w * 0.10f,
+                    notchAngleDeg = 160f,
+                    fill = accentColor.copy(alpha = edgePadAlpha * 0.85f * alphaScale),
+                    veinColor = particleColor.copy(alpha = edgePadAlpha * 1.2f * alphaScale)
+                )
             }
         }
         content()
@@ -239,16 +286,16 @@ fun PondCritterCompanionsCanvas(
                 1 -> Offset(w * 0.86f, h * 0.26f)
                 else -> Offset(w * 0.84f, h * 0.78f)
             }
-            val pos = when (critter.id) {
-                "critter_glowing_firefly", "critter_golden_dragonfly" -> Offset(
+            val pos = when (critter.motion) {
+                CritterMotion.HOVER -> Offset(
                     x = slot.x + cos(t + index * 2f) * 14.dp.toPx(),
                     y = slot.y + sin(t * 2f + index) * 8.dp.toPx()
                 )
-                "critter_koi_minnow", "critter_axolotl" -> Offset(
+                CritterMotion.SWIM -> Offset(
                     x = (if (index == 0) w * 0.16f else w * 0.82f) + sin(t + index) * 16.dp.toPx(),
                     y = h * 0.82f + cos(t * 2f + index) * 5.dp.toPx()
                 )
-                else -> Offset(
+                CritterMotion.PERCH -> Offset(
                     x = if (index == 0) w * 0.14f else w * 0.86f,
                     y = h * 0.78f + sin(t + index) * 2.5.dp.toPx()
                 )
@@ -258,6 +305,113 @@ fun PondCritterCompanionsCanvas(
                 center = pos,
                 scalePx = 15.dp.toPx(),
                 phase = t + index * 1.3f,
+                wingFlutter = wingFlutter
+            )
+        }
+    }
+}
+
+/**
+ * Renders EVERY unlocked Pond Critter Pet together across the pond stage (used in Dev QA
+ * to inspect all 16 animated critters simultaneously across sky, lily banks, and water).
+ */
+@Composable
+fun PondAllCrittersCanvas(
+    critters: List<PondCritter>,
+    modifier: Modifier = Modifier
+) {
+    if (critters.isEmpty()) return
+
+    val transition = rememberInfiniteTransition(label = "pond_all_critters")
+    val t by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(4600, easing = LinearEasing), RepeatMode.Restart),
+        label = "all_critter_orbit"
+    )
+    val wingFlutter by transition.animateFloat(
+        initialValue = -1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(220, easing = LinearEasing), RepeatMode.Reverse),
+        label = "all_wing_flutter"
+    )
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val hoverers = critters.filter { it.motion == CritterMotion.HOVER }
+        val perchers = critters.filter { it.motion == CritterMotion.PERCH }
+        val swimmers = critters.filter { it.motion == CritterMotion.SWIM }
+        val spriteScale = 12.dp.toPx()
+
+        // Upper sky canopy arc for hovering/flying pets
+        val hoverAnchors = listOf(
+            Offset(0.11f, 0.24f),
+            Offset(0.24f, 0.14f),
+            Offset(0.40f, 0.11f),
+            Offset(0.60f, 0.11f),
+            Offset(0.76f, 0.14f),
+            Offset(0.89f, 0.24f),
+            Offset(0.14f, 0.44f),
+            Offset(0.86f, 0.44f)
+        )
+        hoverers.forEachIndexed { idx, critter ->
+            val anchor = hoverAnchors[idx % hoverAnchors.size]
+            val pos = Offset(
+                x = w * anchor.x + cos(t + idx * 1.1f) * 8.dp.toPx(),
+                y = h * anchor.y + sin(t * 2f + idx * 0.9f) * 5.dp.toPx()
+            )
+            drawCritterSprite(
+                critter = critter,
+                center = pos,
+                scalePx = spriteScale,
+                phase = t + idx * 0.85f,
+                wingFlutter = wingFlutter
+            )
+        }
+
+        // Mid-lower lily-pad banks for perching pets
+        val perchAnchors = listOf(
+            Offset(0.11f, 0.65f),
+            Offset(0.89f, 0.63f),
+            Offset(0.26f, 0.70f),
+            Offset(0.74f, 0.70f)
+        )
+        perchers.forEachIndexed { idx, critter ->
+            val anchor = perchAnchors[idx % perchAnchors.size]
+            val pos = Offset(
+                x = w * anchor.x,
+                y = h * anchor.y + sin(t + idx * 1.4f) * 2.dp.toPx()
+            )
+            drawCritterSprite(
+                critter = critter,
+                center = pos,
+                scalePx = spriteScale,
+                phase = t + idx * 1.1f,
+                wingFlutter = wingFlutter
+            )
+        }
+
+        // Lower pond ripples for swimming pets
+        val swimAnchors = listOf(
+            Offset(0.10f, 0.86f),
+            Offset(0.26f, 0.90f),
+            Offset(0.42f, 0.88f),
+            Offset(0.58f, 0.88f),
+            Offset(0.74f, 0.90f),
+            Offset(0.90f, 0.86f)
+        )
+        swimmers.forEachIndexed { idx, critter ->
+            val anchor = swimAnchors[idx % swimAnchors.size]
+            val pos = Offset(
+                x = w * anchor.x + sin(t + idx * 1.2f) * 9.dp.toPx(),
+                y = h * anchor.y + cos(t * 2f + idx * 0.8f) * 3.5.dp.toPx()
+            )
+            drawCritterSprite(
+                critter = critter,
+                center = pos,
+                scalePx = spriteScale,
+                phase = t + idx * 0.95f,
                 wingFlutter = wingFlutter
             )
         }
@@ -408,219 +562,3 @@ fun PondBiomePreviewSwatch(
     }
 }
 
-private fun DrawScope.drawCritterSprite(
-    critter: PondCritter,
-    center: Offset,
-    scalePx: Float,
-    phase: Float,
-    wingFlutter: Float
-) {
-    val primary = Color(critter.primaryHex)
-    val secondary = Color(critter.secondaryHex)
-    val accent = Color(critter.accentHex)
-    val s = scalePx
-
-    when (critter.id) {
-        "critter_glowing_firefly" -> {
-            // Layered radial lantern glow around abdomen
-            val glowA = 0.50f + 0.35f * sin(phase * 2f)
-            val tailCenter = Offset(center.x - s * 0.44f, center.y + s * 0.12f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(accent.copy(alpha = glowA), primary.copy(alpha = glowA * 0.45f), Color.Transparent),
-                    center = tailCenter,
-                    radius = s * 1.45f
-                ),
-                radius = s * 1.45f,
-                center = tailCenter
-            )
-            // Paired translucent veined wings fluttering
-            rotate(degrees = -14f + wingFlutter * 22f, pivot = Offset(center.x + s * 0.05f, center.y - s * 0.18f)) {
-                drawOval(Color.White.copy(alpha = 0.72f), Offset(center.x - s * 0.46f, center.y - s * 0.92f), Size(s * 0.84f, s * 0.44f))
-                drawOval(Color(0xFFCBD5E1).copy(alpha = 0.65f), Offset(center.x - s * 0.46f, center.y - s * 0.92f), Size(s * 0.84f, s * 0.44f), style = Stroke(s * 0.05f))
-                drawLine(Color(0xFF94A3B8).copy(alpha = 0.45f), Offset(center.x + s * 0.02f, center.y - s * 0.56f), Offset(center.x - s * 0.28f, center.y - s * 0.78f), s * 0.04f)
-            }
-            rotate(degrees = 8f - wingFlutter * 16f, pivot = Offset(center.x + s * 0.12f, center.y - s * 0.16f)) {
-                drawOval(Color(0xFFE0F2FE).copy(alpha = 0.58f), Offset(center.x - s * 0.18f, center.y - s * 0.84f), Size(s * 0.70f, s * 0.36f))
-            }
-            // Segmented thorax & dark wing covers + glowing lantern bulb
-            drawOval(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color.White, primary, Color(0xFFF59E0B)),
-                    center = tailCenter,
-                    radius = s * 0.58f
-                ),
-                topLeft = Offset(center.x - s * 0.82f, center.y - s * 0.20f),
-                size = Size(s * 0.76f, s * 0.58f)
-            )
-            drawOval(secondary, Offset(center.x - s * 0.24f, center.y - s * 0.34f), Size(s * 0.80f, s * 0.58f))
-            // Warm bronze pronotum collar + cute head & delicate antennae
-            drawCircle(Color(0xFF283326), s * 0.28f, Offset(center.x + s * 0.50f, center.y - s * 0.08f))
-            drawCircle(Color.White, s * 0.09f, Offset(center.x + s * 0.58f, center.y - s * 0.14f))
-            drawCircle(Color(0xFF0F172A), s * 0.045f, Offset(center.x + s * 0.60f, center.y - s * 0.14f))
-            drawLine(secondary, Offset(center.x + s * 0.66f, center.y - s * 0.22f), Offset(center.x + s * 0.90f, center.y - s * 0.44f), s * 0.055f, StrokeCap.Round)
-            drawLine(secondary, Offset(center.x + s * 0.72f, center.y - s * 0.12f), Offset(center.x + s * 0.96f, center.y - s * 0.26f), s * 0.055f, StrokeCap.Round)
-        }
-        "critter_golden_dragonfly" -> {
-            // Iridescent double-pair veined dragonfly wings
-            val flap = wingFlutter * 15f
-            rotate(degrees = -12f + flap, pivot = Offset(center.x + s * 0.12f, center.y - s * 0.08f)) {
-                drawOval(
-                    brush = Brush.horizontalGradient(listOf(secondary.copy(alpha = 0.35f), accent.copy(alpha = 0.80f), Color.White.copy(alpha = 0.75f))),
-                    topLeft = Offset(center.x - s * 0.92f, center.y - s * 0.72f),
-                    size = Size(s * 1.12f, s * 0.36f)
-                )
-                drawOval(Color.White.copy(alpha = 0.72f), Offset(center.x - s * 0.92f, center.y - s * 0.72f), Size(s * 1.12f, s * 0.36f), style = Stroke(s * 0.045f))
-                drawOval(
-                    brush = Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.75f), accent.copy(alpha = 0.80f), secondary.copy(alpha = 0.35f))),
-                    topLeft = Offset(center.x + s * 0.06f, center.y - s * 0.72f),
-                    size = Size(s * 1.04f, s * 0.34f)
-                )
-            }
-            rotate(degrees = 10f - flap * 0.8f, pivot = Offset(center.x + s * 0.10f, center.y - s * 0.04f)) {
-                drawOval(secondary.copy(alpha = 0.56f), Offset(center.x - s * 0.78f, center.y - s * 0.32f), Size(s * 0.96f, s * 0.28f))
-                drawOval(secondary.copy(alpha = 0.56f), Offset(center.x + s * 0.04f, center.y - s * 0.32f), Size(s * 0.90f, s * 0.26f))
-            }
-            // Segmented slender golden-amber abdomen tail
-            for (seg in 0..4) {
-                val sx = center.x - s * (0.20f + seg * 0.18f)
-                val sy = center.y + s * (0.04f + seg * 0.07f)
-                drawOval(
-                    color = if (seg % 2 == 0) primary else Color(0xFFD97706),
-                    topLeft = Offset(sx - s * 0.12f, sy - s * 0.09f),
-                    size = Size(s * 0.24f, s * 0.18f)
-                )
-            }
-            // Metallic thorax + large iridescent compound eyes
-            drawOval(
-                brush = Brush.verticalGradient(listOf(Color(0xFFFFF3B0), primary, Color(0xFFB45309))),
-                topLeft = Offset(center.x - s * 0.10f, center.y - s * 0.24f),
-                size = Size(s * 0.56f, s * 0.44f)
-            )
-            drawCircle(Color(0xFF0096C7), s * 0.22f, Offset(center.x + s * 0.54f, center.y - s * 0.12f))
-            drawCircle(Color(0xFF023E8A), s * 0.12f, Offset(center.x + s * 0.58f, center.y - s * 0.14f))
-            drawCircle(Color.White, s * 0.06f, Offset(center.x + s * 0.50f, center.y - s * 0.20f))
-        }
-        "critter_snapping_beetle" -> {
-            // Tiny jointed bronze legs peeking below
-            for (lx in listOf(-0.44f, 0.02f, 0.42f)) {
-                drawLine(Color(0xFF064E3B), Offset(center.x + lx * s, center.y + s * 0.30f), Offset(center.x + (lx - 0.14f) * s, center.y + s * 0.62f), s * 0.08f, StrokeCap.Round)
-            }
-            // Shadow base + metallic emerald-to-sapphire iridescent carapace
-            drawOval(secondary, Offset(center.x - s * 0.84f, center.y - s * 0.44f), Size(s * 1.60f, s * 0.98f))
-            drawOval(
-                brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFF6EE7B7), primary, accent, secondary),
-                    start = Offset(center.x - s * 0.7f, center.y - s * 0.45f),
-                    end = Offset(center.x + s * 0.6f, center.y + s * 0.5f)
-                ),
-                topLeft = Offset(center.x - s * 0.74f, center.y - s * 0.42f),
-                size = Size(s * 1.32f, s * 0.86f)
-            )
-            // Wing seam + golden-cyan specular sheen
-            drawLine(Color(0xFF042F2E).copy(alpha = 0.7f), Offset(center.x - s * 0.70f, center.y + s * 0.02f), Offset(center.x + s * 0.48f, center.y + s * 0.02f), s * 0.06f, StrokeCap.Round)
-            drawOval(Color.White.copy(alpha = 0.42f), Offset(center.x - s * 0.52f, center.y - s * 0.32f), Size(s * 0.72f, s * 0.20f))
-            // Pronotum head shield, cute pincers & bright eye
-            drawCircle(Color(0xFF065F46), s * 0.30f, Offset(center.x + s * 0.58f, center.y - s * 0.02f))
-            drawCircle(Color.White, s * 0.10f, Offset(center.x + s * 0.64f, center.y - s * 0.12f))
-            drawCircle(Color(0xFF0F172A), s * 0.05f, Offset(center.x + s * 0.66f, center.y - s * 0.12f))
-            drawLine(Color(0xFFFFE57F), Offset(center.x + s * 0.80f, center.y - s * 0.10f), Offset(center.x + s * 1.00f, center.y - s * 0.24f), s * 0.06f, StrokeCap.Round)
-            drawLine(Color(0xFFFFE57F), Offset(center.x + s * 0.80f, center.y + s * 0.08f), Offset(center.x + s * 1.00f, center.y + s * 0.20f), s * 0.06f, StrokeCap.Round)
-        }
-        "critter_pond_turtle" -> {
-            // Stubby webbed legs & tiny tail
-            drawOval(Color(0xFF40916C), Offset(center.x - s * 0.60f, center.y + s * 0.26f), Size(s * 0.38f, s * 0.34f))
-            drawOval(Color(0xFF40916C), Offset(center.x + s * 0.22f, center.y + s * 0.26f), Size(s * 0.38f, s * 0.34f))
-            // Golden plastron underbelly
-            drawOval(secondary, Offset(center.x - s * 0.78f, center.y + s * 0.16f), Size(s * 1.48f, s * 0.34f))
-            // Sculpted 3D domed carapace shell with painted coral scutes
-            drawArc(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFF52B788), primary, Color(0xFF1B4332)),
-                    center = Offset(center.x - s * 0.18f, center.y - s * 0.28f),
-                    radius = s * 0.95f
-                ),
-                startAngle = 180f,
-                sweepAngle = 180f,
-                useCenter = true,
-                topLeft = Offset(center.x - s * 0.78f, center.y - s * 0.58f),
-                size = Size(s * 1.44f, s * 1.44f)
-            )
-            // Scute hexagons / painted patches
-            drawOval(accent.copy(alpha = 0.85f), Offset(center.x - s * 0.42f, center.y - s * 0.34f), Size(s * 0.34f, s * 0.26f))
-            drawOval(secondary.copy(alpha = 0.88f), Offset(center.x - s * 0.02f, center.y - s * 0.38f), Size(s * 0.36f, s * 0.28f))
-            drawOval(accent.copy(alpha = 0.80f), Offset(center.x + s * 0.26f, center.y - s * 0.16f), Size(s * 0.24f, s * 0.20f))
-            // Warm rim lip
-            drawRoundRect(secondary, Offset(center.x - s * 0.82f, center.y + s * 0.10f), Size(s * 1.54f, s * 0.14f), CornerRadius(s * 0.07f))
-            // Smiling head with red painted cheek stripe
-            drawCircle(Color(0xFF52B788), s * 0.34f, Offset(center.x + s * 0.80f, center.y + s * 0.02f))
-            drawOval(accent, Offset(center.x + s * 0.64f, center.y + s * 0.04f), Size(s * 0.22f, s * 0.10f))
-            drawCircle(Color.White, s * 0.11f, Offset(center.x + s * 0.88f, center.y - s * 0.08f))
-            drawCircle(Color(0xFF0F172A), s * 0.055f, Offset(center.x + s * 0.90f, center.y - s * 0.08f))
-        }
-        "critter_koi_minnow" -> {
-            // Flowing forked translucent veil tail + pectoral fins
-            val tailSwish = sin(phase * 3f) * s * 0.22f
-            val tail = Path().apply {
-                moveTo(center.x - s * 0.42f, center.y)
-                quadraticTo(center.x - s * 0.78f, center.y - s * 0.56f + tailSwish, center.x - s * 1.12f, center.y - s * 0.44f + tailSwish)
-                quadraticTo(center.x - s * 0.82f, center.y + tailSwish * 0.6f, center.x - s * 1.12f, center.y + s * 0.44f + tailSwish)
-                quadraticTo(center.x - s * 0.78f, center.y + s * 0.56f + tailSwish, center.x - s * 0.42f, center.y)
-                close()
-            }
-            drawPath(
-                path = tail,
-                brush = Brush.horizontalGradient(listOf(primary.copy(alpha = 0.72f), secondary.copy(alpha = 0.92f)))
-            )
-            // Flowing dorsal & ventral fins
-            drawOval(primary.copy(alpha = 0.75f), Offset(center.x - s * 0.26f, center.y - s * 0.58f), Size(s * 0.52f, s * 0.26f))
-            drawOval(secondary.copy(alpha = 0.80f), Offset(center.x - s * 0.10f, center.y + s * 0.28f), Size(s * 0.44f, s * 0.24f))
-            // Sleek pearlescent koi body
-            drawOval(
-                brush = Brush.verticalGradient(listOf(Color.White, secondary, Color(0xFFE2E8F0))),
-                topLeft = Offset(center.x - s * 0.62f, center.y - s * 0.40f),
-                size = Size(s * 1.46f, s * 0.80f)
-            )
-            // Classic Kohaku/Sanke vermilion & sumi ink calico patches
-            drawOval(primary, Offset(center.x - s * 0.06f, center.y - s * 0.34f), Size(s * 0.54f, s * 0.42f))
-            drawOval(primary, Offset(center.x - s * 0.46f, center.y - s * 0.10f), Size(s * 0.38f, s * 0.34f))
-            drawCircle(accent, s * 0.13f, Offset(center.x - s * 0.18f, center.y + s * 0.14f))
-            // Eye + tiny koi whisker barbels
-            drawCircle(Color(0xFF0F172A), s * 0.10f, Offset(center.x + s * 0.58f, center.y - s * 0.08f))
-            drawCircle(Color.White, s * 0.038f, Offset(center.x + s * 0.55f, center.y - s * 0.11f))
-            drawLine(primary, Offset(center.x + s * 0.80f, center.y + s * 0.08f), Offset(center.x + s * 0.96f, center.y + s * 0.20f), s * 0.05f, StrokeCap.Round)
-        }
-        else -> {
-            // Rosy Axolotl with translucent finned tail, feathery triple gill fronds & sweet smile!
-            val tailSwish = sin(phase * 2.5f) * s * 0.18f
-            val tailFin = Path().apply {
-                moveTo(center.x - s * 0.36f, center.y - s * 0.18f)
-                quadraticTo(center.x - s * 0.82f, center.y - s * 0.46f + tailSwish, center.x - s * 1.15f, center.y + tailSwish)
-                quadraticTo(center.x - s * 0.82f, center.y + s * 0.44f + tailSwish, center.x - s * 0.36f, center.y + s * 0.20f)
-                close()
-            }
-            drawPath(tailFin, accent.copy(alpha = 0.85f))
-            drawLine(primary, Offset(center.x - s * 0.40f, center.y + s * 0.02f), Offset(center.x - s * 1.06f, center.y + tailSwish), s * 0.24f, StrokeCap.Round)
-            // Soft rosy body & rounded head
-            drawOval(
-                brush = Brush.verticalGradient(listOf(accent, primary, Color(0xFFFF8FAB))),
-                topLeft = Offset(center.x - s * 0.56f, center.y - s * 0.38f),
-                size = Size(s * 1.34f, s * 0.78f)
-            )
-            // Little stubby pink feet
-            drawCircle(primary, s * 0.14f, Offset(center.x - s * 0.26f, center.y + s * 0.38f))
-            drawCircle(primary, s * 0.14f, Offset(center.x + s * 0.28f, center.y + s * 0.38f))
-            // Adorable triple feathery gill stalks with fluffy tips
-            listOf(-0.34f, -0.10f, 0.14f).forEachIndexed { i, dy ->
-                val start = Offset(center.x + s * 0.20f, center.y + dy * s)
-                val end = Offset(center.x - s * (0.04f + i * 0.04f), center.y + (dy - 0.36f) * s)
-                drawLine(secondary, start, end, s * 0.11f, StrokeCap.Round)
-                drawCircle(Color(0xFFFF85A2), s * 0.08f, end)
-            }
-            // Glossy bead eyes, rosy cheek & smile
-            drawCircle(Color(0xFF1F2937), s * 0.10f, Offset(center.x + s * 0.54f, center.y - s * 0.08f))
-            drawCircle(Color.White, s * 0.036f, Offset(center.x + s * 0.51f, center.y - s * 0.11f))
-            drawCircle(secondary.copy(alpha = 0.45f), s * 0.11f, Offset(center.x + s * 0.44f, center.y + s * 0.14f))
-        }
-    }
-}

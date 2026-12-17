@@ -13,6 +13,7 @@ import com.example.data.local.SessionRecordEntity
 import com.example.data.local.UnlockedAchievementEntity
 import com.example.data.local.UnlockedPondCollectibleEntity
 import com.example.domain.curriculum.CurriculumRegistry
+import com.example.domain.curriculum.Subject
 import com.example.domain.engine.AdaptiveEngine
 import com.example.domain.frog.AccessoryCatalog
 import com.example.domain.gamification.ChestLootItem
@@ -64,6 +65,9 @@ class MathsRepository(private val db: AppDatabase) {
     suspend fun getCollectedStamps(profileId: Long): List<CollectedStampEntity> =
         stampDao.getStampsForProfile(profileId)
 
+    suspend fun getCollectedStamp(profileId: Long, stampId: String): CollectedStampEntity? =
+        stampDao.getStamp(profileId, stampId)
+
     fun observeUnlockedCollectibles(profileId: Long): Flow<List<UnlockedPondCollectibleEntity>> =
         pondCollectibleDao.observeUnlockedCollectibles(profileId)
 
@@ -91,7 +95,7 @@ class MathsRepository(private val db: AppDatabase) {
         name: String,
         avatarKey: String,
         startingYearGroup: Int
-    ): ChildProfileEntity {
+    ): ChildProfileEntity = db.withTransaction {
         val trimmed = name.trim().ifEmpty { "Explorer" }
         val provisionalProfile = ChildProfileEntity(
             name = trimmed,
@@ -102,9 +106,9 @@ class MathsRepository(private val db: AppDatabase) {
         val initialProgress = AdaptiveEngine.seedInitialProgress(profileId, startingYearGroup)
         progressDao.upsertAllProgress(initialProgress)
 
-        val mathsComposite = AdaptiveEngine.computeCompositeScore(initialProgress, com.example.domain.curriculum.Subject.MATHS)
+        val mathsComposite = AdaptiveEngine.computeCompositeScore(initialProgress, Subject.MATHS)
         val mathsAge = AdaptiveEngine.compositeToMathsAgeMonths(mathsComposite)
-        val engComposite = AdaptiveEngine.computeCompositeScore(initialProgress, com.example.domain.curriculum.Subject.ENGLISH)
+        val engComposite = AdaptiveEngine.computeCompositeScore(initialProgress, Subject.ENGLISH)
         val engAge = AdaptiveEngine.compositeToMathsAgeMonths(engComposite)
         val finalized = provisionalProfile.copy(
             id = profileId,
@@ -114,10 +118,10 @@ class MathsRepository(private val db: AppDatabase) {
             englishAgeMonths = engAge
         )
         profileDao.updateProfile(finalized)
-        return finalized
+        finalized
     }
 
-    suspend fun ensureAllCategoriesSeeded(profileId: Long): List<CategoryProgressEntity> {
+    suspend fun ensureAllCategoriesSeeded(profileId: Long): List<CategoryProgressEntity> = db.withTransaction {
         val existing = progressDao.getProgressForProfile(profileId)
         val existingById = existing.associateBy { it.categoryId }
 
@@ -135,10 +139,10 @@ class MathsRepository(private val db: AppDatabase) {
                 )
             }
         if (missing.isNotEmpty()) {
-            progressDao.upsertAllProgress(missing)
-            return existing + missing
+            progressDao.insertMissingProgress(missing)
+            return@withTransaction progressDao.getProgressForProfile(profileId)
         }
-        return existing
+        existing
     }
 
     suspend fun deleteProfile(profileId: Long) {

@@ -4,6 +4,12 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.domain.curriculum.Subject
+import com.example.domain.frog.AccessoryCatalog
+import com.example.domain.frog.EquippedAccessories
+import com.example.domain.frog.FrogAppearance
+import com.example.domain.gamification.PondBiome
+import com.example.domain.gamification.PondCollectibleCatalog
 
 @Entity(tableName = "child_profiles")
 data class ChildProfileEntity(
@@ -28,27 +34,27 @@ data class ChildProfileEntity(
     val slotPityCount: Int = 0,
     val stashedChests: String = "",
     val equippedCritterIds: String = "",
-    val equippedBiomeId: String = com.example.domain.gamification.PondCollectibleCatalog.DEFAULT_BIOME_ID,
+    val equippedBiomeId: String = PondCollectibleCatalog.DEFAULT_BIOME_ID,
     val equippedSkinId: String = ""
 )
 
 fun ChildProfileEntity.parsedOwnedAccessories(): Set<String> =
-    com.example.domain.frog.AccessoryCatalog.parseOwnedIds(ownedAccessoryIds)
+    AccessoryCatalog.parseOwnedIds(ownedAccessoryIds)
 
-fun ChildProfileEntity.parsedEquippedAccessories(): com.example.domain.frog.EquippedAccessories =
-    com.example.domain.frog.EquippedAccessories.deserialize(equippedAccessories)
+fun ChildProfileEntity.parsedEquippedAccessories(): EquippedAccessories =
+    EquippedAccessories.deserialize(equippedAccessories)
 
 fun ChildProfileEntity.hasUnlockedWardrobe(): Boolean =
     parsedOwnedAccessories().isNotEmpty()
 
 fun ChildProfileEntity.parsedEquippedCritterIds(): List<String> =
-    com.example.domain.gamification.PondCollectibleCatalog.parseEquippedCritterIds(equippedCritterIds)
+    PondCollectibleCatalog.parseEquippedCritterIds(equippedCritterIds)
 
-fun ChildProfileEntity.resolvedEquippedBiome(): com.example.domain.gamification.PondBiome =
-    com.example.domain.gamification.PondCollectibleCatalog.biomeById(equippedBiomeId)
+fun ChildProfileEntity.resolvedEquippedBiome(): PondBiome =
+    PondCollectibleCatalog.biomeById(equippedBiomeId)
 
-fun ChildProfileEntity.resolvedFrogAppearance(): com.example.domain.frog.FrogAppearance =
-    com.example.domain.frog.FrogAppearance.fromKey(avatarKey).withRareSkin(equippedSkinId.ifBlank { null })
+fun ChildProfileEntity.resolvedFrogAppearance(): FrogAppearance =
+    FrogAppearance.fromKey(avatarKey).withRareSkin(equippedSkinId.ifBlank { null })
 
 
 @Entity(
@@ -101,10 +107,9 @@ data class SessionRecordEntity(
     val bestStreak: Int,
     val startMathsAgeMonths: Int,
     val endMathsAgeMonths: Int,
-    val subject: String = com.example.domain.curriculum.Subject.MATHS.id
+    val subject: String = Subject.MATHS.id
 ) {
-    fun resolvedSubject(): com.example.domain.curriculum.Subject =
-        com.example.domain.curriculum.Subject.fromId(subject)
+    fun resolvedSubject(): Subject = Subject.fromId(subject)
 }
 
 @Entity(

@@ -967,7 +967,8 @@ fun DevSamplerScreen(
                                             sentenceTokens = q.sentenceTokens,
                                             selectedWord = state.userInput,
                                             feedback = state.feedback,
-                                            onTapWord = { samplerViewModel.submitTappedWord(it) }
+                                            onTapWord = { samplerViewModel.submitTappedWord(it) },
+                                            actionCue = q.actionCue
                                         )
                                     }
                                     InputMode.PUNCTUATION_DROP -> {

@@ -15,7 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -57,9 +57,9 @@ fun FrogStampArtwork(
     val isShinyFoil = collected && duplicateCount >= 2
     val shouldAnimate = animateEffects && collected && (stamp.rarity != StampRarity.COMMON || isShinyFoil)
 
-    val shimmerProgress = if (shouldAnimate) {
+    val shimmerState: State<Float>? = if (shouldAnimate) {
         val transition = rememberInfiniteTransition(label = "stamp_shimmer_${stamp.id}")
-        val value by transition.animateFloat(
+        transition.animateFloat(
             initialValue = -0.4f,
             targetValue = 1.4f,
             animationSpec = infiniteRepeatable(
@@ -75,14 +75,13 @@ fun FrogStampArtwork(
             ),
             label = "shimmer"
         )
-        value
     } else {
-        -1f
+        null
     }
 
-    val pulsePhase = if (shouldAnimate && (stamp.rarity == StampRarity.EPIC || stamp.rarity == StampRarity.MYTHIC)) {
+    val pulseState: State<Float>? = if (shouldAnimate && (stamp.rarity == StampRarity.EPIC || stamp.rarity == StampRarity.MYTHIC)) {
         val transition = rememberInfiniteTransition(label = "stamp_pulse_${stamp.id}")
-        val value by transition.animateFloat(
+        transition.animateFloat(
             initialValue = 0f,
             targetValue = (2f * PI).toFloat(),
             animationSpec = infiniteRepeatable(
@@ -91,9 +90,8 @@ fun FrogStampArtwork(
             ),
             label = "pulse"
         )
-        value
     } else {
-        0f
+        null
     }
 
     val desc = if (collected) {
@@ -109,6 +107,8 @@ fun FrogStampArtwork(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            val shimmerProgress = shimmerState?.value ?: -1f
+            val pulsePhase = pulseState?.value ?: 0f
             val w = this.size.width
             val h = this.size.height
             val pad = w * 0.042f

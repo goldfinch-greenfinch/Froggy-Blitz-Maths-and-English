@@ -64,7 +64,9 @@ import com.example.ui.components.FrogStampArtwork
 import com.example.ui.components.FrogTrophyCelebrationOverlay
 import com.example.ui.components.ModularFrogCanvas
 import com.example.ui.components.PendingStampReveal
+import com.example.ui.components.PondAllCrittersCanvas
 import com.example.ui.components.PondBiomeBackdrop
+import com.example.ui.components.PondCollectionDrawer
 import com.example.ui.components.PondCritterCompanionsCanvas
 import com.example.ui.components.PondCritterPreviewIcon
 import com.example.ui.components.StampBookAddAnimationOverlay
@@ -148,9 +150,9 @@ enum class DevVisualPreset(
         badgeTag = "SHOP"
     ),
     POND_BIOMES_AND_CRITTERS(
-        title = "Pond Biomes & Critter Pets",
-        subtitle = "Switch all 5 animated pond biomes + live orbiting critters",
-        badgeTag = "BIOMES"
+        title = "Pond: All 16 Pets Unlocked",
+        subtitle = "Live pond with all 16 pets unlocked, 5 biomes & Pets drawer",
+        badgeTag = "PETS"
     ),
     ACCESSORIES_AND_SKINS(
         title = "Rare Frog Skins & Accessories",
@@ -505,16 +507,45 @@ private fun DevAllStampsGallery(
 
 @Composable
 private fun DevBiomesAndCrittersShowcase() {
-    var biomeIndex by remember { mutableIntStateOf(0) }
-    var isPracticeMode by remember { mutableStateOf(false) }
-    var critterGroupIndex by remember { mutableIntStateOf(0) }
-
     val biomes = PondCollectibleCatalog.biomes
-    val activeBiome = biomes[biomeIndex.coerceIn(0, biomes.lastIndex)]
     val allCritters = PondCollectibleCatalog.critters
-    val shownCritters = remember(critterGroupIndex) {
-        val start = (critterGroupIndex * 3) % allCritters.size
-        List(3) { i -> allCritters[(start + i) % allCritters.size] }
+    val allCollectibleIds = remember { PondCollectibleCatalog.all.map { it.id }.toSet() }
+    val baseFrog = remember { FrogAppearance.starterPresets.first().second }
+
+    var selectedBiomeId by remember { mutableStateOf(biomes.first().id) }
+    var selectedSkinId by remember { mutableStateOf<String?>(null) }
+    var isPracticeMode by remember { mutableStateOf(false) }
+    var showAllPetsLive by remember { mutableStateOf(true) }
+    var showPetsDrawer by remember { mutableStateOf(false) }
+    var equippedCritterIds by remember {
+        mutableStateOf(
+            listOf(
+                "critter_celestial_lotus_phoenix",
+                "critter_emerald_water_dragon",
+                "critter_starlight_jelly"
+            )
+        )
+    }
+
+    val activeBiome = PondCollectibleCatalog.biomeById(selectedBiomeId)
+    val equippedCritters = remember(equippedCritterIds) {
+        equippedCritterIds.mapNotNull { PondCollectibleCatalog.critterById(it) }
+    }
+    val frogAppearance = remember(baseFrog, selectedSkinId) {
+        baseFrog.withRareSkin(selectedSkinId)
+    }
+
+    fun toggleEquipPet(critterId: String) {
+        equippedCritterIds = if (critterId in equippedCritterIds) {
+            equippedCritterIds - critterId
+        } else {
+            val trimmed = if (equippedCritterIds.size >= PondCollectibleCatalog.MAX_EQUIPPED_CRITTERS) {
+                equippedCritterIds.drop(1)
+            } else {
+                equippedCritterIds
+            }
+            trimmed + critterId
+        }
     }
 
     PondBiomeBackdrop(
@@ -528,7 +559,7 @@ private fun DevBiomesAndCrittersShowcase() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top Biome selector chips
+            // Top Biome selector chips + All-Pets / Drawer controls
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -539,10 +570,10 @@ private fun DevBiomesAndCrittersShowcase() {
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    biomes.forEachIndexed { idx, biome ->
-                        val selected = idx == biomeIndex
+                    biomes.forEach { biome ->
+                        val selected = biome.id == selectedBiomeId
                         Surface(
-                            onClick = { biomeIndex = idx },
+                            onClick = { selectedBiomeId = biome.id },
                             shape = RoundedCornerShape(50),
                             color = if (selected) FrogGold else MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                             border = BorderStroke(1.2.dp, if (selected) InkCharcoal else MaterialTheme.colorScheme.outline)
@@ -559,9 +590,45 @@ private fun DevBiomesAndCrittersShowcase() {
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    Surface(
+                        onClick = { showAllPetsLive = !showAllPetsLive },
+                        shape = RoundedCornerShape(50),
+                        color = if (showAllPetsLive) SproutEmerald else SproutEmeraldSoft,
+                        border = BorderStroke(1.2.dp, SproutEmerald),
+                        modifier = Modifier.testTag("dev_pond_toggle_all_pets")
+                    ) {
+                        Text(
+                            text = if (showAllPetsLive) {
+                                "Pond: All ${allCritters.size} Pets Live"
+                            } else {
+                                "Pond: ${equippedCritters.size} Equipped"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (showAllPetsLive) Color.White else SproutEmeraldOnSoft,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                        )
+                    }
+                    Surface(
+                        onClick = { showPetsDrawer = true },
+                        shape = RoundedCornerShape(50),
+                        color = BerryPlumSoft,
+                        border = BorderStroke(1.2.dp, BerryPlum),
+                        modifier = Modifier.testTag("dev_pond_open_drawer_button")
+                    ) {
+                        Text(
+                            text = "Pets Drawer (${allCritters.size}/${allCritters.size})",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = BerryPlumOnSoft,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                        )
+                    }
                     Surface(
                         onClick = { isPracticeMode = !isPracticeMode },
                         shape = RoundedCornerShape(50),
@@ -569,53 +636,48 @@ private fun DevBiomesAndCrittersShowcase() {
                         border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline)
                     ) {
                         Text(
-                            text = if (isPracticeMode) "Backdrop: Practice Soft" else "Backdrop: Home Full",
+                            text = if (isPracticeMode) "Practice Soft" else "Home Full",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                        )
-                    }
-                    Surface(
-                        onClick = { critterGroupIndex = (critterGroupIndex + 1) % 2 },
-                        shape = RoundedCornerShape(50),
-                        color = SproutEmeraldSoft,
-                        border = BorderStroke(1.2.dp, SproutEmerald)
-                    ) {
-                        Text(
-                            text = "Swap 3 Pets",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = SproutEmeraldOnSoft,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                         )
                     }
                 }
             }
 
-            // Center Frog + Live Orbiting Critters Stage
+            // Center Frog + Live Pond Pets Stage (All 16 Unlocked or 3 Equipped)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(210.dp),
+                    .weight(1f)
+                    .heightIn(min = 210.dp)
+                    .testTag("dev_pond_all_pets_stage"),
                 contentAlignment = Alignment.Center
             ) {
-                PondCritterCompanionsCanvas(
-                    equippedCritters = shownCritters,
-                    modifier = Modifier.fillMaxSize()
-                )
+                if (showAllPetsLive) {
+                    PondAllCrittersCanvas(
+                        critters = allCritters,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    PondCritterCompanionsCanvas(
+                        equippedCritters = equippedCritters,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
                 ModularFrogCanvas(
-                    appearance = FrogAppearance.starterPresets.first().second,
+                    appearance = frogAppearance,
                     equipped = EquippedAccessories.EMPTY,
-                    modifier = Modifier.size(134.dp),
+                    modifier = Modifier.size(124.dp),
                     animateIdle = true
                 )
             }
 
-            // Bottom All Critters Strip
+            // Bottom All 16 Unlocked Pets Strip (tap any pet to equip & test!)
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
                 border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -624,31 +686,89 @@ private fun DevBiomesAndCrittersShowcase() {
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "${activeBiome.name} • Active Pets: ${shownCritters.joinToString { it.name }}",
+                        text = if (showAllPetsLive) {
+                            "All ${allCritters.size}/${allCritters.size} Pets Unlocked • Max Lvl ${PondCollectibleCatalog.MAX_PET_UNLOCK_LEVEL} • Tap any pet to equip"
+                        } else {
+                            "Equipped (${equippedCritters.size}/${PondCollectibleCatalog.MAX_EQUIPPED_CRITTERS}): ${equippedCritters.joinToString { it.name }}"
+                        },
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         allCritters.forEach { critter ->
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                PondCritterPreviewIcon(critter = critter, size = 40.dp)
-                                Text(
-                                    text = critter.name.substringBefore(" "),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                            val isEquipped = critter.id in equippedCritterIds
+                            Surface(
+                                onClick = {
+                                    toggleEquipPet(critter.id)
+                                    showAllPetsLive = false
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isEquipped) SproutEmeraldSoft else Color(critter.rarity.badgeBgHex).copy(alpha = 0.35f),
+                                border = BorderStroke(
+                                    width = if (isEquipped) 2.dp else 1.dp,
+                                    color = if (isEquipped) SproutEmerald else Color(critter.rarity.borderHex)
+                                ),
+                                modifier = Modifier.testTag("dev_pond_pet_chip_${critter.id}")
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                ) {
+                                    PondCritterPreviewIcon(critter = critter, size = 38.dp)
+                                    Text(
+                                        text = critter.name.substringBefore(" "),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = Color(critter.rarity.badgeBgHex)
+                                    ) {
+                                        Text(
+                                            text = "L${critter.milestoneLevelsRequired ?: 0}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color(critter.rarity.badgeTextHex),
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    if (showPetsDrawer) {
+        PondCollectionDrawer(
+            unlockedCollectibleIds = allCollectibleIds,
+            equippedCritterIds = equippedCritterIds,
+            equippedBiomeId = selectedBiomeId,
+            equippedSkinId = selectedSkinId,
+            baseFrogAppearance = baseFrog,
+            equippedAccessories = EquippedAccessories.EMPTY,
+            levelsCompleted = PondCollectibleCatalog.MAX_PET_UNLOCK_LEVEL,
+            onToggleCritter = { critterId ->
+                toggleEquipPet(critterId)
+                showAllPetsLive = false
+            },
+            onSelectBiome = { biomeId -> selectedBiomeId = biomeId },
+            onSelectSkin = { skinId -> selectedSkinId = skinId },
+            onDismiss = { showPetsDrawer = false }
+        )
     }
 }
 

@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -49,14 +48,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -66,13 +64,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.components.LilyPadEmblemIcon
+import com.example.ui.components.drawMiniLotusBloom
+import com.example.ui.components.drawNotchedLilyPad
 import com.example.ui.theme.FrogGold
+import com.example.ui.theme.LotusPink
 import com.example.ui.theme.PondCream
 import com.example.ui.theme.PondDeep
 import com.example.ui.theme.PondLilyBright
 import com.example.ui.theme.PondMid
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private val LOADING_STREAK_POSITIONS = listOf(0.16f, 0.30f, 0.52f, 0.70f, 0.84f)
 
 @Composable
 fun LoadingScreen(
@@ -86,20 +90,20 @@ fun LoadingScreen(
     val progress = remember { Animatable(0f) }
 
     val infiniteTransition = rememberInfiniteTransition(label = "froggy_loading_fx")
-    val hopOffsetY by infiniteTransition.animateFloat(
-        initialValue = -8f,
-        targetValue = 6f,
+    val hopOffsetYState = infiniteTransition.animateFloat(
+        initialValue = -7f,
+        targetValue = 5f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "froggy_hop"
     )
-    val ripplePhase by infiniteTransition.animateFloat(
+    val ripplePhaseState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = LinearEasing),
+            animation = tween(durationMillis = 2400, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "pond_ripples"
@@ -139,7 +143,7 @@ fun LoadingScreen(
 
     val backgroundBrush = Brush.verticalGradient(
         colors = listOf(
-            PondDeep,
+            Color(0xFF053D2C),
             PondMid,
             PondDeep
         )
@@ -157,49 +161,80 @@ fun LoadingScreen(
             .testTag("loading_screen_root"),
         contentAlignment = Alignment.Center
     ) {
-        // Pond ripples, golden firefly sparkles, and sunlit glow behind the frog hero
+        // Botanical pond ripples, corner lily pads, lotus blooms, and sunlit glow behind the frog hero
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val center = Offset(size.width * 0.5f, size.height * 0.41f)
+            val w = size.width
+            val h = size.height
+            val center = Offset(w * 0.5f, h * 0.41f)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
                         FrogGold.copy(alpha = 0.24f),
-                        PondLilyBright.copy(alpha = 0.14f),
+                        PondLilyBright.copy(alpha = 0.16f),
                         Color.Transparent
                     ),
                     center = center,
-                    radius = size.minDimension * 0.58f
+                    radius = size.minDimension * 0.60f
                 ),
-                radius = size.minDimension * 0.58f,
+                radius = size.minDimension * 0.60f,
                 center = center
             )
 
+            // Subtle botanical lily pads framing corners
+            drawNotchedLilyPad(
+                center = Offset(w * 0.08f, h * 0.14f),
+                radius = w * 0.18f,
+                notchAngleDeg = 35f,
+                fill = PondLilyBright.copy(alpha = 0.12f),
+                veinColor = PondCream.copy(alpha = 0.12f)
+            )
+            drawNotchedLilyPad(
+                center = Offset(w * 0.92f, h * 0.84f),
+                radius = w * 0.22f,
+                notchAngleDeg = 210f,
+                fill = PondLilyBright.copy(alpha = 0.13f),
+                veinColor = PondCream.copy(alpha = 0.13f)
+            )
+            drawNotchedLilyPad(
+                center = Offset(w * 0.10f, h * 0.86f),
+                radius = w * 0.14f,
+                notchAngleDeg = -35f,
+                fill = PondCream.copy(alpha = 0.08f),
+                veinColor = PondCream.copy(alpha = 0.10f)
+            )
+            drawMiniLotusBloom(
+                center = Offset(w * 0.84f, h * 0.80f),
+                radius = 18.dp.toPx(),
+                petalColor = LotusPink.copy(alpha = 0.42f),
+                coreColor = FrogGold.copy(alpha = 0.65f)
+            )
+
             // Expanding pond water ripple rings
+            val ripplePhase = ripplePhaseState.value
             for (rIdx in 0..2) {
                 val p = (ripplePhase + rIdx * 0.33f) % 1f
                 val ringRadius = size.minDimension * (0.20f + p * 0.42f)
-                val ringAlpha = (1f - p) * 0.24f
+                val ringAlpha = (1f - p) * 0.22f
                 drawCircle(
                     color = PondCream.copy(alpha = ringAlpha),
                     radius = ringRadius,
                     center = center,
-                    style = Stroke(width = 3.dp.toPx())
+                    style = Stroke(width = 2.5.dp.toPx())
                 )
             }
 
-            // Diagonal golden speed-hop sparkles
-            val streakPositions = listOf(0.16f, 0.30f, 0.52f, 0.70f, 0.84f)
-            streakPositions.forEachIndexed { index, yFrac ->
+            // Soft diagonal sunlit firefly glints
+            LOADING_STREAK_POSITIONS.forEachIndexed { index, yFrac ->
                 val phase = (ripplePhase + index * 0.21f) % 1f
-                val startX = -size.width * 0.2f + phase * (size.width * 1.4f)
-                val y = size.height * yFrac
-                val length = size.width * (0.14f + (index % 3) * 0.05f)
-                val alpha = (1f - kotlin.math.abs(phase - 0.5f) * 2f).coerceIn(0f, 1f) * 0.24f
+                val startX = -w * 0.2f + phase * (w * 1.4f)
+                val y = h * yFrac
+                val length = w * (0.12f + (index % 3) * 0.045f)
+                val alpha = (1f - kotlin.math.abs(phase - 0.5f) * 2f).coerceIn(0f, 1f) * 0.20f
                 drawLine(
                     color = if (index % 2 == 0) FrogGold.copy(alpha = alpha) else PondLilyBright.copy(alpha = alpha),
                     start = Offset(startX, y),
                     end = Offset(startX + length, y - length * 0.22f),
-                    strokeWidth = if (index % 2 == 0) 5f else 3.5f,
+                    strokeWidth = if (index % 2 == 0) 4.5f else 3f,
                     cap = StrokeCap.Round
                 )
             }
@@ -219,20 +254,30 @@ fun LoadingScreen(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Hero Froggy Blitz Medallion
+                // Hero Froggy Blitz Medallion with layered luminous rim
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .offset(y = hopOffsetY.dp)
-                        .scale(logoScale.value)
-                        .alpha(logoAlpha.value)
+                        .graphicsLayer {
+                            translationY = hopOffsetYState.value * density
+                            val s = logoScale.value
+                            scaleX = s
+                            scaleY = s
+                            alpha = logoAlpha.value
+                        }
                 ) {
                     Surface(
                         shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.10f),
+                        modifier = Modifier.size(214.dp)
+                    ) {}
+
+                    Surface(
+                        shape = CircleShape,
                         color = PondDeep,
-                        shadowElevation = 18.dp,
+                        shadowElevation = 20.dp,
                         modifier = Modifier
-                            .size(192.dp)
+                            .size(194.dp)
                             .border(
                                 width = 4.dp,
                                 brush = Brush.linearGradient(
@@ -252,31 +297,32 @@ fun LoadingScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(26.dp))
 
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.alpha(titleAlpha.value)
+                    modifier = Modifier.graphicsLayer { alpha = titleAlpha.value }
                 ) {
                     Text(
                         text = stringResource(R.string.app_name).uppercase(),
                         style = MaterialTheme.typography.displayMedium.copy(
                             fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 2.sp
+                            letterSpacing = 2.2.sp
                         ),
                         color = PondCream,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.testTag("loading_app_title")
                     )
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = Color.White.copy(alpha = 0.16f)
+                        color = Color.White.copy(alpha = 0.15f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, PondCream.copy(alpha = 0.30f))
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
@@ -297,20 +343,21 @@ fun LoadingScreen(
                 }
             }
 
-            // Animated Lily-Pad Blitz Loading Bar
+            // Animated Lily-Pad Gloss Loading Bar
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 320.dp)
-                    .alpha(titleAlpha.value),
+                    .graphicsLayer { alpha = titleAlpha.value },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(12.dp)
+                        .height(13.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(Color.White.copy(alpha = 0.18f))
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .border(1.dp, PondCream.copy(alpha = 0.22f), RoundedCornerShape(50))
                 ) {
                     Box(
                         modifier = Modifier
@@ -322,17 +369,30 @@ fun LoadingScreen(
                                     colors = listOf(PondLilyBright, FrogGold)
                                 )
                             )
-                    )
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(5.dp)
+                                .background(Color.White.copy(alpha = 0.32f))
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Text(
-                    text = stringResource(R.string.loading_status),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = PondCream.copy(alpha = 0.88f),
-                    textAlign = TextAlign.Center
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    LilyPadEmblemIcon(size = 15.dp, tint = PondLilyBright, showBloom = true)
+                    Text(
+                        text = stringResource(R.string.loading_status),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = PondCream.copy(alpha = 0.90f),
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         }
     }

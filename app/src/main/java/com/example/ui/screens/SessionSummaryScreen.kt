@@ -39,10 +39,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -54,10 +53,17 @@ import com.example.data.local.parsedEquippedAccessories
 import com.example.data.local.resolvedFrogAppearance
 import com.example.domain.curriculum.Subject
 import com.example.domain.engine.AdaptiveEngine
+import com.example.ui.components.AmphibianPondBackdrop
+import com.example.ui.components.AmphibianSectionHeader
 import com.example.ui.components.FrogTrophyBadgeThumbnail
+import com.example.ui.components.LilyPadStagePodium
 import com.example.ui.components.ProfileAvatar
+import com.example.ui.components.WaterRippleProgressBar
+import com.example.ui.components.lilyPadCornerWatermark
 import com.example.ui.theme.BerryPlum
 import com.example.ui.theme.GentleCoral
+import com.example.ui.theme.PondLilyBright
+import com.example.ui.theme.SkyCerulean
 import com.example.ui.theme.SproutEmerald
 import com.example.ui.theme.SunnyAmber
 import com.example.ui.viewmodel.CategoryDiffUi
@@ -79,83 +85,101 @@ fun SessionSummaryScreen(
     } else 0
     val ageDeltaMonths = summary.endMathsAgeMonths - summary.startMathsAgeMonths
 
-    val bgBrush = Brush.verticalGradient(
-        colors = listOf(
-            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f),
-            MaterialTheme.colorScheme.background
-        )
-    )
-
-    Scaffold(
-        containerColor = Color.Transparent,
-        bottomBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                shadowElevation = 6.dp
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+    AmphibianPondBackdrop(
+        accentTint = SunnyAmber,
+        warmHighlight = true
+    ) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            bottomBar = {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                    shadowElevation = 8.dp,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
-                    OutlinedButton(
-                        onClick = onBackHome,
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(54.dp)
-                            .testTag("summary_home_button"),
-                        shape = RoundedCornerShape(18.dp)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Filled.Home, contentDescription = null)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.summary_done))
-                    }
-                    Button(
-                        onClick = onPlayAgain,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(54.dp)
-                            .testTag("summary_play_again_button"),
-                        shape = RoundedCornerShape(18.dp)
-                    ) {
-                        Icon(Icons.Filled.Replay, contentDescription = null)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.summary_play_again))
+                        OutlinedButton(
+                            onClick = onBackHome,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(54.dp)
+                                .testTag("summary_home_button"),
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            Icon(Icons.Filled.Home, contentDescription = null)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.summary_done))
+                        }
+                        Button(
+                            onClick = onPlayAgain,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(54.dp)
+                                .testTag("summary_play_again_button"),
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            Icon(Icons.Filled.Replay, contentDescription = null)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.summary_play_again))
+                        }
                     }
                 }
             }
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(bgBrush)
-                .padding(innerPadding),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            LazyColumn(
+        ) { innerPadding ->
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 600.dp),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding(innerPadding),
+                contentAlignment = Alignment.TopCenter
             ) {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        ProfileAvatar(
-                            appearance = profile.resolvedFrogAppearance(),
-                            equippedAccessories = profile.parsedEquippedAccessories(),
-                            size = 94.dp,
-                            animateIdle = true
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 600.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            val frogAppearance = remember(profile.avatarKey, profile.equippedSkinId) {
+                                profile.resolvedFrogAppearance()
+                            }
+                            val equippedAccessories = remember(profile.equippedAccessories) {
+                                profile.parsedEquippedAccessories()
+                            }
+                            Box(
+                                contentAlignment = Alignment.BottomCenter,
+                                modifier = Modifier.size(width = 160.dp, height = 114.dp)
+                            ) {
+                                LilyPadStagePodium(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(54.dp),
+                                    padColor = PondLilyBright,
+                                    rippleColor = SkyCerulean,
+                                    animate = true
+                                )
+                                Box(modifier = Modifier.padding(bottom = 14.dp)) {
+                                    ProfileAvatar(
+                                        appearance = frogAppearance,
+                                        equippedAccessories = equippedAccessories,
+                                        size = 94.dp,
+                                        animateIdle = true
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = stringResource(R.string.summary_title),
                             style = MaterialTheme.typography.displaySmall,
@@ -233,20 +257,23 @@ fun SessionSummaryScreen(
 
                 // Maths Age Card with delta
                 item {
+                    val isEnglish = summary.subject == Subject.ENGLISH
+                    val subjectAccent = if (isEnglish) BerryPlum else SproutEmerald
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(24.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                        border = BorderStroke(1.5.dp, subjectAccent.copy(alpha = 0.45f)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .lilyPadCornerWatermark(tint = subjectAccent, alpha = 0.065f, topRight = true, scaleFraction = 0.44f)
                                 .padding(18.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val isEnglish = summary.subject == Subject.ENGLISH
                             Column {
                                 Text(
                                     text = if (isEnglish) "Current English Age" else "Current Maths Age",
@@ -302,9 +329,9 @@ fun SessionSummaryScreen(
                 // Frog achievements unlocked in this session
                 if (summary.achievementsEarned.isNotEmpty()) {
                     item {
-                        Text(
-                            text = "New Frog Trophies Earned",
-                            style = MaterialTheme.typography.titleLarge
+                        AmphibianSectionHeader(
+                            title = "New Frog Trophies Earned",
+                            accent = SunnyAmber
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -334,9 +361,9 @@ fun SessionSummaryScreen(
 
                 // Category Progress Diffs (can go up or down!)
                 item {
-                    Text(
-                        text = "Lily Pad Progress This Session",
-                        style = MaterialTheme.typography.titleLarge
+                    AmphibianSectionHeader(
+                        title = "Lily Pad Progress This Session",
+                        accent = if (summary.subject == Subject.ENGLISH) BerryPlum else SproutEmerald
                     )
                 }
 
@@ -345,6 +372,7 @@ fun SessionSummaryScreen(
                 }
             }
         }
+    }
     }
 }
 
@@ -358,11 +386,13 @@ private fun SummaryStatTile(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .lilyPadCornerWatermark(tint = SproutEmerald, alpha = 0.055f, topRight = true, scaleFraction = 0.42f)
                 .padding(vertical = 14.dp, horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -444,14 +474,12 @@ private fun CategoryDiffCard(diff: CategoryDiffUi) {
             }
 
             Spacer(modifier = Modifier.height(10.dp))
-            LinearProgressIndicator(
-                progress = { (diff.endScore / 100.0).toFloat().coerceIn(0f, 1f) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(10.dp)
-                    .clip(RoundedCornerShape(50)),
-                color = if (isNegative) GentleCoral else SproutEmerald,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            WaterRippleProgressBar(
+                progress = (diff.endScore / 100.0).toFloat().coerceIn(0f, 1f),
+                fillColor = if (isNegative) GentleCoral else SproutEmerald,
+                secondaryFillColor = if (isNegative) SunnyAmber else PondLilyBright,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                height = 10.dp
             )
         }
     }

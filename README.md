@@ -3,7 +3,7 @@
 An offline-first, adaptive Android learning game built for UK primary-school children (Reception to Year 6, ages 4–11).
 
 - **Package ID:** `com.froggyblitz.app.jxdyyp`
-- **Current Release:** `3.2` (`versionCode = 5`)
+- **Current Release:** `3.2` (`baseVersionCode = 5`, auto-incremented per GitHub Actions run)
 - **Min / Target SDK:** Android 7.0 (API 24) / Android 16 (API 36)
 
 ## Highlights

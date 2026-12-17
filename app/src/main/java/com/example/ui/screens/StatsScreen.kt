@@ -3,6 +3,8 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,9 +28,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Card
@@ -36,7 +39,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -52,13 +54,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -72,20 +79,23 @@ import com.example.data.local.resolvedFrogAppearance
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.ui.text.font.FontWeight
 import com.example.domain.curriculum.AchievementDefinition
 import com.example.domain.curriculum.CurriculumRegistry
 import com.example.domain.curriculum.MathCategory
 import com.example.domain.curriculum.Subject
 import com.example.domain.engine.AdaptiveEngine
+import com.example.ui.components.AmphibianPondBackdrop
+import com.example.ui.components.AmphibianSectionHeader
 import com.example.ui.components.FrogTrophyBadgeThumbnail
 import com.example.ui.components.FrogTrophyCelebrationOverlay
+import com.example.ui.components.LilyPadDivider
 import com.example.ui.components.ProfileAvatar
+import com.example.ui.components.WaterRippleProgressBar
+import com.example.ui.components.lilyPadCornerWatermark
 import com.example.ui.theme.BerryPlum
 import com.example.ui.theme.BerryPlumSoft
 import com.example.ui.theme.GentleCoral
+import com.example.ui.theme.PondLilyBright
 import com.example.ui.theme.SkyCerulean
 import com.example.ui.theme.SproutEmerald
 import com.example.ui.theme.SproutEmeraldSoft
@@ -124,48 +134,56 @@ fun StatsScreen(
         ((subjectCorrect.toDouble() / subjectAnswered) * 100.0).roundToInt()
     } else 0
     val masteredCount = remember(subjectProgress) { subjectProgress.count { it.isMastered } }
+    val frogAppearance = remember(profile.avatarKey, profile.equippedSkinId) { profile.resolvedFrogAppearance() }
+    val equippedAccessories = remember(profile.equippedAccessories) { profile.parsedEquippedAccessories() }
+    val completedSessions = remember(recentSessions, selectedSubject) {
+        recentSessions.filter { it.questionsCount > 0 && it.resolvedSubject() == selectedSubject }
+    }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        ProfileAvatar(
-                            appearance = profile.resolvedFrogAppearance(),
-                            equippedAccessories = profile.parsedEquippedAccessories(),
-                            size = 38.dp,
-                            borderWidth = 2.dp
-                        )
-                        Text(
-                            text = stringResource(R.string.stats_title),
-                            style = MaterialTheme.typography.headlineSmall
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("stats_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
-                },
-                actions = {
-                    Spacer(modifier = Modifier.width(136.dp))
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+    AmphibianPondBackdrop(
+        accentTint = if (selectedSubject == Subject.ENGLISH) BerryPlum else SproutEmerald
+    ) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            ProfileAvatar(
+                                appearance = frogAppearance,
+                                equippedAccessories = equippedAccessories,
+                                size = 38.dp,
+                                borderWidth = 2.dp
+                            )
+                            Text(
+                                text = stringResource(R.string.stats_title),
+                                style = MaterialTheme.typography.headlineSmall
+                            )
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.testTag("stats_back_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back"
+                            )
+                        }
+                    },
+                    actions = {
+                        Spacer(modifier = Modifier.width(136.dp))
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent
+                    )
                 )
-            )
-        }
-    ) { innerPadding ->
+            }
+        ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -201,18 +219,12 @@ fun StatsScreen(
 
                 // Frog Achievements Shelf (tap any earned trophy to admire the Frog Trophy celebration!)
                 item {
-                    Text(
-                        text = "Frog Trophies (${unlockedAchievementIds.size}/${CurriculumRegistry.achievements.size})",
-                        style = MaterialTheme.typography.titleLarge
+                    AmphibianSectionHeader(
+                        title = "Frog Trophies (${unlockedAchievementIds.size}/${CurriculumRegistry.achievements.size})",
+                        subtitle = if (unlockedAchievementIds.isNotEmpty()) "Tap an earned trophy to admire it!" else null,
+                        accent = SunnyAmber
                     )
-                    if (unlockedAchievementIds.isNotEmpty()) {
-                        Text(
-                            text = "Tap an earned trophy to admire it!",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(CurriculumRegistry.achievements, key = { it.id }) { ach ->
                             val earned = ach.id in unlockedAchievementIds
@@ -254,16 +266,13 @@ fun StatsScreen(
                 }
 
                 // Recent Sessions History for selected subject
-                val completedSessions = recentSessions.filter {
-                    it.questionsCount > 0 && it.resolvedSubject() == selectedSubject
-                }
                 if (completedSessions.isNotEmpty()) {
                     item {
-                        Text(
-                            text = "Recent ${selectedSubject.displayName} Sessions",
-                            style = MaterialTheme.typography.titleLarge
+                        AmphibianSectionHeader(
+                            title = "Recent ${selectedSubject.displayName} Sessions",
+                            accent = if (selectedSubject == Subject.ENGLISH) BerryPlum else SproutEmerald
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         val dateFmt = remember { SimpleDateFormat("d MMM, HH:mm", Locale.UK) }
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             items(completedSessions.take(10), key = { it.id }) { session ->
@@ -317,17 +326,11 @@ fun StatsScreen(
 
                 // All UK Curriculum Categories Map for selected subject
                 item {
-                    Column {
-                        Text(
-                            text = "${selectedSubject.displayName} Lily Pads (${subjectCategories.size})",
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        Text(
-                            text = "Tap any lily pad to see your levels and speed!",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    AmphibianSectionHeader(
+                        title = "${selectedSubject.displayName} Lily Pads (${subjectCategories.size})",
+                        subtitle = "Tap any lily pad to see your levels and speed!",
+                        accent = if (selectedSubject == Subject.ENGLISH) BerryPlum else SproutEmerald
+                    )
                 }
 
                 items(
@@ -345,9 +348,9 @@ fun StatsScreen(
                     )
                 }
 
-                item { Spacer(modifier = Modifier.height(20.dp)) }
             }
         }
+    }
     }
 
     selectedCategory?.let { cat ->
@@ -464,96 +467,133 @@ private fun SubjectAgeHeroCard(
         }
     }
 
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.5.dp, accent.copy(alpha = 0.45f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        border = BorderStroke(1.6.dp, accent.copy(alpha = 0.45f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = badgeBg
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = if (isEnglish) Icons.Filled.MenuBook else Icons.Filled.Spa,
-                                contentDescription = null,
-                                tint = accent,
-                                modifier = Modifier.size(16.dp)
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Image(
+                painter = painterResource(
+                    id = if (isEnglish) R.drawable.img_english_lotus_art_1797429543688 else R.drawable.img_maths_lily_art_1797429543426
+                ),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .matchParentSize()
+                    .alpha(if (isDark) 0.14f else 0.16f)
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.84f),
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = growthTitle,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = accent
+                        )
+                    )
+            )
+
+            Column(modifier = Modifier.padding(20.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = badgeBg
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = if (isEnglish) Icons.Filled.MenuBook else Icons.Filled.Spa,
+                                    contentDescription = null,
+                                    tint = accent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = growthTitle,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accent
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = if (isEnglish) "English Age" else "Maths Age",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = AdaptiveEngine.formatMathsAge(ageMonths),
+                            style = MaterialTheme.typography.displaySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.testTag(if (isEnglish) "stats_english_age_text" else "stats_maths_age_text")
+                        )
+                    }
+
+                    // Composite Mastery Ring with subtle luminous halo
+                    Box(
+                        modifier = Modifier.size(88.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            drawCircle(
+                                color = accent.copy(alpha = 0.10f),
+                                radius = size.minDimension * 0.46f
+                            )
+                            drawArc(
+                                color = trackColor,
+                                startAngle = 0f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                style = Stroke(11.dp.toPx(), cap = StrokeCap.Round)
+                            )
+                            drawArc(
+                                brush = Brush.sweepGradient(
+                                    colors = listOf(accent, if (isEnglish) SkyCerulean else PondLilyBright, accent)
+                                ),
+                                startAngle = -90f,
+                                sweepAngle = (compositePct / 100f) * 360f,
+                                useCenter = false,
+                                style = Stroke(11.dp.toPx(), cap = StrokeCap.Round)
                             )
                         }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "$compositePct%",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(text = "Score", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = if (isEnglish) "English Age" else "Maths Age",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = AdaptiveEngine.formatMathsAge(ageMonths),
-                        style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.testTag(if (isEnglish) "stats_english_age_text" else "stats_maths_age_text")
-                    )
                 }
 
-                // Composite Mastery Ring
-                Box(
-                    modifier = Modifier.size(86.dp),
-                    contentAlignment = Alignment.Center
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    val trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawArc(
-                            color = trackColor,
-                            startAngle = 0f,
-                            sweepAngle = 360f,
-                            useCenter = false,
-                            style = Stroke(12.dp.toPx(), cap = StrokeCap.Round)
-                        )
-                        drawArc(
-                            color = accent,
-                            startAngle = -90f,
-                            sweepAngle = (compositePct / 100f) * 360f,
-                            useCenter = false,
-                            style = Stroke(12.dp.toPx(), cap = StrokeCap.Round)
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(text = "$compositePct%", style = MaterialTheme.typography.titleMedium)
-                        Text(text = "Score", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    QuickKpi("Solved", "$subjectAnswered")
+                    QuickKpi("Accuracy", "$subjectAccuracy%")
+                    QuickKpi("Best Streak", "${profile.bestStreak}")
+                    QuickKpi("Mastered", "$masteredCount/$totalCategories")
                 }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                QuickKpi("Solved", "$subjectAnswered")
-                QuickKpi("Accuracy", "$subjectAccuracy%")
-                QuickKpi("Best Streak", "${profile.bestStreak}")
-                QuickKpi("Mastered", "$masteredCount/$totalCategories")
             }
         }
     }
@@ -597,7 +637,17 @@ private fun CategoryOverviewCard(
         ),
         border = BorderStroke(1.2.dp, if (mastered) SunnyAmber.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .lilyPadCornerWatermark(
+                    tint = accent,
+                    alpha = if (unlocked) 0.06f else 0.025f,
+                    topRight = true,
+                    scaleFraction = 0.42f
+                )
+                .padding(16.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -639,14 +689,13 @@ private fun CategoryOverviewCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                LinearProgressIndicator(
-                    progress = { (score / 100.0).toFloat().coerceIn(0f, 1f) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(10.dp)
-                        .clip(RoundedCornerShape(50)),
-                    color = accent,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                WaterRippleProgressBar(
+                    progress = (score / 100.0).toFloat().coerceIn(0f, 1f),
+                    fillColor = accent,
+                    secondaryFillColor = accent.copy(alpha = 0.70f),
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    height = 10.dp,
+                    modifier = Modifier.weight(1f)
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     for (s in 1..5) {
@@ -677,7 +726,7 @@ private fun CategoryDrillDownSheet(
     val correct = progress?.correctCount ?: 0
     val accuracy = if (answered > 0) ((correct.toDouble() / answered) * 100.0).roundToInt() else 0
     val avgSec = if (progress != null && progress.avgFluencyMs > 0.0) {
-        String.format("%.1fs", progress.avgFluencyMs / 1000.0)
+        String.format(Locale.UK, "%.1fs", progress.avgFluencyMs / 1000.0)
     } else "—"
 
     Column(
@@ -746,7 +795,9 @@ private fun CategoryDrillDownSheet(
             QuickKpi("Practised", "$answered")
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(14.dp))
+        LilyPadDivider()
+        Spacer(modifier = Modifier.height(14.dp))
 
         // 5-Level Ladder
         Text(text = "Skill Levels", style = MaterialTheme.typography.titleMedium)

@@ -57,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,6 +93,8 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+private val SLOT_BURST_COLORS = listOf(FrogGold, Color(0xFFFF85A2), SkyCerulean, SproutEmerald)
+
 @Composable
 fun SlotMachineEncounterOverlay(
     encounter: WorldEncounter.SlotMachine,
@@ -115,6 +118,9 @@ fun SlotMachineEncounterOverlay(
     val winBurst = remember { Animatable(0f) }
     var spinTick by remember { mutableIntStateOf(0) }
 
+    val currentOnReelTick by rememberUpdatedState(onReelTick)
+    val currentOnRevealComplete by rememberUpdatedState(onRevealComplete)
+
     val infinite = rememberInfiniteTransition(label = "slot_ambient")
     val marqueePhase by infinite.animateFloat(
         initialValue = 0f,
@@ -122,7 +128,7 @@ fun SlotMachineEncounterOverlay(
         animationSpec = infiniteRepeatable(tween(1150, easing = LinearEasing), RepeatMode.Restart),
         label = "marquee_phase"
     )
-    val leverIdleBob by infinite.animateFloat(
+    val leverIdleBobState = infinite.animateFloat(
         initialValue = -3f,
         targetValue = 3f,
         animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
@@ -157,11 +163,11 @@ fun SlotMachineEncounterOverlay(
             spinTick++
             reelSlideY.forEach { it.snapTo(-14f) }
             reelSlideY.forEach { launch { it.animateTo(0f, tween(52)) } }
-            if (step % 2 == 0) onReelTick()
+            if (step % 2 == 0) currentOnReelTick()
             delay(62L)
         }
         reel0 = outcome.reels[0]
-        onReelTick()
+        currentOnReelTick()
         reelSlideY[0].snapTo(-18f)
         launch { reelSlideY[0].animateTo(0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium)) }
         reelScales[0].snapTo(1.22f)
@@ -176,11 +182,11 @@ fun SlotMachineEncounterOverlay(
             reelSlideY[2].snapTo(-14f)
             launch { reelSlideY[1].animateTo(0f, tween(60)) }
             launch { reelSlideY[2].animateTo(0f, tween(60)) }
-            if (step % 2 == 0) onReelTick()
+            if (step % 2 == 0) currentOnReelTick()
             delay(76L)
         }
         reel1 = outcome.reels[1]
-        onReelTick()
+        currentOnReelTick()
         reelSlideY[1].snapTo(-18f)
         launch { reelSlideY[1].animateTo(0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium)) }
         reelScales[1].snapTo(1.22f)
@@ -201,7 +207,7 @@ fun SlotMachineEncounterOverlay(
             spinTick++
             reelSlideY[2].snapTo(-16f)
             launch { reelSlideY[2].animateTo(0f, tween((ms * 0.72f).toInt().coerceAtLeast(45))) }
-            onReelTick()
+            currentOnReelTick()
             delay(ms)
         }
         reel2 = outcome.reels[2]
@@ -216,7 +222,7 @@ fun SlotMachineEncounterOverlay(
         if (outcome !is SlotOutcome.Nothing) {
             launch { winBurst.animateTo(1f, tween(780, easing = FastOutSlowInEasing)) }
         }
-        onRevealComplete(outcome)
+        currentOnRevealComplete(outcome)
     }
 
     val outcome = encounter.outcome
@@ -315,12 +321,11 @@ fun SlotMachineEncounterOverlay(
                             val alpha = (1f - p).coerceIn(0f, 1f)
                             val cx = size.width * 0.46f
                             val cy = size.height * 0.5f
-                            val colors = listOf(FrogGold, Color(0xFFFF85A2), SkyCerulean, SproutEmerald)
                             for (i in 0 until 14) {
                                 val angle = (i * (360.0 / 14.0)) * PI / 180.0
                                 val radius = (size.minDimension * 0.25f) + (size.width * 0.42f * p)
                                 drawCircle(
-                                    color = colors[i % colors.size].copy(alpha = alpha * 0.9f),
+                                    color = SLOT_BURST_COLORS[i % SLOT_BURST_COLORS.size].copy(alpha = alpha * 0.9f),
                                     radius = (5.5f * alpha + 1.5f).dp.toPx(),
                                     center = Offset(
                                         cx + (cos(angle) * radius).toFloat(),
@@ -399,11 +404,12 @@ fun SlotMachineEncounterOverlay(
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
+                                .widthIn(min = 48.dp)
                                 .clip(RoundedCornerShape(16.dp))
                                 .clickable(enabled = !encounter.hasSpun, onClick = onPullLever)
                                 .padding(horizontal = 4.dp, vertical = 6.dp)
                                 .graphicsLayer {
-                                    translationY = leverOffset.value + if (!encounter.hasSpun) leverIdleBob else 0f
+                                    translationY = leverOffset.value + if (!encounter.hasSpun) leverIdleBobState.value else 0f
                                 }
                                 .testTag("slot_lever_handle")
                         ) {

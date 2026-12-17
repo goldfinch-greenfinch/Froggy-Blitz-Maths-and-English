@@ -367,7 +367,8 @@ object WorldEncounterEngine {
         currentPotStars: Int,
         ownedStampIds: Set<String>,
         ownedCollectibleIds: Set<String> = emptySet(),
-        rng: Random = Random.Default
+        rng: Random = Random.Default,
+        levelsCompleted: Int = Int.MAX_VALUE
     ): FrogHopStepOutcome {
         val nextStep = (currentStep + 1).coerceIn(1, FROG_HOP_MAX_STEPS)
         val safeChance = safeChanceForFrogHopStep(nextStep)
@@ -398,7 +399,12 @@ object WorldEncounterEngine {
                     )
                 }
                 else -> {
-                    val collectible = PondCollectibleCatalog.rollUnownedCollectible(ownedCollectibleIds, rng = rng)
+                    val collectible = PondCollectibleCatalog.rollUnownedCollectible(
+                        ownedIds = ownedCollectibleIds,
+                        maxRarity = CollectibleRarity.RARE,
+                        levelsCompleted = levelsCompleted,
+                        rng = rng
+                    )
                     if (collectible != null) {
                         FrogHopBonusPrize.Collectible(collectible)
                     } else {
@@ -422,7 +428,8 @@ object WorldEncounterEngine {
     fun rollTadpoleWheelOutcome(
         ownedStampIds: Set<String>,
         ownedCollectibleIds: Set<String> = emptySet(),
-        rng: Random = Random.Default
+        rng: Random = Random.Default,
+        levelsCompleted: Int = Int.MAX_VALUE
     ): TadpoleWheelOutcome {
         val slices = TadpoleWheelSlice.entries
         val totalWeight = slices.sumOf { it.weight }
@@ -444,7 +451,12 @@ object WorldEncounterEngine {
             TadpoleWheelSlice.MYSTERY_KEY -> TadpoleWheelPrize.Key(1)
             TadpoleWheelSlice.DOUBLE_KEY -> TadpoleWheelPrize.Key(2)
             TadpoleWheelSlice.POND_TOKEN -> {
-                val item = PondCollectibleCatalog.rollUnownedCollectible(ownedCollectibleIds, rng = rng)
+                val item = PondCollectibleCatalog.rollUnownedCollectible(
+                    ownedIds = ownedCollectibleIds,
+                    maxRarity = CollectibleRarity.MYTHIC,
+                    levelsCompleted = levelsCompleted,
+                    rng = rng
+                )
                 if (item != null) TadpoleWheelPrize.Collectible(item) else TadpoleWheelPrize.GoldStars(16)
             }
             TadpoleWheelSlice.RARE_STAMP -> {
@@ -514,7 +526,8 @@ object WorldEncounterEngine {
         ownedAccessoryIds: Set<String>,
         ownedStampIds: Set<String>,
         rng: Random = Random.Default,
-        ownedCollectibleIds: Set<String> = emptySet()
+        ownedCollectibleIds: Set<String> = emptySet(),
+        levelsCompleted: Int = Int.MAX_VALUE
     ): List<ChestLootItem> {
         val itemCount = rng.nextInt(tier.minItems, tier.maxItems + 1)
         val results = mutableListOf<ChestLootItem>()
@@ -534,6 +547,12 @@ object WorldEncounterEngine {
             ChestTier.ROYAL -> 0.40f
         }
 
+        val maxCollectibleRarity = when (tier) {
+            ChestTier.WOODEN -> CollectibleRarity.UNCOMMON
+            ChestTier.EMERALD -> CollectibleRarity.RARE
+            ChestTier.ROYAL -> CollectibleRarity.MYTHIC
+        }
+
         for (i in 0 until itemCount) {
             val roll = rng.nextInt(100)
             when {
@@ -547,7 +566,12 @@ object WorldEncounterEngine {
                 }
                 roll < gearCutoff -> {
                     val maybeCollectible = if (rng.nextFloat() < collectibleShare) {
-                        PondCollectibleCatalog.rollUnownedCollectible(tempOwnedCollectibles, rng = rng)
+                        PondCollectibleCatalog.rollUnownedCollectible(
+                            ownedIds = tempOwnedCollectibles,
+                            maxRarity = maxCollectibleRarity,
+                            levelsCompleted = levelsCompleted,
+                            rng = rng
+                        )
                     } else null
 
                     if (maybeCollectible != null) {
@@ -559,7 +583,12 @@ object WorldEncounterEngine {
                             tempOwnedAcc.add(acc.id)
                             results.add(ChestLootItem.Accessory(acc))
                         } else {
-                            val fallbackCollectible = PondCollectibleCatalog.rollUnownedCollectible(tempOwnedCollectibles, rng = rng)
+                            val fallbackCollectible = PondCollectibleCatalog.rollUnownedCollectible(
+                                ownedIds = tempOwnedCollectibles,
+                                maxRarity = maxCollectibleRarity,
+                                levelsCompleted = levelsCompleted,
+                                rng = rng
+                            )
                             if (fallbackCollectible != null) {
                                 tempOwnedCollectibles.add(fallbackCollectible.id)
                                 results.add(ChestLootItem.Collectible(fallbackCollectible))
@@ -602,28 +631,46 @@ object WorldEncounterEngine {
     ): FrogAccessory? {
         val unowned = AccessoryCatalog.all.filter { it.id !in ownedIds && !it.isSetBonusExclusive }
         if (unowned.isEmpty()) return null
-        val preferred = when (tier) {
-            ChestTier.WOODEN -> unowned.filter {
-                it.rarity == AccessoryRarity.COMMON || it.rarity == AccessoryRarity.UNCOMMON
-            }
-            ChestTier.EMERALD -> unowned.filter {
-                it.rarity == AccessoryRarity.UNCOMMON || it.rarity == AccessoryRarity.RARE || it.rarity == AccessoryRarity.EPIC
-            }
-            ChestTier.ROYAL -> {
-                val mythicPool = unowned.filter { it.rarity == AccessoryRarity.MYTHIC }
-                if (mythicPool.isNotEmpty() && rng.nextFloat() < 0.14f) {
-                    mythicPool
-                } else {
-                    unowned.filter {
-                        it.rarity == AccessoryRarity.RARE ||
-                            it.rarity == AccessoryRarity.EPIC ||
-                            it.rarity == AccessoryRarity.LEGENDARY
-                    }
-                }
-            }
+
+        val tierWeights: Map<AccessoryRarity, Int> = when (tier) {
+            ChestTier.WOODEN -> mapOf(
+                AccessoryRarity.COMMON to 70,
+                AccessoryRarity.UNCOMMON to 30
+            )
+            ChestTier.EMERALD -> mapOf(
+                AccessoryRarity.UNCOMMON to 42,
+                AccessoryRarity.RARE to 43,
+                AccessoryRarity.EPIC to 15
+            )
+            ChestTier.ROYAL -> mapOf(
+                AccessoryRarity.RARE to 18,
+                AccessoryRarity.EPIC to 42,
+                AccessoryRarity.LEGENDARY to 30,
+                AccessoryRarity.MYTHIC to 10
+            )
         }
-        val pool = if (preferred.isNotEmpty() && rng.nextFloat() < 0.80f) preferred else unowned
-        return pool[rng.nextInt(pool.size)]
+
+        val primaryPool = unowned.filter { it.rarity in tierWeights }
+        if (primaryPool.isNotEmpty()) {
+            val totalWeight = primaryPool.sumOf { tierWeights.getValue(it.rarity) }
+            var roll = rng.nextInt(totalWeight)
+            for (item in primaryPool) {
+                val w = tierWeights.getValue(item.rarity)
+                if (roll < w) return item
+                roll -= w
+            }
+            return primaryPool.last()
+        }
+
+        // Only if the chest's own rarity band is 100% owned, step to the closest remaining tier
+        // (lowest upward for Wooden/Emerald so Wooden never jumps straight to Mythic).
+        val sortedFallback = when (tier) {
+            ChestTier.WOODEN, ChestTier.EMERALD -> unowned.sortedBy { it.rarity.tier }
+            ChestTier.ROYAL -> unowned.sortedByDescending { it.rarity.tier }
+        }
+        val fallbackTier = sortedFallback.first().rarity
+        val fallbackPool = sortedFallback.filter { it.rarity == fallbackTier }
+        return fallbackPool[rng.nextInt(fallbackPool.size)]
     }
 
     /**

@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -95,11 +96,17 @@ fun PondCollectionDrawer(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Pets & Pond World",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        LilyPadEmblemIcon(size = 20.dp, tint = SproutEmerald, showBloom = true)
+                        Text(
+                            text = "Pets & Pond World",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                     Text(
                         text = "Win collectibles in pond games or level up ($levelsCompleted levels done)!",
                         style = MaterialTheme.typography.bodySmall,
@@ -153,7 +160,9 @@ fun PondCollectionDrawer(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+            LilyPadDivider()
+            Spacer(modifier = Modifier.height(10.dp))
 
             LazyColumn(
                 modifier = Modifier
@@ -164,6 +173,38 @@ fun PondCollectionDrawer(
             ) {
                 when (selectedTab) {
                     0 -> {
+                        item(key = "pets_progress_banner") {
+                            val unlockedPetCount = PondCollectibleCatalog.critters.count { it.id in unlockedCollectibleIds }
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = SproutEmerald.copy(alpha = 0.10f),
+                                border = BorderStroke(1.dp, SproutEmerald.copy(alpha = 0.30f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("pond_pets_progress_banner")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Unlocked $unlockedPetCount / ${PondCollectibleCatalog.critters.size} Pets",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = SproutEmerald
+                                    )
+                                    Text(
+                                        text = "Level $levelsCompleted / ${PondCollectibleCatalog.MAX_PET_UNLOCK_LEVEL}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
                         items(PondCollectibleCatalog.critters, key = { it.id }) { critter ->
                             val isOwned = critter.id in unlockedCollectibleIds
                             val isEquipped = critter.id in equippedCritterIds
@@ -239,7 +280,7 @@ fun PondCollectionDrawer(
                             ) {
                                 ModularFrogCanvas(
                                     appearance = skin.applyTo(baseFrogAppearance),
-                                    equipped = EquippedAccessories(),
+                                    equipped = EquippedAccessories.EMPTY,
                                     modifier = Modifier.size(48.dp),
                                     animateIdle = false
                                 )
@@ -326,12 +367,22 @@ private fun PondCollectibleRowCard(
         )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .lilyPadCornerWatermark(
+                    tint = SproutEmerald,
+                    alpha = if (isEquipped) 0.085f else if (isOwned) 0.04f else 0.02f,
+                    topRight = true,
+                    scaleFraction = 0.44f
+                )
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                leadingIcon()
+                Box(modifier = if (isOwned) Modifier else Modifier.alpha(0.42f)) {
+                    leadingIcon()
+                }
                 if (!isOwned) {
                     Surface(
                         shape = CircleShape,
@@ -361,7 +412,8 @@ private fun PondCollectibleRowCard(
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        color = if (isOwned) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (isOwned) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Surface(
                         shape = RoundedCornerShape(50),
@@ -372,6 +424,7 @@ private fun PondCollectibleRowCard(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = rarityText,
+                            maxLines = 1,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }

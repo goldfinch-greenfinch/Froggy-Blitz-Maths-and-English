@@ -77,6 +77,7 @@ object EnglishGenHelpers {
         prompt: String = "Rearrange the letters to spell the word!",
         explanation: String,
         autoSpeak: Boolean = true,
+        actionCue: String = "SPELL the word",
         rng: Random
     ): MathQuestion = MathQuestion(
         id = nextId(categoryId),
@@ -86,7 +87,7 @@ object EnglishGenHelpers {
         prompt = prompt,
         englishVisual = EnglishVisual.HighlightQuoteCard(
             text = clue,
-            badgeLabel = "Word Clue"
+            badgeLabel = actionCue
         ),
         inputMode = InputMode.LETTER_SCRAMBLE,
         correctAnswer = word.lowercase(),
@@ -95,7 +96,8 @@ object EnglishGenHelpers {
         speechSentence = sentence,
         autoSpeak = autoSpeak,
         tilePool = scrambleLetters(word, rng),
-        targetSlotCount = word.length
+        targetSlotCount = word.length,
+        actionCue = actionCue
     )
 
     fun audioSpellingQuestion(
@@ -107,6 +109,7 @@ object EnglishGenHelpers {
         sentence: String,
         explanation: String,
         extraTiles: Int = 2,
+        actionCue: String = "LISTEN & SPELL",
         rng: Random
     ): MathQuestion = MathQuestion(
         id = nextId(categoryId),
@@ -116,7 +119,7 @@ object EnglishGenHelpers {
         prompt = "Listen and tap the letters to spell the word!",
         englishVisual = EnglishVisual.HighlightQuoteCard(
             text = clue,
-            badgeLabel = "Listen & Spell"
+            badgeLabel = actionCue
         ),
         inputMode = InputMode.AUDIO_SPELLING_TILES,
         correctAnswer = word.lowercase(),
@@ -125,7 +128,8 @@ object EnglishGenHelpers {
         speechSentence = sentence,
         autoSpeak = true,
         tilePool = spellingTilePool(word, extraTiles, rng),
-        targetSlotCount = word.length
+        targetSlotCount = word.length,
+        actionCue = actionCue
     )
 
     fun missingLettersQuestion(
@@ -139,9 +143,19 @@ object EnglishGenHelpers {
         sentence: String? = null,
         explanation: String,
         autoSpeak: Boolean = false,
+        missingIndex: Int? = null,
+        actionCue: String? = null,
         rng: Random
     ): MathQuestion {
-        val idx = word.lowercase().indexOf(missingChunk.lowercase())
+        val lowerWord = word.lowercase()
+        val lowerChunk = missingChunk.lowercase()
+        val idx = when {
+            missingIndex != null &&
+                missingIndex >= 0 &&
+                missingIndex + lowerChunk.length <= lowerWord.length &&
+                lowerWord.substring(missingIndex, missingIndex + lowerChunk.length) == lowerChunk -> missingIndex
+            else -> lowerWord.indexOf(lowerChunk)
+        }
         val slots = if (idx >= 0) {
             val before = word.substring(0, idx).map { it.toString() }
             val after = word.substring(idx + missingChunk.length).map { it.toString() }
@@ -149,12 +163,19 @@ object EnglishGenHelpers {
         } else {
             listOf("?") + word.drop(1).map { it.toString() }
         }
+        val isSingleLetter = missingChunk.length == 1
+        val resolvedCue = actionCue ?: if (isSingleLetter) "Find MISSING letter" else "Find MISSING letters"
+        val resolvedPrompt = if (isSingleLetter) {
+            "Pick the missing letter to complete the word!"
+        } else {
+            "Pick the missing letters to complete the word!"
+        }
         return MathQuestion(
             id = nextId(categoryId),
             categoryId = categoryId,
             level = level,
             relativeScale = scale,
-            prompt = "Pick the missing letters to complete the word!",
+            prompt = resolvedPrompt,
             englishVisual = EnglishVisual.MissingLettersWordCard(
                 displaySlots = slots,
                 clueText = clue
@@ -165,7 +186,8 @@ object EnglishGenHelpers {
             explanation = explanation,
             speechText = word,
             speechSentence = sentence,
-            autoSpeak = autoSpeak
+            autoSpeak = autoSpeak,
+            actionCue = resolvedCue
         )
     }
 
@@ -180,7 +202,8 @@ object EnglishGenHelpers {
         distractors: List<String>,
         explanation: String,
         speechSentence: String? = null,
-        rng: Random
+        rng: Random,
+        actionCue: String = "Fill MISSING word"
     ): MathQuestion = MathQuestion(
         id = nextId(categoryId),
         categoryId = categoryId,
@@ -195,8 +218,52 @@ object EnglishGenHelpers {
         correctAnswer = correct,
         choices = uniqueChoices(correct, distractors, 4, rng),
         explanation = explanation,
-        speechSentence = speechSentence
+        speechSentence = speechSentence,
+        actionCue = actionCue
     )
+
+    /**
+     * Capital-letter identification question: displays the full sentence in the question card
+     * and offers ONLY non-capitalised (lowercase) words from the sentence as answer choices,
+     * so already-capitalised words (like the sentence opener) never appear as confusing options.
+     */
+    fun capitalLetterQuestion(
+        categoryId: String,
+        level: Int,
+        scale: Double,
+        prompt: String,
+        sentence: String,
+        targetWord: String,
+        explanation: String,
+        rng: Random,
+        actionCue: String = "Needs CAPITAL letter"
+    ): MathQuestion {
+        val cleanTarget = cleanToken(targetWord)
+        val lowercaseWords = sentence.trim()
+            .split(Regex("\\s+"))
+            .map { cleanToken(it) }
+            .filter { tok -> tok.isNotEmpty() && tok.none { it.isUpperCase() } }
+            .distinct()
+        val distractors = lowercaseWords.filter { it != cleanTarget }
+        val choiceCount = (distractors.size + 1).coerceIn(2, 4)
+        return MathQuestion(
+            id = nextId(categoryId),
+            categoryId = categoryId,
+            level = level,
+            relativeScale = scale,
+            prompt = prompt,
+            englishVisual = EnglishVisual.HighlightQuoteCard(
+                text = sentence,
+                badgeLabel = actionCue
+            ),
+            inputMode = InputMode.MULTIPLE_CHOICE,
+            correctAnswer = cleanTarget,
+            choices = uniqueChoices(cleanTarget, distractors, choiceCount, rng),
+            explanation = explanation,
+            speechText = sentence,
+            actionCue = actionCue
+        )
+    }
 
     fun tapWordQuestion(
         categoryId: String,
@@ -206,7 +273,8 @@ object EnglishGenHelpers {
         sentence: String,
         targetWord: String,
         explanation: String,
-        passageCard: EnglishVisual.ReadingPassageCard? = null
+        passageCard: EnglishVisual.ReadingPassageCard? = null,
+        actionCue: String? = null
     ): MathQuestion {
         val tokens = sentence.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         return MathQuestion(
@@ -220,7 +288,8 @@ object EnglishGenHelpers {
             correctAnswer = cleanToken(targetWord),
             explanation = explanation,
             sentenceTokens = tokens,
-            speechText = if (passageCard == null) sentence else passageCard.passage
+            speechText = if (passageCard == null) sentence else passageCard.passage,
+            actionCue = actionCue
         )
     }
 
@@ -233,7 +302,8 @@ object EnglishGenHelpers {
         joinWithArrow: Boolean = false,
         explanation: String,
         badgeHint: String? = null,
-        rng: Random
+        rng: Random,
+        actionCue: String = if (joinWithArrow) "Order A → Z" else "BUILD sentence"
     ): MathQuestion {
         val separator = if (joinWithArrow) " → " else " "
         val correct = orderedTokens.joinToString(separator)
@@ -245,13 +315,14 @@ object EnglishGenHelpers {
             relativeScale = scale,
             prompt = prompt,
             englishVisual = badgeHint?.let {
-                EnglishVisual.HighlightQuoteCard(text = it, badgeLabel = "Order Challenge")
+                EnglishVisual.HighlightQuoteCard(text = it, badgeLabel = actionCue)
             },
             inputMode = InputMode.SENTENCE_BUILDER,
             correctAnswer = correct,
             explanation = explanation,
             tilePool = shuffled,
-            targetSlotCount = orderedTokens.size
+            targetSlotCount = orderedTokens.size,
+            actionCue = actionCue
         )
     }
 
@@ -263,7 +334,8 @@ object EnglishGenHelpers {
         tokens: List<String>,
         markToPlace: String,
         afterTokenIndex: Int,
-        explanation: String
+        explanation: String,
+        actionCue: String? = null
     ): MathQuestion {
         val safeIdx = afterTokenIndex.coerceIn(0, tokens.lastIndex)
         val expected = "${tokens[safeIdx]}$markToPlace"
@@ -278,7 +350,8 @@ object EnglishGenHelpers {
             explanation = explanation,
             sentenceTokens = tokens,
             punctuationMarkToPlace = markToPlace,
-            speechText = tokens.joinToString(" ")
+            speechText = tokens.joinToString(" "),
+            actionCue = actionCue ?: "Place '$markToPlace'"
         )
     }
 

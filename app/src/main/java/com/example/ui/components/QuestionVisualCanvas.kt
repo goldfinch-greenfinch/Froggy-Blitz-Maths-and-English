@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -26,8 +27,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,8 +38,13 @@ import com.example.domain.model.FractionVisualStyle
 import com.example.domain.model.QuestionVisual
 import com.example.domain.model.ShapeType
 import com.example.ui.theme.BerryPlum
+import com.example.ui.theme.FrogGold
 import com.example.ui.theme.GentleCoral
 import com.example.ui.theme.InkCharcoal
+import com.example.ui.theme.LotusPink
+import com.example.ui.theme.PondDeep
+import com.example.ui.theme.PondLilyBright
+import com.example.ui.theme.PondMid
 import com.example.ui.theme.SkyCerulean
 import com.example.ui.theme.SproutEmerald
 import com.example.ui.theme.SunnyAmber
@@ -47,13 +55,13 @@ import kotlin.math.sin
 
 /**
  * Parametric Jetpack Compose Canvas renderer for all UK Primary maths diagram types.
- * Uses DrawScope dimensions and density-scaled dp/sp units so diagrams and missing-spot
- * numbers remain large, crisp, and effortless to read on every screen density.
+ * Uses DrawScope dimensions, density-scaled dp/sp units, and gentle amphibian pond animations
+ * deferred to the draw phase so every level visual is crisp, lively, and effortless to read.
  */
 @Composable
-private fun rememberPondAnimationPhase(): Float {
+private fun rememberPondAnimationPhaseState(): State<Float> {
     val transition = rememberInfiniteTransition(label = "pond_counters_anim")
-    val phase by transition.animateFloat(
+    return transition.animateFloat(
         initialValue = 0f,
         targetValue = (2.0 * PI).toFloat(),
         animationSpec = infiniteRepeatable(
@@ -62,7 +70,6 @@ private fun rememberPondAnimationPhase(): Float {
         ),
         label = "pond_wave_phase"
     )
-    return phase
 }
 
 @Composable
@@ -70,18 +77,50 @@ fun QuestionVisualCanvas(
     visual: QuestionVisual,
     modifier: Modifier = Modifier
 ) {
-    val isPondCountingVisual = visual is QuestionVisual.DotCluster ||
+    val pondPhaseState = rememberPondAnimationPhaseState()
+
+    val isPondWaterVisual = visual is QuestionVisual.DotCluster ||
         visual is QuestionVisual.TenFrame ||
         visual is QuestionVisual.ArrayGrid ||
         visual is QuestionVisual.DoublesMirrorDiagram ||
-        visual is QuestionVisual.NumberLine
+        visual is QuestionVisual.NumberLine ||
+        visual is QuestionVisual.SequenceTilesDiagram ||
+        visual is QuestionVisual.BeakerDiagram ||
+        visual is QuestionVisual.CircleMeasureDiagram ||
+        visual is QuestionVisual.CoordinateGridDiagram
 
-    val pondPhase = if (isPondCountingVisual) rememberPondAnimationPhase() else 0f
-
-    val bgColor = if (isPondCountingVisual) {
-        SkyCerulean.copy(alpha = 0.14f)
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val bgBrush = when {
+        isPondWaterVisual && !isDark -> Brush.verticalGradient(
+            colors = listOf(
+                SkyCerulean.copy(alpha = 0.13f),
+                Color(0xFFE0F7F4).copy(alpha = 0.72f),
+                SproutEmerald.copy(alpha = 0.11f)
+            )
+        )
+        isPondWaterVisual && isDark -> Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFF0E2A30).copy(alpha = 0.72f),
+                Color(0xFF102822).copy(alpha = 0.80f)
+            )
+        )
+        !isDark -> Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFFF3FBF6),
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f)
+            )
+        )
+        else -> Brush.verticalGradient(
+            colors = listOf(
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.62f),
+                Color(0xFF12261F).copy(alpha = 0.85f)
+            )
+        )
+    }
+    val borderColor = if (isPondWaterVisual) {
+        SkyCerulean.copy(alpha = if (isDark) 0.34f else 0.28f)
     } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        SproutEmerald.copy(alpha = if (isDark) 0.28f else 0.22f)
     }
     val inkColor = MaterialTheme.colorScheme.onSurface
     val cardHeight = when (visual) {
@@ -96,11 +135,11 @@ fun QuestionVisualCanvas(
         is QuestionVisual.CompassDiagram,
         is QuestionVisual.LineGraphDiagram,
         is QuestionVisual.PieChartDiagram,
-        is QuestionVisual.TimetableDiagram -> 216.dp
+        is QuestionVisual.TimetableDiagram -> 220.dp
         is QuestionVisual.NumberLine,
-        is QuestionVisual.SequenceTilesDiagram -> 192.dp
-        is QuestionVisual.RulerDiagram -> 160.dp
-        else -> 184.dp
+        is QuestionVisual.SequenceTilesDiagram -> 196.dp
+        is QuestionVisual.RulerDiagram -> 176.dp
+        else -> 188.dp
     }
     val horizontalPad = when (visual) {
         is QuestionVisual.NumberLine,
@@ -113,41 +152,43 @@ fun QuestionVisualCanvas(
             .fillMaxWidth()
             .height(cardHeight)
             .clip(RoundedCornerShape(22.dp))
-            .background(bgColor)
-            .padding(horizontal = horizontalPad, vertical = 12.dp)
+            .background(bgBrush)
+            .border(1.2.dp, borderColor, RoundedCornerShape(22.dp))
+            .padding(horizontal = horizontalPad, vertical = 10.dp)
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            val pondPhase = pondPhaseState.value
             when (visual) {
                 is QuestionVisual.DotCluster -> drawDotCluster(visual, pondPhase)
                 is QuestionVisual.TenFrame -> drawTenFrame(visual, inkColor, pondPhase)
                 is QuestionVisual.NumberLine -> drawNumberLine(visual, inkColor, pondPhase)
-                is QuestionVisual.BaseTenBlocks -> drawBaseTenBlocks(visual, inkColor)
-                is QuestionVisual.ShapeDiagram -> drawShapeDiagram(visual, inkColor)
-                is QuestionVisual.AngleDiagram -> drawAngleDiagram(visual, inkColor)
-                is QuestionVisual.RulerDiagram -> drawRulerDiagram(visual, inkColor)
-                is QuestionVisual.BeakerDiagram -> drawBeakerDiagram(visual, inkColor)
-                is QuestionVisual.AnalogueClock -> drawAnalogueClock(visual, inkColor)
-                is QuestionVisual.UkCoinsDiagram -> drawUkCoins(visual)
+                is QuestionVisual.BaseTenBlocks -> drawBaseTenBlocks(visual, inkColor, pondPhase)
+                is QuestionVisual.ShapeDiagram -> drawShapeDiagram(visual, inkColor, pondPhase)
+                is QuestionVisual.AngleDiagram -> drawAngleDiagram(visual, inkColor, pondPhase)
+                is QuestionVisual.RulerDiagram -> with(RulerAndMeasureVisualRenderers) { drawRulerDiagram(visual, inkColor, pondPhase) }
+                is QuestionVisual.BeakerDiagram -> with(RulerAndMeasureVisualRenderers) { drawBeakerDiagram(visual, inkColor, pondPhase) }
+                is QuestionVisual.AnalogueClock -> with(RulerAndMeasureVisualRenderers) { drawAnalogueClock(visual, inkColor, pondPhase) }
+                is QuestionVisual.UkCoinsDiagram -> with(RulerAndMeasureVisualRenderers) { drawUkCoins(visual, pondPhase) }
                 is QuestionVisual.ArrayGrid -> drawArrayGrid(visual, pondPhase)
-                is QuestionVisual.FractionDiagram -> drawFractionDiagram(visual, inkColor)
-                is QuestionVisual.BarChartDiagram -> drawBarChart(visual, inkColor)
-                is QuestionVisual.HundredSquare -> drawHundredSquare(visual, inkColor)
+                is QuestionVisual.FractionDiagram -> drawFractionDiagram(visual, inkColor, pondPhase)
+                is QuestionVisual.BarChartDiagram -> drawBarChart(visual, inkColor, pondPhase)
+                is QuestionVisual.HundredSquare -> drawHundredSquare(visual, inkColor, pondPhase)
                 is QuestionVisual.DoublesMirrorDiagram -> with(ExtendedVisualRenderers) { drawDoublesMirror(visual, inkColor, pondPhase) }
-                is QuestionVisual.DialScaleDiagram -> with(ExtendedVisualRenderers) { drawDialScale(visual, inkColor) }
-                is QuestionVisual.SymmetryDiagram -> with(ExtendedVisualRenderers) { drawSymmetry(visual, inkColor) }
-                is QuestionVisual.Solid3DDiagram -> with(ExtendedVisualRenderers) { drawSolid3D(visual, inkColor) }
-                is QuestionVisual.ThermometerDiagram -> with(ExtendedVisualRenderers) { drawThermometer(visual, inkColor) }
-                is QuestionVisual.CoordinateGridDiagram -> with(ExtendedVisualRenderers) { drawCoordinateGrid(visual, inkColor) }
-                is QuestionVisual.CalendarDiagram -> with(FullCurriculumVisualRenderers) { drawCalendar(visual, inkColor) }
-                is QuestionVisual.CompassDiagram -> with(FullCurriculumVisualRenderers) { drawCompass(visual, inkColor) }
-                is QuestionVisual.SequenceTilesDiagram -> with(FullCurriculumVisualRenderers) { drawSequenceTiles(visual, inkColor) }
-                is QuestionVisual.SquareGridDiagram -> with(FullCurriculumVisualRenderers) { drawSquareGrid(visual, inkColor) }
-                is QuestionVisual.CuboidVolumeDiagram -> with(FullCurriculumVisualRenderers) { drawCuboidVolume(visual, inkColor) }
-                is QuestionVisual.CircleMeasureDiagram -> with(FullCurriculumVisualRenderers) { drawCircleMeasure(visual, inkColor) }
-                is QuestionVisual.TriangleAnglesDiagram -> with(FullCurriculumVisualRenderers) { drawTriangleAngles(visual, inkColor) }
-                is QuestionVisual.LineGraphDiagram -> with(FullCurriculumVisualRenderers) { drawLineGraph(visual, inkColor) }
-                is QuestionVisual.PieChartDiagram -> with(FullCurriculumVisualRenderers) { drawPieChart(visual, inkColor) }
-                is QuestionVisual.TimetableDiagram -> with(FullCurriculumVisualRenderers) { drawTimetable(visual, inkColor) }
+                is QuestionVisual.DialScaleDiagram -> with(ExtendedVisualRenderers) { drawDialScale(visual, inkColor, pondPhase) }
+                is QuestionVisual.SymmetryDiagram -> with(ExtendedVisualRenderers) { drawSymmetry(visual, inkColor, pondPhase) }
+                is QuestionVisual.Solid3DDiagram -> with(ExtendedVisualRenderers) { drawSolid3D(visual, inkColor, pondPhase) }
+                is QuestionVisual.ThermometerDiagram -> with(ExtendedVisualRenderers) { drawThermometer(visual, inkColor, pondPhase) }
+                is QuestionVisual.CoordinateGridDiagram -> with(ExtendedVisualRenderers) { drawCoordinateGrid(visual, inkColor, pondPhase) }
+                is QuestionVisual.CalendarDiagram -> with(FullCurriculumVisualRenderers) { drawCalendar(visual, inkColor, pondPhase) }
+                is QuestionVisual.CompassDiagram -> with(FullCurriculumVisualRenderers) { drawCompass(visual, inkColor, pondPhase) }
+                is QuestionVisual.SequenceTilesDiagram -> with(FullCurriculumVisualRenderers) { drawSequenceTiles(visual, inkColor, pondPhase) }
+                is QuestionVisual.SquareGridDiagram -> with(FullCurriculumVisualRenderers) { drawSquareGrid(visual, inkColor, pondPhase) }
+                is QuestionVisual.CuboidVolumeDiagram -> with(FullCurriculumVisualRenderers) { drawCuboidVolume(visual, inkColor, pondPhase) }
+                is QuestionVisual.CircleMeasureDiagram -> with(FullCurriculumVisualRenderers) { drawCircleMeasure(visual, inkColor, pondPhase) }
+                is QuestionVisual.TriangleAnglesDiagram -> with(FullCurriculumVisualRenderers) { drawTriangleAngles(visual, inkColor, pondPhase) }
+                is QuestionVisual.LineGraphDiagram -> with(FullCurriculumVisualRenderers) { drawLineGraph(visual, inkColor, pondPhase) }
+                is QuestionVisual.PieChartDiagram -> with(FullCurriculumVisualRenderers) { drawPieChart(visual, inkColor, pondPhase) }
+                is QuestionVisual.TimetableDiagram -> with(FullCurriculumVisualRenderers) { drawTimetable(visual, inkColor, pondPhase) }
             }
         }
     }
@@ -369,6 +410,9 @@ private fun DrawScope.drawCenteredText(
 }
 
 private fun DrawScope.drawDotCluster(v: QuestionVisual.DotCluster, pondPhase: Float) {
+    with(RulerAndMeasureVisualRenderers) {
+        drawPondDiagramAmbiance(pondPhase, tint = SkyCerulean, intensity = 0.9f)
+    }
     val useFrogspawn = v.dotColorIndex % 2 == 0
     val spawnPalette = listOf(SkyCerulean, SproutEmerald, SunnyAmber, GentleCoral)
     val lilyPalette = listOf(SproutEmerald, Color(0xFF4ADE80), Color(0xFF10B981), Color(0xFF84CC16))
@@ -419,19 +463,34 @@ private fun DrawScope.drawDotCluster(v: QuestionVisual.DotCluster, pondPhase: Fl
 }
 
 private fun DrawScope.drawTenFrame(v: QuestionVisual.TenFrame, ink: Color, pondPhase: Float) {
+    with(RulerAndMeasureVisualRenderers) {
+        drawPondDiagramAmbiance(pondPhase, tint = SkyCerulean, intensity = 0.85f)
+    }
     val cols = 5
     val rows = if (v.totalSlots <= 5) 1 else 2
-    val cellSize = min((size.width * 0.90f) / cols, (size.height * 0.84f) / rows)
+    val cellSize = min((size.width * 0.88f) / cols, (size.height * 0.82f) / rows)
     val gridW = cellSize * cols
     val gridH = cellSize * rows
     val left = (size.width - gridW) / 2f
     val top = (size.height - gridH) / 2f
 
-    val frameInk = InkCharcoal
-    val corner = 10.dp.toPx()
+    val corner = 12.dp.toPx()
     val useFrogspawn = v.totalSlots <= 5
+
+    // Soft cast pond shadow beneath the bamboo pond tray
     drawRoundRect(
-        color = Color(0xFFE0F7FA).copy(alpha = 0.86f),
+        color = PondDeep.copy(alpha = 0.14f),
+        topLeft = Offset(left + 2.dp.toPx(), top + 4.dp.toPx()),
+        size = Size(gridW, gridH),
+        cornerRadius = CornerRadius(corner)
+    )
+    // Cool sunlit lagoon tray backdrop
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color(0xFFE0F7FA), Color(0xFFCCFBF1)),
+            startY = top,
+            endY = top + gridH
+        ),
         topLeft = Offset(left, top),
         size = Size(gridW, gridH),
         cornerRadius = CornerRadius(corner)
@@ -440,7 +499,12 @@ private fun DrawScope.drawTenFrame(v: QuestionVisual.TenFrame, ink: Color, pondP
         for (c in 0 until cols) {
             val x = left + c * cellSize
             val y = top + r * cellSize
-            drawRect(frameInk.copy(alpha = 0.28f), Offset(x, y), Size(cellSize, cellSize), style = Stroke(1.8.dp.toPx()))
+            drawRect(
+                color = PondDeep.copy(alpha = 0.22f),
+                topLeft = Offset(x, y),
+                size = Size(cellSize, cellSize),
+                style = Stroke(1.6.dp.toPx())
+            )
             val slotIdx = r * cols + c
             if (slotIdx < v.filledCount) {
                 val center = Offset(x + cellSize / 2f, y + cellSize / 2f)
@@ -465,14 +529,24 @@ private fun DrawScope.drawTenFrame(v: QuestionVisual.TenFrame, ink: Color, pondP
             }
         }
     }
-    drawRoundRect(frameInk.copy(alpha = 0.6f), Offset(left, top), Size(gridW, gridH), CornerRadius(corner), style = Stroke(2.5.dp.toPx()))
+    // Warm handcrafted bamboo dock border
+    drawRoundRect(
+        color = Color(0xFFB45309).copy(alpha = 0.72f),
+        topLeft = Offset(left, top),
+        size = Size(gridW, gridH),
+        cornerRadius = CornerRadius(corner),
+        style = Stroke(3.2.dp.toPx())
+    )
 }
 
 /**
- * Large, frog-hop themed number line where every number sits in a spacious lily-pad badge
- * and the missing "?" mystery spot is extra large, glowing, and effortless to read.
+ * Large, frog-hop themed number line where every number sits in a spacious lily-pad badge,
+ * an animated mini frog hops gracefully toward the mystery "?" spot, and every number is crisp.
  */
 private fun DrawScope.drawNumberLine(v: QuestionVisual.NumberLine, ink: Color, pondPhase: Float) {
+    with(RulerAndMeasureVisualRenderers) {
+        drawPondDiagramAmbiance(pondPhase, tint = SkyCerulean, intensity = 0.85f)
+    }
     val count = v.count.coerceAtLeast(2)
     val maxNumChars = (0 until count).maxOf { (v.start + it * v.step).toString().length }
     val slotW = size.width / count.toFloat()
@@ -480,32 +554,62 @@ private fun DrawScope.drawNumberLine(v: QuestionVisual.NumberLine, ink: Color, p
     val usableW = (size.width - padX * 2f).coerceAtLeast(1f)
     val stepX = usableW / (count - 1)
 
-    val lineY = size.height * 0.43f
-    val arcH = (size.height * 0.32f).coerceIn(28.dp.toPx(), 54.dp.toPx())
+    val lineY = size.height * 0.45f
+    val arcH = (size.height * 0.33f).coerceIn(28.dp.toPx(), 54.dp.toPx())
 
     // Pond hop arcs between each stepping stone
     for (i in 0 until count - 1) {
         val x = padX + i * stepX
         val touchesMissing = (i == v.highlightIndex || i + 1 == v.highlightIndex)
         drawArc(
-            color = if (touchesMissing) SunnyAmber.copy(alpha = 0.85f) else SproutEmerald.copy(alpha = 0.60f),
+            color = if (touchesMissing) SunnyAmber.copy(alpha = 0.90f) else SproutEmerald.copy(alpha = 0.55f),
             startAngle = 192f,
             sweepAngle = 156f,
             useCenter = false,
             topLeft = Offset(x + 2.dp.toPx(), lineY - arcH),
             size = Size((stepX - 4.dp.toPx()).coerceAtLeast(8f), arcH * 1.35f),
-            style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+            style = Stroke(width = if (touchesMissing) 3.4.dp.toPx() else 2.6.dp.toPx(), cap = StrokeCap.Round)
         )
     }
 
-    // Main pond track bar
+    // Shimmering pond stream track bar
     drawLine(
-        color = SkyCerulean.copy(alpha = 0.72f),
-        start = Offset(padX - 6.dp.toPx(), lineY),
-        end = Offset(size.width - padX + 6.dp.toPx(), lineY),
-        strokeWidth = 4.dp.toPx(),
+        color = SkyCerulean.copy(alpha = 0.25f),
+        start = Offset(padX - 8.dp.toPx(), lineY),
+        end = Offset(size.width - padX + 8.dp.toPx(), lineY),
+        strokeWidth = 9.dp.toPx(),
         cap = StrokeCap.Round
     )
+    drawLine(
+        color = SkyCerulean.copy(alpha = 0.80f),
+        start = Offset(padX - 6.dp.toPx(), lineY),
+        end = Offset(size.width - padX + 6.dp.toPx(), lineY),
+        strokeWidth = 3.8.dp.toPx(),
+        cap = StrokeCap.Round
+    )
+
+    // Animated tiny green frog hopping along the arc leading into the mystery "?" lily pad!
+    val hopArcIdx = when {
+        v.highlightIndex > 0 -> v.highlightIndex - 1
+        else -> 0
+    }.coerceIn(0, count - 2)
+    val facingRight = v.highlightIndex > 0
+    val hopT = (((pondPhase / (2.0 * PI).toFloat()) % 1f) + 1f) % 1f
+    val easedT = 0.5f - 0.5f * cos(hopT * PI).toFloat()
+    val fromX = padX + hopArcIdx * stepX
+    val toX = padX + (hopArcIdx + 1) * stepX
+    val frogX = if (facingRight) fromX + (toX - fromX) * easedT else toX - (toX - fromX) * easedT
+    val frogLift = sin(easedT * PI).toFloat() * (arcH * 0.78f)
+    val frogY = lineY - 8.dp.toPx() - frogLift
+    val frogTilt = if (facingRight) (0.5f - easedT) * -28f else (0.5f - easedT) * 28f
+    with(RulerAndMeasureVisualRenderers) {
+        drawMiniHoppingFrog(
+            center = Offset(frogX, frogY),
+            radius = (stepX * 0.16f).coerceIn(7.5.dp.toPx(), 11.5.dp.toPx()),
+            facingRight = facingRight,
+            tiltDeg = frogTilt
+        )
+    }
 
     // Generous badge dimensions scaled proportionally to available space & screen density
     val pillW = (stepX * 0.88f).coerceIn(38.dp.toPx(), 64.dp.toPx())
@@ -514,17 +618,19 @@ private fun DrawScope.drawNumberLine(v: QuestionVisual.NumberLine, ink: Color, p
     val pillCenterY = pillTop + pillH / 2f
 
     val maxDesiredSp = when {
-        maxNumChars >= 4 -> 15.sp.toPx()
-        maxNumChars == 3 -> 18.sp.toPx()
-        else -> 22.sp.toPx()
+        maxNumChars >= 4 -> 17.sp.toPx()
+        maxNumChars == 3 -> 20.sp.toPx()
+        else -> 24.sp.toPx()
     }
     val fitWidthFactor = when {
         maxNumChars >= 4 -> 0.31f
         maxNumChars == 3 -> 0.39f
         else -> 0.52f
     }
-    val numTextPx = min(maxDesiredSp, min(pillW * fitWidthFactor, pillH * 0.56f))
-        .coerceAtLeast(13.sp.toPx())
+    val numTextPx = min(maxDesiredSp, min(pillW * fitWidthFactor, pillH * 0.58f))
+        .coerceAtLeast(15.sp.toPx())
+
+    val glowPulse = 0.24f + 0.14f * sin(pondPhase * 2f)
 
     for (i in 0 until count) {
         val x = padX + i * stepX
@@ -540,7 +646,7 @@ private fun DrawScope.drawNumberLine(v: QuestionVisual.NumberLine, ink: Color, p
         )
         drawCountingLilyPad(
             center = Offset(x, lineY),
-            radius = if (isMissing) 9.dp.toPx() else 7.dp.toPx(),
+            radius = if (isMissing) 9.5.dp.toPx() else 7.2.dp.toPx(),
             primaryGreen = if (isMissing) SunnyAmber else SproutEmerald,
             phase = pondPhase,
             index = i,
@@ -551,17 +657,21 @@ private fun DrawScope.drawNumberLine(v: QuestionVisual.NumberLine, ink: Color, p
             val boxW = (pillW * 1.10f).coerceAtMost(stepX * 0.96f)
             val boxH = pillH * 1.14f
             val boxTop = pillCenterY - boxH / 2f
-            val glowPad = 4.dp.toPx()
-            // Warm golden highlight glow
+            val glowPad = (4.5f + 1.5f * sin(pondPhase * 2f)).dp.toPx()
+            // Warm pulsing golden highlight glow
             drawRoundRect(
-                color = SunnyAmber.copy(alpha = 0.28f),
+                color = FrogGold.copy(alpha = glowPulse),
                 topLeft = Offset(x - boxW / 2f - glowPad, boxTop - glowPad),
                 size = Size(boxW + glowPad * 2f, boxH + glowPad * 2f),
-                cornerRadius = CornerRadius(16.dp.toPx())
+                cornerRadius = CornerRadius(17.dp.toPx())
             )
             // Bold golden mystery badge
             drawRoundRect(
-                color = SunnyAmber,
+                brush = Brush.verticalGradient(
+                    colors = listOf(FrogGold, SunnyAmber),
+                    startY = boxTop,
+                    endY = boxTop + boxH
+                ),
                 topLeft = Offset(x - boxW / 2f, boxTop),
                 size = Size(boxW, boxH),
                 cornerRadius = CornerRadius(13.dp.toPx())
@@ -596,120 +706,320 @@ private fun DrawScope.drawNumberLine(v: QuestionVisual.NumberLine, ink: Color, p
     }
 }
 
-private fun DrawScope.drawBaseTenBlocks(v: QuestionVisual.BaseTenBlocks, ink: Color) {
-    val rodW = (size.width * 0.048f).coerceIn(10.dp.toPx(), 18.dp.toPx())
-    val rodH = size.height * 0.76f
-    val startY = (size.height - rodH) / 2f
-    val rodGap = 6.dp.toPx()
-    val cubeSize = (rodH / 10f * 1.45f).coerceIn(12.dp.toPx(), 18.dp.toPx())
-    val cubeGap = 4.dp.toPx()
+/**
+ * Amphibian-styled Base-Ten blocks:
+ * - Hundreds (if present): 10×10 woven lily-reed square mats
+ * - Tens: Segmented emerald bamboo stalks with subtle leaf sprouts & 10 clear joints
+ * - Ones: Glossy golden pond-amber dewdrop cubes
+ */
+private fun DrawScope.drawBaseTenBlocks(v: QuestionVisual.BaseTenBlocks, ink: Color, pondPhase: Float) {
+    with(RulerAndMeasureVisualRenderers) {
+        drawPondDiagramAmbiance(pondPhase, tint = SproutEmerald, intensity = 0.75f)
+    }
+    val rodH = size.height * 0.74f
+    val startY = (size.height - rodH) / 2f + 4.dp.toPx()
+    val flatSize = (rodH * 0.82f).coerceAtMost(size.width * 0.28f)
+    val flatGap = 8.dp.toPx()
+    val hundredsW = if (v.hundreds > 0) v.hundreds * (flatSize + flatGap) + 8.dp.toPx() else 0f
+
+    val rodW = (size.width * 0.052f).coerceIn(11.dp.toPx(), 19.dp.toPx())
+    val rodGap = 7.dp.toPx()
+    val cubeSize = (rodH / 10f * 1.52f).coerceIn(13.dp.toPx(), 19.dp.toPx())
+    val cubeGap = 4.5.dp.toPx()
     val onesCols = (v.ones + 4) / 5
     val onesW = if (v.ones > 0) onesCols * (cubeSize + cubeGap) + 12.dp.toPx() else 0f
-    val groupW = v.tens * (rodW + rodGap) + onesW
+    val groupW = hundredsW + v.tens * (rodW + rodGap) + onesW
     var curX = ((size.width - groupW) / 2f).coerceAtLeast(8.dp.toPx())
 
-    repeat(v.tens) {
-        drawRoundRect(SproutEmerald, Offset(curX, startY), Size(rodW, rodH), CornerRadius(4.dp.toPx()))
+    // Hundreds mats (10x10 pond moss tiles)
+    repeat(v.hundreds) {
+        val fy = startY + (rodH - flatSize)
+        drawRoundRect(
+            color = PondDeep.copy(alpha = 0.14f),
+            topLeft = Offset(curX + 2.dp.toPx(), fy + 3.dp.toPx()),
+            size = Size(flatSize, flatSize),
+            cornerRadius = CornerRadius(5.dp.toPx())
+        )
+        drawRoundRect(
+            brush = Brush.linearGradient(listOf(Color(0xFF6EE7B7), SkyCerulean)),
+            topLeft = Offset(curX, fy),
+            size = Size(flatSize, flatSize),
+            cornerRadius = CornerRadius(5.dp.toPx())
+        )
+        val cell = flatSize / 10f
+        for (i in 1..9) {
+            drawLine(Color.White.copy(alpha = 0.45f), Offset(curX + i * cell, fy), Offset(curX + i * cell, fy + flatSize), 0.9.dp.toPx())
+            drawLine(Color.White.copy(alpha = 0.45f), Offset(curX, fy + i * cell), Offset(curX + flatSize, fy + i * cell), 0.9.dp.toPx())
+        }
+        drawRoundRect(PondDeep.copy(alpha = 0.55f), Offset(curX, fy), Size(flatSize, flatSize), CornerRadius(5.dp.toPx()), style = Stroke(1.5.dp.toPx()))
+        curX += flatSize + flatGap
+    }
+    if (v.hundreds > 0) curX += 6.dp.toPx()
+
+    // Tens rods styled as segmented emerald bamboo stalks with gentle leaf bud on top!
+    val leafSway = sin(pondPhase * 1.4f) * 2.dp.toPx()
+    repeat(v.tens) { idx ->
+        // Cast shadow
+        drawRoundRect(
+            color = PondDeep.copy(alpha = 0.14f),
+            topLeft = Offset(curX + 2.dp.toPx(), startY + 2.dp.toPx()),
+            size = Size(rodW, rodH),
+            cornerRadius = CornerRadius(5.dp.toPx())
+        )
+        // Bamboo stalk gradient
+        drawRoundRect(
+            brush = Brush.horizontalGradient(
+                colors = listOf(Color(0xFF6EE7B7), PondLilyBright, SproutEmerald, PondMid),
+                startX = curX,
+                endX = curX + rodW
+            ),
+            topLeft = Offset(curX, startY),
+            size = Size(rodW, rodH),
+            cornerRadius = CornerRadius(5.dp.toPx())
+        )
+        // Glossy vertical sheen
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.30f),
+            topLeft = Offset(curX + rodW * 0.16f, startY + 3.dp.toPx()),
+            size = Size(rodW * 0.22f, rodH - 6.dp.toPx()),
+            cornerRadius = CornerRadius(3.dp.toPx())
+        )
+        // 10 crisp bamboo node dividers
         val segH = rodH / 10f
         for (s in 1..9) {
+            val ny = startY + s * segH
             drawLine(
-                Color.White.copy(alpha = 0.55f),
-                Offset(curX, startY + s * segH),
-                Offset(curX + rodW, startY + s * segH),
-                1.2.dp.toPx()
+                color = Color(0xFFECFDF5).copy(alpha = 0.85f),
+                start = Offset(curX + 1.dp.toPx(), ny),
+                end = Offset(curX + rodW - 1.dp.toPx(), ny),
+                strokeWidth = 1.6.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = PondDeep.copy(alpha = 0.32f),
+                start = Offset(curX + 1.dp.toPx(), ny + 1.2.dp.toPx()),
+                end = Offset(curX + rodW - 1.dp.toPx(), ny + 1.2.dp.toPx()),
+                strokeWidth = 0.9.dp.toPx()
             )
         }
+        drawRoundRect(
+            color = PondDeep.copy(alpha = 0.50f),
+            topLeft = Offset(curX, startY),
+            size = Size(rodW, rodH),
+            cornerRadius = CornerRadius(5.dp.toPx()),
+            style = Stroke(1.3.dp.toPx())
+        )
+        // Cute tiny sprouting leaf at the top of each bamboo stalk
+        val sway = if (idx % 2 == 0) leafSway else -leafSway
+        drawOval(
+            color = PondLilyBright,
+            topLeft = Offset(curX + rodW * 0.45f + sway * 0.3f, startY - 7.dp.toPx()),
+            size = Size(8.dp.toPx(), 4.5.dp.toPx())
+        )
         curX += rodW + rodGap
     }
 
     curX += 10.dp.toPx()
+    // Ones cubes styled as glossy golden pond-amber dewdrop cubes
     for (o in 0 until v.ones) {
         val col = o / 5
         val row = o % 5
         val x = curX + col * (cubeSize + cubeGap)
         val y = startY + rodH - (row + 1) * (cubeSize + cubeGap)
-        drawRoundRect(SunnyAmber, Offset(x, y), Size(cubeSize, cubeSize), CornerRadius(3.dp.toPx()))
-        drawRoundRect(ink.copy(alpha = 0.25f), Offset(x, y), Size(cubeSize, cubeSize), CornerRadius(3.dp.toPx()), style = Stroke(1.2.dp.toPx()))
+        drawRoundRect(
+            color = Color(0xFF92400E).copy(alpha = 0.16f),
+            topLeft = Offset(x + 1.5.dp.toPx(), y + 2.dp.toPx()),
+            size = Size(cubeSize, cubeSize),
+            cornerRadius = CornerRadius(4.5.dp.toPx())
+        )
+        drawRoundRect(
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFFFFF3B0), FrogGold, SunnyAmber),
+                start = Offset(x, y),
+                end = Offset(x + cubeSize, y + cubeSize)
+            ),
+            topLeft = Offset(x, y),
+            size = Size(cubeSize, cubeSize),
+            cornerRadius = CornerRadius(4.5.dp.toPx())
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.62f),
+            radius = cubeSize * 0.16f,
+            center = Offset(x + cubeSize * 0.30f, y + cubeSize * 0.28f)
+        )
+        drawRoundRect(
+            color = Color(0xFFB45309).copy(alpha = 0.55f),
+            topLeft = Offset(x, y),
+            size = Size(cubeSize, cubeSize),
+            cornerRadius = CornerRadius(4.5.dp.toPx()),
+            style = Stroke(1.3.dp.toPx())
+        )
     }
 }
 
-private fun DrawScope.drawShapeDiagram(v: QuestionVisual.ShapeDiagram, ink: Color) {
+private fun DrawScope.drawShapeDiagram(v: QuestionVisual.ShapeDiagram, ink: Color, pondPhase: Float) {
+    with(RulerAndMeasureVisualRenderers) {
+        drawPondDiagramAmbiance(pondPhase, tint = SkyCerulean, intensity = 0.85f)
+    }
     val cx = size.width / 2f
     val cy = size.height / 2f
-    val r = min(size.width, size.height) * 0.34f
-    val fill = SkyCerulean.copy(alpha = 0.22f)
-    val strokeW = 3.dp.toPx()
+    val r = min(size.width, size.height) * 0.33f
+    val fillBrush = Brush.linearGradient(
+        colors = listOf(PondLilyBright.copy(alpha = 0.32f), SkyCerulean.copy(alpha = 0.34f)),
+        start = Offset(cx - r, cy - r),
+        end = Offset(cx + r, cy + r)
+    )
+    val strokeW = 3.2.dp.toPx()
+    val vertexDotR = 4.2.dp.toPx()
+
+    fun drawVertexDot(pt: Offset) {
+        drawCircle(Color.White, vertexDotR + 1.4.dp.toPx(), pt)
+        drawCircle(SproutEmerald, vertexDotR, pt)
+    }
 
     when (v.shapeType) {
         ShapeType.CIRCLE -> {
-            drawCircle(fill, radius = r, center = Offset(cx, cy))
+            // Expanding subtle pond ripple ring around the circle
+            val rippleT = (((pondPhase / (2.0 * PI).toFloat()) % 1f) + 1f) % 1f
+            drawCircle(
+                color = SkyCerulean.copy(alpha = (1f - rippleT) * 0.26f),
+                radius = r * (1.02f + rippleT * 0.18f),
+                center = Offset(cx, cy),
+                style = Stroke(1.6.dp.toPx())
+            )
+            drawCircle(fillBrush, radius = r, center = Offset(cx, cy))
             drawCircle(SkyCerulean, radius = r, center = Offset(cx, cy), style = Stroke(strokeW))
         }
         ShapeType.RECTANGLE -> {
-            val rectW = (r * 2.4f).coerceAtMost(size.width * 0.64f)
-            val rectH = r * 1.40f
-            val left = cx - rectW / 2f
-            val top = cy - rectH / 2f + 6.dp.toPx()
-            drawRect(fill, Offset(left, top), Size(rectW, rectH))
+            val rectW = (r * 2.35f).coerceAtMost(size.width * 0.56f)
+            val rectH = r * 1.38f
+            val left = cx - rectW / 2f - if (v.heightLabel != null) 14.dp.toPx() else 0f
+            val top = cy - rectH / 2f + if (v.widthLabel != null) 10.dp.toPx() else 0f
+            drawRect(fillBrush, Offset(left, top), Size(rectW, rectH))
             if (v.showGridCols > 0 && v.showGridRows > 0) {
                 val cw = rectW / v.showGridCols
                 val ch = rectH / v.showGridRows
                 for (c in 1 until v.showGridCols) {
-                    drawLine(SkyCerulean.copy(alpha = 0.45f), Offset(left + c * cw, top), Offset(left + c * cw, top + rectH), 1.5.dp.toPx())
+                    drawLine(SkyCerulean.copy(alpha = 0.48f), Offset(left + c * cw, top), Offset(left + c * cw, top + rectH), 1.5.dp.toPx())
                 }
                 for (row in 1 until v.showGridRows) {
-                    drawLine(SkyCerulean.copy(alpha = 0.45f), Offset(left, top + row * ch), Offset(left + rectW, top + row * ch), 1.5.dp.toPx())
+                    drawLine(SkyCerulean.copy(alpha = 0.48f), Offset(left, top + row * ch), Offset(left + rectW, top + row * ch), 1.5.dp.toPx())
                 }
             }
-            drawRect(SkyCerulean, Offset(left, top), Size(rectW, rectH), style = Stroke(strokeW))
+            drawRect(SkyCerulean, Offset(left, top), Size(rectW, rectH), style = Stroke(strokeW, join = StrokeJoin.Round))
+            listOf(
+                Offset(left, top), Offset(left + rectW, top),
+                Offset(left, top + rectH), Offset(left + rectW, top + rectH)
+            ).forEach { drawVertexDot(it) }
             val labelPx = 15.sp.toPx()
-            v.widthLabel?.let { drawCenteredText(it, cx, top - 12.dp.toPx(), labelPx, ink.toArgbCompat()) }
-            v.heightLabel?.let { drawCenteredText(it, left + rectW + 28.dp.toPx(), top + rectH / 2f, labelPx, ink.toArgbCompat()) }
+            with(RulerAndMeasureVisualRenderers) {
+                v.widthLabel?.let { drawDimensionPill(it, left + rectW / 2f, top - 16.dp.toPx(), labelPx) }
+                v.heightLabel?.let { drawDimensionPill(it, left + rectW + 34.dp.toPx(), top + rectH / 2f, labelPx) }
+            }
         }
         ShapeType.SQUARE -> {
-            val side = r * 1.75f
-            drawRect(fill, Offset(cx - side / 2f, cy - side / 2f), Size(side, side))
-            drawRect(SkyCerulean, Offset(cx - side / 2f, cy - side / 2f), Size(side, side), style = Stroke(strokeW))
+            val side = r * 1.70f
+            val left = cx - side / 2f - if (v.heightLabel != null) 12.dp.toPx() else 0f
+            val top = cy - side / 2f + if (v.widthLabel != null) 10.dp.toPx() else 0f
+            drawRect(fillBrush, Offset(left, top), Size(side, side))
+            if (v.showGridCols > 0 && v.showGridRows > 0) {
+                val cw = side / v.showGridCols
+                val ch = side / v.showGridRows
+                for (c in 1 until v.showGridCols) {
+                    drawLine(SkyCerulean.copy(alpha = 0.48f), Offset(left + c * cw, top), Offset(left + c * cw, top + side), 1.5.dp.toPx())
+                }
+                for (row in 1 until v.showGridRows) {
+                    drawLine(SkyCerulean.copy(alpha = 0.48f), Offset(left, top + row * ch), Offset(left + side, top + row * ch), 1.5.dp.toPx())
+                }
+            }
+            drawRect(SkyCerulean, Offset(left, top), Size(side, side), style = Stroke(strokeW, join = StrokeJoin.Round))
+            listOf(
+                Offset(left, top), Offset(left + side, top),
+                Offset(left, top + side), Offset(left + side, top + side)
+            ).forEach { drawVertexDot(it) }
+            val labelPx = 15.sp.toPx()
+            with(RulerAndMeasureVisualRenderers) {
+                v.widthLabel?.let { drawDimensionPill(it, left + side / 2f, top - 16.dp.toPx(), labelPx) }
+                v.heightLabel?.let { drawDimensionPill(it, left + side + 34.dp.toPx(), top + side / 2f, labelPx) }
+            }
         }
         else -> {
             val sides = v.shapeType.sides
             val path = Path()
             val startAngle = -PI / 2.0
+            val polyCy = cy + if (v.widthLabel != null) -4.dp.toPx() else 0f
+            val vertices = mutableListOf<Offset>()
             for (i in 0 until sides) {
                 val angle = startAngle + (2.0 * PI * i / sides)
                 val px = cx + (r * cos(angle)).toFloat()
-                val py = cy + (r * sin(angle)).toFloat()
+                val py = polyCy + (r * sin(angle)).toFloat()
+                vertices.add(Offset(px, py))
                 if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
             }
             path.close()
-            drawPath(path, fill)
-            drawPath(path, SkyCerulean, style = Stroke(strokeW))
+            drawPath(path, fillBrush)
+            drawPath(path, SkyCerulean, style = Stroke(strokeW, join = StrokeJoin.Round))
+            vertices.forEach { drawVertexDot(it) }
+            v.widthLabel?.let {
+                with(RulerAndMeasureVisualRenderers) {
+                    drawDimensionPill(it, cx, polyCy + r + 16.dp.toPx(), 15.sp.toPx())
+                }
+            }
         }
     }
 }
 
-private fun DrawScope.drawAngleDiagram(v: QuestionVisual.AngleDiagram, ink: Color) {
+private fun DrawScope.drawAngleDiagram(v: QuestionVisual.AngleDiagram, ink: Color, pondPhase: Float) {
+    with(RulerAndMeasureVisualRenderers) {
+        drawPondDiagramAmbiance(pondPhase, tint = SunnyAmber, intensity = 0.8f)
+    }
     val origin = Offset(size.width * 0.48f, size.height * 0.78f)
     val rayLen = min(size.width * 0.36f, size.height * 0.64f)
     val rad = Math.toRadians(v.degrees.toDouble())
     val endX = origin.x + (rayLen * cos(rad)).toFloat()
     val endY = origin.y - (rayLen * sin(rad)).toFloat()
-    val rayStroke = 3.5.dp.toPx()
+    val rayStroke = 3.8.dp.toPx()
 
-    // Base ray (to right)
-    drawLine(ink, origin, Offset(origin.x + rayLen, origin.y), strokeWidth = rayStroke, cap = StrokeCap.Round)
-    if (v.showStraightLineCompanion) {
-        drawLine(ink, origin, Offset(origin.x - rayLen, origin.y), strokeWidth = rayStroke, cap = StrokeCap.Round)
+    // Soft golden angle fan wedge fill
+    if (v.degrees != 90 || v.showStraightLineCompanion) {
+        val arcR = rayLen * 0.45f
+        drawArc(
+            color = FrogGold.copy(alpha = 0.24f),
+            startAngle = -v.degrees.toFloat(),
+            sweepAngle = v.degrees.toFloat(),
+            useCenter = true,
+            topLeft = Offset(origin.x - arcR, origin.y - arcR),
+            size = Size(arcR * 2, arcR * 2)
+        )
+        if (v.showStraightLineCompanion) {
+            drawArc(
+                color = GentleCoral.copy(alpha = 0.16f),
+                startAngle = -180f,
+                sweepAngle = (180 - v.degrees).toFloat(),
+                useCenter = true,
+                topLeft = Offset(origin.x - arcR, origin.y - arcR),
+                size = Size(arcR * 2, arcR * 2)
+            )
+        }
     }
-    // Second ray
+
+    // Pond-reed base ray (to right)
+    drawLine(PondDeep, origin, Offset(origin.x + rayLen, origin.y), strokeWidth = rayStroke, cap = StrokeCap.Round)
+    drawCircle(SproutEmerald, 4.dp.toPx(), Offset(origin.x + rayLen, origin.y))
+    if (v.showStraightLineCompanion) {
+        drawLine(PondDeep, origin, Offset(origin.x - rayLen, origin.y), strokeWidth = rayStroke, cap = StrokeCap.Round)
+        drawCircle(SproutEmerald, 4.dp.toPx(), Offset(origin.x - rayLen, origin.y))
+    }
+    // Second lagoon-blue ray
     drawLine(SkyCerulean, origin, Offset(endX, endY), strokeWidth = rayStroke, cap = StrokeCap.Round)
+    drawCircle(SkyCerulean, 4.5.dp.toPx(), Offset(endX, endY))
 
     if (v.degrees == 90 && !v.showStraightLineCompanion) {
-        val box = 18.dp.toPx()
-        drawRect(SunnyAmber.copy(alpha = 0.35f), Offset(origin.x, origin.y - box), Size(box, box))
-        drawRect(SunnyAmber, Offset(origin.x, origin.y - box), Size(box, box), style = Stroke(2.2.dp.toPx()))
+        val box = 19.dp.toPx()
+        drawRect(FrogGold.copy(alpha = 0.36f), Offset(origin.x, origin.y - box), Size(box, box))
+        drawRect(SunnyAmber, Offset(origin.x, origin.y - box), Size(box, box), style = Stroke(2.4.dp.toPx()))
     } else {
-        val arcR = rayLen * 0.42f
+        val arcR = rayLen * 0.45f
         drawArc(
             color = SunnyAmber,
             startAngle = -v.degrees.toFloat(),
@@ -717,185 +1027,39 @@ private fun DrawScope.drawAngleDiagram(v: QuestionVisual.AngleDiagram, ink: Colo
             useCenter = false,
             topLeft = Offset(origin.x - arcR, origin.y - arcR),
             size = Size(arcR * 2, arcR * 2),
-            style = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
+            style = Stroke(3.2.dp.toPx(), cap = StrokeCap.Round)
         )
         if (v.showStraightLineCompanion) {
             val midKnown = Math.toRadians(v.degrees / 2.0)
-            drawCenteredText(
-                "${v.degrees}°",
-                origin.x + (arcR * 1.52f * cos(midKnown)).toFloat(),
-                origin.y - (arcR * 1.52f * sin(midKnown)).toFloat(),
-                16.sp.toPx(),
-                ink.toArgbCompat()
-            )
-            val midUnknown = Math.toRadians(v.degrees + (180 - v.degrees) / 2.0)
-            val ux = origin.x + (arcR * 1.52f * cos(midUnknown)).toFloat()
-            val uy = origin.y - (arcR * 1.52f * sin(midUnknown)).toFloat()
-            drawCircle(GentleCoral, radius = 16.dp.toPx(), center = Offset(ux, uy))
-            drawCenteredText("?", ux, uy, 18.sp.toPx(), android.graphics.Color.WHITE)
-        }
-    }
-}
-
-private fun DrawScope.drawRulerDiagram(v: QuestionVisual.RulerDiagram, ink: Color) {
-    val padX = size.width * 0.06f
-    val rulerW = size.width - padX * 2f
-    val rulerTop = size.height * 0.46f
-    val rulerH = size.height * 0.46f
-    val pxPerCm = rulerW / v.maxCm.toFloat()
-
-    // Illustrated object above ruler
-    val objStart = padX + v.startCm * pxPerCm
-    val objEnd = padX + v.endCm * pxPerCm
-    val objTop = size.height * 0.10f
-    val objH = size.height * 0.24f
-
-    drawRoundRect(
-        color = SproutEmerald,
-        topLeft = Offset(objStart, objTop),
-        size = Size((objEnd - objStart).coerceAtLeast(10.dp.toPx()), objH),
-        cornerRadius = CornerRadius(8.dp.toPx())
-    )
-    drawLine(GentleCoral, Offset(objStart, objTop + objH), Offset(objStart, rulerTop), strokeWidth = 2.dp.toPx())
-    drawLine(GentleCoral, Offset(objEnd, objTop + objH), Offset(objEnd, rulerTop), strokeWidth = 2.dp.toPx())
-
-    // Ruler body
-    drawRoundRect(Color(0xFFFFE8A3), Offset(padX - 4.dp.toPx(), rulerTop), Size(rulerW + 8.dp.toPx(), rulerH), CornerRadius(7.dp.toPx()))
-    drawRoundRect(SunnyAmber, Offset(padX - 4.dp.toPx(), rulerTop), Size(rulerW + 8.dp.toPx(), rulerH), CornerRadius(7.dp.toPx()), style = Stroke(2.dp.toPx()))
-
-    val rulerInk = InkCharcoal
-    val labelPx = 14.sp.toPx()
-    for (cm in 0..v.maxCm) {
-        val x = padX + cm * pxPerCm
-        drawLine(rulerInk, Offset(x, rulerTop), Offset(x, rulerTop + rulerH * 0.40f), strokeWidth = 2.dp.toPx())
-        if (v.maxCm <= 12 || cm % 2 == 0) {
-            drawCenteredText(cm.toString(), x, rulerTop + rulerH * 0.72f, labelPx, rulerInk.toArgbCompat())
-        }
-        if (cm < v.maxCm) {
-            val halfX = x + pxPerCm * 0.5f
-            drawLine(rulerInk.copy(alpha = 0.65f), Offset(halfX, rulerTop), Offset(halfX, rulerTop + rulerH * 0.24f), strokeWidth = 1.4.dp.toPx())
-        }
-    }
-}
-
-private fun DrawScope.drawBeakerDiagram(v: QuestionVisual.BeakerDiagram, ink: Color) {
-    val beakerW = (size.width * 0.48f).coerceAtMost(170.dp.toPx())
-    val beakerH = size.height * 0.86f
-    val left = (size.width - beakerW) / 2f
-    val top = (size.height - beakerH) / 2f
-
-    val fillRatio = (v.filledMl.toFloat() / v.maxMl.toFloat()).coerceIn(0f, 1f)
-    val waterH = (beakerH - 8.dp.toPx()) * fillRatio
-    drawRoundRect(
-        color = SkyCerulean.copy(alpha = 0.45f),
-        topLeft = Offset(left + 4.dp.toPx(), top + beakerH - waterH - 3.dp.toPx()),
-        size = Size(beakerW - 8.dp.toPx(), waterH),
-        cornerRadius = CornerRadius(6.dp.toPx())
-    )
-    drawRoundRect(ink.copy(alpha = 0.75f), Offset(left, top), Size(beakerW, beakerH), CornerRadius(10.dp.toPx()), style = Stroke(2.5.dp.toPx()))
-
-    var ml = v.stepMl
-    val labelPx = 14.sp.toPx()
-    while (ml <= v.maxMl) {
-        val ratio = ml.toFloat() / v.maxMl.toFloat()
-        val y = top + beakerH - (beakerH - 8.dp.toPx()) * ratio - 3.dp.toPx()
-        drawLine(ink, Offset(left, y), Offset(left + 16.dp.toPx(), y), strokeWidth = 2.dp.toPx())
-        drawCenteredText("${ml}ml", left + beakerW * 0.62f, y, labelPx, ink.toArgbCompat())
-        ml += v.stepMl
-    }
-}
-
-private fun DrawScope.drawAnalogueClock(v: QuestionVisual.AnalogueClock, ink: Color) {
-    val cx = size.width / 2f
-    val cy = size.height / 2f
-    val r = min(size.width, size.height) * 0.46f
-    val dialInk = InkCharcoal
-
-    drawCircle(Color.White, radius = r, center = Offset(cx, cy))
-    drawCircle(SproutEmerald, radius = r, center = Offset(cx, cy), style = Stroke(4.dp.toPx()))
-
-    for (m in 0 until 60) {
-        val angle = Math.toRadians((m * 6 - 90).toDouble())
-        val isHour = m % 5 == 0
-        val inner = r * (if (isHour) 0.83f else 0.90f)
-        val outer = r * 0.95f
-        drawLine(
-            color = if (isHour) dialInk else dialInk.copy(alpha = 0.35f),
-            start = Offset(cx + (inner * cos(angle)).toFloat(), cy + (inner * sin(angle)).toFloat()),
-            end = Offset(cx + (outer * cos(angle)).toFloat(), cy + (outer * sin(angle)).toFloat()),
-            strokeWidth = if (isHour) 2.2.dp.toPx() else 1.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-    }
-
-    for (h in 1..12) {
-        val angle = Math.toRadians((h * 30 - 90).toDouble())
-        val tx = cx + (r * 0.68f * cos(angle)).toFloat()
-        val ty = cy + (r * 0.68f * sin(angle)).toFloat()
-        drawCenteredText(h.toString(), tx, ty, r * 0.22f, dialInk.toArgbCompat())
-    }
-
-    val minAngle = Math.toRadians((v.minute * 6.0) - 90.0)
-    drawLine(
-        color = SkyCerulean,
-        start = Offset(cx, cy),
-        end = Offset(cx + (r * 0.72f * cos(minAngle)).toFloat(), cy + (r * 0.72f * sin(minAngle)).toFloat()),
-        strokeWidth = 3.2.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-    val hourAngle = Math.toRadians(((v.hour % 12) * 30.0 + v.minute * 0.5) - 90.0)
-    drawLine(
-        color = dialInk,
-        start = Offset(cx, cy),
-        end = Offset(cx + (r * 0.46f * cos(hourAngle)).toFloat(), cy + (r * 0.46f * sin(hourAngle)).toFloat()),
-        strokeWidth = 5.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-    drawCircle(SunnyAmber, radius = 5.dp.toPx(), center = Offset(cx, cy))
-    drawCircle(dialInk, radius = 5.dp.toPx(), center = Offset(cx, cy), style = Stroke(1.5.dp.toPx()))
-}
-
-private fun DrawScope.drawUkCoins(v: QuestionVisual.UkCoinsDiagram) {
-    val count = v.coinsPence.size.coerceAtLeast(1)
-    val maxR = min((size.width / (count * 2.35f)), size.height * 0.36f)
-        .coerceIn(18.dp.toPx(), 36.dp.toPx())
-    val gap = maxR * 2.22f
-    val startX = (size.width - (count - 1) * gap) / 2f
-    val cy = size.height / 2f
-
-    v.coinsPence.forEachIndexed { i, pence ->
-        val cx = startX + i * gap
-        val label = when {
-            pence >= 100 -> "£${pence / 100}"
-            else -> "${pence}p"
-        }
-        val (outerColor, innerColor, isHeptagon) = when (pence) {
-            1, 2 -> Triple(Color(0xFFB86B3B), Color(0xFFD68A59), false)
-            5, 10 -> Triple(Color(0xFF94A3B8), Color(0xFFCBD5E1), false)
-            20, 50 -> Triple(Color(0xFF8B9AB0), Color(0xFFD8E1EC), true)
-            else -> Triple(Color(0xFFE0B235), Color(0xFFE2E8F0), false)
-        }
-        val r = if (pence == 1 || pence == 5) maxR * 0.86f else maxR
-        if (isHeptagon) {
-            val path = Path()
-            for (s in 0 until 7) {
-                val a = -PI / 2.0 + 2.0 * PI * s / 7.0
-                val px = cx + (r * cos(a)).toFloat()
-                val py = cy + (r * sin(a)).toFloat()
-                if (s == 0) path.moveTo(px, py) else path.lineTo(px, py)
+            with(RulerAndMeasureVisualRenderers) {
+                drawDimensionPill(
+                    text = "${v.degrees}°",
+                    cx = origin.x + (arcR * 1.48f * cos(midKnown)).toFloat(),
+                    cy = origin.y - (arcR * 1.48f * sin(midKnown)).toFloat(),
+                    textSizePx = 15.5.sp.toPx(),
+                    borderColor = SunnyAmber
+                )
             }
-            path.close()
-            drawPath(path, innerColor)
-            drawPath(path, outerColor, style = Stroke(2.5.dp.toPx()))
-        } else {
-            drawCircle(outerColor, radius = r, center = Offset(cx, cy))
-            drawCircle(innerColor, radius = r * 0.78f, center = Offset(cx, cy))
+            val midUnknown = Math.toRadians(v.degrees + (180 - v.degrees) / 2.0)
+            val ux = origin.x + (arcR * 1.48f * cos(midUnknown)).toFloat()
+            val uy = origin.y - (arcR * 1.48f * sin(midUnknown)).toFloat()
+            val pulseR = 17.dp.toPx() + sin(pondPhase * 2f) * 1.5.dp.toPx()
+            drawCircle(GentleCoral.copy(alpha = 0.24f), radius = pulseR + 4.dp.toPx(), center = Offset(ux, uy))
+            drawCircle(GentleCoral, radius = 16.5.dp.toPx(), center = Offset(ux, uy))
+            drawCircle(Color.White, radius = 16.5.dp.toPx(), center = Offset(ux, uy), style = Stroke(2.dp.toPx()))
+            drawCenteredText("?", ux, uy, 19.sp.toPx(), android.graphics.Color.WHITE)
         }
-        drawCenteredText(label, cx, cy, r * 0.62f, android.graphics.Color.parseColor("#1E293B"))
     }
+
+    // Golden lotus pivot bead at angle vertex
+    drawCircle(FrogGold, radius = 6.dp.toPx(), center = origin)
+    drawCircle(PondDeep, radius = 6.dp.toPx(), center = origin, style = Stroke(1.8.dp.toPx()))
 }
 
 private fun DrawScope.drawArrayGrid(v: QuestionVisual.ArrayGrid, pondPhase: Float) {
+    with(RulerAndMeasureVisualRenderers) {
+        drawPondDiagramAmbiance(pondPhase, tint = SkyCerulean, intensity = 0.9f)
+    }
     val cell = min(size.width / (v.cols + 1.1f), size.height / (v.rows + 0.75f))
         .coerceIn(15.dp.toPx(), 34.dp.toPx())
     val startX = (size.width - (v.cols - 1) * cell) / 2f
@@ -932,54 +1096,148 @@ private fun DrawScope.drawArrayGrid(v: QuestionVisual.ArrayGrid, pondPhase: Floa
     }
 }
 
-private fun DrawScope.drawFractionDiagram(v: QuestionVisual.FractionDiagram, ink: Color) {
+/**
+ * Amphibian-themed Fraction Diagrams:
+ * - PIE: Sliced floating Pond Lily-Pad Pie with expanding ripple ring, radial leaf veins on shaded wedges, and lotus center!
+ * - BAR: Glossy bamboo/water-lily iris fraction bar with dewdrop highlight and crisp dividers!
+ */
+private fun DrawScope.drawFractionDiagram(v: QuestionVisual.FractionDiagram, ink: Color, pondPhase: Float) {
+    with(RulerAndMeasureVisualRenderers) {
+        drawPondDiagramAmbiance(pondPhase, tint = SproutEmerald, intensity = 0.85f)
+    }
     val lineInk = InkCharcoal
     val strokeW = 2.2.dp.toPx()
     if (v.style == FractionVisualStyle.PIE) {
         val cx = size.width / 2f
         val cy = size.height / 2f
-        val r = min(size.width, size.height) * 0.43f
+        val r = min(size.width, size.height) * 0.42f
+
+        // Expanding soft pond water ripple halo
+        val rippleT = (((pondPhase / (2.0 * PI).toFloat()) % 1f) + 1f) % 1f
+        drawCircle(
+            color = SkyCerulean.copy(alpha = (1f - rippleT) * 0.28f),
+            radius = r * (1.04f + rippleT * 0.16f),
+            center = Offset(cx, cy),
+            style = Stroke(1.5.dp.toPx())
+        )
+        // Soft water shadow under lily pie
+        drawCircle(
+            color = PondDeep.copy(alpha = 0.14f),
+            radius = r,
+            center = Offset(cx + 2.dp.toPx(), cy + 3.dp.toPx())
+        )
+
         val sweep = 360f / v.denominator
+        val shadedBrush = Brush.radialGradient(
+            colors = listOf(Color(0xFF86EFAC), PondLilyBright, SproutEmerald),
+            center = Offset(cx - r * 0.16f, cy - r * 0.16f),
+            radius = r * 1.15f
+        )
         for (i in 0 until v.denominator) {
             val start = -90f + i * sweep
-            val fill = if (i < v.numerator) SproutEmerald else Color.White
-            drawArc(fill, start, sweep, true, Offset(cx - r, cy - r), Size(r * 2, r * 2))
+            val isShaded = i < v.numerator
+            if (isShaded) {
+                drawArc(shadedBrush, start, sweep, true, Offset(cx - r, cy - r), Size(r * 2, r * 2))
+                // Delicate leaf vein down the centre of each shaded lily slice
+                val midRad = Math.toRadians((start + sweep / 2f).toDouble())
+                drawLine(
+                    color = Color(0xFFDCFCE7).copy(alpha = 0.62f),
+                    start = Offset(cx, cy),
+                    end = Offset(cx + (cos(midRad) * r * 0.78f).toFloat(), cy + (sin(midRad) * r * 0.78f).toFloat()),
+                    strokeWidth = 1.6.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            } else {
+                drawArc(Color(0xFFFAFFFC), start, sweep, true, Offset(cx - r, cy - r), Size(r * 2, r * 2))
+            }
             drawArc(lineInk.copy(alpha = 0.65f), start, sweep, true, Offset(cx - r, cy - r), Size(r * 2, r * 2), style = Stroke(strokeW))
         }
+        // Tiny golden lotus dot right at the center of the lily pie
+        drawCircle(FrogGold, radius = 4.5.dp.toPx(), center = Offset(cx, cy))
+        drawCircle(PondDeep.copy(alpha = 0.55f), radius = 4.5.dp.toPx(), center = Offset(cx, cy), style = Stroke(1.2.dp.toPx()))
     } else {
         val barW = size.width * 0.88f
         val barH = size.height * 0.48f
         val left = (size.width - barW) / 2f
         val top = (size.height - barH) / 2f
         val segW = barW / v.denominator
+
+        // Soft cast shadow
+        drawRoundRect(
+            color = PondDeep.copy(alpha = 0.14f),
+            topLeft = Offset(left + 2.dp.toPx(), top + 3.5.dp.toPx()),
+            size = Size(barW, barH),
+            cornerRadius = CornerRadius(10.dp.toPx())
+        )
         for (i in 0 until v.denominator) {
-            val fill = if (i < v.numerator) BerryPlum else Color.White
-            drawRect(fill, Offset(left + i * segW, top), Size(segW, barH))
-            drawRect(lineInk.copy(alpha = 0.65f), Offset(left + i * segW, top), Size(segW, barH), style = Stroke(strokeW))
+            val sx = left + i * segW
+            val isShaded = i < v.numerator
+            if (isShaded) {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFF8B78F6), BerryPlum, Color(0xFF4C35C7)),
+                        startY = top,
+                        endY = top + barH
+                    ),
+                    topLeft = Offset(sx, top),
+                    size = Size(segW, barH)
+                )
+                // Glossy top dewdrop sheen
+                drawRect(
+                    color = Color.White.copy(alpha = 0.24f),
+                    topLeft = Offset(sx + 2.dp.toPx(), top + 2.dp.toPx()),
+                    size = Size((segW - 4.dp.toPx()).coerceAtLeast(2f), barH * 0.28f)
+                )
+            } else {
+                drawRect(Color(0xFFFCFFFD), Offset(sx, top), Size(segW, barH))
+            }
+            drawRect(lineInk.copy(alpha = 0.65f), Offset(sx, top), Size(segW, barH), style = Stroke(strokeW))
         }
     }
 }
 
-private fun DrawScope.drawBarChart(v: QuestionVisual.BarChartDiagram, ink: Color) {
+private fun DrawScope.drawBarChart(v: QuestionVisual.BarChartDiagram, ink: Color, pondPhase: Float) {
+    with(RulerAndMeasureVisualRenderers) {
+        drawPondDiagramAmbiance(pondPhase, tint = SproutEmerald, intensity = 0.65f)
+    }
     val leftPad = 32.dp.toPx()
     val bottomPad = 24.dp.toPx()
-    val topPad = 20.dp.toPx()
+    val topPad = 22.dp.toPx()
     val chartW = size.width - leftPad - 10.dp.toPx()
     val chartH = size.height - topPad - bottomPad
 
-    drawCenteredText(v.title, size.width / 2f, 8.dp.toPx(), 15.sp.toPx(), ink.toArgbCompat())
+    drawCenteredText(v.title, size.width / 2f, 9.dp.toPx(), 16.sp.toPx(), ink.toArgbCompat())
+
+    // Subtle crisp chart plot backdrop
+    drawRoundRect(
+        color = Color.White.copy(alpha = 0.55f),
+        topLeft = Offset(leftPad, topPad),
+        size = Size(chartW, chartH),
+        cornerRadius = CornerRadius(6.dp.toPx())
+    )
 
     var tick = 0
-    val axisLabelPx = 13.sp.toPx()
+    val axisLabelPx = 14.5.sp.toPx()
     while (tick <= v.maxScale) {
         val ratio = tick.toFloat() / v.maxScale.toFloat()
         val y = topPad + chartH * (1f - ratio)
-        drawLine(ink.copy(alpha = 0.16f), Offset(leftPad, y), Offset(leftPad + chartW, y), 1.dp.toPx())
-        drawCenteredText(tick.toString(), leftPad - 14.dp.toPx(), y, axisLabelPx, ink.toArgbCompat(), bold = false)
+        drawLine(
+            color = if (tick == 0) ink.copy(alpha = 0.45f) else ink.copy(alpha = 0.16f),
+            start = Offset(leftPad, y),
+            end = Offset(leftPad + chartW, y),
+            strokeWidth = if (tick == 0) 1.6.dp.toPx() else 1.dp.toPx()
+        )
+        drawCenteredText(tick.toString(), leftPad - 15.dp.toPx(), y, axisLabelPx, ink.toArgbCompat(), bold = true)
         tick += v.stepScale
     }
+    drawLine(ink.copy(alpha = 0.45f), Offset(leftPad, topPad), Offset(leftPad, topPad + chartH), 1.6.dp.toPx())
 
-    val barColors = listOf(SproutEmerald, SkyCerulean, SunnyAmber, BerryPlum)
+    val barPalettes = listOf(
+        PondLilyBright to SproutEmerald,
+        Color(0xFF38BDF8) to SkyCerulean,
+        FrogGold to SunnyAmber,
+        Color(0xFF9B8AFB) to BerryPlum
+    )
     val slotW = chartW / v.values.size.coerceAtLeast(1)
     val barW = slotW * 0.56f
 
@@ -987,27 +1245,81 @@ private fun DrawScope.drawBarChart(v: QuestionVisual.BarChartDiagram, ink: Color
         val h = chartH * (value.toFloat() / v.maxScale.toFloat()).coerceIn(0f, 1f)
         val x = leftPad + i * slotW + (slotW - barW) / 2f
         val y = topPad + chartH - h
-        drawRoundRect(barColors[i % barColors.size], Offset(x, y), Size(barW, h), CornerRadius(6.dp.toPx()))
-        drawCenteredText(v.labels.getOrElse(i) { "" }, x + barW / 2f, topPad + chartH + 14.dp.toPx(), 14.sp.toPx(), ink.toArgbCompat())
+        val (topCol, botCol) = barPalettes[i % barPalettes.size]
+        if (h > 1f) {
+            drawRoundRect(
+                brush = Brush.verticalGradient(listOf(topCol, botCol), startY = y, endY = topPad + chartH),
+                topLeft = Offset(x, y),
+                size = Size(barW, h),
+                cornerRadius = CornerRadius(7.dp.toPx())
+            )
+            // Glossy vertical pond-reed sheen on left side of each bar
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.28f),
+                topLeft = Offset(x + 3.dp.toPx(), y + 3.dp.toPx()),
+                size = Size((barW * 0.24f).coerceAtLeast(3.dp.toPx()), (h - 6.dp.toPx()).coerceAtLeast(1f)),
+                cornerRadius = CornerRadius(4.dp.toPx())
+            )
+            drawRoundRect(
+                color = botCol.copy(alpha = 0.85f),
+                topLeft = Offset(x, y),
+                size = Size(barW, h),
+                cornerRadius = CornerRadius(7.dp.toPx()),
+                style = Stroke(1.3.dp.toPx())
+            )
+        }
+        drawCenteredText(v.labels.getOrElse(i) { "" }, x + barW / 2f, topPad + chartH + 15.dp.toPx(), 15.sp.toPx(), ink.toArgbCompat())
     }
 }
 
-private fun DrawScope.drawHundredSquare(v: QuestionVisual.HundredSquare, ink: Color) {
+private fun DrawScope.drawHundredSquare(v: QuestionVisual.HundredSquare, ink: Color, pondPhase: Float) {
+    with(RulerAndMeasureVisualRenderers) {
+        drawPondDiagramAmbiance(pondPhase, tint = SkyCerulean, intensity = 0.7f)
+    }
     val gridSize = min(size.width, size.height) * 0.90f
     val left = (size.width - gridSize) / 2f
     val top = (size.height - gridSize) / 2f
     val cell = gridSize / 10f
 
+    // Soft cast shadow under pond tile board
+    drawRoundRect(
+        color = PondDeep.copy(alpha = 0.14f),
+        topLeft = Offset(left + 2.dp.toPx(), top + 3.dp.toPx()),
+        size = Size(gridSize, gridSize),
+        cornerRadius = CornerRadius(4.dp.toPx())
+    )
+
     val gridInk = InkCharcoal
     for (r in 0 until 10) {
         for (c in 0 until 10) {
             val idx = c * 10 + r
-            val fill = if (idx < v.shadedCells) SkyCerulean else Color.White
-            drawRect(fill, Offset(left + c * cell, top + r * cell), Size(cell, cell))
-            drawRect(gridInk.copy(alpha = 0.28f), Offset(left + c * cell, top + r * cell), Size(cell, cell), style = Stroke(1.dp.toPx()))
+            val x = left + c * cell
+            val y = top + r * cell
+            if (idx < v.shadedCells) {
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(Color(0xFF38BDF8), SkyCerulean),
+                        start = Offset(x, y),
+                        end = Offset(x + cell, y + cell)
+                    ),
+                    topLeft = Offset(x, y),
+                    size = Size(cell, cell)
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.32f),
+                    radius = cell * 0.16f,
+                    center = Offset(x + cell * 0.30f, y + cell * 0.30f)
+                )
+            } else {
+                drawRect(Color(0xFFFAFFFD), Offset(x, y), Size(cell, cell))
+            }
+            drawRect(gridInk.copy(alpha = 0.24f), Offset(x, y), Size(cell, cell), style = Stroke(0.9.dp.toPx()))
         }
     }
-    drawRect(gridInk.copy(alpha = 0.65f), Offset(left, top), Size(gridSize, gridSize), style = Stroke(2.dp.toPx()))
+    // Crisp halfway 5×5 guide lines to help kids subitise 50% / 5 columns easily
+    drawLine(PondDeep.copy(alpha = 0.45f), Offset(left + gridSize / 2f, top), Offset(left + gridSize / 2f, top + gridSize), 1.6.dp.toPx())
+    drawLine(PondDeep.copy(alpha = 0.45f), Offset(left, top + gridSize / 2f), Offset(left + gridSize, top + gridSize / 2f), 1.6.dp.toPx())
+    drawRect(PondDeep.copy(alpha = 0.72f), Offset(left, top), Size(gridSize, gridSize), style = Stroke(2.2.dp.toPx()))
 }
 
 private fun Color.toArgbCompat(): Int {

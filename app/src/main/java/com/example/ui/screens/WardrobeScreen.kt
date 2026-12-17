@@ -47,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -63,8 +64,13 @@ import com.example.domain.frog.AccessoryCatalog
 import com.example.domain.frog.AccessoryCategory
 import com.example.domain.frog.FrogAccessory
 import com.example.domain.frog.FrogAppearance
+import androidx.compose.ui.graphics.luminance
 import com.example.ui.components.AccessoryIconPreview
+import com.example.ui.components.LilyPadStagePodium
 import com.example.ui.components.ModularFrogCanvas
+import com.example.ui.components.lilyPadCornerWatermark
+import com.example.ui.theme.PondLilyBright
+import com.example.ui.theme.SkyCerulean
 import com.example.ui.theme.SkyCeruleanSoft
 import com.example.ui.theme.SproutEmerald
 import com.example.ui.theme.SproutEmeraldSoft
@@ -100,16 +106,29 @@ fun WardrobeScreen(
     val ownedInCategory = remember(categoryItems, ownedIds) {
         categoryItems.filter { it.id in ownedIds }.sortedByDescending { it.rarity.tier }
     }
-    val lockedCount = categoryItems.size - ownedInCategory.size
+    val lockedInCategory = remember(categoryItems, ownedIds) {
+        categoryItems.filter { it.id !in ownedIds }.sortedBy { it.price }
+    }
     val equippedInCategory = equipped.accessoryFor(selectedCategory)
 
-    val stageBrush = Brush.verticalGradient(
-        colors = listOf(
-            SkyCeruleanSoft.copy(alpha = 0.68f),
-            Color(appearance.color.badgeBgHex).copy(alpha = 0.85f),
-            SproutEmeraldSoft.copy(alpha = 0.6f)
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val stageBrush = if (isDark) {
+        Brush.verticalGradient(
+            colors = listOf(
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.80f),
+                Color(appearance.color.skinDarkHex).copy(alpha = 0.50f),
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.90f)
+            )
         )
-    )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(
+                SkyCeruleanSoft.copy(alpha = 0.68f),
+                Color(appearance.color.badgeBgHex).copy(alpha = 0.85f),
+                SproutEmeraldSoft.copy(alpha = 0.62f)
+            )
+        )
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background
@@ -125,11 +144,23 @@ fun WardrobeScreen(
                     .fillMaxSize()
                     .widthIn(max = 640.dp)
             ) {
-                // Live Frog Preview Header Stage
+                // Live Frog Preview Pond Stage with curved bottom edge & lily-pad podium
+                Surface(
+                    shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp),
+                    color = Color.Transparent,
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(stageBrush)
+                        .lilyPadCornerWatermark(
+                            tint = Color(appearance.color.skinHex),
+                            alpha = 0.10f,
+                            topRight = true,
+                            scaleFraction = 0.30f
+                        )
                         .statusBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
@@ -145,8 +176,9 @@ fun WardrobeScreen(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                                border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline),
+                                shadowElevation = 2.dp
                             ) {
                                 IconButton(
                                     onClick = onBack,
@@ -177,23 +209,39 @@ fun WardrobeScreen(
                             }
                         }
 
-                        // Live animated Frog wearing all active accessories (tap to hop!)
+                        // Live animated Frog perched on animated lily-pad podium (tap to hop!)
                         Box(
                             modifier = Modifier
-                                .size(176.dp)
-                                .clip(CircleShape)
-                                .clickable { tapHopCount++ }
-                                .testTag("wardrobe_frog_preview"),
+                                .fillMaxWidth()
+                                .height(180.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            ModularFrogCanvas(
-                                appearance = appearance,
-                                equipped = equipped,
-                                showLilyPad = true,
-                                animateIdle = true,
-                                hopTrigger = tapHopCount,
-                                modifier = Modifier.fillMaxSize()
+                            LilyPadStagePodium(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .width(196.dp)
+                                    .height(48.dp),
+                                padColor = PondLilyBright,
+                                rippleColor = SkyCerulean,
+                                animate = true
                             )
+                            Box(
+                                modifier = Modifier
+                                    .size(174.dp)
+                                    .clip(CircleShape)
+                                    .clickable { tapHopCount++ }
+                                    .testTag("wardrobe_frog_preview"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                ModularFrogCanvas(
+                                    appearance = appearance,
+                                    equipped = equipped,
+                                    showLilyPad = true,
+                                    animateIdle = true,
+                                    hopTrigger = tapHopCount,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                         }
 
                         // Active equipped slot summary chips
@@ -230,6 +278,7 @@ fun WardrobeScreen(
                             }
                         }
                     }
+                }
                 }
 
                 // Category Tabs (Headgear, Eyewear, Neckwear, Back Gear, Held Item)
@@ -325,58 +374,20 @@ fun WardrobeScreen(
                         val isEquipped = equipped.isEquipped(item.id)
                         WardrobeItemCard(
                             accessory = item,
+                            isOwned = true,
                             isEquipped = isEquipped,
                             onClick = { onToggleEquip(item) }
                         )
                     }
 
-                    // Show locked mystery count card if more exist in Shop for this category
-                    if (lockedCount > 0) {
-                        item(key = "locked_hint_${selectedCategory.name}") {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(20.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                                ),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(14.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.surface,
-                                        modifier = Modifier.size(56.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = Icons.Filled.Lock,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(24.dp)
-                                            )
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = "$lockedCount More",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = "Common to Mythic in Shop & Chests!",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-                        }
+                    // Locked accessories shown disabled with clear lock symbol so players can browse what they can unlock
+                    items(lockedInCategory, key = { "locked_${it.id}" }) { item ->
+                        WardrobeItemCard(
+                            accessory = item,
+                            isOwned = false,
+                            isEquipped = false,
+                            onClick = null
+                        )
                     }
                 }
             }
@@ -387,24 +398,26 @@ fun WardrobeScreen(
 @Composable
 private fun WardrobeItemCard(
     accessory: FrogAccessory,
+    isOwned: Boolean,
     isEquipped: Boolean,
-    onClick: () -> Unit
+    onClick: (() -> Unit)?
 ) {
     val tier = accessory.rarity.tier
     val rarityBg = Color(accessory.rarity.badgeColorHex)
     val rarityFg = Color(accessory.rarity.textColorHex)
     val rarityBorder = Color(accessory.rarity.borderHex)
     val rarityGlow = Color(accessory.rarity.glowHex)
-    val isDarkMythic = !isEquipped && tier >= 6
+    val isDarkMythic = isOwned && !isEquipped && tier >= 6
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("wardrobe_item_${accessory.id}")
-            .clickable(onClick = onClick),
+            .testTag(if (isOwned) "wardrobe_item_${accessory.id}" else "wardrobe_locked_${accessory.id}")
+            .then(if (isOwned && onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = when {
+                !isOwned -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f)
                 isEquipped -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
                 isDarkMythic -> Color(0xFF1F1642)
                 else -> MaterialTheme.colorScheme.surface
@@ -412,20 +425,30 @@ private fun WardrobeItemCard(
         ),
         border = BorderStroke(
             width = when {
+                !isOwned -> 1.1.dp
                 isEquipped -> 2.5.dp
                 tier >= 5 -> 2.dp
                 tier == 4 -> 1.5.dp
                 else -> 1.2.dp
             },
             color = when {
+                !isOwned -> MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
                 isEquipped -> SproutEmerald
                 tier >= 4 -> rarityBorder
                 else -> MaterialTheme.colorScheme.outline
             }
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isEquipped || tier >= 5) 4.dp else 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (!isOwned) 0.dp else if (isEquipped || tier >= 5) 4.dp else 1.dp)
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .lilyPadCornerWatermark(
+                    tint = if (isEquipped) SproutEmerald else rarityBorder,
+                    alpha = if (!isOwned) 0.02f else if (isEquipped) 0.11f else 0.06f,
+                    topRight = false
+                )
+        ) {
             if (isEquipped) {
                 Surface(
                     shape = CircleShape,
@@ -453,14 +476,14 @@ private fun WardrobeItemCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = rarityBg,
-                    border = BorderStroke(1.dp, rarityBorder)
+                    color = rarityBg.copy(alpha = if (isOwned) 1f else 0.65f),
+                    border = BorderStroke(1.dp, rarityBorder.copy(alpha = if (isOwned) 1f else 0.5f))
                 ) {
                     Text(
                         text = "T$tier • ${accessory.rarity.label}",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = rarityFg,
+                        color = rarityFg.copy(alpha = if (isOwned) 1f else 0.8f),
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                     )
                 }
@@ -471,39 +494,69 @@ private fun WardrobeItemCard(
                         .background(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    rarityGlow.copy(alpha = if (tier >= 5) 0.50f else 0.28f),
-                                    rarityBg.copy(alpha = if (isDarkMythic) 0.90f else 0.45f)
+                                    rarityGlow.copy(alpha = if (!isOwned) 0.16f else if (tier >= 5) 0.50f else 0.28f),
+                                    rarityBg.copy(alpha = if (!isOwned) 0.22f else if (isDarkMythic) 0.90f else 0.45f)
                                 )
                             ),
                             shape = RoundedCornerShape(16.dp)
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    AccessoryIconPreview(
-                        accessory = accessory,
-                        size = 52.dp,
-                        animate = tier >= 4
-                    )
+                    Box(modifier = Modifier.then(if (isOwned) Modifier else Modifier.alpha(0.38f))) {
+                        AccessoryIconPreview(
+                            accessory = accessory,
+                            size = 52.dp,
+                            animate = isOwned && tier >= 4
+                        )
+                    }
+                    if (!isOwned) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xCC1E293B),
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Filled.Lock,
+                                    contentDescription = "Locked",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
+                    }
                 }
                 Spacer(modifier = Modifier.height(7.dp))
                 Text(
                     text = accessory.name,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = if (isDarkMythic) Color(0xFFFFF8E1) else MaterialTheme.colorScheme.onSurface,
+                    color = when {
+                        !isOwned -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f)
+                        isDarkMythic -> Color(0xFFFFF8E1)
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = if (isEquipped) "Wearing" else "Tap to wear",
+                    text = when {
+                        !isOwned && accessory.isSetBonusExclusive -> "Stamp Set Reward"
+                        !isOwned -> "Shop • ${accessory.price} ★"
+                        isEquipped -> "Wearing"
+                        else -> "Tap to wear"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = when {
+                        !isOwned -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
                         isEquipped -> SproutEmerald
                         isDarkMythic -> Color(0xFFD8CCFF)
                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    fontWeight = if (isEquipped) FontWeight.Bold else FontWeight.Normal
+                    fontWeight = if (isEquipped) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

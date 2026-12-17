@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,38 +69,25 @@ fun PersistentStarHudOverlay(
     frogAppearance: FrogAppearance? = null,
     equippedAccessories: EquippedAccessories = EquippedAccessories.EMPTY
 ) {
-    if (!visible) return
+    val currentOnBurstConsumed by rememberUpdatedState(onBurstConsumed)
 
-    var targetCenter by remember { mutableStateOf(Offset.Zero) }
     val pillScale = remember { Animatable(1f) }
     val keyPillScale = remember { Animatable(1f) }
     val glowAlpha = remember { Animatable(0f) }
-
-    val animatedStars by animateIntAsState(
-        targetValue = starCount,
-        animationSpec = tween(durationMillis = 360),
-        label = "star_count_tick"
-    )
-
-    var prevKeyCount by remember { mutableStateOf(keyCount) }
-    LaunchedEffect(keyCount) {
-        if (keyCount > prevKeyCount) {
-            keyPillScale.snapTo(1.30f)
-            keyPillScale.animateTo(
-                1f,
-                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
-            )
-        }
-        prevKeyCount = keyCount
-    }
 
     // Active flying star particles (up to 6 stars per burst)
     var activeBurst by remember { mutableStateOf<StarBurstEvent?>(null) }
     val progressValues = remember { List(6) { Animatable(0f) } }
     val labelProgress = remember { Animatable(0f) }
+    val starPath = remember { Path() }
 
-    LaunchedEffect(starBurstEvent?.id) {
+    LaunchedEffect(visible, starBurstEvent?.id) {
         val event = starBurstEvent ?: return@LaunchedEffect
+        if (!visible) {
+            activeBurst = null
+            currentOnBurstConsumed(event.id)
+            return@LaunchedEffect
+        }
         activeBurst = event
         val particleCount = event.amount.coerceIn(1, 6)
         progressValues.forEach { it.snapTo(0f) }
@@ -135,7 +122,28 @@ fun PersistentStarHudOverlay(
         if (activeBurst?.id == event.id) {
             activeBurst = null
         }
-        onBurstConsumed(event.id)
+        currentOnBurstConsumed(event.id)
+    }
+
+    if (!visible) return
+
+    var targetCenter by remember { mutableStateOf(Offset.Zero) }
+    val animatedStars by animateIntAsState(
+        targetValue = starCount,
+        animationSpec = tween(durationMillis = 360),
+        label = "star_count_tick"
+    )
+
+    var prevKeyCount by remember { mutableStateOf(keyCount) }
+    LaunchedEffect(keyCount) {
+        if (keyCount > prevKeyCount) {
+            keyPillScale.snapTo(1.30f)
+            keyPillScale.animateTo(
+                1f,
+                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+            )
+        }
+        prevKeyCount = keyCount
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -188,6 +196,7 @@ fun PersistentStarHudOverlay(
                             center = pos
                         )
                         drawGoldenStar(
+                            path = starPath,
                             cx = pos.x,
                             cy = pos.y,
                             r = radius,
@@ -199,37 +208,36 @@ fun PersistentStarHudOverlay(
             }
 
             // Floating "+1 ★" or "+5 ★ Trophy!" toast floating smoothly near top-center-right
-            val lp = labelProgress.value
-            if (lp > 0.01f && lp < 0.99f) {
-                val labelAlpha = when {
-                    lp < 0.18f -> lp / 0.18f
-                    lp > 0.72f -> ((1f - lp) / 0.28f).coerceIn(0f, 1f)
-                    else -> 1f
-                }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = FrogGold,
-                    border = BorderStroke(1.5.dp, Color.White),
-                    shadowElevation = 6.dp,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .statusBarsPadding()
-                        .padding(top = 56.dp, end = 16.dp)
-                        .graphicsLayer {
-                            alpha = labelAlpha
-                            translationY = -lp * 28f
-                            scaleX = 0.9f + (1f - lp) * 0.18f
-                            scaleY = 0.9f + (1f - lp) * 0.18f
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = FrogGold,
+                border = BorderStroke(1.5.dp, Color.White),
+                shadowElevation = 6.dp,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 56.dp, end = 16.dp)
+                    .graphicsLayer {
+                        val lp = labelProgress.value
+                        val labelAlpha = when {
+                            lp <= 0.01f || lp >= 0.99f -> 0f
+                            lp < 0.18f -> lp / 0.18f
+                            lp > 0.72f -> ((1f - lp) / 0.28f).coerceIn(0f, 1f)
+                            else -> 1f
                         }
-                ) {
-                    Text(
-                        text = burst.label,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF4A2E00),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                    )
-                }
+                        alpha = labelAlpha
+                        translationY = -lp * 28f
+                        scaleX = 0.9f + (1f - lp) * 0.18f
+                        scaleY = 0.9f + (1f - lp) * 0.18f
+                    }
+            ) {
+                Text(
+                    text = burst.label,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF4A2E00),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                )
             }
         }
 
@@ -245,8 +253,9 @@ fun PersistentStarHudOverlay(
             if (frogAppearance != null) {
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                    shadowElevation = 5.dp,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    border = BorderStroke(1.5.dp, FrogGold.copy(alpha = 0.85f)),
+                    shadowElevation = 6.dp,
                     modifier = Modifier
                         .graphicsLayer {
                             val frogPop = 1f + (pillScale.value - 1f) * 0.55f
@@ -269,9 +278,9 @@ fun PersistentStarHudOverlay(
 
             Surface(
                 shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                border = BorderStroke(2.dp, FrogGold),
-                shadowElevation = 5.dp,
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                border = BorderStroke(1.8.dp, FrogGold),
+                shadowElevation = 6.dp,
                 modifier = Modifier
                     .graphicsLayer {
                         scaleX = pillScale.value
@@ -283,7 +292,7 @@ fun PersistentStarHudOverlay(
                     .testTag("top_right_star_counter")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -306,27 +315,23 @@ fun PersistentStarHudOverlay(
             if (keyCount > 0) {
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                    border = BorderStroke(2.dp, Color(0xFF168AAD)),
-                    shadowElevation = 5.dp,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    border = BorderStroke(1.8.dp, Color(0xFF168AAD)),
+                    shadowElevation = 6.dp,
                     modifier = Modifier
                         .graphicsLayer {
                             scaleX = keyPillScale.value
                             scaleY = keyPillScale.value
                         }
+                        .semantics { contentDescription = "Pond keys collected" }
                         .testTag("top_right_key_counter")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Key,
-                            contentDescription = "Pond keys collected",
-                            tint = Color(0xFF168AAD),
-                            modifier = Modifier.size(18.dp)
-                        )
+                        OrnatePondKeyEmblem(size = 20.dp)
                         Text(
                             text = "$keyCount",
                             style = MaterialTheme.typography.titleSmall,
@@ -342,22 +347,22 @@ fun PersistentStarHudOverlay(
 }
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGoldenStar(
+    path: Path,
     cx: Float,
     cy: Float,
     r: Float,
     fill: Color,
     core: Color
 ) {
-    val path = Path().apply {
-        for (i in 0 until 10) {
-            val angle = (-90.0 + i * 36.0) * PI / 180.0
-            val rad = if (i % 2 == 0) r else r * 0.46f
-            val px = cx + (cos(angle) * rad).toFloat()
-            val py = cy + (sin(angle) * rad).toFloat()
-            if (i == 0) moveTo(px, py) else lineTo(px, py)
-        }
-        close()
+    path.reset()
+    for (i in 0 until 10) {
+        val angle = (-90.0 + i * 36.0) * PI / 180.0
+        val rad = if (i % 2 == 0) r else r * 0.46f
+        val px = cx + (cos(angle) * rad).toFloat()
+        val py = cy + (sin(angle) * rad).toFloat()
+        if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
     }
+    path.close()
     drawPath(path, fill)
     drawCircle(core, r * 0.25f, Offset(cx, cy))
 }

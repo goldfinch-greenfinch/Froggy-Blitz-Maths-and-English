@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.sin
 
 /**
@@ -281,7 +282,7 @@ internal fun DrawScope.drawPrestigeFrontAccessory(
         "eye_steampunk_goggles" -> {
             val ey = a.eyeY
             val sp = a.eyeSpreadX
-            val r = s * 0.118f
+            val r = min(s * 0.114f, sp * 0.86f)
             // Leather strap & brass bridge
             drawLine(Color(0xFF5C3724), Offset(cx - sp - r, ey), Offset(cx + sp + r, ey), s * 0.032f, StrokeCap.Round)
             drawLine(Color(0xFFD97706), Offset(cx - sp * 0.36f, ey), Offset(cx + sp * 0.36f, ey), s * 0.022f, StrokeCap.Round)
@@ -312,8 +313,8 @@ internal fun DrawScope.drawPrestigeFrontAccessory(
         "eye_prism_visor" -> {
             val ey = a.eyeY
             val sp = a.eyeSpreadX
-            val vw = sp * 2f + s * 0.24f
-            val vh = s * 0.165f
+            val vw = sp * 2f + s * 0.22f
+            val vh = min(s * 0.160f, sp * 1.32f)
             val visorRect = Rect(cx - vw * 0.5f, ey - vh * 0.5f, cx + vw * 0.5f, ey + vh * 0.5f)
             val visorPath = Path().apply {
                 addRoundRect(androidx.compose.ui.geometry.RoundRect(visorRect, CornerRadius(vh * 0.45f)))
@@ -346,7 +347,7 @@ internal fun DrawScope.drawPrestigeFrontAccessory(
         "eye_diamond_lorgnette" -> {
             val ey = a.eyeY
             val sp = a.eyeSpreadX
-            val r = s * 0.118f
+            val r = min(s * 0.114f, sp * 0.86f)
             drawLine(Color(0xFFFFCA3A), Offset(cx - sp * 0.35f, ey - r * 0.15f), Offset(cx + sp * 0.35f, ey - r * 0.15f), s * 0.020f, StrokeCap.Round)
             listOf(-1f, 1f).forEach { dir ->
                 val lx = cx + dir * sp
@@ -376,7 +377,7 @@ internal fun DrawScope.drawPrestigeFrontAccessory(
         "eye_galaxy_shades" -> {
             val ey = a.eyeY
             val sp = a.eyeSpreadX
-            val r = s * 0.122f
+            val r = min(s * 0.118f, sp * 0.88f)
             drawLine(Color(0xFFFFE66D), Offset(cx - sp * 0.34f, ey - r * 0.15f), Offset(cx + sp * 0.34f, ey - r * 0.15f), s * 0.020f, StrokeCap.Round)
             listOf(-1f, 1f).forEach { dir ->
                 val lx = cx + dir * sp

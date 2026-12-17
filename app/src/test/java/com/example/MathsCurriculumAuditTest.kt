@@ -1,0 +1,280 @@
+package com.example
+
+import com.example.domain.curriculum.CurriculumRegistry
+import com.example.domain.engine.AdaptiveEngine
+import com.example.domain.generator.QuestionGenerator
+import com.example.domain.model.InputMode
+import com.example.domain.model.QuestionVisual
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+/**
+ * Exhaustive automated audit of all 34 UK Primary Maths categories × 5 levels (170 levels):
+ * - Curriculum ordering & prerequisite DAG integrity
+ * - Mathematical, grammatical, and visual diagram invariants across 20,000+ generated questions
+ * - Regression guards for previously broken/duplicate/ambiguous levels
+ * - Question pool variability across all 170 levels to prevent repeats
+ */
+class MathsCurriculumAuditTest {
+
+    @Test
+    fun `maths curriculum ordering aligns strictly with difficulty rank and prerequisites`() {
+        val cats = CurriculumRegistry.categories
+        assertEquals("Expected 34 Maths categories", 34, cats.size)
+
+        val orders = cats.map { it.curriculumOrder }
+        assertEquals("curriculumOrder must be strictly 1..34 in sequence", (1..34).toList(), orders)
+
+        val byId = cats.associateBy { it.id }
+        for (i in 1 until cats.size) {
+            val prev = cats[i - 1]
+            val curr = cats[i]
+            assertTrue(
+                "Category ${curr.id} (order ${curr.curriculumOrder}, rank ${curr.baseDifficultyRank}) " +
+                    "must have higher baseDifficultyRank than ${prev.id} (order ${prev.curriculumOrder}, rank ${prev.baseDifficultyRank})",
+                curr.baseDifficultyRank > prev.baseDifficultyRank
+            )
+        }
+
+        for (cat in cats) {
+            assertEquals("Category ${cat.id} must have exactly 5 level titles", 5, cat.levelTitles.size)
+            assertTrue("All level titles for ${cat.id} must be non-blank", cat.levelTitles.all { it.isNotBlank() })
+            assertEquals(
+                "All level titles for ${cat.id} must be distinct: ${cat.levelTitles}",
+                5,
+                cat.levelTitles.distinct().size
+            )
+            for (prereq in cat.prerequisites) {
+                val parent = byId[prereq.categoryId]
+                assertTrue("Missing prerequisite ${prereq.categoryId} on ${cat.id}", parent != null)
+                assertTrue("Prerequisite minLevel out of range on ${cat.id}", prereq.minLevel in 1..5)
+                assertTrue(
+                    "Prerequisite ${parent!!.id} (order ${parent.curriculumOrder}) must precede ${cat.id} (order ${cat.curriculumOrder})",
+                    parent.curriculumOrder < cat.curriculumOrder
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `all 170 maths levels satisfy math visual and input invariants with no broken questions`() {
+        val rng = Random(20261216)
+        val fracRegex = Regex("""^\d+/\d+$""")
+
+        for (cat in CurriculumRegistry.categories) {
+            for (lvl in 1..5) {
+                repeat(120) { iter ->
+                    val scale = 0.10 + (iter % 10) * 0.095
+                    val q = QuestionGenerator.generate(cat.id, lvl, scale, rng)
+                    val tag = "${cat.id} L$lvl (scale=${"%.2f".format(scale)}, prompt='${q.prompt}', expr='${q.expression}', ans='${q.correctAnswer}')"
+
+                    assertEquals(cat.id, q.categoryId)
+                    assertEquals(lvl, q.level)
+                    assertTrue("Blank prompt in $tag", q.prompt.isNotBlank())
+                    assertTrue("Blank answer in $tag", q.correctAnswer.isNotBlank())
+                    assertTrue("Blank explanation in $tag", q.explanation.isNotBlank())
+                    assertTrue("Scale ${q.relativeScale} out of [0.05, 1.0] in $tag", q.relativeScale in 0.05..1.0)
+                    assertFalse("Currency prefix '£' must not be in unitSuffix (renders after number) in $tag", q.unitSuffix == "£")
+
+                    if (q.inputMode == InputMode.NUMBER_PAD) {
+                        assertFalse("Negative NUMBER_PAD answer in $tag", q.correctAnswer.startsWith("-"))
+                        if (q.correctAnswer.contains(".")) {
+                            assertTrue("Decimal NUMBER_PAD answer requires allowDecimal=true in $tag", q.allowDecimal)
+                        }
+                    }
+
+                    if (q.inputMode == InputMode.MULTIPLE_CHOICE) {
+                        assertTrue("MC needs >= 2 choices in $tag", q.choices.size >= 2)
+                        assertTrue("MC choices must contain correctAnswer in $tag: ${q.choices}", q.correctAnswer in q.choices)
+                        assertEquals("Duplicate MC choices in $tag: ${q.choices}", q.choices.size, q.choices.distinct().size)
+
+                        if (q.choices.all { fracRegex.matches(it) }) {
+                            val reduced = q.choices.map { reducedFrac(it) }
+                            assertEquals(
+                                "Equivalent fraction choices detected in $tag: ${q.choices}",
+                                q.choices.size,
+                                reduced.distinct().size
+                            )
+                        }
+                    }
+
+                    // Visual invariants
+                    when (val v = q.visual) {
+                        is QuestionVisual.BeakerDiagram -> {
+                            assertTrue("Beaker maxMl > 0 in $tag", v.maxMl > 0)
+                            assertTrue("Beaker stepMl > 0 in $tag", v.stepMl > 0)
+                            assertTrue("Beaker minorStepMl > 0 in $tag", v.minorStepMl > 0)
+                            assertEquals("Beaker stepMl must divide by minorStepMl in $tag", 0, v.stepMl % v.minorStepMl)
+                            assertTrue("Beaker filledMl (${v.filledMl}) out of range in $tag", v.filledMl in v.minorStepMl..v.maxMl)
+                            assertEquals("Beaker filledMl (${v.filledMl}) must sit on minorStepMl (${v.minorStepMl}) tick in $tag", 0, v.filledMl % v.minorStepMl)
+                        }
+                        is QuestionVisual.RulerDiagram -> {
+                            assertTrue("Ruler startCm >= 0 in $tag", v.startCm >= 0f)
+                            assertTrue("Ruler startCm < endCm in $tag", v.startCm < v.endCm)
+                            assertTrue("Ruler endCm <= maxCm in $tag", v.endCm <= v.maxCm.toFloat())
+                        }
+                        is QuestionVisual.DialScaleDiagram -> {
+                            assertTrue("Dial maxGrams > 0 in $tag", v.maxGrams > 0)
+                            assertTrue("Dial stepGrams > 0 in $tag", v.stepGrams > 0)
+                            assertTrue("Dial pointerGrams out of range in $tag", v.pointerGrams in 1..v.maxGrams)
+                            assertEquals("Dial pointerGrams must sit on stepGrams tick in $tag", 0, v.pointerGrams % v.stepGrams)
+                        }
+                        is QuestionVisual.BarChartDiagram -> {
+                            assertEquals("BarChart labels/values mismatch in $tag", v.labels.size, v.values.size)
+                            assertTrue("BarChart values out of 1..${v.maxScale} in $tag: ${v.values}", v.values.all { it in 1..v.maxScale })
+                            if (cat.id == "data_charts" && lvl in listOf(1, 2)) {
+                                assertEquals("data_charts L$lvl should use stepScale=1 for exact reading in $tag", 1, v.stepScale)
+                            }
+                            if (cat.id == "data_charts" && lvl in listOf(3, 4)) {
+                                assertTrue("BarChart scaled values must align with stepScale=${v.stepScale} in $tag: ${v.values}", v.values.all { it % v.stepScale == 0 })
+                            }
+                        }
+                        is QuestionVisual.LineGraphDiagram -> {
+                            assertEquals("LineGraph xLabels/yValues mismatch in $tag", v.xLabels.size, v.yValues.size)
+                            assertTrue("LineGraph yValues out of 0..${v.maxY} in $tag: ${v.yValues}", v.yValues.all { it in 0..v.maxY })
+                            assertTrue("LineGraph stepY > 0 in $tag", v.stepY > 0)
+                        }
+                        is QuestionVisual.TriangleAnglesDiagram -> {
+                            assertTrue("Triangle angles invalid (${v.angleA}, ${v.angleB}) in $tag", v.angleA > 0 && v.angleB > 0 && v.angleA + v.angleB < 180)
+                        }
+                        is QuestionVisual.FractionDiagram -> {
+                            assertTrue("FractionDiagram invalid (${v.numerator}/${v.denominator}) in $tag", v.numerator in 1 until v.denominator)
+                        }
+                        is QuestionVisual.CalendarDiagram -> {
+                            assertTrue("Calendar daysInMonth invalid in $tag", v.daysInMonth in 28..31)
+                            assertTrue("Calendar highlightDay (${v.highlightDay}) invalid in $tag", v.highlightDay in 1..v.daysInMonth)
+                            assertTrue("Calendar startWeekdayIndex invalid in $tag", v.startWeekdayIndex in 0..6)
+                        }
+                        is QuestionVisual.PieChartDiagram -> {
+                            assertEquals("PieChart labels/values mismatch in $tag", v.sliceLabels.size, v.sliceValues.size)
+                            assertTrue("PieChart sliceValues must be positive in $tag", v.sliceValues.all { it > 0 })
+                        }
+                        is QuestionVisual.CuboidVolumeDiagram -> {
+                            assertTrue("Cuboid dimensions must be positive in $tag", v.length > 0 && v.width > 0 && v.height > 0)
+                        }
+                        is QuestionVisual.ThermometerDiagram -> {
+                            assertTrue("Thermometer currentTemp out of range in $tag", v.currentTemp in v.minTemp..v.maxTemp)
+                        }
+                        is QuestionVisual.CoordinateGridDiagram -> {
+                            assertTrue("Coordinate point out of range in $tag", v.pointX in v.minCoord..v.maxCoord && v.pointY in v.minCoord..v.maxCoord)
+                        }
+                        else -> Unit
+                    }
+
+                    // Specific regression guards
+                    if (cat.id == "counting" && lvl == 1) {
+                        assertFalse("Plural grammar bug in $tag", q.prompt.contains("1 lily pads") || q.prompt.contains("1 frogspawn eggs"))
+                    }
+                    if (cat.id == "uk_money" && lvl == 2) {
+                        val pence = q.correctAnswer.toIntOrNull() ?: 0
+                        assertTrue("UK Money L2 ('Coins to 99p') must stay <= 99p, got $pence in $tag", pence in 1..99)
+                    }
+                    if (cat.id == "measurement_length" && lvl == 4) {
+                        assertFalse("Measurement Length L4 should not duplicate BeakerDiagram in $tag", q.visual is QuestionVisual.BeakerDiagram)
+                    }
+                    if (cat.id == "division" && lvl == 4) {
+                        assertFalse("Remainder 'r 0' should never appear in $tag", q.choices.any { it.endsWith("r 0") } || q.correctAnswer.endsWith("r 0"))
+                    }
+                    if (cat.id == "division" && lvl == 5) {
+                        assertFalse("Division L5 should not duplicate Prime Numbers in $tag", q.prompt.contains("PRIME", ignoreCase = true))
+                    }
+                    if (cat.id == "symmetry_3d" && lvl == 2) {
+                        assertFalse("Awkward wording 'regular rectangle' in $tag", q.prompt.contains("regular rectangle", ignoreCase = true))
+                    }
+                    if (cat.id == "decimals_percent" && lvl == 2) {
+                        assertTrue("Decimal Sums L2 expression must contain decimals in $tag", q.expression?.contains(".") == true)
+                        assertTrue("Decimal Sums L2 answer must contain decimal in $tag", q.correctAnswer.contains("."))
+                    }
+                    if (cat.id == "algebra_ratio" && lvl == 5) {
+                        assertFalse("Algebra & Ratio L5 should not duplicate BIDMAS in $tag", q.prompt.contains("order of operations", ignoreCase = true))
+                    }
+                    if (cat.id == "place_value" && lvl == 5) {
+                        val n = q.expression?.replace(",", "")?.trim()?.toIntOrNull()
+                        if (n != null) {
+                            when {
+                                q.prompt.contains("nearest 1,000") -> assertTrue("Already rounded to 1,000 in $tag", n % 1000 != 0)
+                                q.prompt.contains("nearest 100") -> assertTrue("Already rounded to 100 in $tag", n % 100 != 0)
+                                q.prompt.contains("nearest 10") -> assertTrue("Already rounded to 10 in $tag", n % 10 != 0)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `updated level splits actually cover their promised topic variety`() {
+        val rng = Random(777)
+
+        // calendar_dates L2 ("Months & Seasons") must include Seasons
+        val calL2Prompts = (1..80).map { QuestionGenerator.generate("calendar_dates", 2, 0.5, rng).prompt }
+        assertTrue("calendar_dates L2 should include UK seasons questions", calL2Prompts.any { it.contains("season", ignoreCase = true) })
+
+        // bidmas_order L2 ("× Before + and −") must include subtraction
+        val bidmasL2Exprs = (1..80).map { QuestionGenerator.generate("bidmas_order", 2, 0.7, rng).expression.orEmpty() }
+        assertTrue("bidmas_order L2 should include subtraction (−)", bidmasL2Exprs.any { it.contains("−") })
+
+        // fractions L5 ("Add & Subtract") must include both + and −
+        val fracL5Exprs = (1..80).map { QuestionGenerator.generate("fractions", 5, 0.6, rng).expression.orEmpty() }
+        assertTrue("fractions L5 should include addition (+)", fracL5Exprs.any { it.contains("+") })
+        assertTrue("fractions L5 should include subtraction (−)", fracL5Exprs.any { it.contains("−") })
+
+        // data_charts L5 ("Totals & Mean") must include both Totals and Mean
+        val chartL5Low = (1..30).map { QuestionGenerator.generate("data_charts", 5, 0.30, rng).prompt }
+        val chartL5High = (1..30).map { QuestionGenerator.generate("data_charts", 5, 0.75, rng).prompt }
+        assertTrue("data_charts L5 low scale should ask Totals", chartL5Low.any { it.contains("TOTAL", ignoreCase = true) })
+        assertTrue("data_charts L5 high scale should ask Mean", chartL5High.any { it.contains("mean", ignoreCase = true) })
+
+        // volume_cuboids L4 ("Cubes & Cuboids") must include both cubes and cuboids
+        val volL4Prompts = (1..60).map { QuestionGenerator.generate("volume_cuboids", 4, 0.6, rng).prompt }
+        assertTrue("volume_cuboids L4 should include cubes", volL4Prompts.any { it.contains("cube", ignoreCase = true) && !it.contains("cuboid", ignoreCase = true) })
+        assertTrue("volume_cuboids L4 should include cuboids", volL4Prompts.any { it.contains("cuboid", ignoreCase = true) })
+
+        // timetables_graphs L5 ("Pie Charts") should include percentage-labelled pie charts at high scale
+        val pieL5Visuals = (1..40).mapNotNull { QuestionGenerator.generate("timetables_graphs", 5, 0.85, rng).visual as? QuestionVisual.PieChartDiagram }
+        assertTrue("timetables_graphs L5 should include percentage pie charts", pieL5Visuals.any { it.showPercentLabels })
+    }
+
+    @Test
+    fun `every single maths level across all 34 categories has strong question variability`() {
+        val rng = Random(98765)
+        val lowVarietyFailures = mutableListOf<String>()
+
+        for (cat in CurriculumRegistry.categories) {
+            for (lvl in 1..5) {
+                val signatures = mutableSetOf<String>()
+                repeat(160) { i ->
+                    val scale = 0.12 + (i % 9) * 0.10
+                    val q = QuestionGenerator.generate(cat.id, lvl, scale, rng)
+                    signatures += AdaptiveEngine.questionSignature(q)
+                }
+                if (signatures.size < 10) {
+                    lowVarietyFailures += "${cat.id} L$lvl (${cat.levelTitles[lvl - 1]}): only ${signatures.size} distinct questions"
+                }
+            }
+        }
+
+        assertTrue(
+            "Found Maths levels with insufficient question variety (< 10 distinct):\n" + lowVarietyFailures.joinToString("\n"),
+            lowVarietyFailures.isEmpty()
+        )
+    }
+
+    private fun reducedFrac(s: String): Pair<Int, Int> {
+        val parts = s.split("/")
+        val n = parts[0].toInt()
+        val d = parts[1].toInt()
+        var a = n
+        var b = d
+        while (b != 0) {
+            val t = a % b
+            a = b
+            b = t
+        }
+        return (n / a) to (d / a)
+    }
+}

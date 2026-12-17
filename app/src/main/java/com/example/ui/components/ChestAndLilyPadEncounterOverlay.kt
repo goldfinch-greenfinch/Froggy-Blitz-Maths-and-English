@@ -942,7 +942,7 @@ fun LuckyLilyPadEncounterOverlay(
     onContinue: () -> Unit
 ) {
     val bobTransition = rememberInfiniteTransition(label = "lily_pad_bob")
-    val bobPhase by bobTransition.animateFloat(
+    val bobPhaseState = bobTransition.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
         animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
@@ -1031,28 +1031,26 @@ fun LuckyLilyPadEncounterOverlay(
                     encounter.pads.forEachIndexed { idx, prize ->
                         val isChosen = picked == idx
                         val isRevealed = picked != null
-                        val bobY = if (!isRevealed) sin(bobPhase + idx * 1.4f) * 6f else 0f
 
                         LilyPadPickCard(
                             index = idx,
                             prize = prize,
                             isRevealed = isRevealed,
                             isChosen = isChosen,
-                            bobOffsetY = bobY,
-                            ripplePhase = bobPhase + idx * 1.2f,
+                            bobPhaseState = bobPhaseState,
                             onClick = { if (!isRevealed) onPickPad(idx) },
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
 
-                if (pickedPrize != null) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = fadeIn(tween(240)) + scaleIn(spring(dampingRatio = 0.7f))
-                    ) {
+                AnimatedVisibility(
+                    visible = pickedPrize != null,
+                    enter = fadeIn(tween(240)) + scaleIn(spring(dampingRatio = 0.7f))
+                ) {
+                    if (pickedPrize != null) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Spacer(modifier = Modifier.height(16.dp))
                             val headline = when (pickedPrize) {
                                 LilyPadPrize.Splash -> "Splish! Just pond water this time!"
                                 is LilyPadPrize.GoldStars -> "Yay! You found +${pickedPrize.amount} Gold Stars!"
@@ -1104,8 +1102,7 @@ private fun LilyPadPickCard(
     prize: LilyPadPrize,
     isRevealed: Boolean,
     isChosen: Boolean,
-    bobOffsetY: Float,
-    ripplePhase: Float,
+    bobPhaseState: androidx.compose.runtime.State<Float>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1150,7 +1147,7 @@ private fun LilyPadPickCard(
                 .fillMaxSize()
                 .graphicsLayer {
                     cameraDistance = 12f * density
-                    translationY = bobOffsetY
+                    translationY = if (!isRevealed) sin(bobPhaseState.value + index * 1.4f) * 6f else 0f
                     rotationY = flipDegrees.value
                     val baseScale = when {
                         isChosen && showingBack -> popScale.value
@@ -1193,7 +1190,7 @@ private fun LilyPadPickCard(
                         val cy = size.height * 0.5f
                         val r = size.minDimension * 0.40f
                         // Subtle pond ripple ring around floating pad
-                        val ripple = (sin(ripplePhase) * 0.5f + 0.5f)
+                        val ripple = (sin(bobPhaseState.value + index * 1.2f) * 0.5f + 0.5f)
                         drawCircle(
                             color = SproutEmerald.copy(alpha = 0.22f * (1f - ripple * 0.5f)),
                             radius = r + 3.dp.toPx() + ripple * 4.dp.toPx(),

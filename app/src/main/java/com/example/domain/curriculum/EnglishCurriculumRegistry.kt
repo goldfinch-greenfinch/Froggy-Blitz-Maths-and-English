@@ -78,7 +78,7 @@ object EnglishCurriculumRegistry {
             targetFluencyMs = 4800L,
             outlierCeilingMs = 20000L,
             weight = 0.95,
-            levelTitles = listOf("Names & Pronoun I", "End Marks (. ? !)", "Days & Places", "Fix Sentences", "KS1 Punctuation Mix")
+            levelTitles = listOf("Names & Pronoun I", "End Marks (. ? !)", "Days, Months & Places", "Fix Single Sentences", "Sentence Boundaries")
         ),
         MathCategory(
             id = "eng_digraphs_trigraphs",
@@ -105,40 +105,22 @@ object EnglishCurriculumRegistry {
             )
         ),
         MathCategory(
-            id = "eng_nouns_verbs_adj",
-            title = "Nouns, Verbs & Adjectives",
-            shortTitle = "Word Class",
-            description = "Spotting naming, doing, and describing words, proper nouns, and words used in context.",
-            strand = CurriculumStrand.ENG_VOCABULARY,
-            subject = Subject.ENGLISH,
-            curriculumOrder = 5,
-            startYearGroup = 1,
-            baseDifficultyRank = 0.85,
-            levelSlope = 0.95,
-            prerequisites = listOf(CategoryPrerequisite("eng_letter_sounds", 2)),
-            keyStageLabel = "KS1–KS2",
-            targetFluencyMs = 5200L,
-            outlierCeilingMs = 22000L,
-            weight = 1.20,
-            levelTitles = listOf("Spot the Noun", "Spot the Verb", "Spot the Adjective", "Proper & Expanded", "Noun or Verb?")
-        ),
-        MathCategory(
             id = "eng_syllables_compounds",
             title = "Syllables & Compound Words",
             shortTitle = "Syllables",
-            description = "Counting syllable beats and building or splitting compound words like sunflower and rainbow.",
+            description = "Counting syllable beats, building and splitting compound words, and spotting compounds in sentences.",
             strand = CurriculumStrand.ENG_PHONICS,
             subject = Subject.ENGLISH,
-            curriculumOrder = 6,
+            curriculumOrder = 5,
             startYearGroup = 1,
-            baseDifficultyRank = 1.00,
+            baseDifficultyRank = 0.75,
             levelSlope = 0.85,
             prerequisites = listOf(CategoryPrerequisite("eng_letter_sounds", 2)),
             keyStageLabel = "KS1",
             targetFluencyMs = 5200L,
             outlierCeilingMs = 22000L,
             weight = 0.85,
-            levelTitles = listOf("1–2 Syllable Beats", "3–4 Syllable Words", "Build Compounds", "Split Compounds", "Compound Challenge")
+            levelTitles = listOf("1–2 Syllable Beats", "3–4 Syllable Words", "Build Compounds", "Split Compounds", "Compound & Beat Mastery")
         ),
         MathCategory(
             id = "eng_common_exceptions",
@@ -147,9 +129,9 @@ object EnglishCurriculumRegistry {
             description = "UK Year 1 and Year 2 common exception words practised with audio, missing letters, and anagrams.",
             strand = CurriculumStrand.ENG_PHONICS,
             subject = Subject.ENGLISH,
-            curriculumOrder = 7,
+            curriculumOrder = 6,
             startYearGroup = 1,
-            baseDifficultyRank = 1.15,
+            baseDifficultyRank = 0.90,
             levelSlope = 0.95,
             prerequisites = listOf(CategoryPrerequisite("eng_letter_sounds", 2)),
             keyStageLabel = "KS1",
@@ -157,6 +139,24 @@ object EnglishCurriculumRegistry {
             outlierCeilingMs = 24000L,
             weight = 1.15,
             levelTitles = listOf("Year 1 High-Freq", "Year 1 Exceptions", "Year 2 Core List", "Year 2 Tricky List", "KS1 Spelling Blitz")
+        ),
+        MathCategory(
+            id = "eng_nouns_verbs_adj",
+            title = "Nouns, Verbs & Adjectives",
+            shortTitle = "Word Class",
+            description = "Spotting naming, doing, and describing words, proper nouns, and words used in context.",
+            strand = CurriculumStrand.ENG_VOCABULARY,
+            subject = Subject.ENGLISH,
+            curriculumOrder = 7,
+            startYearGroup = 1,
+            baseDifficultyRank = 1.05,
+            levelSlope = 0.95,
+            prerequisites = listOf(CategoryPrerequisite("eng_letter_sounds", 2)),
+            keyStageLabel = "KS1–KS2",
+            targetFluencyMs = 5200L,
+            outlierCeilingMs = 22000L,
+            weight = 1.20,
+            levelTitles = listOf("Spot the Noun", "Spot the Verb", "Spot the Adjective", "Proper Nouns", "Word Class in Context")
         ),
         MathCategory(
             id = "eng_sentence_types",
@@ -344,7 +344,7 @@ object EnglishCurriculumRegistry {
             targetFluencyMs = 6000L,
             outlierCeilingMs = 24000L,
             weight = 1.15,
-            levelTitles = listOf("Contractions", "Expand Short Forms", "Singular Possession", "Plural Possession", "Its vs It's & Traps")
+            levelTitles = listOf("Expand Short Forms", "Make Contractions", "Singular Possession", "Plural Possession", "Its vs It's & Traps")
         ),
         MathCategory(
             id = "eng_homophones",
@@ -478,7 +478,7 @@ object EnglishCurriculumRegistry {
             targetFluencyMs = 6500L,
             outlierCeilingMs = 26000L,
             weight = 1.15,
-            levelTitles = listOf("Y3/4 Everyday List", "Double Letters & c/g", "Tricky Vowels", "Longer Y3/4 Words", "Y3/4 Spelling Blitz")
+            levelTitles = listOf("Y3/4 Everyday List", "Double Letters & c/g", "Tricky Vowels & -ar", "Longer Y3/4 Words", "Y3/4 Spelling Blitz")
         ),
         MathCategory(
             id = "eng_direct_speech",
@@ -558,7 +558,7 @@ object EnglishCurriculumRegistry {
             targetFluencyMs = 6500L,
             outlierCeilingMs = 26000L,
             weight = 0.95,
-            levelTitles = listOf("Similes", "Metaphors", "Personify & Alliterate", "Idioms & Proverbs", "Literary Effects")
+            levelTitles = listOf("Similes", "Metaphors vs Similes", "Personify & Alliterate", "Idioms & Expressions", "SATs Literary Devices")
         ),
         MathCategory(
             id = "eng_formal_informal",
@@ -597,7 +597,7 @@ object EnglishCurriculumRegistry {
             targetFluencyMs = 6000L,
             outlierCeilingMs = 24000L,
             weight = 0.95,
-            levelTitles = listOf("Spot the Modal", "Degrees of Certainty", "Advice & Obligation", "Possibility Adverbs", "Precise Modals")
+            levelTitles = listOf("Spot the Modal", "Degrees of Certainty", "Advice & Obligation", "Possibility Adverbs", "Modal Deduction")
         ),
         MathCategory(
             id = "eng_subject_object",

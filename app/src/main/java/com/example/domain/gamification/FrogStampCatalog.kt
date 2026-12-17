@@ -681,10 +681,11 @@ object FrogStampCatalog {
     )
 
     private val mapById = all.associateBy { it.id }
+    private val mapByRarity: Map<StampRarity, List<FrogStamp>> = all.groupBy { it.rarity }
 
     fun byId(id: String): FrogStamp? = mapById[id]
 
-    fun byRarity(rarity: StampRarity): List<FrogStamp> = all.filter { it.rarity == rarity }
+    fun byRarity(rarity: StampRarity): List<FrogStamp> = mapByRarity[rarity].orEmpty()
 
     /**
      * Rolls a FrogStamp respecting rarity weights. Within the chosen rarity tier, slightly favors

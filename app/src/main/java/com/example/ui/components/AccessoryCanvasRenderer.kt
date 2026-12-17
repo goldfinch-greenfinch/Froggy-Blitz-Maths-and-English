@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.domain.frog.AccessoryCategory
@@ -40,7 +41,10 @@ data class FrogAnchors(
     val neckY: Float,
     val backCenterY: Float,
     val heldHandX: Float,
-    val heldHandY: Float
+    val heldHandY: Float,
+    val headWidthScale: Float = 1f,
+    val neckWidthScale: Float = 1f,
+    val backSpreadOffset: Float = 0f
 ) {
     fun x(nx: Float): Float = ox + nx * s
     fun y(ny: Float): Float = oy + ny * s
@@ -56,9 +60,10 @@ fun AccessoryIconPreview(
     modifier: Modifier = Modifier,
     animate: Boolean = false
 ) {
-    val anim = rememberFrogAnimationState(animateIdle = animate)
+    val animDriver = rememberFrogAnimationDriver(animateIdle = animate)
 
     Canvas(modifier = modifier.size(size)) {
+        val anim = animDriver.currentState()
         val side = min(this.size.width, this.size.height)
         val ox = (this.size.width - side) / 2f
         val oy = (this.size.height - side) / 2f
@@ -146,9 +151,40 @@ fun DrawScope.drawFrogAccessory(
     val wave = anim.capeWave
 
     when {
-        accessoryId.startsWith("back_") -> drawBackAccessory(accessoryId, a, anim)
+        accessoryId.startsWith("back_") -> {
+            val backScaleX = if (s > 0f) {
+                (1f + (a.backSpreadOffset / (0.225f * s))).coerceIn(0.88f, 1.15f)
+            } else 1f
+            scale(scaleX = backScaleX, scaleY = 1f, pivot = Offset(cx, a.backCenterY)) {
+                drawBackAccessory(accessoryId, a, anim)
+            }
+        }
         accessoryId.startsWith("held_") -> drawHeldAccessory(accessoryId, a, anim)
-        else -> when (accessoryId) {
+        accessoryId.startsWith("head_") -> {
+            scale(scaleX = a.headWidthScale, scaleY = 1f, pivot = Offset(cx, a.headTopY)) {
+                drawFrontHeadOrEyeOrNeckAccessory(accessoryId, a, anim, cx, s, ink, phase, wave)
+            }
+        }
+        accessoryId.startsWith("neck_") -> {
+            scale(scaleX = a.neckWidthScale, scaleY = 1f, pivot = Offset(cx, a.neckY)) {
+                drawFrontHeadOrEyeOrNeckAccessory(accessoryId, a, anim, cx, s, ink, phase, wave)
+            }
+        }
+        else -> drawFrontHeadOrEyeOrNeckAccessory(accessoryId, a, anim, cx, s, ink, phase, wave)
+    }
+}
+
+private fun DrawScope.drawFrontHeadOrEyeOrNeckAccessory(
+    accessoryId: String,
+    a: FrogAnchors,
+    anim: FrogAnimationState,
+    cx: Float,
+    s: Float,
+    ink: Color,
+    phase: Float,
+    wave: Float
+) {
+    when (accessoryId) {
             // ==================== HEADGEAR (7) ====================
             // All headgear rests cleanly at or above a.headTopY so the frog's eyeballs stay 100% uncovered!
             "head_lily_hat" -> {
@@ -589,7 +625,7 @@ fun DrawScope.drawFrogAccessory(
                 val ey = a.eyeY
                 val lx = cx - a.eyeSpreadX
                 val rx = cx + a.eyeSpreadX
-                val r = s * 0.090f
+                val r = min(s * 0.090f, a.eyeSpreadX * 0.80f)
                 val frame = Color(0xFF1E293B)
                 val sheenShift = sin(wave) * r * 0.18f
 
@@ -631,14 +667,15 @@ fun DrawScope.drawFrogAccessory(
                 val ey = a.eyeY
                 val lx = cx - a.eyeSpreadX
                 val rx = cx + a.eyeSpreadX
+                val r = min(s * 0.090f, a.eyeSpreadX * 0.80f)
                 val pink = Color(0xFFDB2777)
                 val pinkLight = Color(0xFFF472B6)
-                drawLine(pink, Offset(lx + s * 0.06f, ey), Offset(rx - s * 0.06f, ey), s * 0.018f, StrokeCap.Round)
+                drawLine(pink, Offset(lx + r * 0.62f, ey), Offset(rx - r * 0.62f, ey), s * 0.018f, StrokeCap.Round)
                 listOf(lx, rx).forEach { ex ->
-                    drawHeartLens(ex, ey, s * 0.090f, Color(0x88FDA4AF), pink, s * 0.020f)
-                    drawHeartLens(ex, ey, s * 0.078f, Color.Transparent, pinkLight.copy(alpha = 0.6f), s * 0.007f)
+                    drawHeartLens(ex, ey, r, Color(0x88FDA4AF), pink, s * 0.020f)
+                    drawHeartLens(ex, ey, r * 0.86f, Color.Transparent, pinkLight.copy(alpha = 0.6f), s * 0.007f)
                     val glintAlpha = 0.55f + 0.35f * sin(phase * 2f * PI.toFloat())
-                    drawCircle(Color.White.copy(alpha = glintAlpha), s * 0.014f, Offset(ex - s * 0.032f, ey - s * 0.024f))
+                    drawCircle(Color.White.copy(alpha = glintAlpha), s * 0.014f, Offset(ex - r * 0.35f, ey - r * 0.26f))
                 }
             }
 
@@ -646,7 +683,7 @@ fun DrawScope.drawFrogAccessory(
                 val ey = a.eyeY
                 val lx = cx - a.eyeSpreadX
                 val rx = cx + a.eyeSpreadX
-                val lensW = s * 0.180f
+                val lensW = min(s * 0.180f, a.eyeSpreadX * 1.66f)
                 val lensH = s * 0.118f
                 val frame = Color(0xFF0F172A)
                 // Sleek top brow bar
@@ -691,17 +728,19 @@ fun DrawScope.drawFrogAccessory(
                 val ey = a.eyeY
                 val rx = cx + a.eyeSpreadX
                 val strap = Color(0xFF1E293B)
-                // Diagonal leather strap
-                drawLine(strap, Offset(cx - s * 0.245f, ey - s * 0.065f), Offset(cx + s * 0.245f, ey + s * 0.042f), s * 0.024f, StrokeCap.Round)
+                val strapHalf = a.eyeSpreadX + s * 0.105f
+                val patchR = min(s * 0.090f, a.eyeSpreadX * 0.82f)
+                // Diagonal leather strap adapting cleanly to head width
+                drawLine(strap, Offset(cx - strapHalf, ey - s * 0.062f), Offset(cx + strapHalf, ey + s * 0.040f), s * 0.024f, StrokeCap.Round)
                 // Tiny brass strap buckle on left temple
-                drawRoundRect(Color(0xFFD97706), Offset(cx - s * 0.14f, ey - s * 0.045f), Size(s * 0.032f, s * 0.032f), CornerRadius(s * 0.008f))
+                drawRoundRect(Color(0xFFD97706), Offset(cx - a.eyeSpreadX * 0.98f, ey - s * 0.044f), Size(s * 0.032f, s * 0.032f), CornerRadius(s * 0.008f))
                 // Curved sculpted leather patch
-                val patchRect = Rect(rx - s * 0.090f, ey - s * 0.082f, rx + s * 0.090f, ey + s * 0.082f)
+                val patchRect = Rect(rx - patchR, ey - patchR * 0.91f, rx + patchR, ey + patchR * 0.91f)
                 drawOval(
                     brush = Brush.radialGradient(
                         colors = listOf(Color(0xFF334155), Color(0xFF0F172A)),
                         center = Offset(rx - s * 0.02f, ey - s * 0.02f),
-                        radius = s * 0.11f
+                        radius = patchR * 1.22f
                     ),
                     topLeft = patchRect.topLeft,
                     size = patchRect.size
@@ -709,27 +748,28 @@ fun DrawScope.drawFrogAccessory(
                 drawOval(Color(0xFF64748B).copy(alpha = 0.55f), Offset(patchRect.left + s * 0.012f, patchRect.top + s * 0.012f), Size(patchRect.width - s * 0.024f, patchRect.height - s * 0.024f), style = Stroke(s * 0.007f))
                 // Gleaming gold pirate star emblem
                 val pulse = 0.85f + 0.15f * sin(phase * 2f * PI.toFloat())
-                drawMiniStar(rx, ey, s * 0.036f * pulse, Color(0xFFFFCA3A))
+                drawMiniStar(rx, ey, patchR * 0.40f * pulse, Color(0xFFFFCA3A))
             }
 
             "eye_star_shades" -> {
                 val ey = a.eyeY
                 val lx = cx - a.eyeSpreadX
                 val rx = cx + a.eyeSpreadX
+                val r = min(s * 0.112f, a.eyeSpreadX * 0.90f)
                 val gold = Color(0xFFFFB703)
                 val pulse = 0.96f + 0.06f * sin(phase * 2f * PI.toFloat())
-                drawLine(gold, Offset(lx + s * 0.06f, ey), Offset(rx - s * 0.06f, ey), s * 0.022f, StrokeCap.Round)
+                drawLine(gold, Offset(lx + r * 0.50f, ey), Offset(rx - r * 0.50f, ey), s * 0.022f, StrokeCap.Round)
                 listOf(lx, rx).forEach { ex ->
-                    drawStarShape(ex, ey, s * 0.112f * pulse, Color(0xDD7C3AED), gold, s * 0.018f)
-                    drawStarShape(ex, ey, s * 0.068f * pulse, Color(0x55F472B6), Color.Transparent, 0f)
-                    drawCircle(Color.White.copy(alpha = 0.80f), s * 0.014f, Offset(ex - s * 0.025f, ey - s * 0.024f))
+                    drawStarShape(ex, ey, r * pulse, Color(0xDD7C3AED), gold, s * 0.018f)
+                    drawStarShape(ex, ey, r * 0.61f * pulse, Color(0x55F472B6), Color.Transparent, 0f)
+                    drawCircle(Color.White.copy(alpha = 0.80f), s * 0.014f, Offset(ex - r * 0.22f, ey - r * 0.21f))
                 }
             }
 
             "eye_golden_monocle" -> {
                 val ey = a.eyeY
                 val rx = cx + a.eyeSpreadX
-                val r = s * 0.090f
+                val r = min(s * 0.090f, a.eyeSpreadX * 0.82f)
                 val gold = Color(0xFFFFB703)
                 val goldDark = Color(0xFF9A5B00)
                 // Gently swaying golden monocle chain with tiny beads!
@@ -989,7 +1029,6 @@ fun DrawScope.drawFrogAccessory(
             }
             else -> drawPrestigeFrontAccessory(accessoryId, a, anim)
         }
-    }
 }
 
 internal fun DrawScope.drawGemFacet(

@@ -54,7 +54,7 @@ object QuestionSpeechFormatter {
             is EnglishVisual.WordPartsDiagram -> {
                 val visibleParts = visual.parts
                     .map { it.first.trim() }
-                    .filter { it.isNotBlank() && it != "?" }
+                    .filter { it.isNotBlank() && !it.contains("?") }
                 if (visibleParts.size >= 2) {
                     val joined = visibleParts.joinToString(" plus ")
                     if (!question.prompt.contains(visibleParts.first(), ignoreCase = true)) {
