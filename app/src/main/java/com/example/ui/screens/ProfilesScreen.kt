@@ -279,7 +279,7 @@ fun ProfilesScreen(
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "Build your frog, hop into Maths & English, earn stars & gear!",
+                                    text = stringResource(R.string.profiles_spawn_tagline),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
@@ -392,7 +392,7 @@ fun ProfilesScreen(
                                     Icon(Icons.Filled.AutoFixHigh, contentDescription = null)
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "Build Your Frog!",
+                                        text = stringResource(R.string.profiles_spawn_frog_cta),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -686,7 +686,7 @@ private fun AddProfileCard(onClick: () -> Unit) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Filled.Add,
-                        contentDescription = "Build new frog",
+                        contentDescription = stringResource(R.string.profiles_spawn_new_frog_cd),
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(30.dp)
                     )
@@ -699,7 +699,7 @@ private fun AddProfileCard(onClick: () -> Unit) {
             ) {
                 LilyPadEmblemIcon(size = 15.dp, tint = MaterialTheme.colorScheme.primary)
                 Text(
-                    text = "Build New Frog",
+                    text = stringResource(R.string.profiles_spawn_new_frog),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary

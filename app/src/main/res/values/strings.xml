@@ -4,7 +4,11 @@
     <string name="loading_status">Getting your lily pads ready…</string>
     <string name="profiles_title">Who is hopping in today?</string>
     <string name="profiles_subtitle">Pick your frog or hatch a new one</string>
-    <string name="profiles_add_new">New Frog</string>
+    <string name="profiles_add_new">Spawn New Frog</string>
+    <string name="profiles_spawn_tagline">Spawn your frog, hop into Maths &amp; English, earn stars &amp; gear!</string>
+    <string name="profiles_spawn_frog_cta">Spawn Your Frog!</string>
+    <string name="profiles_spawn_new_frog">Spawn New Frog</string>
+    <string name="profiles_spawn_new_frog_cd">Spawn new frog</string>
     <string name="profiles_empty_title">Ready for a froggy learning blitz?</string>
     <string name="profiles_empty_body">Pick your favourite frog character and hop right in. Everything stays safely on this device.</string>
     <string name="profiles_emblem_description">Froggy Blitz logo</string>
@@ -18,7 +22,7 @@
     <string name="parent_privacy_control_body">You can edit or remove any frog profile at any time using the buttons on each card, or uninstall the app to erase all saved data.</string>
     <string name="parent_privacy_version">Version %1$s (%2$d)</string>
     <string name="parent_privacy_close">Got it</string>
-    <string name="create_profile_title">Create Your Frog</string>
+    <string name="create_profile_title">Spawn Your Frog</string>
     <string name="create_profile_name_label">Your name</string>
     <string name="create_profile_name_hint">e.g. Lily</string>
     <string name="create_profile_name_required">Enter at least 1 character for your name</string>
