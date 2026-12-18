@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - "play-store/details.json"
+      - "play-store/listings/**"
+      - "play-store/images/**"
+      - "play-store/scripts/**"
+      - "play-store/STORE_LISTING.md"
+      - ".github/workflows/play-store-listing.yml"
   workflow_dispatch:
     inputs:
       track:
@@ -124,6 +131,7 @@ jobs:
           releaseFiles: app/build/outputs/bundle/release/app-release.aab
           track: ${{ github.event_name == 'workflow_dispatch' && inputs.track || 'internal' }}
           status: ${{ github.event_name == 'workflow_dispatch' && inputs.status || 'completed' }}
+          whatsNewDirectory: play-store/whatsnew
 
       - name: Clean up keystore
         if: always()

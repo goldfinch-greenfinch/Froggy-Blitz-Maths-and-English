@@ -1,56 +1,69 @@
-# Froggy Blitz — Google Play Store Listing Pack
+# Froggy Blitz — Google Play Store Listing as Code
 
-Use the ready-to-paste copy and checklist below when setting up or updating **Froggy Blitz** (`com.froggyblitz.app.jxdyyp`) in Google Play Console.
+**Froggy Blitz** (`com.froggyblitz.app.jxdyyp`) manages its Google Play Store presence directly from Git and syncs automatically through GitHub Actions (`.github/workflows/play-store-listing.yml`) using keyless OIDC authentication.
 
-## Release Info (Next Release)
+## Repository Layout
 
-- **Version Code:** `5`
-- **Version Name:** `3.2`
-- **What's New (≤ 500 chars):**
-  ```
-  • Refined pond mini-games (Lily-Pad Spinner, Treasure Chests, Lucky Lily Pads, Frog Hop & Tadpole Wheel) for smoother play
-  • Improved Android Back navigation during pond bonus encounters
-  • Equipped rare frog skins now display consistently across Progress and Session Summary screens
-  • General stability, audio reliability, Dark Mode legibility, and accessibility polish
-  ```
+```text
+play-store/
+├── details.json                         # Contact email, website (and optional defaultLanguage / contactPhone)
+├── listings/
+│   ├── en-GB/                           # UK English store listing (primary)
+│   │   ├── title.txt                    # ≤ 30 chars (no emojis, ALL CAPS, or promotional buzzwords)
+│   │   ├── short_description.txt        # ≤ 80 chars
+│   │   └── full_description.txt         # ≤ 4,000 chars
+│   └── en-US/                           # US English store listing
+│       ├── title.txt
+│       ├── short_description.txt
+│       └── full_description.txt
+├── images/                              # Shared store graphics (or add per-locale overrides under listings/<locale>/images/)
+│   ├── icon/icon-512.png                # 512×512 PNG (≤ 1 MB)
+│   ├── featureGraphic/feature-graphic.png  # 1024×500 24-bit PNG (no alpha)
+│   ├── phoneScreenshots/                # 6 phone screenshots (01..06, 1236×2400 24-bit PNG)
+│   ├── sevenInchScreenshots/            # 6 7-inch tablet screenshots (01..06, 1200×1920 24-bit PNG)
+│   └── tenInchScreenshots/              # 6 10-inch tablet screenshots (01..06, 1600×2560 24-bit PNG)
+├── whatsnew/                            # Release notes automatically attached by play-store-release.yml
+│   ├── whatsnew-en-GB                   # ≤ 500 chars (no file extension)
+│   └── whatsnew-en-US                   # ≤ 500 chars (no file extension)
+└── scripts/
+    ├── requirements.txt
+    └── sync_play_store.py               # Offline validator + Google Play Developer API v3 sync
+```
 
-## Store Listing Copy
+## Regenerating Phone & Tablet Screenshots from Code
 
-- **App launcher name:** `Froggy Blitz` *(12 chars)*
-- **Play Store title (29 / 30 chars):**
-  `Froggy Blitz: Maths & English`
-- **Short description (72 / 80 chars):**
-  `Adaptive UK primary Maths & English game for ages 4–11. Build your pond!`
-- **Full description:**
-  ```
-  Froggy Blitz is a fast-paced, adaptive learning game built for UK primary-school children (Reception to Year 6, ages 4–11).
+All 18 screenshots (phone, 7-inch tablet, and 10-inch tablet) in `play-store/images/` are rendered directly from the real Jetpack Compose UI using Robolectric Native Graphics (`PlayStoreScreenshotGeneratorTest`). To regenerate them after UI changes:
 
-  Hop into quick-fire Maths Blitz and English Blitz rounds that automatically adapt to each child's level! Covering 74 UK primary curriculum topics across Maths and English, Froggy Blitz builds lasting confidence through visual diagrams, interactive phonics and sentence builders, on-device UK read-aloud audio, and playful pond rewards.
+```bash
+GENERATE_STORE_SCREENSHOTS=true ./gradlew :app:testDebugUnitTest --rerun-tasks --tests "com.example.PlayStoreScreenshotGeneratorTest"
+for f in play-store/images/*Screenshots/*.png; do convert "$f" -alpha off -strip "PNG24:$f"; done
+python3 play-store/scripts/sync_play_store.py --validate-only
+```
 
-  KEY FEATURES
-  • Adaptive Maths & English: Questions dynamically adjust across 34 Maths topics and 40 English topics (phonics, spelling, grammar, punctuation, vocabulary, and reading) to grow each child's Maths Age and English Age.
-  • Visual & Hands-On Learning: Crisp diagrams, phonics sound buttons, letter-tile scrambles, sentence builders, and optional offline UK read-aloud support.
-  • Custom Frogs & Pond World: Create your own frog, spend earned stars in the Mystery Pond Shop, dress up in the Frog Wardrobe, and unlock pond pets, biomes, and rare frog skins.
-  • Frog Stamp Book & Bonus Mini-Games: Earn surprise pond encounters (Lily-Pad Spinner, Sunken Treasure Chests, Lucky Lily Pads, Risk-or-Keep Frog Hop, and the Hot-Streak Tadpole Wheel) to collect 36 real and mythic frog stamps with an interactive croak soundboard.
-  • Multiple Local Profiles: Ideal for siblings — each explorer gets their own custom frog, progress history, and clear parent-friendly stats.
-  • Built for Children & Privacy: 100% offline and on-device. No adverts, no tracking, no in-app purchases, and no account required.
-  ```
-- **App icon (512×512 PNG):** Ready at `play-store/icon-512.png`
+## How Automation Works
+
+1. **Pull Requests:** Changing anything under `play-store/` runs offline validation (`--validate-only`) checking character limits, Play metadata policy rules, JSON validity, and exact image dimensions/formats.
+2. **Merge to `main`:** Editing `details.json`, `listings/**`, or `images/**` automatically syncs your text metadata, contact details, and changed graphics (detected via SHA-256) to Google Play Console.
+   - Empty screenshot folders are skipped automatically, so existing Play Console screenshots are never wiped.
+   - To add a YouTube promo video for a locale, create `play-store/listings/<locale>/video.txt` with the URL.
+3. **Manual Runs:** From **GitHub → Actions → Sync Froggy Blitz Play Store Listing**, you can run a `dry_run` (validates against the Play API without committing), `skip_images`, `force_images`, or `changes_not_sent_for_review` (stages changes in Play Console for manual review submission).
+4. **Release Notes:** `.github/workflows/play-store-release.yml` automatically uploads `play-store/whatsnew/whatsnew-<locale>` alongside every AAB release.
+
+## Local Validation
+
+Run anytime before committing:
+
+```bash
+python3 play-store/scripts/sync_play_store.py --validate-only
+```
+
+## One-Time Play Console Policy Declarations (Manual in Console)
+
+These Play Console compliance forms cannot be set via the Publishing API and remain managed in the Console UI:
+
+- **Data safety:** Collects or shares user data? → **No**
+- **Ads:** Contains ads? → **No**
+- **Target audience:** Ages 4–11 (**Families Policy** declaration)
+- **Privacy Policy URL:** `https://goldfinch-greenfinch.github.io/Froggy-Blitz-Maths-and-English/` (served from `docs/index.html`)
 - **Category:** Education (or Educational Games)
-
-## Play Console Policy Declarations
-
-- **Data safety:** Does your app collect or share any of the required user data types? → **No**
-- **Advertising ID / Ads:** Contains ads? → **No**
-- **Target audience:** Select primary-school age groups (ages 4–11) and complete the **Families Policy** declaration.
-- **Privacy Policy URL:** Enable GitHub Pages on this repository using the `/docs` folder — your Privacy Policy (`docs/index.html`) will be live at `https://<your-github-username>.github.io/<repo-name>/`.
-- **App access:** All functionality is available without special access (no login needed).
-
-## Automated Deployment via GitHub Actions
-
-Once you push this project to GitHub and upload your **first** `.aab` manually in Play Console, future releases deploy automatically via `.github/workflows/play-store-release.yml`.
-
-Add these 3 repository secrets in **GitHub → Settings → Secrets and variables → Actions** (Play Console uploads authenticate keyless via GitHub OIDC Workload Identity Federation):
-1. `KEYSTORE_BASE64` — Base64 string of your upload keystore (`my-upload-key.jks`, alias `upload`)
-2. `STORE_PASSWORD` — Keystore password
-3. `KEY_PASSWORD` — Key password for alias `upload`
+- **App access:** All functionality available without special access

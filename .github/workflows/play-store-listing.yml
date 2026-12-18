@@ -1,0 +1,120 @@
+name: Sync Froggy Blitz Play Store Listing
+
+on:
+  pull_request:
+    paths:
+      - "play-store/**"
+      - ".github/workflows/play-store-listing.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "play-store/details.json"
+      - "play-store/listings/**"
+      - "play-store/images/**"
+      - "play-store/scripts/**"
+      - ".github/workflows/play-store-listing.yml"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Validate against Google Play API without committing changes"
+        required: true
+        default: false
+        type: boolean
+      skip_images:
+        description: "Sync text metadata and contact details only (skip icon, feature graphic, and screenshots)"
+        required: true
+        default: false
+        type: boolean
+      force_images:
+        description: "Force re-uploading images even if SHA-256 matches Play Console"
+        required: true
+        default: false
+        type: boolean
+      changes_not_sent_for_review:
+        description: "Stage changes in Play Console without automatically submitting for review"
+        required: true
+        default: false
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: play-store-listing
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate Store Listing Metadata & Assets
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate Play Store metadata, release notes, and graphics
+        run: python3 play-store/scripts/sync_play_store.py --validate-only
+
+  sync-listing:
+    name: Sync Listing to Google Play Console
+    needs: validate
+    if: >-
+      github.event_name != 'pull_request' &&
+      github.repository == 'goldfinch-greenfinch/Froggy-Blitz-Maths-and-English' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: "play-store/scripts/requirements.txt"
+
+      - name: Install Google Play API client dependencies
+        run: pip install -r play-store/scripts/requirements.txt
+
+      - name: Authenticate to Google Cloud via OIDC
+        id: google-auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: "projects/455048723691/locations/global/workloadIdentityPools/github-actions/providers/github"
+          service_account: "github-play-publisher@play-store-developer-517910.iam.gserviceaccount.com"
+          create_credentials_file: true
+
+      - name: Sync Play Store listing and graphics
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ steps.google-auth.outputs.credentials_file_path }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run || 'false' }}
+          INPUT_SKIP_IMAGES: ${{ inputs.skip_images || 'false' }}
+          INPUT_FORCE_IMAGES: ${{ inputs.force_images || 'false' }}
+          INPUT_STAGE_ONLY: ${{ inputs.changes_not_sent_for_review || 'false' }}
+        run: |
+          ARGS=(--package-name com.froggyblitz.app.jxdyyp)
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          if [ "$INPUT_SKIP_IMAGES" = "true" ]; then
+            ARGS+=(--skip-images)
+          fi
+          if [ "$INPUT_FORCE_IMAGES" = "true" ]; then
+            ARGS+=(--force-images)
+          fi
+          if [ "$INPUT_STAGE_ONLY" = "true" ]; then
+            ARGS+=(--changes-not-sent-for-review)
+          fi
+          python3 play-store/scripts/sync_play_store.py "${ARGS[@]}"

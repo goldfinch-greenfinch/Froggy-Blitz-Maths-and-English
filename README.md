@@ -54,7 +54,10 @@ Runs automatically on every push to `main`/`master` and on pull requests:
 Runs automatically on pushes to `main` (uploading to the `internal` testing track) or manually from the **Actions** tab on `main` (choose `track`—including deliberate `production` releases—`status`, and whether to upload to Play Console):
 - Runs unit tests and builds a signed `app-release.aab`.
 - Saves `froggy-blitz-release-aab` as a downloadable workflow artifact.
-- Authenticates keyless via GitHub Actions OIDC and Google Workload Identity Federation (no JSON service account key secret needed) and uploads the `.aab` to Google Play Console for `com.froggyblitz.app.jxdyyp`.
+- Authenticates keyless via GitHub Actions OIDC and Google Workload Identity Federation (no JSON service account key secret needed) and uploads the `.aab` alongside localized release notes from `play-store/whatsnew/` to Google Play Console for `com.froggyblitz.app.jxdyyp`.
+
+### 3. Google Play Store Listing as Code (`.github/workflows/play-store-listing.yml`)
+Validates store metadata and graphics on pull requests, and automatically syncs changes under `play-store/` (`details.json`, `listings/**`, and `images/**`) to Google Play Console on pushes to `main` (or on demand via `workflow_dispatch` with dry-run and stage-only options) via the same keyless OIDC setup.
 
 #### Required GitHub Repository Secrets
 Add these under **Settings → Secrets and variables → Actions**:
@@ -65,4 +68,4 @@ Add these under **Settings → Secrets and variables → Actions**:
 | `STORE_PASSWORD` | Keystore password |
 | `KEY_PASSWORD` | Key password for alias `upload` |
 
-Store listing copy and release notes are maintained in [play-store/STORE_LISTING.md](play-store/STORE_LISTING.md).
+Store listing files, graphics, and instructions live in [play-store/STORE_LISTING.md](play-store/STORE_LISTING.md).
