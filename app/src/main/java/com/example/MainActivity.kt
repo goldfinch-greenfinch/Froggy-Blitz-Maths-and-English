@@ -20,17 +20,23 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.example.data.local.hasUnlockedWardrobe
 import com.example.data.local.parsedEquippedAccessories
+import com.example.data.local.parsedEquippedCritterIds
 import com.example.data.local.resolvedEquippedBiome
 import com.example.data.local.resolvedFrogAppearance
+import com.example.data.local.toSnapshot
 import com.example.domain.curriculum.Subject
 import com.example.domain.frog.EquippedAccessories
 import com.example.domain.frog.FrogAppearance
+import com.example.domain.gamification.PetCareEngine
+import com.example.domain.gamification.PetCareSnapshot
 import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.ui.components.PersistentStarHudOverlay
 import com.example.ui.dev.DevEnvironment
@@ -38,6 +44,7 @@ import com.example.ui.dev.DevSamplerScreen
 import com.example.ui.screens.FrogCreatorScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LoadingScreen
+import com.example.ui.screens.PetDetailScreen
 import com.example.ui.screens.PracticeScreen
 import com.example.ui.screens.ProfilesScreen
 import com.example.ui.screens.SessionSummaryScreen
@@ -59,7 +66,10 @@ const val ROUTE_SHOP = "shop"
 const val ROUTE_WARDROBE = "wardrobe"
 const val ROUTE_STAMP_BOOK = "stamp_book"
 const val ROUTE_EDIT_FROG = "edit_frog"
+const val ROUTE_PET_DETAIL = "pet_detail/{critterId}"
 const val ROUTE_DEV_SAMPLER = "dev_sampler"
+
+fun petDetailRoute(critterId: String): String = "pet_detail/$critterId"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -114,9 +124,43 @@ fun NumberSproutApp(
 
     val showStarHud = currentRoute != null &&
         currentRoute != ROUTE_LOADING &&
+        currentRoute != ROUTE_DEV_SAMPLER
+    val displayedStars = when {
+        currentRoute == ROUTE_CREATE_FROG -> 0
+        activeProfile != null -> activeProfile.stars
+        else -> profiles.sumOf { it.stars }
+    }
+    val displayedLevel = when {
+        currentRoute == ROUTE_CREATE_FROG -> 1
+        activeProfile != null -> activeProfile.levelsCompleted + 1
+        profiles.isNotEmpty() -> profiles.maxOf { it.levelsCompleted } + 1
+        else -> 1
+    }
+    val showCornerFrog = currentRoute == ROUTE_PRACTICE ||
+        currentRoute == ROUTE_STAMP_BOOK ||
+        currentRoute?.startsWith("pet_detail") == true
+
+    // Ensure returning to Profiles (including via system Back) resets activeProfile so the Pond HUD reflects all frogs
+    androidx.compose.runtime.LaunchedEffect(currentRoute) {
+        if (currentRoute == ROUTE_PROFILES && activeProfile != null) {
+            viewModel.clearActiveProfile()
+        }
+    }
+
+    // Recover gracefully to Profiles if process death restores a child route with no active profile
+    val requiresActiveProfile = currentRoute != null &&
+        currentRoute != ROUTE_LOADING &&
+        currentRoute != ROUTE_PROFILES &&
         currentRoute != ROUTE_CREATE_FROG &&
         currentRoute != ROUTE_DEV_SAMPLER
-    val displayedStars = activeProfile?.stars ?: profiles.sumOf { it.stars }
+    androidx.compose.runtime.LaunchedEffect(requiresActiveProfile, activeProfile) {
+        if (requiresActiveProfile && activeProfile == null) {
+            navController.navigate(ROUTE_PROFILES) {
+                popUpTo(0) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         NavHost(
@@ -148,8 +192,11 @@ fun NumberSproutApp(
                             launchSingleTop = true
                         }
                     },
-                    onEditProfile = { profileId, name, avatarKey ->
-                        viewModel.updateProfileDetails(profileId, name, avatarKey)
+                    onOpenEditProfile = { profileId ->
+                        viewModel.selectProfile(profileId)
+                        navController.navigate(ROUTE_EDIT_FROG) {
+                            launchSingleTop = true
+                        }
                     },
                     onDeleteProfile = { profileId ->
                         viewModel.deleteProfile(profileId)
@@ -174,9 +221,10 @@ fun NumberSproutApp(
                         if (!isCreating) navController.popBackStack()
                     },
                     onConfirm = { name, appearance ->
-                        if (isCreating) return@FrogCreatorScreen
+                        val cleanName = name.trim()
+                        if (isCreating || cleanName.isEmpty()) return@FrogCreatorScreen
                         isCreating = true
-                        viewModel.createProfile(name, appearance.toKey()) {
+                        viewModel.createProfile(cleanName, appearance.toKey()) {
                             navController.navigate(ROUTE_HOME) {
                                 popUpTo(ROUTE_PROFILES) { inclusive = false }
                                 launchSingleTop = true
@@ -192,8 +240,12 @@ fun NumberSproutApp(
                 val activeAchievements by viewModel.activeAchievements.collectAsStateWithLifecycle()
                 val activeCollectedStamps by viewModel.activeCollectedStamps.collectAsStateWithLifecycle()
                 val activeUnlockedCollectibles by viewModel.activeUnlockedCollectibles.collectAsStateWithLifecycle()
+                val activePetCareStates by viewModel.activePetCareStates.collectAsStateWithLifecycle()
                 val unlockedCollectibleIds = remember(activeUnlockedCollectibles) {
                     activeUnlockedCollectibles.map { it.collectibleId }.toSet()
+                }
+                val petCareById = remember(activePetCareStates) {
+                    activePetCareStates.associate { it.critterId to it.toSnapshot() }
                 }
                 if (profile != null) {
                     HomeScreen(
@@ -202,6 +254,7 @@ fun NumberSproutApp(
                         achievementCount = activeAchievements.size,
                         stampCount = activeCollectedStamps.size,
                         unlockedCollectibleIds = unlockedCollectibleIds,
+                        petCareById = petCareById,
                         onStartMaths = {
                             viewModel.startPracticeSession(Subject.MATHS) {
                                 navController.navigate(ROUTE_PRACTICE) { launchSingleTop = true }
@@ -224,6 +277,9 @@ fun NumberSproutApp(
                         onEditFrog = {
                             navController.navigate(ROUTE_EDIT_FROG) { launchSingleTop = true }
                         },
+                        onOpenPetDetail = { critterId ->
+                            navController.navigate(petDetailRoute(critterId)) { launchSingleTop = true }
+                        },
                         onSwitchProfile = {
                             viewModel.clearActiveProfile()
                             navController.popBackStack(ROUTE_PROFILES, inclusive = false)
@@ -243,6 +299,55 @@ fun NumberSproutApp(
                         onOpenDevSampler = if (devToolsEnabled) {
                             { navController.navigate(ROUTE_DEV_SAMPLER) { launchSingleTop = true } }
                         } else null
+                    )
+                }
+            }
+
+            composable(
+                route = ROUTE_PET_DETAIL,
+                arguments = listOf(navArgument("critterId") { type = NavType.StringType })
+            ) { entry ->
+                val profile = activeProfile
+                val initialCritterId = entry.arguments?.getString("critterId").orEmpty()
+                val activeUnlockedCollectibles by viewModel.activeUnlockedCollectibles.collectAsStateWithLifecycle()
+                val activePetCareStates by viewModel.activePetCareStates.collectAsStateWithLifecycle()
+                val unlockedIds = remember(activeUnlockedCollectibles) {
+                    activeUnlockedCollectibles.map { it.collectibleId }.toSet()
+                }
+                val unlockedCritters = remember(unlockedIds) {
+                    PondCollectibleCatalog.critters.filter { it.id in unlockedIds }
+                }
+                val petCareById = remember(activePetCareStates) {
+                    activePetCareStates.associate { it.critterId to it.toSnapshot() }
+                }
+                var selectedCritterId by remember(initialCritterId) { mutableStateOf(initialCritterId) }
+                val activeCritter = remember(selectedCritterId, unlockedCritters) {
+                    PondCollectibleCatalog.critterById(selectedCritterId)
+                        ?: unlockedCritters.firstOrNull()
+                        ?: PondCollectibleCatalog.critters.first()
+                }
+                val equippedIds = remember(profile?.equippedCritterIds) {
+                    profile?.parsedEquippedCritterIds().orEmpty()
+                }
+                val activeBiome = remember(profile?.equippedBiomeId) {
+                    profile?.resolvedEquippedBiome() ?: PondCollectibleCatalog.biomes.first()
+                }
+                if (profile != null) {
+                    PetDetailScreen(
+                        critter = activeCritter,
+                        careSnapshot = petCareById[activeCritter.id]
+                            ?: PetCareEngine.defaultSnapshot(activeCritter.id),
+                        biome = activeBiome,
+                        isEquippedInPond = activeCritter.id in equippedIds,
+                        unlockedCritters = unlockedCritters,
+                        petCareById = petCareById,
+                        onSelectOtherPet = { otherId -> selectedCritterId = otherId },
+                        onRenamePet = { newName -> viewModel.renamePet(activeCritter.id, newName) },
+                        onFeedPet = { viewModel.feedPet(activeCritter.id) },
+                        onPetCuddle = { viewModel.cuddlePet(activeCritter.id) },
+                        onCleanPet = { viewModel.cleanPet(activeCritter.id) },
+                        onToggleEquipInPond = { viewModel.toggleEquipCritter(activeCritter.id) },
+                        onBack = { navController.popBackStack() }
                     )
                 }
             }
@@ -331,6 +436,8 @@ fun NumberSproutApp(
                     onContinueFromTadpoleWheel = { viewModel.continueFromTadpoleWheel() },
                     onStampSlamSound = { viewModel.playStampSlamSound(it) },
                     onDismissStampReveal = { viewModel.dismissPracticeStampReveal() },
+                    onPetUnlockedSound = { viewModel.playPetUnlockedSound(it) },
+                    onDismissPetReveal = { equipInPond -> viewModel.dismissPetReveal(equipInPond) },
                     onDismissSetBonus = { viewModel.dismissSetBonusCelebration() },
                     onToggleSound = { viewModel.toggleSound() },
                     onFinishSession = {
@@ -404,6 +511,11 @@ fun NumberSproutApp(
             composable(ROUTE_SUMMARY) {
                 val profile = activeProfile
                 val summary by viewModel.lastSummary.collectAsStateWithLifecycle()
+                androidx.compose.runtime.LaunchedEffect(profile, summary) {
+                    if (profile != null && summary == null) {
+                        navController.popBackStack(ROUTE_HOME, inclusive = false)
+                    }
+                }
                 if (profile != null && summary != null) {
                     SessionSummaryScreen(
                         profile = profile,
@@ -455,15 +567,15 @@ fun NumberSproutApp(
             }
         }
 
-        // Always-visible Top-Right Star Counter, Key Counter & Flying Star Animations
-        // (Hide duplicate mini frog icon on Home where the hero frog is already center-stage)
+        // Always-visible Top-Right Current Level, Star Counter, Key Counter & Flying Star Animations
         PersistentStarHudOverlay(
             starCount = displayedStars,
-            keyCount = activeProfile?.keys ?: 0,
+            currentLevel = displayedLevel,
+            keyCount = if (currentRoute == ROUTE_CREATE_FROG) 0 else activeProfile?.keys ?: 0,
             visible = showStarHud,
             starBurstEvent = starBurstEvent,
             onBurstConsumed = { viewModel.consumeStarBurst(it) },
-            frogAppearance = if (currentRoute == ROUTE_HOME) null else hudFrogAppearance,
+            frogAppearance = if (showCornerFrog) hudFrogAppearance else null,
             equippedAccessories = hudEquippedAccessories
         )
     }

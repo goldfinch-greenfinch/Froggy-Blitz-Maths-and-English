@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -87,44 +89,18 @@ import com.example.ui.theme.SunnyAmber
 import com.example.ui.theme.SunnyAmberOnSoft
 import com.example.ui.theme.SunnyAmberSoft
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProfilesScreen(
     profiles: List<ChildProfileEntity>,
     onSelectProfile: (Long) -> Unit,
     onOpenCreateProfile: () -> Unit,
-    onEditProfile: (profileId: Long, name: String, avatarKey: String) -> Unit,
+    onOpenEditProfile: (Long) -> Unit,
     onDeleteProfile: (Long) -> Unit,
     onOpenDevSampler: (() -> Unit)? = null
 ) {
     var showPrivacyDialog by remember { mutableStateOf(false) }
-    var profileToEdit by remember { mutableStateOf<ChildProfileEntity?>(null) }
     var profileToDelete by remember { mutableStateOf<ChildProfileEntity?>(null) }
-
-    // Full-screen Frog Workshop when editing an existing frog from the profiles grid
-    profileToEdit?.let { editing ->
-        val editingAppearance = remember(editing.avatarKey) {
-            FrogAppearance.fromKey(editing.avatarKey)
-        }
-        val editingAccessories = remember(editing.equippedAccessories) {
-            editing.parsedEquippedAccessories()
-        }
-        FrogCreatorScreen(
-            title = "Edit ${editing.name}'s Frog",
-            confirmLabel = "Save Frog!",
-            initialName = editing.name,
-            initialAppearance = editingAppearance,
-            equippedAccessories = editingAccessories,
-            isInitialCreation = false,
-            levelsCompleted = editing.levelsCompleted,
-            preservedAppearance = editingAppearance,
-            onBack = { profileToEdit = null },
-            onConfirm = { name, appearance ->
-                onEditProfile(editing.id, name, appearance.toKey())
-                profileToEdit = null
-            }
-        )
-        return
-    }
 
     Scaffold(
         containerColor = Color.Transparent
@@ -146,13 +122,13 @@ fun ProfilesScreen(
                         .padding(horizontal = 20.dp, vertical = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Parents & Privacy (+ emulator-only Dev QA pill) on the left so Top-Right Star HUD stays unobstructed
-                    Row(
+                    // Parents & Privacy (+ emulator-only Dev QA pill) on the left so Top-Right Level & Star HUD stays unobstructed
+                    FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(end = 112.dp),
+                            .padding(end = 156.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Surface(
                             onClick = { showPrivacyDialog = true },
@@ -161,6 +137,7 @@ fun ProfilesScreen(
                             border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline),
                             shadowElevation = 2.dp,
                             modifier = Modifier
+                                .align(Alignment.CenterVertically)
                                 .minimumInteractiveComponentSize()
                                 .testTag("parent_privacy_button")
                         ) {
@@ -178,7 +155,10 @@ fun ProfilesScreen(
                                 Text(
                                     text = stringResource(R.string.parent_privacy_button),
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -191,13 +171,14 @@ fun ProfilesScreen(
                                 border = BorderStroke(1.2.dp, SunnyAmber),
                                 shadowElevation = 2.dp,
                                 modifier = Modifier
+                                    .align(Alignment.CenterVertically)
                                     .minimumInteractiveComponentSize()
                                     .testTag("dev_qa_entry_button")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.BugReport,
@@ -209,7 +190,9 @@ fun ProfilesScreen(
                                         text = stringResource(R.string.dev_sampler_button),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
-                                        color = SunnyAmberOnSoft
+                                        color = SunnyAmberOnSoft,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -423,7 +406,7 @@ fun ProfilesScreen(
                                 ProfileCard(
                                     profile = profile,
                                     onClick = { onSelectProfile(profile.id) },
-                                    onEditClick = { profileToEdit = profile },
+                                    onEditClick = { onOpenEditProfile(profile.id) },
                                     onDeleteClick = { profileToDelete = profile }
                                 )
                             }
@@ -565,29 +548,55 @@ private fun ProfileCard(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Star balance badge
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                    border = BorderStroke(1.dp, SunnyAmber.copy(alpha = 0.45f))
+                // Current Level + Star balance badges
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        border = BorderStroke(1.dp, SproutEmerald.copy(alpha = 0.45f)),
+                        modifier = Modifier.testTag("profile_level_${profile.id}")
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Star,
-                            contentDescription = "Stars",
-                            tint = SunnyAmber,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = "${profile.stars}",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            LilyPadEmblemIcon(size = 12.dp, tint = SproutEmerald)
+                            Text(
+                                text = "Lvl ${profile.levelsCompleted + 1}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                        border = BorderStroke(1.dp, SunnyAmber.copy(alpha = 0.45f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Star,
+                                contentDescription = "Stars",
+                                tint = SunnyAmber,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "${profile.stars}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                        }
                     }
                 }
 

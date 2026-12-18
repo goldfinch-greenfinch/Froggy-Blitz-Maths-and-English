@@ -118,7 +118,8 @@ sealed interface QuestionVisual {
 
     data class AnalogueClock(
         val hour: Int, // 1..12
-        val minute: Int // 0..59
+        val minute: Int, // 0..59
+        val useRomanNumerals: Boolean = false
     ) : QuestionVisual
 
     data class UkCoinsDiagram(
@@ -247,6 +248,90 @@ sealed interface QuestionVisual {
         val rows: List<List<String>>,
         val highlightRow: Int = -1
     ) : QuestionVisual
+
+    // UK KS1 & KS2 Complete Curriculum visual models
+    data class TallyChartDiagram(
+        val title: String,
+        val labels: List<String>,
+        val counts: List<Int>
+    ) : QuestionVisual
+
+    data class PictogramDiagram(
+        val title: String,
+        val keyUnit: Int,
+        val symbolName: String,
+        val labels: List<String>,
+        val values: List<Int>
+    ) : QuestionVisual
+
+    data class VennDiagram(
+        val leftLabel: String,
+        val rightLabel: String,
+        val leftOnly: List<String>,
+        val both: List<String>,
+        val rightOnly: List<String>,
+        val outside: List<String> = emptyList()
+    ) : QuestionVisual
+
+    data class LineRelationDiagram(
+        val relationType: LineRelationType
+    ) : QuestionVisual
+
+    data class PolygonClassifyDiagram(
+        val polygonKind: PolygonKind,
+        val showTickMarks: Boolean = true
+    ) : QuestionVisual
+
+    data class Net3DDiagram(
+        val solidType: Solid3DType,
+        val variant: Int = 0
+    ) : QuestionVisual
+
+    data class RectilinearLShapeDiagram(
+        val totalWidth: Int,
+        val totalHeight: Int,
+        val cutWidth: Int,
+        val cutHeight: Int,
+        val unit: String = "cm",
+        val hideInnerDims: Boolean = false
+    ) : QuestionVisual
+
+    data class TriangleAreaDiagram(
+        val base: Int,
+        val height: Int,
+        val isRightAngled: Boolean = false,
+        val unit: String = "cm"
+    ) : QuestionVisual
+
+    data class ParallelogramAreaDiagram(
+        val base: Int,
+        val height: Int,
+        val slantSide: Int? = null,
+        val unit: String = "cm"
+    ) : QuestionVisual
+}
+
+enum class LineRelationType(val displayName: String) {
+    HORIZONTAL("Horizontal"),
+    VERTICAL("Vertical"),
+    PARALLEL("Parallel"),
+    PERPENDICULAR("Perpendicular"),
+    DIAGONAL("Diagonal")
+}
+
+enum class PolygonKind(val displayName: String) {
+    EQUILATERAL_TRIANGLE("Equilateral triangle"),
+    ISOSCELES_TRIANGLE("Isosceles triangle"),
+    SCALENE_TRIANGLE("Scalene triangle"),
+    RIGHT_ANGLED_TRIANGLE("Right-angled triangle"),
+    PARALLELOGRAM("Parallelogram"),
+    RHOMBUS("Rhombus"),
+    TRAPEZIUM("Trapezium"),
+    KITE("Kite"),
+    REGULAR_PENTAGON("Regular pentagon"),
+    IRREGULAR_PENTAGON("Irregular pentagon"),
+    REGULAR_HEXAGON("Regular hexagon"),
+    IRREGULAR_HEXAGON("Irregular hexagon")
 }
 
 enum class ShapeType(val displayName: String, val sides: Int) {

@@ -116,13 +116,13 @@ fun TreasureChestEncounterOverlay(
     val lidOpenProgress = remember(encounter.tier) { Animatable(if (encounter.isOpened) 1f else 0f) }
 
     val ambient = rememberInfiniteTransition(label = "chest_ambient")
-    val shimmerPhase by ambient.animateFloat(
+    val shimmerPhaseState = ambient.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
         animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
         label = "shimmer_phase"
     )
-    val readyBob by ambient.animateFloat(
+    val readyBobState = ambient.animateFloat(
         initialValue = -3f,
         targetValue = 3f,
         animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
@@ -271,13 +271,13 @@ fun TreasureChestEncounterOverlay(
                 // Custom Canvas Treasure Chest with idle shimmer, wobble/squash unlock, sweeping rays & sparkles
                 TreasureChestArtwork(
                     tier = tier,
-                    openProgress = lidOpenProgress.value,
-                    shimmerPhase = shimmerPhase,
+                    openProgressProvider = { lidOpenProgress.value },
+                    shimmerPhaseProvider = { shimmerPhaseState.value },
                     showReadyGlow = hasEnoughKeys && !encounter.isOpened,
                     size = 136.dp,
                     modifier = Modifier.graphicsLayer {
                         translationX = shakeOffset.value
-                        translationY = if (hasEnoughKeys && !encounter.isOpened) readyBob else 0f
+                        translationY = if (hasEnoughKeys && !encounter.isOpened) readyBobState.value else 0f
                         rotationZ = wobbleDeg.value
                         scaleX = chestScaleX.value
                         scaleY = chestScaleY.value
@@ -677,17 +677,23 @@ private fun ChestLootCard(item: ChestLootItem) {
 @Composable
 fun TreasureChestArtwork(
     tier: ChestTier,
-    openProgress: Float,
+    openProgress: Float = 0f,
     modifier: Modifier = Modifier,
     shimmerPhase: Float = 0f,
     showReadyGlow: Boolean = false,
-    size: Dp = 110.dp
+    size: Dp = 110.dp,
+    openProgressProvider: (() -> Float)? = null,
+    shimmerPhaseProvider: (() -> Float)? = null
 ) {
     val body = Color(tier.primaryColorHex)
     val trim = Color(tier.trimColorHex)
     val glow = Color(tier.glowColorHex)
 
     Canvas(modifier = modifier.size(size)) {
+        val resolvedOpenProgress = openProgressProvider?.invoke() ?: openProgress
+        val resolvedShimmerPhase = shimmerPhaseProvider?.invoke() ?: shimmerPhase
+        val openProgress = resolvedOpenProgress
+        val shimmerPhase = resolvedShimmerPhase
         val w = this.size.width
         val h = this.size.height
         val cx = w * 0.5f
@@ -1136,7 +1142,9 @@ private fun LilyPadPickCard(
         }
     }
 
-    val showingBack = flipDegrees.value >= 90f
+    val showingBack by remember(flipDegrees) {
+        androidx.compose.runtime.derivedStateOf { flipDegrees.value >= 90f }
+    }
 
     Box(
         modifier = modifier.height(140.dp),

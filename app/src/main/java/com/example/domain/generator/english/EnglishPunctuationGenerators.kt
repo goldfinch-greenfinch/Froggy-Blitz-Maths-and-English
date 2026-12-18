@@ -58,7 +58,9 @@ object EnglishPunctuationGenerators {
         Triple("Our football match is on saturday.", "saturday", "Days of the week always start with a capital letter: Saturday!"),
         Triple("We camped beside a lake in wales.", "wales", "Country names like 'Wales' always start with a capital letter!"),
         Triple("Spring blossoms bloom in april.", "april", "Months like 'April' always begin with a capital letter!"),
-        Triple("The ferry sailed towards bristol.", "bristol", "City names like 'Bristol' always start with a capital letter!")
+        Triple("The ferry sailed towards bristol.", "bristol", "City names like 'Bristol' always start with a capital letter!"),
+        Triple("Our school choir sings every thursday.", "thursday", "Days of the week always start with a capital letter: Thursday!"),
+        Triple("The tall lighthouse stands in cornwall.", "cornwall", "County and place names like 'Cornwall' always begin with a capital letter!")
     )
     private val fixSingleSentences = listOf(
         Triple("Choose the correctly punctuated sentence:", "On Saturday I visited London.", listOf("on saturday i visited london.", "On saturday I visited London.", "On Saturday i visited london.")),
@@ -66,7 +68,11 @@ object EnglishPunctuationGenerators {
         Triple("Choose the correctly punctuated sentence:", "My friend Leo lives in York.", listOf("my friend leo lives in york.", "My friend leo lives in York.", "My friend Leo lives in york")),
         Triple("Choose the correctly punctuated sentence:", "In April we planted sweet peas.", listOf("in april we planted sweet peas.", "In april we planted sweet peas.", "In April we planted sweet peas")),
         Triple("Choose the correctly punctuated sentence:", "What a huge castle that is!", listOf("what a huge castle that is!", "What a huge castle that is?", "What a huge castle that is")),
-        Triple("Choose the correctly punctuated sentence:", "Every Friday I practise the piano.", listOf("every friday i practise the piano.", "Every Friday i practise the piano.", "Every friday I practise the piano."))
+        Triple("Choose the correctly punctuated sentence:", "Every Friday I practise the piano.", listOf("every friday i practise the piano.", "Every Friday i practise the piano.", "Every friday I practise the piano.")),
+        Triple("Choose the correctly punctuated sentence:", "Does Priya travel to Cardiff in July?", listOf("does Priya travel to Cardiff in July?", "Does priya travel to cardiff in july?", "Does Priya travel to Cardiff in July.")),
+        Triple("Choose the correctly punctuated sentence:", "How bright the stars look tonight!", listOf("how bright the stars look tonight!", "How bright the stars look tonight?", "How bright the stars look tonight")),
+        Triple("Choose the correctly punctuated sentence:", "Yesterday I read a book about Scotland.", listOf("Yesterday i read a book about Scotland.", "Yesterday I read a book about scotland.", "yesterday I read a book about Scotland.")),
+        Triple("Choose the correctly punctuated sentence:", "Where did Noah leave his wellies?", listOf("Where did noah leave his wellies?", "where did Noah leave his wellies?", "Where did Noah leave his wellies."))
     )
     private val fixBoundarySentences = listOf(
         Triple("Choose the sentence pair with correct boundaries:", "The robin sang. Then it flew away.", listOf("the robin sang then it flew away.", "The robin sang then it flew away", "the Robin sang. then it flew away.")),
@@ -74,7 +80,11 @@ object EnglishPunctuationGenerators {
         Triple("Choose the sentence pair with correct boundaries:", "Rain poured down. We opened our umbrellas.", listOf("Rain poured down we opened our umbrellas.", "rain poured down. we opened our umbrellas.", "Rain poured down, we opened our umbrellas")),
         Triple("Choose the sentence pair with correct boundaries:", "Where is the frog? It hopped into the reeds.", listOf("Where is the frog. it hopped into the reeds.", "where is the frog? It hopped into the reeds.", "Where is the frog, it hopped into the reeds?")),
         Triple("Choose the sentence pair with correct boundaries:", "The bell rang. Everyone lined up neatly.", listOf("The bell rang everyone lined up neatly.", "the bell rang. Everyone lined up neatly", "The bell rang. everyone lined up neatly.")),
-        Triple("Choose the sentence pair with correct boundaries:", "We reached the hilltop. The view was amazing!", listOf("We reached the hilltop the view was amazing!", "we reached the hilltop. The view was amazing.", "We reached the hilltop, the view was amazing"))
+        Triple("Choose the sentence pair with correct boundaries:", "We reached the hilltop. The view was amazing!", listOf("We reached the hilltop the view was amazing!", "we reached the hilltop. The view was amazing.", "We reached the hilltop, the view was amazing")),
+        Triple("Choose the sentence pair with correct boundaries:", "The kettle boiled. Grandad poured the tea.", listOf("The kettle boiled grandad poured the tea.", "The kettle boiled, Grandad poured the tea.", "the kettle boiled. Grandad poured the tea.")),
+        Triple("Choose the sentence pair with correct boundaries:", "Can we feed the ducks? Let's bring oats.", listOf("Can we feed the ducks let's bring oats.", "Can we feed the ducks. Let's bring oats.", "Can we feed the ducks? let's bring oats.")),
+        Triple("Choose the sentence pair with correct boundaries:", "Snow fell all night. The garden turned white.", listOf("Snow fell all night, the garden turned white.", "Snow fell all night the garden turned white.", "snow fell all night. The garden turned white.")),
+        Triple("Choose the sentence pair with correct boundaries:", "Hurry up! The ferry is about to sail.", listOf("Hurry up the ferry is about to sail.", "Hurry up, the ferry is about to sail", "hurry up! the ferry is about to sail."))
     )
 
     fun generateCapitalsStops(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
@@ -179,9 +189,13 @@ object EnglishPunctuationGenerators {
         Triple("Which sentence invites Grandma to dinner (instead of eating her!)?", "Let's eat, Grandma!", listOf("Let's eat Grandma!", "Let's, eat Grandma!", "Let's eat Grandma,!")),
         Triple("Which sentence shows Tom has THREE separate hobbies?", "Tom likes baking, dogs, and swimming.", listOf("Tom likes baking dogs and swimming.", "Tom, likes baking dogs and swimming.", "Tom likes baking dogs, and swimming.")),
         Triple("Which sentence clearly warns drivers about a duck crossing?", "Slow down, duck crossing ahead!", listOf("Slow down duck, crossing ahead!", "Slow, down duck crossing ahead!", "Slow down duck crossing, ahead!")),
-        Triple("Which sentence tells Maya to stop clubbing/hitting?", "Stop, Maya, before you trip!", listOf("Stop Maya before, you trip!", "Stop Maya before you, trip!", "Stop, Maya before you trip")),
-        Triple("Which sentence shows Mia brought TWO separate snacks (not chocolate-covered apples)?", "Mia packed chocolate, and apples.", listOf("Mia packed chocolate apples.", "Mia, packed chocolate apples.", "Mia packed, chocolate apples.")),
-        Triple("Which sentence means we should help the children cross?", "Watch out, children crossing!", listOf("Watch out children, crossing!", "Watch, out children crossing!", "Watch out children crossing,!"))
+        Triple("Which sentence warns Maya to pause before she trips?", "Stop, Maya, before you trip!", listOf("Stop Maya before, you trip!", "Stop Maya before you, trip!", "Stop, Maya before you trip")),
+        Triple("Which sentence shows Dad was singing while cooking (not that someone was cooking Dad!)?", "While cooking, Dad sang loudly.", listOf("While cooking Dad, sang loudly.", "While, cooking Dad sang loudly.", "While cooking Dad sang, loudly.")),
+        Triple("Which sentence means we should help the children cross?", "Watch out, children crossing!", listOf("Watch out children, crossing!", "Watch, out children crossing!", "Watch out children crossing,!")),
+        Triple("Which sentence shows the squirrel washed its paws before its meal (not that someone ate the squirrel!)?", "Before eating, the squirrel washed its paws.", listOf("Before eating the squirrel, washed its paws.", "Before, eating the squirrel washed its paws.", "Before eating the squirrel washed, its paws.")),
+        Triple("Which sentence tells Leo to read aloud (not that Leo is a book)?", "Read aloud, Leo!", listOf("Read aloud Leo!", "Read, aloud Leo!", "Read aloud Leo,!")),
+        Triple("Which sentence means Ben enjoys THREE different things?", "Ben loves painting, ponies, and pancakes.", listOf("Ben loves painting ponies and pancakes.", "Ben, loves painting ponies and pancakes.", "Ben loves painting ponies, and pancakes.")),
+        Triple("Which sentence says the gardener is talking TO Sam?", "Water the tulips, Sam.", listOf("Water the tulips Sam.", "Water, the tulips Sam.", "Water the, tulips Sam."))
     )
     private val parenthesisCommas = listOf(
         Triple("Choose the sentence with correct commas around the extra detail:", "My dog, who is very fluffy, loves snow.", listOf("My dog who is very fluffy, loves snow.", "My dog, who is very fluffy loves snow.", "My, dog who is very fluffy, loves snow.")),
@@ -189,7 +203,11 @@ object EnglishPunctuationGenerators {
         Triple("Choose the sentence with correct parenthesis commas:", "Our teacher, Mr Green, plays the cello.", listOf("Our teacher Mr Green, plays the cello.", "Our teacher, Mr Green plays the cello.", "Our, teacher Mr Green, plays the cello.")),
         Triple("Choose the sentence with correct parenthesis commas:", "The oak tree, planted in 1750, shades the green.", listOf("The oak tree planted in 1750, shades the green.", "The oak tree, planted in 1750 shades the green.", "The oak, tree planted in 1750, shades the green.")),
         Triple("Choose the sentence with correct parenthesis commas:", "My bike, which has a brass bell, is brand new.", listOf("My bike which has a brass bell, is brand new.", "My bike, which has a brass bell is brand new.", "My, bike which has a brass bell, is brand new.")),
-        Triple("Choose the sentence with correct parenthesis commas:", "Snowdon, the highest peak in Wales, attracts hikers.", listOf("Snowdon the highest peak in Wales, attracts hikers.", "Snowdon, the highest peak in Wales attracts hikers.", "Snowdon the highest, peak in Wales, attracts hikers."))
+        Triple("Choose the sentence with correct parenthesis commas:", "Snowdon, the highest peak in Wales, attracts hikers.", listOf("Snowdon the highest peak in Wales, attracts hikers.", "Snowdon, the highest peak in Wales attracts hikers.", "Snowdon the highest, peak in Wales, attracts hikers.")),
+        Triple("Choose the sentence with correct parenthesis commas:", "The robin, perched on the fence, sang brightly.", listOf("The robin perched on the fence, sang brightly.", "The robin, perched on the fence sang brightly.", "The, robin perched on the fence, sang brightly.")),
+        Triple("Choose the sentence with correct parenthesis commas:", "Hadrian's Wall, built by Roman soldiers, crosses northern England.", listOf("Hadrian's Wall built by Roman soldiers, crosses northern England.", "Hadrian's Wall, built by Roman soldiers crosses northern England.", "Hadrian's, Wall built by Roman soldiers, crosses northern England.")),
+        Triple("Choose the sentence with correct parenthesis commas:", "My gran, a champion baker, made lemon scones.", listOf("My gran a champion baker, made lemon scones.", "My gran, a champion baker made lemon scones.", "My, gran a champion baker, made lemon scones.")),
+        Triple("Choose the sentence with correct parenthesis commas:", "The Thames, Britain's second-longest river, flows through London.", listOf("The Thames Britain's second-longest river, flows through London.", "The Thames, Britain's second-longest river flows through London.", "The Thames Britain's, second-longest river, flows through London."))
     )
 
     fun generateCommas(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
@@ -235,7 +253,9 @@ object EnglishPunctuationGenerators {
         Triple("doesn't", "does not", listOf("do not", "did not", "done not")),
         Triple("we're", "we are", listOf("we were", "we have", "we will")),
         Triple("couldn't", "could not", listOf("would not", "should not", "can not")),
-        Triple("I've", "I have", listOf("I am", "I will", "I was"))
+        Triple("I've", "I have", listOf("I am", "I will", "I was")),
+        Triple("won't", "will not", listOf("would not", "was not", "were not")),
+        Triple("he'd", "he would", listOf("he did", "he is", "he will"))
     )
     private val contractions = listOf(
         Triple("do not", "don't", listOf("do'nt", "dont'", "d'not")),
@@ -245,7 +265,9 @@ object EnglishPunctuationGenerators {
         Triple("they are", "they're", listOf("theyre'", "the'yre", "they'r")),
         Triple("we have", "we've", listOf("wev'e", "w'eve", "we'v")),
         Triple("has not", "hasn't", listOf("has'nt", "hasnt'", "ha'snt")),
-        Triple("she is", "she's", listOf("shes'", "sh'es", "she'is"))
+        Triple("she is", "she's", listOf("shes'", "sh'es", "she'is")),
+        Triple("should not", "shouldn't", listOf("should'nt", "shouldnt'", "shoul'dnt")),
+        Triple("you will", "you'll", listOf("youl'l", "youll'", "yo'ull"))
     )
     private val singularPossession = listOf(
         Triple("The", "muddy collar was hanging on the hook.", "dog's" to listOf("dogs", "dogs'", "dog'")),
@@ -255,7 +277,9 @@ object EnglishPunctuationGenerators {
         Triple("The", "feather floated onto the path.", "robin's" to listOf("robins", "robins'", "robin'")),
         Triple("Everyone admired", "watercolour painting.", "Priya's" to listOf("Priyas", "Priyas'", "Priya'")),
         Triple("The", "sail fluttered in the sea breeze.", "boat's" to listOf("boats", "boats'", "boat'")),
-        Triple("We followed the", "muddy footprints.", "badger's" to listOf("badgers", "badgers'", "badger'"))
+        Triple("We followed the", "muddy footprints.", "badger's" to listOf("badgers", "badgers'", "badger'")),
+        Triple("The", "lantern shone across the harbour.", "keeper's" to listOf("keepers", "keepers'", "keeper'")),
+        Triple("The", "bell chimed at nine o'clock.", "school's" to listOf("schools", "schools'", "school'"))
     )
     private val pluralPossession = listOf(
         Triple("All the", "coats were neatly hung up. (more than one girl)", "girls'" to listOf("girl's", "girls", "girl'")),
@@ -265,20 +289,29 @@ object EnglishPunctuationGenerators {
         Triple("All the", "helmets were stored in the shed. (several cyclists)", "cyclists'" to listOf("cyclist's", "cyclists", "cyclist'")),
         Triple("The", "changing room was spotless. (plural irregular)", "women's" to listOf("womens'", "womens", "woman's")),
         Triple("Three", "bowls were filled with fresh water. (three puppies)", "puppies'" to listOf("puppy's", "puppies", "puppys'")),
-        Triple("The", "tools were lined up neatly. (plural irregular)", "men's" to listOf("mens'", "mens", "man's"))
+        Triple("The", "tools were lined up neatly. (plural irregular)", "men's" to listOf("mens'", "mens", "man's")),
+        Triple("The", "cheeses were kept in a tiny larder. (more than one mouse)", "mice's" to listOf("mices'", "mices", "mouse's")),
+        Triple("All five", "books sat on the teacher's desk. (five pupils)", "pupils'" to listOf("pupil's", "pupils", "pupil'"))
     )
     private val itsClozeTraps = listOf(
         Triple("The hedgehog curled up to protect", "soft tummy.", "its" to listOf("it's", "its'", "it")),
         Triple("Grab a jumper —", "getting chilly outside!", "it's" to listOf("its", "its'", "is")),
         Triple("The oak tree shed", "golden leaves in autumn.", "its" to listOf("it's", "its'", "it")),
         Triple("Hurry up, because", "almost time for assembly!", "it's" to listOf("its", "its'", "is")),
-        Triple("The puppy chased", "own fluffy tail.", "its" to listOf("it's", "its'", "it"))
+        Triple("The puppy chased", "own fluffy tail.", "its" to listOf("it's", "its'", "it")),
+        Triple("Look at the sky —", "going to snow before tea!", "it's" to listOf("its", "its'", "is")),
+        Triple("The swan tucked", "head beneath a white wing.", "its" to listOf("it's", "its'", "it")),
+        Triple("I think", "wonderful that our pond has frogs!", "it's" to listOf("its", "its'", "is"))
     )
     private val apostropheErrorChecks = listOf(
         Triple("Choose the sentence with NO apostrophe mistake:", "The baker sells warm scones and cakes.", listOf("The baker sell's warm scones and cake's.", "The baker sells warm scone's and cakes.", "The baker's sells warm scones.")),
         Triple("Choose the sentence with NO apostrophe mistake:", "Fresh apples and pears are on sale today.", listOf("Fresh apple's and pear's are on sale today.", "Fresh apples' and pears' are on sale today.", "Fresh apples and pear's are on sale today.")),
         Triple("Choose the sentence with NO apostrophe mistake:", "Two buses stopped outside the school gates.", listOf("Two buse's stopped outside the school gate's.", "Two bus'es stopped outside the school gates.", "Two buses stopped outside the school gate's.")),
-        Triple("Choose the sentence with NO apostrophe mistake:", "The frogs hopped onto the green lily pads.", listOf("The frog's hopped onto the green lily pad's.", "The frogs' hopped onto the green lily pads.", "The frogs hopped onto the green lily pad's."))
+        Triple("Choose the sentence with NO apostrophe mistake:", "The frogs hopped onto the green lily pads.", listOf("The frog's hopped onto the green lily pad's.", "The frogs' hopped onto the green lily pads.", "The frogs hopped onto the green lily pad's.")),
+        Triple("Plural vs Possessive (Year 4): Which sentence shows ONE cat owns the basket?", "The cat's basket sits beside the radiator.", listOf("The cats basket sits beside the radiator.", "The cats' basket sits beside the radiator.", "The cat's basket's sit beside the radiator.")),
+        Triple("Plural vs Possessive (Year 4): Which sentence has an ordinary plural with NO possession?", "Seven bright robins perched on the wooden fence.", listOf("Seven bright robin's perched on the wooden fence.", "Seven bright robins' perched on the wooden fence.", "Seven bright robins perched on the wooden fence's.")),
+        Triple("Choose the sentence with NO apostrophe mistake:", "Our puppies love chasing fallen autumn leaves.", listOf("Our puppie's love chasing fallen autumn leave's.", "Our puppies' love chasing fallen autumn leaves.", "Our puppies love chasing fallen autumn leave's.")),
+        Triple("Plural vs Possessive: Which sentence shows TWO boys share a tent?", "The boys' tent stayed dry in the downpour.", listOf("The boy's tent stayed dry in the downpour.", "The boys tent stayed dry in the downpour.", "The boys' tent's stayed dry in the downpour."))
     )
 
     fun generateApostrophes(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
@@ -335,7 +368,11 @@ object EnglishPunctuationGenerators {
         Triple("Spot the spoken words:\nLily whispered, \"I found a shiny pebble.\"", "I found a shiny pebble.", listOf("Lily whispered", "whispered I found", "Lily found a pebble")),
         Triple("Spot the spoken words:\n\"Pass the compass, please,\" asked Oliver.", "Pass the compass, please,", listOf("asked Oliver", "Pass asked Oliver", "compass please asked")),
         Triple("Spot the spoken words:\nGrandad laughed, \"What a clever frog!\"", "What a clever frog!", listOf("Grandad laughed", "laughed What a", "Grandad clever frog")),
-        Triple("Which part is the REPORTING CLAUSE?\n\"Dinner is ready!\" called Mum.", "called Mum.", listOf("Dinner is ready!", "\"Dinner is ready!\"", "ready! called"))
+        Triple("Which part is the REPORTING CLAUSE?\n\"Dinner is ready!\" called Mum.", "called Mum.", listOf("Dinner is ready!", "\"Dinner is ready!\"", "ready! called")),
+        Triple("Dialogue layout rule! When a NEW character starts speaking, what should you do?", "Start a new line", listOf("Keep writing on the same line", "Leave out the inverted commas", "Use brackets instead of speech marks")),
+        Triple("Spot the spoken words:\n\"Look at those puffins!\" gasped Noah.", "Look at those puffins!", listOf("gasped Noah", "Look gasped Noah", "puffins gasped")),
+        Triple("Which part is the REPORTING CLAUSE?\nPriya asked, \"Where is my atlas?\"", "Priya asked,", listOf("Where is my atlas?", "\"Where is my atlas?\"", "atlas? Priya")),
+        Triple("Spot the spoken words:\n\"Mind the wet paint,\" warned the caretaker.", "Mind the wet paint,", listOf("warned the caretaker", "Mind warned", "caretaker wet paint"))
     )
     private val speechL2 = listOf(
         Triple("Choose the correctly punctuated direct speech:", "\"Look at that rainbow!\" cheered Priya.", listOf("\"Look at that rainbow\"! cheered Priya.", "\"Look at that rainbow!\" Cheered Priya.", "Look at that rainbow! \"cheered Priya.\"")),
@@ -343,7 +380,11 @@ object EnglishPunctuationGenerators {
         Triple("Choose the correctly punctuated direct speech:", "\"I love scones,\" smiled Grandad.", listOf("\"I love scones\", smiled Grandad.", "\"I love scones.\" smiled Grandad.", "\"I love scones,\" Smiled Grandad.")),
         Triple("Choose the correctly punctuated direct speech:", "\"Hold on tight!\" warned the captain.", listOf("\"Hold on tight\"! warned the captain.", "\"Hold on tight!\" Warned the captain.", "\"Hold on tight,\" warned the captain!")),
         Triple("Choose the correctly punctuated direct speech:", "\"Did you hear that owl?\" whispered Maya.", listOf("\"Did you hear that owl\"? whispered Maya.", "\"Did you hear that owl?\" Whispered Maya.", "\"Did you hear that owl,\" whispered Maya?")),
-        Triple("Choose the correctly punctuated direct speech:", "\"We won the match,\" cheered the team.", listOf("\"We won the match\", cheered the team.", "\"We won the match.\" cheered the team.", "\"We won the match,\" Cheered the team."))
+        Triple("Choose the correctly punctuated direct speech:", "\"We won the match,\" cheered the team.", listOf("\"We won the match\", cheered the team.", "\"We won the match.\" cheered the team.", "\"We won the match,\" Cheered the team.")),
+        Triple("Choose the correctly punctuated direct speech:", "\"Pass the map,\" muttered Sam.", listOf("\"Pass the map\", muttered Sam.", "\"Pass the map.\" muttered Sam.", "\"Pass the map,\" Muttered Sam.")),
+        Triple("Choose the correctly punctuated direct speech:", "\"What a giant wave!\" yelled Isla.", listOf("\"What a giant wave\"! yelled Isla.", "\"What a giant wave!\" Yelled Isla.", "\"What a giant wave,\" yelled Isla!")),
+        Triple("Choose the correctly punctuated direct speech:", "\"Is the tide coming in?\" asked Ben.", listOf("\"Is the tide coming in\"? asked Ben.", "\"Is the tide coming in?\" Asked Ben.", "\"Is the tide coming in,\" asked Ben?")),
+        Triple("Choose the correctly punctuated direct speech:", "\"The kettle has boiled,\" announced Dad.", listOf("\"The kettle has boiled\", announced Dad.", "\"The kettle has boiled.\" announced Dad.", "\"The kettle has boiled,\" Announced Dad."))
     )
     private val speechL3 = listOf(
         Triple("Reporting clause FIRST — choose the exact punctuation:", "Sam whispered, \"Follow me quietly.\"", listOf("Sam whispered \"Follow me quietly.\"", "Sam whispered, \"follow me quietly.\"", "Sam whispered. \"Follow me quietly\"")),
@@ -351,7 +392,11 @@ object EnglishPunctuationGenerators {
         Triple("Reporting clause FIRST — choose the exact punctuation:", "The guide asked, \"Has everyone got a map?\"", listOf("The guide asked \"Has everyone got a map?\"", "The guide asked, \"has everyone got a map?\"", "The guide asked, \"Has everyone got a map\"?")),
         Triple("Reporting clause FIRST — choose the exact punctuation:", "Leo shouted, \"Catch the ball!\"", listOf("Leo shouted \"Catch the ball!\"", "Leo shouted, \"catch the ball!\"", "Leo shouted, \"Catch the ball\"!")),
         Triple("Reporting clause FIRST — choose the exact punctuation:", "Priya explained, \"Frogs breathe through their skin.\"", listOf("Priya explained \"Frogs breathe through their skin.\"", "Priya explained, \"frogs breathe through their skin.\"", "Priya explained. \"Frogs breathe through their skin\"")),
-        Triple("Reporting clause FIRST — choose the exact punctuation:", "Dad replied, \"We can leave after breakfast.\"", listOf("Dad replied \"We can leave after breakfast.\"", "Dad replied, \"we can leave after breakfast.\"", "Dad replied, \"We can leave after breakfast\"."))
+        Triple("Reporting clause FIRST — choose the exact punctuation:", "Dad replied, \"We can leave after breakfast.\"", listOf("Dad replied \"We can leave after breakfast.\"", "Dad replied, \"we can leave after breakfast.\"", "Dad replied, \"We can leave after breakfast\".")),
+        Triple("Reporting clause FIRST — choose the exact punctuation:", "Gran warned, \"Mind the hot teapot!\"", listOf("Gran warned \"Mind the hot teapot!\"", "Gran warned, \"mind the hot teapot!\"", "Gran warned, \"Mind the hot teapot\"!")),
+        Triple("Reporting clause FIRST — choose the exact punctuation:", "Noah asked, \"May I borrow your compass?\"", listOf("Noah asked \"May I borrow your compass?\"", "Noah asked, \"may I borrow your compass?\"", "Noah asked, \"May I borrow your compass\"?")),
+        Triple("Which dialogue follows the 'New speaker, new line' rule?", "\"Ready?\" asked Leo.\n\"Born ready!\" laughed Mia.", listOf("\"Ready?\" asked Leo. \"Born ready!\" laughed Mia.", "\"Ready? asked Leo. Born ready!\" laughed Mia.", "Ready? asked Leo.\nBorn ready! laughed Mia.")),
+        Triple("Reporting clause FIRST — choose the exact punctuation:", "The ranger whispered, \"A red deer is watching us.\"", listOf("The ranger whispered \"A red deer is watching us.\"", "The ranger whispered, \"a red deer is watching us.\"", "The ranger whispered, \"A red deer is watching us\"."))
     )
     private val speechL4 = listOf(
         Triple("Split speech! Choose the correct punctuation:", "\"Wait,\" cried Ali, \"the path is icy!\"", listOf("\"Wait,\" cried Ali. \"the path is icy!\"", "\"Wait\", cried Ali, \"The path is icy!\"", "\"Wait\" cried Ali \"the path is icy!\"")),
@@ -359,7 +404,11 @@ object EnglishPunctuationGenerators {
         Triple("Split speech! Choose the correct punctuation:", "\"Hurry,\" called Mum, \"the ferry is boarding!\"", listOf("\"Hurry\", called Mum, \"The ferry is boarding!\"", "\"Hurry\" called Mum \"the ferry is boarding!\"", "\"Hurry,\" called Mum. \"the ferry is boarding!\"")),
         Triple("Split speech! Choose the correct punctuation:", "\"Look,\" whispered Ben, \"there is a red squirrel.\"", listOf("\"Look\", whispered Ben, \"There is a red squirrel.\"", "\"Look\" whispered Ben \"there is a red squirrel.\"", "\"Look,\" whispered Ben. \"there is a red squirrel.\"")),
         Triple("Split speech! Choose the correct punctuation:", "\"Tomorrow,\" smiled Miss Lee, \"we start our play.\"", listOf("\"Tomorrow\", smiled Miss Lee, \"We start our play.\"", "\"Tomorrow\" smiled Miss Lee \"we start our play.\"", "\"Tomorrow,\" smiled Miss Lee. \"we start our play.\"")),
-        Triple("Split speech! Choose the correct punctuation:", "\"Carefully,\" warned Dad, \"lift the warm tray.\"", listOf("\"Carefully\", warned Dad, \"Lift the warm tray.\"", "\"Carefully\" warned Dad \"lift the warm tray.\"", "\"Carefully,\" warned Dad. \"lift the warm tray.\""))
+        Triple("Split speech! Choose the correct punctuation:", "\"Carefully,\" warned Dad, \"lift the warm tray.\"", listOf("\"Carefully\", warned Dad, \"Lift the warm tray.\"", "\"Carefully\" warned Dad \"lift the warm tray.\"", "\"Carefully,\" warned Dad. \"lift the warm tray.\"")),
+        Triple("Split speech with TWO sentences! Choose the exact punctuation:", "\"Stop there!\" shouted the guard. \"The bridge is closed.\"", listOf("\"Stop there!\" shouted the guard, \"the bridge is closed.\"", "\"Stop there\", shouted the guard. \"The bridge is closed.\"", "\"Stop there!\" Shouted the guard. \"The bridge is closed.\"")),
+        Triple("Split speech! Choose the correct punctuation:", "\"Quietly,\" urged Maya, \"tiptoe past the nest.\"", listOf("\"Quietly\", urged Maya, \"Tiptoe past the nest.\"", "\"Quietly,\" urged Maya. \"tiptoe past the nest.\"", "\"Quietly\" urged Maya \"tiptoe past the nest.\"")),
+        Triple("Split speech! Choose the correct punctuation:", "\"Remember,\" advised Gran, \"pack spare woolly socks.\"", listOf("\"Remember\", advised Gran, \"Pack spare woolly socks.\"", "\"Remember,\" advised Gran. \"pack spare woolly socks.\"", "\"Remember\" advised Gran \"pack spare woolly socks.\"")),
+        Triple("Split speech with TWO sentences! Choose the exact punctuation:", "\"We made it!\" cheered Sam. \"What a view!\"", listOf("\"We made it!\" cheered Sam, \"what a view!\"", "\"We made it\", cheered Sam. \"What a view!\"", "\"We made it!\" Cheered Sam. \"What a view!\""))
     )
     private val speechL5 = listOf(
         Triple("Which sentence uses REPORTED (indirect) speech (no inverted commas)?", "Maya said that she had finished her painting.", listOf("Maya said, \"I have finished my painting.\"", "\"I have finished!\" cheered Maya.", "Maya asked, \"Have you finished?\"")),
@@ -367,7 +416,11 @@ object EnglishPunctuationGenerators {
         Triple("Turn into REPORTED speech:\nLily said, \"We won the quiz.\"", "Lily said that they had won the quiz.", listOf("Lily said, \"they had won the quiz.\"", "Lily said \"We won the quiz.\"", "\"We won the quiz,\" said Lily.")),
         Triple("Which sentence uses REPORTED (indirect) speech?", "The coach told us to warm up before kick-off.", listOf("The coach called, \"Warm up before kick-off!\"", "\"Warm up now,\" instructed the coach.", "The coach asked, \"Have you warmed up?\"")),
         Triple("Turn into REPORTED speech:\nBen asked, \"Is it raining?\"", "Ben asked whether it was raining.", listOf("Ben asked, \"whether it was raining?\"", "Ben asked \"Is it raining?\"", "\"Is it raining?\" asked Ben.")),
-        Triple("Which sentence uses DIRECT speech?", "\"Let's explore the cave,\" suggested Zara.", listOf("Zara suggested that they explore the cave.", "Zara told everyone to explore the cave.", "Zara asked if they wanted to explore the cave."))
+        Triple("Which sentence uses DIRECT speech?", "\"Let's explore the cave,\" suggested Zara.", listOf("Zara suggested that they explore the cave.", "Zara told everyone to explore the cave.", "Zara asked if they wanted to explore the cave.")),
+        Triple("Turn into REPORTED speech:\nDad said, \"The scones are warm.\"", "Dad said that the scones were warm.", listOf("Dad said, \"that the scones were warm.\"", "Dad said \"The scones are warm.\"", "\"The scones are warm,\" said Dad.")),
+        Triple("Turn into REPORTED speech:\nPriya asked, \"Where is my scarf?\"", "Priya asked where her scarf was.", listOf("Priya asked, \"where her scarf was?\"", "Priya asked \"Where is my scarf?\"", "Priya asked where was my scarf?")),
+        Triple("Which sentence uses REPORTED (indirect) speech?", "Grandad promised that he would mend the gate.", listOf("Grandad promised, \"I will mend the gate.\"", "\"I will mend the gate,\" promised Grandad.", "Grandad asked, \"Shall I mend the gate?\"")),
+        Triple("Which sentence uses DIRECT speech?", "The captain warned, \"The tide is turning fast!\"", listOf("The captain warned that the tide was turning fast.", "The captain told the crew about the turning tide.", "The captain advised them to watch the tide."))
     )
 
     fun generateDirectSpeech(level: Int, scale: Double, rng: Random): MathQuestion {
@@ -401,7 +454,11 @@ object EnglishPunctuationGenerators {
         Triple("Choose the sentence using BRACKETS for parenthesis accurately:", "Mount Snowdon (1,085 metres high) is in North Wales.", listOf("Mount Snowdon (1,085 metres high is in North Wales).", "(Mount Snowdon 1,085 metres high) is in North Wales.", "Mount (Snowdon 1,085 metres high) is in North Wales.")),
         Triple("Choose the sentence using DASHES for parenthesis accurately:", "Our school pond — home to twelve frogs — sparkled in spring.", listOf("Our school pond — home to twelve frogs sparkled in spring.", "Our school — pond home to twelve frogs — sparkled in spring.", "Our school pond home — to twelve frogs — sparkled in spring.")),
         Triple("Choose the sentence using BRACKETS for parenthesis accurately:", "The Vikings (skilled sailors and traders) reached York.", listOf("The Vikings (skilled sailors and traders reached York).", "(The Vikings skilled sailors and traders) reached York.", "The (Vikings skilled sailors and traders) reached York.")),
-        Triple("Choose the sentence using DASHES for parenthesis accurately:", "My grandad — a keen gardener — grows giant pumpkins.", listOf("My grandad — a keen gardener grows giant pumpkins.", "My — grandad a keen gardener — grows giant pumpkins.", "My grandad a keen — gardener — grows giant pumpkins."))
+        Triple("Choose the sentence using DASHES for parenthesis accurately:", "My grandad — a keen gardener — grows giant pumpkins.", listOf("My grandad — a keen gardener grows giant pumpkins.", "My — grandad a keen gardener — grows giant pumpkins.", "My grandad a keen — gardener — grows giant pumpkins.")),
+        Triple("Choose the sentence using BRACKETS for parenthesis accurately:", "Grace Darling (a lighthouse keeper's daughter) rowed through the storm.", listOf("Grace Darling (a lighthouse keeper's daughter rowed through the storm).", "(Grace Darling a lighthouse keeper's daughter) rowed through the storm.", "Grace (Darling a lighthouse keeper's daughter) rowed through the storm.")),
+        Triple("Choose the sentence using DASHES for parenthesis accurately:", "Skomer Island — off the Pembrokeshire coast — hosts thousands of puffins.", listOf("Skomer Island — off the Pembrokeshire coast hosts thousands of puffins.", "Skomer — Island off the Pembrokeshire coast — hosts thousands of puffins.", "Skomer Island off — the Pembrokeshire coast — hosts thousands of puffins.")),
+        Triple("Choose the sentence using BRACKETS for parenthesis accurately:", "Hadrian's Wall (73 miles long) runs across northern England.", listOf("Hadrian's Wall (73 miles long runs across northern England).", "(Hadrian's Wall 73 miles long) runs across northern England.", "Hadrian's (Wall 73 miles long) runs across northern England.")),
+        Triple("Choose the sentence using DASHES for parenthesis accurately:", "The village bakery — famous for warm scones — opens at seven.", listOf("The village bakery — famous for warm scones opens at seven.", "The — village bakery famous for warm scones — opens at seven.", "The village bakery famous — for warm scones — opens at seven."))
     )
     private val hyphensClarity = listOf(
         Triple("A shark that eats people is a...", "man-eating shark", listOf("man eating shark", "man eating-shark", "man-eating-shark")),
@@ -410,7 +467,10 @@ object EnglishPunctuationGenerators {
         Triple("A recipe that uses no sugar is...", "sugar-free jam", listOf("sugar free jam", "sugar free-jam", "sug-ar free jam")),
         Triple("A well-known author is a...", "well-known author", listOf("well known-author", "well-known-author", "well known author")),
         Triple("Which phrase means a small town's car park (not a small car)?", "small-town car park", listOf("small town-car park", "small town car-park", "small-town-car park")),
-        Triple("A kitten with bright blue eyes is a...", "blue-eyed kitten", listOf("blue eyed-kitten", "blue-eyed-kitten", "blue eyed kitten"))
+        Triple("A kitten with bright blue eyes is a...", "blue-eyed kitten", listOf("blue eyed-kitten", "blue-eyed-kitten", "blue eyed kitten")),
+        Triple("Which phrase means to sign a contract AGAIN (not quit)?", "re-sign the contract", listOf("resign the contract", "re sign-the contract", "resign-the contract")),
+        Triple("Use a hyphen to stop vowels clashing when joining 'co' + 'ordinate':", "co-ordinate", listOf("co ordinate", "coor-dinate", "co-ord-inate")),
+        Triple("A jumper knitted by hand is a...", "hand-knitted jumper", listOf("hand knitted-jumper", "hand-knitted-jumper", "hand knitted jumper"))
     )
     private val colonGaps = listOf(
         Triple(listOf("We", "need", "three", "items", "rope,", "a", "torch", "and", "a", "map."), 3, "Use a colon ( : ) after a full clause to introduce a list: 'three items:'."),
@@ -418,7 +478,11 @@ object EnglishPunctuationGenerators {
         Triple(listOf("Pack", "your", "kit", "boots,", "shin", "pads", "and", "water."), 2, "Place a colon ( : ) after 'kit' to introduce the list."),
         Triple(listOf("The", "bakery", "sold", "treats", "scones,", "tarts", "and", "buns."), 3, "Use a colon ( : ) after 'treats' to introduce the list."),
         Triple(listOf("There", "was", "one", "problem", "the", "bridge", "had", "closed."), 3, "Use a colon ( : ) after 'problem' to introduce the explanation!"),
-        Triple(listOf("Bring", "warm", "clothes", "a", "hat,", "gloves", "and", "a", "scarf."), 2, "Place a colon ( : ) after 'clothes' to introduce the list.")
+        Triple(listOf("Bring", "warm", "clothes", "a", "hat,", "gloves", "and", "a", "scarf."), 2, "Place a colon ( : ) after 'clothes' to introduce the list."),
+        Triple(listOf("She", "had", "one", "goal", "to", "reach", "the", "summit."), 3, "Use a colon ( : ) after 'goal' to introduce the explanation!"),
+        Triple(listOf("Our", "pond", "hosts", "wildlife", "frogs,", "newts", "and", "dragonflies."), 3, "Place a colon ( : ) after 'wildlife' to introduce the list."),
+        Triple(listOf("Only", "one", "clue", "remained", "muddy", "footprints", "by", "the", "shed."), 3, "Use a colon ( : ) after 'remained' to reveal the clue!"),
+        Triple(listOf("We", "visited", "three", "cities", "York,", "Bath", "and", "Cardiff."), 3, "Use a colon ( : ) after 'cities' to introduce the list.")
     )
     private val semicolonGaps = listOf(
         Triple(listOf("The", "sun", "set", "behind", "the", "hills", "the", "owls", "began", "to", "call."), 5, "A semicolon ( ; ) joins two closely linked main clauses without a conjunction!"),
@@ -426,7 +490,11 @@ object EnglishPunctuationGenerators {
         Triple(listOf("Oliver", "loves", "chess", "his", "sister", "prefers", "cricket."), 2, "Use a semicolon ( ; ) after 'chess' to link the two balanced clauses."),
         Triple(listOf("The", "tide", "crept", "in", "slowly", "seagulls", "wheeled", "overhead."), 4, "Place a semicolon ( ; ) after 'slowly' to join the two main clauses."),
         Triple(listOf("Maya", "packed", "the", "tent", "Leo", "checked", "the", "torches."), 3, "Use a semicolon ( ; ) after 'tent' between the two closely linked clauses."),
-        Triple(listOf("Winter", "had", "arrived", "frost", "sparkled", "on", "every", "pane."), 2, "Place a semicolon ( ; ) after 'arrived' to join the two main clauses!")
+        Triple("Winter had arrived frost sparkled on every pane.".split(" "), 2, "Place a semicolon ( ; ) after 'arrived' to join the two main clauses!"),
+        Triple(listOf("The", "bell", "chimed", "loudly", "everyone", "hurried", "into", "the", "hall."), 3, "Use a semicolon ( ; ) after 'loudly' to link the two main clauses."),
+        Triple(listOf("Spring", "arrived", "early", "bluebells", "carpeted", "the", "woodland", "floor."), 2, "Place a semicolon ( ; ) after 'early' between the two linked clauses."),
+        Triple(listOf("Our", "choir", "rehearsed", "daily", "the", "concert", "was", "a", "triumph."), 3, "Use a semicolon ( ; ) after 'daily' to join two closely related main clauses."),
+        Triple(listOf("Dark", "clouds", "gathered", "swiftly", "we", "folded", "the", "picnic", "blanket."), 3, "Place a semicolon ( ; ) after 'swiftly' between the two main clauses.")
     )
     private val satsPunctMix = listOf(
         Triple("Which punctuation mark joins two closely related main clauses WITHOUT 'and'?", "Semicolon ( ; )", listOf("Comma ( , )", "Hyphen ( - )", "Apostrophe ( ' )")),
@@ -434,7 +502,14 @@ object EnglishPunctuationGenerators {
         Triple("Which sentence uses a COLON correctly?", "She had one ambition: to sail around Britain.", listOf("She wanted: to sail around Britain.", "She had: one ambition to sail.", "To sail: around Britain was fun.")),
         Triple("Which sentence uses a SEMICOLON correctly?", "The harbour grew quiet; only a lone gull cried.", listOf("The harbour grew quiet; and a gull cried.", "Because the harbour grew quiet; a gull cried.", "The harbour; grew quiet as a gull cried.")),
         Triple("Which sentence uses a SINGLE DASH to add dramatic emphasis?", "He opened the dusty chest — it was completely empty!", listOf("He opened — the dusty chest it was empty!", "He opened the dusty — chest it was empty!", "He — opened the dusty chest it was empty!")),
-        Triple("Which sentence uses a HYPHEN to prevent ambiguity?", "We watched a slow-moving glacier.", listOf("We watched a slow moving-glacier.", "We watched-a slow moving glacier.", "We watched a slow-moving-glacier."))
+        Triple("Which sentence uses a HYPHEN to prevent ambiguity?", "We watched a slow-moving glacier.", listOf("We watched a slow moving-glacier.", "We watched-a slow moving glacier.", "We watched a slow-moving-glacier.")),
+        // Year 6 DfE Appendix 2: Semicolons within complex lists & consistent Bullet Point punctuation
+        Triple("Complex list (Year 6)! Which sentence uses SEMICOLONS correctly to separate items containing commas?", "We visited York, North Yorkshire; Bath, Somerset; and Chester, Cheshire.", listOf("We visited York; North Yorkshire, Bath; Somerset, and Chester; Cheshire.", "We visited York, North Yorkshire, Bath, Somerset, and Chester, Cheshire.", "We visited; York, North Yorkshire; Bath, Somerset; and Chester.")),
+        Triple("Complex list (Year 6)! Which sentence uses SEMICOLONS correctly inside a detailed list?", "Pack warm boots, for mud; a torch, with spare batteries; and a compass.", listOf("Pack warm boots; for mud, a torch; with spare batteries, and a compass.", "Pack; warm boots, for mud, a torch, with spare batteries; and a compass.", "Pack warm boots, for mud, a torch, with spare batteries, and a compass.")),
+        Triple("Bullet points (Year 6)! When bullet points are short phrases after 'You will need:', how should they be punctuated consistently?", "Lowercase start and no full stops (e.g. • a compass)", listOf("Random mix of capitals and full stops", "Every bullet must end with a question mark", "Put inverted commas around every bullet")),
+        Triple("Bullet points (Year 6)! When each bullet point is a FULL SENTENCE, how should every bullet be punctuated?", "Start each with a capital letter and end with a full stop", listOf("Use lowercase letters and commas only", "Put a colon at the end of every bullet", "Never use any capital letters in bullets")),
+        Triple("Which bulleted list is punctuated CONSISTENTLY for Year 6 SATs?", "To stay safe:\n• Walk on the pavement.\n• Cross at zebra crossings.", listOf("To stay safe:\n• walk on the pavement.\n• Cross at zebra crossings", "To stay safe,\n• Walk on the pavement;\n• cross at zebra crossings!", "To stay safe\n• Walk on the pavement\n• Cross at zebra crossings.")),
+        Triple("Which sentence uses a COLON to introduce an explanation between two clauses?", "I stayed indoors all afternoon: the gale had blown down our fence.", listOf("I stayed: indoors all afternoon the gale blew.", "Because it was windy: I stayed indoors.", "I stayed indoors; all afternoon: the gale blew."))
     )
 
     fun generateAdvancedPunctuation(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {

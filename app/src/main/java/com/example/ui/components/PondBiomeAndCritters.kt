@@ -8,12 +8,19 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -26,14 +33,22 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.domain.gamification.CritterMotion
+import com.example.domain.gamification.PetCareSnapshot
 import com.example.domain.gamification.PondBiome
 import com.example.domain.gamification.PondCritter
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
+import kotlin.random.Random
+
+private val SWAMP_CATTAIL_X = floatArrayOf(0.06f, 0.12f, 0.89f, 0.94f)
 
 /**
  * Atmospheric biome backdrop for both HomeScreen and PracticeScreen.
@@ -47,13 +62,13 @@ fun PondBiomeBackdrop(
     content: @Composable BoxScope.() -> Unit
 ) {
     val transition = rememberInfiniteTransition(label = "biome_ambiance")
-    val phase by transition.animateFloat(
+    val phaseState = transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(7200, easing = LinearEasing), RepeatMode.Restart),
         label = "biome_phase"
     )
-    val glowPulse by transition.animateFloat(
+    val glowPulseState = transition.animateFloat(
         initialValue = 0.55f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Reverse),
@@ -66,17 +81,18 @@ fun PondBiomeBackdrop(
     val accentColor = Color(biome.accentHex)
     val particleColor = Color(biome.particleHex)
     val alphaScale = if (isPracticeMode) 0.48f else 0.92f
+    val bgBrush = remember(topColor, midColor, bottomColor) {
+        Brush.verticalGradient(colors = listOf(topColor, midColor, bottomColor))
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(topColor, midColor, bottomColor)
-                )
-            )
+            .background(bgBrush)
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            val phase = phaseState.value
+            val glowPulse = glowPulseState.value
             val w = size.width
             val h = size.height
             when (biome.id) {
@@ -141,7 +157,7 @@ fun PondBiomeBackdrop(
                         center = sunCenter
                     )
                     val sway = sin(phase * 2f * PI).toFloat() * 6.dp.toPx()
-                    listOf(0.06f, 0.12f, 0.89f, 0.94f).forEachIndexed { idx, nx ->
+                    SWAMP_CATTAIL_X.forEachIndexed { idx, nx ->
                         val baseX = w * nx
                         val topY = h * (0.70f + (idx % 2) * 0.06f)
                         drawLine(
@@ -252,168 +268,417 @@ fun PondBiomeBackdrop(
     }
 }
 
-/**
- * Renders up to 3 equipped tiny animated Pond Critter Pets swimming, hovering, or perching
- * right around the player's frog avatar on the Home screen!
- */
-@Composable
-fun PondCritterCompanionsCanvas(
-    equippedCritters: List<PondCritter>,
-    modifier: Modifier = Modifier
+private class RoamingPetAgent(
+    val critter: PondCritter,
+    var nx: Float,
+    var ny: Float,
+    var targetX: Float,
+    var targetY: Float,
+    var facingRight: Boolean,
+    var pauseSeconds: Float,
+    var phase: Float,
+    val speed: Float,
+    val trail: ArrayDeque<Offset> = ArrayDeque()
+)
+
+private fun pickNextWaypoint(
+    motion: CritterMotion,
+    currentX: Float,
+    rng: Random,
+    avoidCenterBand: Boolean
+): Offset {
+    // Alternate across sides of the pond so pets visibly travel around rather than lingering in one corner
+    val preferRight = when {
+        currentX < 0.35f -> rng.nextFloat() < 0.80f
+        currentX > 0.65f -> rng.nextFloat() < 0.20f
+        else -> rng.nextBoolean()
+    }
+    var tx = if (preferRight) {
+        0.58f + rng.nextFloat() * 0.34f
+    } else {
+        0.08f + rng.nextFloat() * 0.34f
+    }
+    var ty = when (motion) {
+        CritterMotion.HOVER -> 0.14f + rng.nextFloat() * 0.48f
+        CritterMotion.SWIM -> 0.64f + rng.nextFloat() * 0.24f
+        CritterMotion.PERCH -> 0.56f + rng.nextFloat() * 0.30f
+    }
+    // Gently steer resting waypoints out of the hero frog's face center when desired
+    if (avoidCenterBand && tx in 0.34f..0.66f && ty in 0.24f..0.72f) {
+        tx = if (tx < 0.5f) 0.16f + rng.nextFloat() * 0.14f else 0.70f + rng.nextFloat() * 0.16f
+    }
+    return Offset(tx.coerceIn(0.08f, 0.92f), ty.coerceIn(0.12f, 0.90f))
+}
+
+private fun createInitialAgents(
+    critters: List<PondCritter>,
+    avoidCenterBand: Boolean
+): List<RoamingPetAgent> {
+    return critters.mapIndexed { idx, critter ->
+        val rng = Random(critter.id.hashCode() * 31 + idx * 17)
+        val startX = when (idx % 4) {
+            0 -> 0.14f + rng.nextFloat() * 0.12f
+            1 -> 0.74f + rng.nextFloat() * 0.14f
+            2 -> 0.22f + rng.nextFloat() * 0.14f
+            else -> 0.66f + rng.nextFloat() * 0.16f
+        }
+        val startY = when (critter.motion) {
+            CritterMotion.HOVER -> 0.18f + (idx % 3) * 0.14f
+            CritterMotion.SWIM -> 0.72f + (idx % 3) * 0.07f
+            CritterMotion.PERCH -> 0.66f + (idx % 2) * 0.14f
+        }.coerceIn(0.14f, 0.88f)
+        val wp = pickNextWaypoint(critter.motion, startX, rng, avoidCenterBand)
+        val speed = when (critter.motion) {
+            CritterMotion.HOVER -> 0.14f + rng.nextFloat() * 0.05f
+            CritterMotion.SWIM -> 0.11f + rng.nextFloat() * 0.04f
+            CritterMotion.PERCH -> 0.085f + rng.nextFloat() * 0.03f
+        }
+        RoamingPetAgent(
+            critter = critter,
+            nx = startX,
+            ny = startY,
+            targetX = wp.x,
+            targetY = wp.y,
+            facingRight = wp.x >= startX,
+            pauseSeconds = 0.25f * (idx % 3),
+            phase = idx * 1.35f,
+            speed = speed
+        )
+    }
+}
+
+private fun stepRoamingAgents(
+    agents: List<RoamingPetAgent>,
+    dtSec: Float,
+    rng: Random,
+    avoidCenterBand: Boolean,
+    recordTrail: Boolean
 ) {
-    if (equippedCritters.isEmpty()) return
+    for (agent in agents) {
+        agent.phase += dtSec * when (agent.critter.motion) {
+            CritterMotion.HOVER -> 3.4f
+            CritterMotion.SWIM -> 2.8f
+            CritterMotion.PERCH -> 2.4f
+        }
 
-    val transition = rememberInfiniteTransition(label = "pond_critters")
-    val t by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
-        label = "critter_orbit"
-    )
-    val wingFlutter by transition.animateFloat(
-        initialValue = -1f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(220, easing = LinearEasing), RepeatMode.Reverse),
-        label = "wing_flutter"
-    )
+        if (agent.pauseSeconds > 0f) {
+            agent.pauseSeconds = (agent.pauseSeconds - dtSec).coerceAtLeast(0f)
+            if (agent.pauseSeconds == 0f) {
+                val next = pickNextWaypoint(agent.critter.motion, agent.nx, rng, avoidCenterBand)
+                agent.targetX = next.x
+                agent.targetY = next.y
+            }
+            continue
+        }
 
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        equippedCritters.take(3).forEachIndexed { index, critter ->
-            val slot = when (index) {
-                0 -> Offset(w * 0.14f, h * 0.28f)
-                1 -> Offset(w * 0.86f, h * 0.26f)
-                else -> Offset(w * 0.84f, h * 0.78f)
+        val dx = agent.targetX - agent.nx
+        val dy = agent.targetY - agent.ny
+        val dist = hypot(dx, dy)
+        if (dist < 0.025f) {
+            agent.pauseSeconds = when (agent.critter.motion) {
+                CritterMotion.HOVER -> 0.45f + rng.nextFloat() * 0.65f
+                CritterMotion.SWIM -> 0.35f + rng.nextFloat() * 0.60f
+                CritterMotion.PERCH -> 0.90f + rng.nextFloat() * 1.15f
             }
-            val pos = when (critter.motion) {
-                CritterMotion.HOVER -> Offset(
-                    x = slot.x + cos(t + index * 2f) * 14.dp.toPx(),
-                    y = slot.y + sin(t * 2f + index) * 8.dp.toPx()
-                )
-                CritterMotion.SWIM -> Offset(
-                    x = (if (index == 0) w * 0.16f else w * 0.82f) + sin(t + index) * 16.dp.toPx(),
-                    y = h * 0.82f + cos(t * 2f + index) * 5.dp.toPx()
-                )
-                CritterMotion.PERCH -> Offset(
-                    x = if (index == 0) w * 0.14f else w * 0.86f,
-                    y = h * 0.78f + sin(t + index) * 2.5.dp.toPx()
-                )
+        } else {
+            val step = (agent.speed * dtSec).coerceAtMost(dist)
+            val vx = (dx / dist) * step
+            val vy = (dy / dist) * step
+            agent.nx = (agent.nx + vx).coerceIn(0.07f, 0.93f)
+            agent.ny = (agent.ny + vy).coerceIn(0.12f, 0.90f)
+            if (abs(dx) > 0.012f) {
+                agent.facingRight = dx >= 0f
             }
-            drawCritterSprite(
-                critter = critter,
-                center = pos,
-                scalePx = 15.dp.toPx(),
-                phase = t + index * 1.3f,
-                wingFlutter = wingFlutter
-            )
+            if (recordTrail) {
+                val last = agent.trail.lastOrNull()
+                if (last == null || hypot(agent.nx - last.x, agent.ny - last.y) > 0.035f) {
+                    agent.trail.addLast(Offset(agent.nx, agent.ny))
+                    while (agent.trail.size > 6) {
+                        agent.trail.removeFirst()
+                    }
+                }
+            }
         }
     }
 }
 
 /**
- * Renders EVERY unlocked Pond Critter Pet together across the pond stage (used in Dev QA
- * to inspect all 16 animated critters simultaneously across sky, lily banks, and water).
+ * Renders up to 3 equipped Pond Critter Pets actively roaming, swimming, flying, and exploring
+ * around the player's pond on the Home screen. Tapping any pet opens its dedicated care screen!
+ */
+@Composable
+fun PondCritterCompanionsCanvas(
+    equippedCritters: List<PondCritter>,
+    modifier: Modifier = Modifier,
+    petCareById: Map<String, PetCareSnapshot> = emptyMap(),
+    onPetClick: ((PondCritter) -> Unit)? = null
+) {
+    if (equippedCritters.isEmpty()) return
+
+    val critterKey = remember(equippedCritters) { equippedCritters.map { it.id } }
+    val agents = remember(critterKey) {
+        createInitialAgents(equippedCritters.take(3), avoidCenterBand = true)
+    }
+    val frameTickState = remember { mutableLongStateOf(0L) }
+    val canvasSizeRef = remember { FloatArray(2) }
+
+    val transition = rememberInfiniteTransition(label = "pond_critters_flutter")
+    val wingFlutterState = transition.animateFloat(
+        initialValue = -1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(210, easing = LinearEasing), RepeatMode.Reverse),
+        label = "wing_flutter"
+    )
+
+    LaunchedEffect(critterKey) {
+        val rng = Random(System.currentTimeMillis())
+        var lastNanos = 0L
+        while (true) {
+            withFrameNanos { nowNanos ->
+                if (lastNanos != 0L) {
+                    val dt = ((nowNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                    stepRoamingAgents(
+                        agents = agents,
+                        dtSec = dt,
+                        rng = rng,
+                        avoidCenterBand = true,
+                        recordTrail = true
+                    )
+                    frameTickState.longValue = nowNanos
+                }
+                lastNanos = nowNanos
+            }
+        }
+    }
+
+    val tapModifier = if (onPetClick != null) {
+        Modifier.pointerInput(critterKey, onPetClick) {
+            detectTapGestures { tapOffset ->
+                val w = canvasSizeRef[0]
+                val h = canvasSizeRef[1]
+                if (w <= 0f || h <= 0f) return@detectTapGestures
+                val hitRadiusPx = 42.dp.toPx()
+                var bestAgent: RoamingPetAgent? = null
+                var bestDist = hitRadiusPx
+                for (agent in agents) {
+                    val px = agent.nx * w
+                    val py = agent.ny * h
+                    val d = hypot(tapOffset.x - px, tapOffset.y - py)
+                    if (d <= bestDist) {
+                        bestDist = d
+                        bestAgent = agent
+                    }
+                }
+                bestAgent?.let { onPetClick(it.critter) }
+            }
+        }
+    } else {
+        Modifier
+    }
+
+    Canvas(modifier = modifier.then(tapModifier)) {
+        // Read frameTickState & wingFlutterState in draw phase only so host composable never recomposes at 60fps
+        if (frameTickState.longValue < 0L) return@Canvas
+        val wingFlutter = wingFlutterState.value
+        val w = size.width
+        val h = size.height
+        canvasSizeRef[0] = w
+        canvasSizeRef[1] = h
+        val spriteScale = 16.dp.toPx()
+
+        for (agent in agents) {
+            // Subtle wake / stardust trail behind roaming pets
+            agent.trail.forEachIndexed { trailIdx, pt ->
+                val frac = (trailIdx + 1).toFloat() / (agent.trail.size + 1).toFloat()
+                val tx = pt.x * w
+                val ty = pt.y * h
+                when (agent.critter.motion) {
+                    CritterMotion.SWIM -> {
+                        drawOval(
+                            color = Color(0xFF56CFE1).copy(alpha = 0.24f * frac),
+                            topLeft = Offset(tx - (9f * frac).dp.toPx(), ty + 4.dp.toPx()),
+                            size = Size((18f * frac).dp.toPx(), (6f * frac).dp.toPx()),
+                            style = Stroke(1.2.dp.toPx())
+                        )
+                    }
+                    CritterMotion.HOVER -> {
+                        drawCircle(
+                            color = Color(agent.critter.accentHex).copy(alpha = 0.34f * frac),
+                            radius = (2.6f * frac).dp.toPx(),
+                            center = Offset(tx, ty)
+                        )
+                    }
+                    CritterMotion.PERCH -> {
+                        drawCircle(
+                            color = Color(0xFF34D399).copy(alpha = 0.20f * frac),
+                            radius = (2.2f * frac).dp.toPx(),
+                            center = Offset(tx, ty + 8.dp.toPx())
+                        )
+                    }
+                }
+            }
+
+            val bobY = when (agent.critter.motion) {
+                CritterMotion.HOVER -> sin(agent.phase * 1.4f) * 6.dp.toPx()
+                CritterMotion.SWIM -> cos(agent.phase * 1.3f) * 3.5.dp.toPx()
+                CritterMotion.PERCH -> {
+                    val hop = abs(sin(agent.phase * 1.5f))
+                    if (agent.pauseSeconds > 0f) -hop * 1.5.dp.toPx() else -hop * 4.5.dp.toPx()
+                }
+            }
+            val pos = Offset(
+                x = agent.nx * w,
+                y = (agent.ny * h + bobY).coerceIn(spriteScale, (h - spriteScale).coerceAtLeast(spriteScale))
+            )
+
+            // Soft touch-invitation aura beneath pet (lightweight concentric glow avoids per-frame Brush allocation)
+            val auraColor = Color(agent.critter.accentHex)
+            drawCircle(color = auraColor.copy(alpha = 0.11f), radius = spriteScale * 1.65f, center = pos)
+            drawCircle(color = auraColor.copy(alpha = 0.13f), radius = spriteScale * 1.05f, center = pos)
+
+            if (agent.facingRight) {
+                drawCritterSprite(
+                    critter = agent.critter,
+                    center = pos,
+                    scalePx = spriteScale,
+                    phase = agent.phase,
+                    wingFlutter = wingFlutter
+                )
+            } else {
+                scale(scaleX = -1f, scaleY = 1f, pivot = pos) {
+                    drawCritterSprite(
+                        critter = agent.critter,
+                        center = pos,
+                        scalePx = spriteScale,
+                        phase = agent.phase,
+                        wingFlutter = wingFlutter
+                    )
+                }
+            }
+
+            // Tiny pulsing care badge if pet wants a snack/bath/cuddle
+            val care = petCareById[agent.critter.id]
+            if (care != null && care.needsCare) {
+                val badgePos = Offset(pos.x + spriteScale * 0.9f, pos.y - spriteScale * 1.05f)
+                val pulseR = (4.5f + sin(agent.phase * 2f) * 0.8f).dp.toPx()
+                drawCircle(Color.White.copy(alpha = 0.92f), pulseR + 1.4.dp.toPx(), badgePos)
+                drawCircle(Color(0xFFFF6B9D), pulseR, badgePos)
+            }
+        }
+    }
+}
+
+/**
+ * Renders EVERY unlocked Pond Critter Pet roaming freely across the pond stage (used in Dev QA
+ * to inspect all 16 animated critters exploring sky, lily banks, and water simultaneously).
  */
 @Composable
 fun PondAllCrittersCanvas(
     critters: List<PondCritter>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onPetClick: ((PondCritter) -> Unit)? = null
 ) {
     if (critters.isEmpty()) return
 
+    val critterKey = remember(critters) { critters.map { it.id } }
+    val agents = remember(critterKey) {
+        createInitialAgents(critters, avoidCenterBand = true)
+    }
+    val frameTickState = remember { mutableLongStateOf(0L) }
+    val canvasSizeRef = remember { FloatArray(2) }
+
     val transition = rememberInfiniteTransition(label = "pond_all_critters")
-    val t by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(4600, easing = LinearEasing), RepeatMode.Restart),
-        label = "all_critter_orbit"
-    )
-    val wingFlutter by transition.animateFloat(
+    val wingFlutterState = transition.animateFloat(
         initialValue = -1f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(220, easing = LinearEasing), RepeatMode.Reverse),
         label = "all_wing_flutter"
     )
 
-    Canvas(modifier = modifier) {
+    LaunchedEffect(critterKey) {
+        val rng = Random(System.currentTimeMillis() + 77L)
+        var lastNanos = 0L
+        while (true) {
+            withFrameNanos { nowNanos ->
+                if (lastNanos != 0L) {
+                    val dt = ((nowNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                    stepRoamingAgents(
+                        agents = agents,
+                        dtSec = dt,
+                        rng = rng,
+                        avoidCenterBand = true,
+                        recordTrail = false
+                    )
+                    frameTickState.longValue = nowNanos
+                }
+                lastNanos = nowNanos
+            }
+        }
+    }
+
+    val tapModifier = if (onPetClick != null) {
+        Modifier.pointerInput(critterKey, onPetClick) {
+            detectTapGestures { tapOffset ->
+                val w = canvasSizeRef[0]
+                val h = canvasSizeRef[1]
+                if (w <= 0f || h <= 0f) return@detectTapGestures
+                val hitRadiusPx = 36.dp.toPx()
+                var bestAgent: RoamingPetAgent? = null
+                var bestDist = hitRadiusPx
+                for (agent in agents) {
+                    val px = agent.nx * w
+                    val py = agent.ny * h
+                    val d = hypot(tapOffset.x - px, tapOffset.y - py)
+                    if (d <= bestDist) {
+                        bestDist = d
+                        bestAgent = agent
+                    }
+                }
+                bestAgent?.let { onPetClick(it.critter) }
+            }
+        }
+    } else {
+        Modifier
+    }
+
+    Canvas(modifier = modifier.then(tapModifier)) {
+        if (frameTickState.longValue < 0L) return@Canvas
+        val wingFlutter = wingFlutterState.value
         val w = size.width
         val h = size.height
-        val hoverers = critters.filter { it.motion == CritterMotion.HOVER }
-        val perchers = critters.filter { it.motion == CritterMotion.PERCH }
-        val swimmers = critters.filter { it.motion == CritterMotion.SWIM }
+        canvasSizeRef[0] = w
+        canvasSizeRef[1] = h
         val spriteScale = 12.dp.toPx()
 
-        // Upper sky canopy arc for hovering/flying pets
-        val hoverAnchors = listOf(
-            Offset(0.11f, 0.24f),
-            Offset(0.24f, 0.14f),
-            Offset(0.40f, 0.11f),
-            Offset(0.60f, 0.11f),
-            Offset(0.76f, 0.14f),
-            Offset(0.89f, 0.24f),
-            Offset(0.14f, 0.44f),
-            Offset(0.86f, 0.44f)
-        )
-        hoverers.forEachIndexed { idx, critter ->
-            val anchor = hoverAnchors[idx % hoverAnchors.size]
+        for (agent in agents) {
+            val bobY = when (agent.critter.motion) {
+                CritterMotion.HOVER -> sin(agent.phase * 1.4f) * 4.5.dp.toPx()
+                CritterMotion.SWIM -> cos(agent.phase * 1.3f) * 3.dp.toPx()
+                CritterMotion.PERCH -> -abs(sin(agent.phase * 1.4f)) * 3.dp.toPx()
+            }
             val pos = Offset(
-                x = w * anchor.x + cos(t + idx * 1.1f) * 8.dp.toPx(),
-                y = h * anchor.y + sin(t * 2f + idx * 0.9f) * 5.dp.toPx()
+                x = agent.nx * w,
+                y = (agent.ny * h + bobY).coerceIn(spriteScale, (h - spriteScale).coerceAtLeast(spriteScale))
             )
-            drawCritterSprite(
-                critter = critter,
-                center = pos,
-                scalePx = spriteScale,
-                phase = t + idx * 0.85f,
-                wingFlutter = wingFlutter
-            )
-        }
-
-        // Mid-lower lily-pad banks for perching pets
-        val perchAnchors = listOf(
-            Offset(0.11f, 0.65f),
-            Offset(0.89f, 0.63f),
-            Offset(0.26f, 0.70f),
-            Offset(0.74f, 0.70f)
-        )
-        perchers.forEachIndexed { idx, critter ->
-            val anchor = perchAnchors[idx % perchAnchors.size]
-            val pos = Offset(
-                x = w * anchor.x,
-                y = h * anchor.y + sin(t + idx * 1.4f) * 2.dp.toPx()
-            )
-            drawCritterSprite(
-                critter = critter,
-                center = pos,
-                scalePx = spriteScale,
-                phase = t + idx * 1.1f,
-                wingFlutter = wingFlutter
-            )
-        }
-
-        // Lower pond ripples for swimming pets
-        val swimAnchors = listOf(
-            Offset(0.10f, 0.86f),
-            Offset(0.26f, 0.90f),
-            Offset(0.42f, 0.88f),
-            Offset(0.58f, 0.88f),
-            Offset(0.74f, 0.90f),
-            Offset(0.90f, 0.86f)
-        )
-        swimmers.forEachIndexed { idx, critter ->
-            val anchor = swimAnchors[idx % swimAnchors.size]
-            val pos = Offset(
-                x = w * anchor.x + sin(t + idx * 1.2f) * 9.dp.toPx(),
-                y = h * anchor.y + cos(t * 2f + idx * 0.8f) * 3.5.dp.toPx()
-            )
-            drawCritterSprite(
-                critter = critter,
-                center = pos,
-                scalePx = spriteScale,
-                phase = t + idx * 0.95f,
-                wingFlutter = wingFlutter
-            )
+            if (agent.facingRight) {
+                drawCritterSprite(
+                    critter = agent.critter,
+                    center = pos,
+                    scalePx = spriteScale,
+                    phase = agent.phase,
+                    wingFlutter = wingFlutter
+                )
+            } else {
+                scale(scaleX = -1f, scaleY = 1f, pivot = pos) {
+                    drawCritterSprite(
+                        critter = agent.critter,
+                        center = pos,
+                        scalePx = spriteScale,
+                        phase = agent.phase,
+                        wingFlutter = wingFlutter
+                    )
+                }
+            }
         }
     }
 }
@@ -422,16 +687,45 @@ fun PondAllCrittersCanvas(
 fun PondCritterPreviewIcon(
     critter: PondCritter,
     size: Dp = 46.dp,
+    animate: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    Canvas(modifier = modifier.size(size)) {
-        drawCritterSprite(
-            critter = critter,
-            center = Offset(this.size.width * 0.5f, this.size.height * 0.52f),
-            scalePx = this.size.minDimension * 0.34f,
-            phase = 0.6f,
-            wingFlutter = 0.5f
+    if (animate) {
+        val transition = rememberInfiniteTransition(label = "pet_icon_anim")
+        val phaseState = transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart),
+            label = "pet_icon_phase"
         )
+        val flutterState = transition.animateFloat(
+            initialValue = -1f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(240, easing = LinearEasing), RepeatMode.Reverse),
+            label = "pet_icon_flutter"
+        )
+        Canvas(modifier = modifier.size(size)) {
+            val phase = phaseState.value
+            val flutter = flutterState.value
+            val bob = sin(phase) * this.size.minDimension * 0.04f
+            drawCritterSprite(
+                critter = critter,
+                center = Offset(this.size.width * 0.5f, this.size.height * 0.52f + bob),
+                scalePx = this.size.minDimension * 0.34f,
+                phase = phase,
+                wingFlutter = flutter
+            )
+        }
+    } else {
+        Canvas(modifier = modifier.size(size)) {
+            drawCritterSprite(
+                critter = critter,
+                center = Offset(this.size.width * 0.5f, this.size.height * 0.52f),
+                scalePx = this.size.minDimension * 0.34f,
+                phase = 0.6f,
+                wingFlutter = 0.5f
+            )
+        }
     }
 }
 

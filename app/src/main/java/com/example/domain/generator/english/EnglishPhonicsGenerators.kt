@@ -405,7 +405,19 @@ object EnglishPhonicsGenerators {
         AltSpellingItem("giant", "g", listOf("j", "c", "s"), "A huge storybook person", 3, missingIndex = 0),
         AltSpellingItem("city", "c", listOf("s", "k", "z"), "A very large town like London", 3, missingIndex = 0),
         AltSpellingItem("wheel", "wh", listOf("w", "h", "th"), "Round part that spins on a bike", 3, missingIndex = 0),
-        AltSpellingItem("chew", "ew", listOf("oo", "ue", "ow"), "Bite food slowly with your teeth", 3)
+        AltSpellingItem("chew", "ew", listOf("oo", "ue", "ow"), "Bite food slowly with your teeth", 3),
+        // Missing Year 1 DfE Appendix 1 graphemes: ea (/ɛ/), oe, ore, au, are, nk
+        AltSpellingItem("bread", "ea", listOf("e", "ee", "ai"), "Sliced and toasted for breakfast", 2),
+        AltSpellingItem("head", "ea", listOf("e", "ee", "ai"), "Where you wear a woolly hat", 2),
+        AltSpellingItem("toe", "oe", listOf("oa", "ow", "oo"), "One of five digits on your foot", 2),
+        AltSpellingItem("more", "ore", listOf("or", "aw", "au"), "A greater amount than before", 2),
+        AltSpellingItem("score", "ore", listOf("or", "aw", "au"), "Win a goal in football", 2),
+        AltSpellingItem("author", "au", listOf("aw", "or", "ou"), "A writer of books and stories", 3, missingIndex = 0),
+        AltSpellingItem("haunt", "au", listOf("aw", "or", "ou"), "A spooky castle tale", 3),
+        AltSpellingItem("care", "are", listOf("air", "ear", "er"), "Look after someone kindly", 3),
+        AltSpellingItem("share", "are", listOf("air", "ear", "er"), "Split snacks fairly with friends", 3),
+        AltSpellingItem("bank", "nk", listOf("ng", "ck", "nt"), "Grassy slope beside a river", 1),
+        AltSpellingItem("think", "nk", listOf("ng", "ck", "nt"), "Use your clever brain to solve a puzzle", 1)
     )
 
     fun generateDigraphsTrigraphs(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
@@ -537,7 +549,7 @@ object EnglishPhonicsGenerators {
     )
     private val syllableThreeFour = listOf(
         "butterfly" to 3, "elephant" to 3, "dinosaur" to 3, "umbrella" to 3, "banana" to 3,
-        "wonderful" to 3, "kangaroo" to 3, "potato" to 3, "october" to 3, "tomorrow" to 3,
+        "wonderful" to 3, "kangaroo" to 3, "potato" to 3, "October" to 3, "tomorrow" to 3,
         "caterpillar" to 4, "watermelon" to 4, "alligator" to 4, "helicopter" to 4,
         "cauliflower" to 4, "television" to 4
     )
@@ -741,7 +753,13 @@ object EnglishPhonicsGenerators {
         TrickyWord("says", "ay", listOf("e", "ai", "ey"), "Speaks out loud", "The sign says keep left."),
         TrickyWord("there", "ere", listOf("air", "ear", "are"), "Over in that place", "Look over there by the tree."),
         TrickyWord("one", "o", listOf("w", "u", "a"), "The number 1", "I have one bright green frog.", missingIndex = 0),
-        TrickyWord("ask", "a", listOf("ar", "o", "u"), "Put a question to someone", "Ask your teacher if you need help.", missingIndex = 0)
+        TrickyWord("ask", "a", listOf("ar", "o", "u"), "Put a question to someone", "Ask your teacher if you need help.", missingIndex = 0),
+        TrickyWord("of", "f", listOf("v", "ff", "ve"), "Belonging to or made from", "A cup of warm cocoa tastes lovely."),
+        TrickyWord("his", "s", listOf("z", "ss", "ce"), "Belonging to a boy or man", "Sam hung his scarf on the peg."),
+        TrickyWord("has", "s", listOf("z", "ss", "ce"), "Owns or holds something", "That frog has bright golden eyes."),
+        TrickyWord("the", "th", listOf("f", "d", "sh"), "Points to a specific thing", "The pond sparkled in the sunshine."),
+        TrickyWord("do", "o", listOf("oo", "u", "ew"), "Carry out an action", "What shall we do after lunch?"),
+        TrickyWord("she", "e", listOf("ee", "ea", "y"), "Refers to a girl or woman", "She painted a cheerful rainbow.")
     )
 
     private val y1Exceptions = listOf(
@@ -775,7 +793,18 @@ object EnglishPhonicsGenerators {
         TrickyWord("find", "i", listOf("igh", "ie", "y"), "Discover something lost", "Help me find my green pencil."),
         TrickyWord("kind", "i", listOf("igh", "ie", "y"), "Friendly and caring", "It is kind to share your toys."),
         TrickyWord("behind", "i", listOf("igh", "ie", "y"), "At the back of something", "The cat hid behind the sofa."),
-        TrickyWord("children", "dr", listOf("jr", "tr", "ch"), "Young boys and girls", "The children sang in assembly.")
+        TrickyWord("children", "dr", listOf("jr", "tr", "ch"), "Young boys and girls", "The children sang in assembly."),
+        TrickyWord("door", "oo", listOf("or", "aw", "oa"), "Opens to let you into a room", "Please shut the classroom door gently."),
+        TrickyWord("floor", "oo", listOf("or", "aw", "oa"), "The surface you walk on indoors", "Sit criss-cross on the carpet floor."),
+        TrickyWord("poor", "oo", listOf("or", "aw", "oa"), "Having very little money or unlucky", "The poor hedgehog lost its cosy nest."),
+        TrickyWord("wild", "i", listOf("igh", "ie", "y"), "Living free in nature", "Wild poppies grew beside the footpath."),
+        TrickyWord("most", "o", listOf("oa", "ow", "oe"), "Nearly all of something", "Most pupils brought their wellies."),
+        TrickyWord("only", "o", listOf("oa", "ow", "oe"), "Just one and no more", "There is only one biscuit left!", missingIndex = 0),
+        TrickyWord("both", "o", listOf("oa", "ow", "oe"), "The two of them together", "Both twins wore matching blue coats."),
+        TrickyWord("after", "a", listOf("ar", "o", "u"), "Following later in time", "We read stories after lunch.", missingIndex = 0),
+        TrickyWord("father", "a", listOf("ar", "o", "u"), "A dad", "My father baked warm cheese scones."),
+        TrickyWord("grass", "ss", listOf("s", "ce", "se"), "Green blades covering a lawn", "Dew sparkled on the morning grass."),
+        TrickyWord("plant", "a", listOf("ar", "o", "u"), "A living flower, bush, or tree", "Water the classroom plant every Friday.")
     )
 
     private val y2TrickyExceptions = listOf(
@@ -792,7 +821,16 @@ object EnglishPhonicsGenerators {
         TrickyWord("steak", "ea", listOf("ay", "ai", "ee"), "A slice of meat or fish", "Dad grilled a tasty salmon steak."),
         TrickyWord("prove", "o", listOf("oo", "u", "ou"), "Show that something is true", "Can you prove your answer is right?"),
         TrickyWord("half", "lf", listOf("f", "ff", "rf"), "One of two equal parts", "Cut the orange in half."),
-        TrickyWord("hour", "ho", listOf("o", "ow", "ou"), "Sixty minutes of time", "The train journey took one hour.")
+        TrickyWord("hour", "ho", listOf("o", "ow", "ou"), "Sixty minutes of time", "The train journey took one hour."),
+        TrickyWord("move", "o", listOf("oo", "u", "ou"), "Change position or place", "Watch the bright frog move swiftly!"),
+        TrickyWord("sure", "s", listOf("sh", "ch", "ss"), "Completely certain", "Are you sure you packed your PE kit?", missingIndex = 0),
+        TrickyWord("eye", "ye", listOf("igh", "ie", "i"), "Organ you use to see", "A robin kept a sharp eye on the worm."),
+        TrickyWord("who", "wh", listOf("h", "w", "ho"), "Question word for a person", "Who left their green jumper in the hall?"),
+        TrickyWord("any", "a", listOf("e", "ai", "ea"), "One or some at all", "Are there any strawberries left?", missingIndex = 0),
+        TrickyWord("many", "a", listOf("e", "ai", "ea"), "A large number of things", "Many birds nest in the tall hedgerow."),
+        TrickyWord("everybody", "er", listOf("r", "ar", "ir"), "Every single person", "Everybody cheered at the finish line."),
+        TrickyWord("even", "e", listOf("ee", "ea", "ie"), "Level, or used for emphasis", "Even the smallest frog cleared the log.", missingIndex = 0),
+        TrickyWord("Christmas", "Ch", listOf("K", "C", "Sh"), "A winter festival in December", "We sang festive carols at Christmas.", missingIndex = 0)
     )
 
     fun generateCommonExceptions(level: Int, scale: Double, rng: Random): MathQuestion {

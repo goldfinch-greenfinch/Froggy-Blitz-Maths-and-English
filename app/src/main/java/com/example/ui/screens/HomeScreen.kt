@@ -9,6 +9,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -83,6 +85,7 @@ import com.example.domain.frog.AccessoryCatalog
 import com.example.domain.frog.FrogAppearance
 import com.example.domain.frog.FrogAppearanceUnlocks
 import com.example.domain.gamification.FrogStampCatalog
+import com.example.domain.gamification.PetCareSnapshot
 import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.ui.components.LilyPadStagePodium
 import com.example.ui.components.PondBiomeBackdrop
@@ -105,6 +108,7 @@ import com.example.ui.theme.SunnyAmber
 import com.example.ui.theme.SunnyAmberOnSoft
 import com.example.ui.theme.SunnyAmberSoft
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     profile: ChildProfileEntity,
@@ -112,12 +116,14 @@ fun HomeScreen(
     achievementCount: Int,
     stampCount: Int = 0,
     unlockedCollectibleIds: Set<String> = emptySet(),
+    petCareById: Map<String, PetCareSnapshot> = emptyMap(),
     onStartMaths: () -> Unit,
     onStartEnglish: () -> Unit,
     onOpenStampBook: () -> Unit = {},
     onOpenStats: () -> Unit,
     onOpenWardrobe: () -> Unit,
     onEditFrog: () -> Unit,
+    onOpenPetDetail: (String) -> Unit = {},
     onSwitchProfile: () -> Unit,
     onToggleSound: () -> Unit,
     onToggleCritter: (String) -> Unit = {},
@@ -178,13 +184,13 @@ fun HomeScreen(
                         .padding(horizontal = 20.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Zone 1: Minimal Top Utility Bar (Top-Right kept clear for Star & Key HUD)
-                    Row(
+                    // Zone 1: Minimal Top Utility Bar (Top-Right kept clear for Level, Star & Key HUD)
+                    FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(end = 132.dp),
+                            .padding(end = 168.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Surface(
                             onClick = onSwitchProfile,
@@ -193,6 +199,7 @@ fun HomeScreen(
                             border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline),
                             shadowElevation = 2.dp,
                             modifier = Modifier
+                                .align(Alignment.CenterVertically)
                                 .minimumInteractiveComponentSize()
                                 .testTag("switch_profile_button")
                         ) {
@@ -210,7 +217,9 @@ fun HomeScreen(
                                 Text(
                                     text = "Frogs",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -219,7 +228,8 @@ fun HomeScreen(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                             border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline),
-                            shadowElevation = 2.dp
+                            shadowElevation = 2.dp,
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         ) {
                             IconButton(
                                 onClick = onToggleSound,
@@ -243,13 +253,14 @@ fun HomeScreen(
                                 border = BorderStroke(1.2.dp, SunnyAmber),
                                 shadowElevation = 2.dp,
                                 modifier = Modifier
+                                    .align(Alignment.CenterVertically)
                                     .minimumInteractiveComponentSize()
                                     .testTag("home_dev_qa_entry_button")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.BugReport,
@@ -261,7 +272,9 @@ fun HomeScreen(
                                         text = stringResource(R.string.dev_sampler_button),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
-                                        color = SunnyAmberOnSoft
+                                        color = SunnyAmberOnSoft,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -270,15 +283,18 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    // Zone 2: Calm Hero Frog Stage
+                    // Zone 2: Calm Hero Frog Stage with free-roaming interactive Pond Pets
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(148.dp),
+                            .height(176.dp)
+                            .testTag("home_pond_stage"),
                         contentAlignment = Alignment.Center
                     ) {
                         PondCritterCompanionsCanvas(
                             equippedCritters = equippedCritters,
+                            petCareById = petCareById,
+                            onPetClick = { critter -> onOpenPetDetail(critter.id) },
                             modifier = Modifier.fillMaxSize()
                         )
                         LilyPadStagePodium(
@@ -299,8 +315,22 @@ fun HomeScreen(
                             animateIdle = true,
                             modifier = Modifier
                                 .padding(bottom = 14.dp)
+                                .clip(CircleShape)
                                 .testTag("home_frog_avatar")
                                 .clickable(onClick = onEditFrog)
+                        )
+                    }
+
+                    if (equippedCritters.isNotEmpty()) {
+                        Text(
+                            text = "Tap a roaming pet to name, feed, pet & clean it!",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = headerSubtextColor,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .testTag("home_pond_pet_tap_hint")
                         )
                     }
 
@@ -317,11 +347,12 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(2.dp))
 
                     Text(
-                        text = "Level ${profile.levelsCompleted + 1}  •  Shop in $levelsUntilShop",
+                        text = "Level ${profile.levelsCompleted + 1} / ${PondCollectibleCatalog.MAX_PET_UNLOCK_LEVEL}  •  Shop in $levelsUntilShop",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = headerSubtextColor,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.testTag("home_level_subtitle")
                     )
 
                     Spacer(modifier = Modifier.height(10.dp))
@@ -500,6 +531,11 @@ fun HomeScreen(
                 baseFrogAppearance = baseAppearance,
                 equippedAccessories = equipped,
                 levelsCompleted = profile.levelsCompleted,
+                petCareById = petCareById,
+                onOpenPetDetail = { critterId ->
+                    showPondCollectionDrawer = false
+                    onOpenPetDetail(critterId)
+                },
                 onToggleCritter = onToggleCritter,
                 onSelectBiome = onSelectBiome,
                 onSelectSkin = onSelectSkin,

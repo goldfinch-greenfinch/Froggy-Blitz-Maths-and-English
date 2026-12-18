@@ -135,9 +135,16 @@ fun QuestionVisualCanvas(
         is QuestionVisual.CompassDiagram,
         is QuestionVisual.LineGraphDiagram,
         is QuestionVisual.PieChartDiagram,
-        is QuestionVisual.TimetableDiagram -> 220.dp
+        is QuestionVisual.TimetableDiagram,
+        is QuestionVisual.TallyChartDiagram,
+        is QuestionVisual.PictogramDiagram,
+        is QuestionVisual.VennDiagram,
+        is QuestionVisual.RectilinearLShapeDiagram -> 220.dp
         is QuestionVisual.NumberLine,
-        is QuestionVisual.SequenceTilesDiagram -> 196.dp
+        is QuestionVisual.SequenceTilesDiagram,
+        is QuestionVisual.Net3DDiagram,
+        is QuestionVisual.TriangleAreaDiagram,
+        is QuestionVisual.ParallelogramAreaDiagram -> 196.dp
         is QuestionVisual.RulerDiagram -> 176.dp
         else -> 188.dp
     }
@@ -189,6 +196,15 @@ fun QuestionVisualCanvas(
                 is QuestionVisual.LineGraphDiagram -> with(FullCurriculumVisualRenderers) { drawLineGraph(visual, inkColor, pondPhase) }
                 is QuestionVisual.PieChartDiagram -> with(FullCurriculumVisualRenderers) { drawPieChart(visual, inkColor, pondPhase) }
                 is QuestionVisual.TimetableDiagram -> with(FullCurriculumVisualRenderers) { drawTimetable(visual, inkColor, pondPhase) }
+                is QuestionVisual.TallyChartDiagram -> with(ExpandedMathsVisualRenderers) { drawTallyChart(visual, inkColor, pondPhase) }
+                is QuestionVisual.PictogramDiagram -> with(ExpandedMathsVisualRenderers) { drawPictogram(visual, inkColor, pondPhase) }
+                is QuestionVisual.VennDiagram -> with(ExpandedMathsVisualRenderers) { drawVennDiagram(visual, inkColor, pondPhase) }
+                is QuestionVisual.LineRelationDiagram -> with(ExpandedMathsVisualRenderers) { drawLineRelation(visual, inkColor, pondPhase) }
+                is QuestionVisual.PolygonClassifyDiagram -> with(ExpandedMathsVisualRenderers) { drawPolygonClassify(visual, inkColor, pondPhase) }
+                is QuestionVisual.Net3DDiagram -> with(ExpandedMathsVisualRenderers) { drawNet3D(visual, inkColor, pondPhase) }
+                is QuestionVisual.RectilinearLShapeDiagram -> with(ExpandedMathsVisualRenderers) { drawRectilinearLShape(visual, inkColor, pondPhase) }
+                is QuestionVisual.TriangleAreaDiagram -> with(ExpandedMathsVisualRenderers) { drawTriangleArea(visual, inkColor, pondPhase) }
+                is QuestionVisual.ParallelogramAreaDiagram -> with(ExpandedMathsVisualRenderers) { drawParallelogramArea(visual, inkColor, pondPhase) }
             }
         }
     }

@@ -470,6 +470,69 @@ object ArithmeticGenerators {
                 }
             }
         }
+        if (level == 5) {
+            val mode = when {
+                targetScale >= 0.72 -> rng.nextInt(4)
+                targetScale >= 0.45 -> rng.nextInt(3)
+                else -> 0
+            }
+            when (mode) {
+                1 -> {
+                    // UK Y4-Y6 4-digit addition
+                    val a = rng.nextInt(1150, 4850)
+                    val b = rng.nextInt(1050, 3950)
+                    val ans = a + b
+                    return MathQuestion(
+                        id = UUID.randomUUID().toString(),
+                        categoryId = "addition",
+                        level = 5,
+                        relativeScale = 0.86,
+                        prompt = "Add the 4-digit numbers",
+                        expression = "$a + $b = ?",
+                        inputMode = InputMode.NUMBER_PAD,
+                        correctAnswer = ans.toString(),
+                        explanation = "$a + $b = $ans."
+                    )
+                }
+                2 -> {
+                    // Mental 3-addend addition with friendly ten-pair
+                    val ones = rng.nextInt(1, 9)
+                    val a = rng.nextInt(1, 5) * 10 + ones
+                    val c = rng.nextInt(1, 4) * 10 + (10 - ones)
+                    val b = rng.nextInt(12, 48)
+                    val ans = a + b + c
+                    return MathQuestion(
+                        id = UUID.randomUUID().toString(),
+                        categoryId = "addition",
+                        level = 5,
+                        relativeScale = 0.72,
+                        prompt = "Add all three numbers (spot a friendly pair!)",
+                        expression = "$a + $b + $c = ?",
+                        inputMode = InputMode.NUMBER_PAD,
+                        correctAnswer = ans.toString(),
+                        explanation = "Pair $a + $c = ${a + c}, then add $b to get $ans."
+                    )
+                }
+                3 -> {
+                    // Mental compensation (+99, +199, +299)
+                    val a = rng.nextInt(145, 785)
+                    val comp = listOf(99, 199, 299)[rng.nextInt(3)]
+                    val ans = a + comp
+                    return MathQuestion(
+                        id = UUID.randomUUID().toString(),
+                        categoryId = "addition",
+                        level = 5,
+                        relativeScale = 0.80,
+                        prompt = "Use a mental trick to add quickly!",
+                        expression = "$a + $comp = ?",
+                        inputMode = InputMode.NUMBER_PAD,
+                        correctAnswer = ans.toString(),
+                        explanation = "Add ${comp + 1} to get ${a + comp + 1}, then subtract 1 = $ans."
+                    )
+                }
+                else -> Unit
+            }
+        }
         val (a, b) = pickNearScale(candidates, targetScale, rng) { (x, y) -> computeAdditionScale(x, y) }
         val scale = computeAdditionScale(a, b)
         val ans = a + b
@@ -514,6 +577,46 @@ object ArithmeticGenerators {
                     val b = rng.nextInt(25, a - 25)
                     a to b
                 }
+            }
+        }
+        if (level == 5) {
+            val mode = if (targetScale >= 0.55) rng.nextInt(3) else 0
+            when (mode) {
+                1 -> {
+                    // 4-digit subtraction (UK Y4-Y6)
+                    val a = rng.nextInt(2450, 8950)
+                    val b = rng.nextInt(1050, a - 420)
+                    val ans = a - b
+                    return MathQuestion(
+                        id = UUID.randomUUID().toString(),
+                        categoryId = "subtraction",
+                        level = 5,
+                        relativeScale = 0.88,
+                        prompt = "Subtract the 4-digit numbers",
+                        expression = "$a − $b = ?",
+                        inputMode = InputMode.NUMBER_PAD,
+                        correctAnswer = ans.toString(),
+                        explanation = "$a − $b = $ans."
+                    )
+                }
+                2 -> {
+                    // Subtracting across zeros (1000, 2000, 3000, 5000)
+                    val top = listOf(1000, 2000, 3000, 4000, 5000)[rng.nextInt(5)]
+                    val sub = rng.nextInt(125, top - 150).let { if (it % 10 == 0) it + 7 else it }
+                    val ans = top - sub
+                    return MathQuestion(
+                        id = UUID.randomUUID().toString(),
+                        categoryId = "subtraction",
+                        level = 5,
+                        relativeScale = 0.90,
+                        prompt = "Subtract across the zeros carefully!",
+                        expression = "$top − $sub = ?",
+                        inputMode = InputMode.NUMBER_PAD,
+                        correctAnswer = ans.toString(),
+                        explanation = "$top − $sub = $ans (check: $ans + $sub = $top)."
+                    )
+                }
+                else -> Unit
             }
         }
         val (a, b) = pickNearScale(candidates, targetScale, rng) { (x, y) -> computeSubtractionScale(x, y) }
@@ -582,6 +685,72 @@ object ArithmeticGenerators {
                         a to b
                     }
                 }
+            }
+        }
+        if (level == 5) {
+            val mode = when {
+                targetScale < 0.42 -> rng.nextInt(2) // 0=existing x10s, 1=3-number product
+                targetScale < 0.72 -> rng.nextInt(3) // 0=existing, 1=3-number, 2=3d x 1d
+                else -> rng.nextInt(1, 4)            // 1=3-number, 2=3d x 1d, 3=2d x 2d
+            }
+            when (mode) {
+                1 -> {
+                    // UK Y4 associative 3-number multiplication
+                    val triples = listOf(
+                        Triple(2, 7, 5), Triple(4, 6, 5), Triple(2, 9, 5), Triple(5, 8, 2),
+                        Triple(4, 7, 5), Triple(2, 8, 5), Triple(4, 9, 5), Triple(5, 6, 2),
+                        Triple(3, 4, 5), Triple(2, 3, 10), Triple(4, 3, 5), Triple(2, 6, 5),
+                        Triple(3, 2, 7), Triple(4, 2, 8), Triple(5, 3, 4)
+                    )
+                    val (x, y, z) = triples[rng.nextInt(triples.size)]
+                    val ans = x * y * z
+                    return MathQuestion(
+                        id = UUID.randomUUID().toString(),
+                        categoryId = "multiplication",
+                        level = 5,
+                        relativeScale = 0.64,
+                        prompt = "Multiply all three numbers together!",
+                        expression = "$x × $y × $z = ?",
+                        inputMode = InputMode.NUMBER_PAD,
+                        correctAnswer = ans.toString(),
+                        explanation = "$x × $y × $z = $ans."
+                    )
+                }
+                2 -> {
+                    // UK Y4-Y5 3-digit x 1-digit
+                    val a = rng.nextInt(112, 348)
+                    val b = rng.nextInt(3, 8)
+                    val ans = a * b
+                    return MathQuestion(
+                        id = UUID.randomUUID().toString(),
+                        categoryId = "multiplication",
+                        level = 5,
+                        relativeScale = 0.84,
+                        prompt = "Multiply the 3-digit number",
+                        expression = "$a × $b = ?",
+                        inputMode = InputMode.NUMBER_PAD,
+                        correctAnswer = ans.toString(),
+                        explanation = "$a × $b = $ans."
+                    )
+                }
+                3 -> {
+                    // UK Y5-Y6 2-digit x 2-digit long multiplication
+                    val a = rng.nextInt(12, 26)
+                    val b = rng.nextInt(11, 20)
+                    val ans = a * b
+                    return MathQuestion(
+                        id = UUID.randomUUID().toString(),
+                        categoryId = "multiplication",
+                        level = 5,
+                        relativeScale = 0.94,
+                        prompt = "Work out this 2-digit × 2-digit multiplication",
+                        expression = "$a × $b = ?",
+                        inputMode = InputMode.NUMBER_PAD,
+                        correctAnswer = ans.toString(),
+                        explanation = "$a × $b = $ans."
+                    )
+                }
+                else -> Unit
             }
         }
         val (a, b) = pickNearScale(candidates, targetScale, rng) { (x, y) -> computeMultiplicationScale(x, y) }
@@ -698,38 +867,58 @@ object ArithmeticGenerators {
                 )
             }
             else -> {
-                // Big mental division (÷ multiples of 10 & 2/3-digit ÷ 1-digit), no longer duplicating Primes!
-                if (targetScale < 0.52) {
-                    val d = rng.nextInt(2, 10)
-                    val tensQuot = rng.nextInt(2, 10)
-                    val q = tensQuot * 10
-                    val n = d * q
-                    MathQuestion(
-                        id = id,
-                        categoryId = "division",
-                        level = 5,
-                        relativeScale = (0.45 + computeMultiplicationScale(d, tensQuot) * 0.35).coerceIn(0.42, 0.78),
-                        prompt = "Use related times-table facts to divide!",
-                        expression = "$n ÷ $d = ?",
-                        inputMode = InputMode.NUMBER_PAD,
-                        correctAnswer = q.toString(),
-                        explanation = "${d * tensQuot} ÷ $d = $tensQuot, so $n ÷ $d = $q."
-                    )
-                } else {
-                    val d = rng.nextInt(3, 10)
-                    val q = rng.nextInt(13, 32)
-                    val n = d * q
-                    MathQuestion(
-                        id = id,
-                        categoryId = "division",
-                        level = 5,
-                        relativeScale = (0.68 + (d / 35.0)).coerceAtMost(0.95),
-                        prompt = "Work out this big division mentally!",
-                        expression = "$n ÷ $d = ?",
-                        inputMode = InputMode.NUMBER_PAD,
-                        correctAnswer = q.toString(),
-                        explanation = "$d × $q = $n, so $n ÷ $d = $q."
-                    )
+                // Big mental & written division: ÷ multiples of 10, 3-digit ÷ 1-digit, and Y6 2-digit divisors
+                when {
+                    targetScale < 0.42 -> {
+                        val d = rng.nextInt(2, 10)
+                        val tensQuot = rng.nextInt(2, 10)
+                        val q = tensQuot * 10
+                        val n = d * q
+                        MathQuestion(
+                            id = id,
+                            categoryId = "division",
+                            level = 5,
+                            relativeScale = (0.45 + computeMultiplicationScale(d, tensQuot) * 0.35).coerceIn(0.42, 0.72),
+                            prompt = "Use related times-table facts to divide!",
+                            expression = "$n ÷ $d = ?",
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = q.toString(),
+                            explanation = "${d * tensQuot} ÷ $d = $tensQuot, so $n ÷ $d = $q."
+                        )
+                    }
+                    targetScale < 0.72 -> {
+                        val d = rng.nextInt(3, 10)
+                        val q = rng.nextInt(13, 52)
+                        val n = d * q
+                        MathQuestion(
+                            id = id,
+                            categoryId = "division",
+                            level = 5,
+                            relativeScale = (0.64 + (d / 35.0)).coerceAtMost(0.88),
+                            prompt = "Work out this short division!",
+                            expression = "$n ÷ $d = ?",
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = q.toString(),
+                            explanation = "$d × $q = $n, so $n ÷ $d = $q."
+                        )
+                    }
+                    else -> {
+                        // UK Y6 dividing by 2-digit numbers (long division facts)
+                        val d = listOf(11, 12, 15, 20, 25)[rng.nextInt(5)]
+                        val q = rng.nextInt(12, 32)
+                        val n = d * q
+                        MathQuestion(
+                            id = id,
+                            categoryId = "division",
+                            level = 5,
+                            relativeScale = 0.92,
+                            prompt = "Divide by the 2-digit number!",
+                            expression = "$n ÷ $d = ?",
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = q.toString(),
+                            explanation = "$d × $q = $n, so $n ÷ $d = $q."
+                        )
+                    }
                 }
             }
         }

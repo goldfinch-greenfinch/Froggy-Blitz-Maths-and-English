@@ -32,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.audio.SoundEffectsPlayer
 import com.example.data.local.ChildProfileEntity
 import com.example.data.local.CollectedStampEntity
 import com.example.domain.curriculum.CurriculumRegistry
@@ -56,6 +58,9 @@ import com.example.domain.frog.AccessoryCatalog
 import com.example.domain.frog.EquippedAccessories
 import com.example.domain.frog.FrogAppearance
 import com.example.domain.gamification.FrogStampCatalog
+import com.example.domain.gamification.PetCareAction
+import com.example.domain.gamification.PetCareEngine
+import com.example.domain.gamification.PetCareSnapshot
 import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.domain.gamification.StampRarity
 import com.example.domain.gamification.StampSetBonusEngine
@@ -63,7 +68,9 @@ import com.example.ui.components.AccessoryIconPreview
 import com.example.ui.components.FrogStampArtwork
 import com.example.ui.components.FrogTrophyCelebrationOverlay
 import com.example.ui.components.ModularFrogCanvas
+import com.example.ui.components.PendingPetReveal
 import com.example.ui.components.PendingStampReveal
+import com.example.ui.components.PetUnlockedAnimationOverlay
 import com.example.ui.components.PondAllCrittersCanvas
 import com.example.ui.components.PondBiomeBackdrop
 import com.example.ui.components.PondCollectionDrawer
@@ -71,6 +78,7 @@ import com.example.ui.components.PondCritterCompanionsCanvas
 import com.example.ui.components.PondCritterPreviewIcon
 import com.example.ui.components.StampBookAddAnimationOverlay
 import com.example.ui.components.StampSetBonusCelebrationOverlay
+import com.example.ui.screens.PetDetailScreen
 import com.example.ui.screens.ShopOfferMilestoneOverlay
 import com.example.ui.screens.StampBookScreen
 import com.example.ui.theme.BerryPlum
@@ -413,7 +421,7 @@ private fun DevAllStampsGallery(
 ) {
     // 0 = Normal, 1 = Shiny Foil x3, 2 = Locked silhouettes
     var displayMode by remember { mutableIntStateOf(0) }
-    val modeLabels = listOf("Normal (20)", "Shiny Foil ×3", "Locked")
+    val modeLabels = listOf("Normal (${FrogStampCatalog.all.size})", "Shiny Foil ×3", "Locked")
 
     Column(
         modifier = Modifier
@@ -535,6 +543,17 @@ private fun DevBiomesAndCrittersShowcase() {
         baseFrog.withRareSkin(selectedSkinId)
     }
 
+    var devPetCareById by remember {
+        mutableStateOf(
+            allCritters.associate { critter ->
+                critter.id to PetCareEngine.defaultSnapshot(critter.id)
+            }
+        )
+    }
+    var inspectedPetId by remember { mutableStateOf<String?>(null) }
+    var testHatchReveal by remember { mutableStateOf<PendingPetReveal?>(null) }
+    var hatchIndex by remember { mutableIntStateOf(0) }
+
     fun toggleEquipPet(critterId: String) {
         equippedCritterIds = if (critterId in equippedCritterIds) {
             equippedCritterIds - critterId
@@ -548,6 +567,60 @@ private fun DevBiomesAndCrittersShowcase() {
         }
     }
 
+    val devSoundPlayer = remember { SoundEffectsPlayer() }
+    DisposableEffect(devSoundPlayer) {
+        onDispose { devSoundPlayer.shutdown() }
+    }
+
+    val inspectedCritter = inspectedPetId?.let { PondCollectibleCatalog.critterById(it) }
+    if (inspectedCritter != null) {
+        PetDetailScreen(
+            critter = inspectedCritter,
+            careSnapshot = devPetCareById[inspectedCritter.id]
+                ?: PetCareEngine.defaultSnapshot(inspectedCritter.id),
+            biome = activeBiome,
+            isEquippedInPond = inspectedCritter.id in equippedCritterIds,
+            unlockedCritters = allCritters,
+            petCareById = devPetCareById,
+            onSelectOtherPet = { inspectedPetId = it },
+            onRenamePet = { newName ->
+                val current = devPetCareById[inspectedCritter.id]
+                    ?: PetCareEngine.defaultSnapshot(inspectedCritter.id)
+                devPetCareById = devPetCareById + (
+                    inspectedCritter.id to current.copy(customName = PetCareEngine.sanitizePetName(newName))
+                )
+            },
+            onFeedPet = {
+                devSoundPlayer.playPetFeed()
+                val current = devPetCareById[inspectedCritter.id]
+                    ?: PetCareEngine.defaultSnapshot(inspectedCritter.id)
+                devPetCareById = devPetCareById + (
+                    inspectedCritter.id to PetCareEngine.applyAction(current, PetCareAction.FEED)
+                )
+            },
+            onPetCuddle = {
+                devSoundPlayer.playPetCuddle()
+                val current = devPetCareById[inspectedCritter.id]
+                    ?: PetCareEngine.defaultSnapshot(inspectedCritter.id)
+                devPetCareById = devPetCareById + (
+                    inspectedCritter.id to PetCareEngine.applyAction(current, PetCareAction.PET)
+                )
+            },
+            onCleanPet = {
+                devSoundPlayer.playPetClean()
+                val current = devPetCareById[inspectedCritter.id]
+                    ?: PetCareEngine.defaultSnapshot(inspectedCritter.id)
+                devPetCareById = devPetCareById + (
+                    inspectedCritter.id to PetCareEngine.applyAction(current, PetCareAction.CLEAN)
+                )
+            },
+            onToggleEquipInPond = { toggleEquipPet(inspectedCritter.id) },
+            onBack = { inspectedPetId = null }
+        )
+        return
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
     PondBiomeBackdrop(
         biome = activeBiome,
         isPracticeMode = isPracticeMode
@@ -630,6 +703,28 @@ private fun DevBiomesAndCrittersShowcase() {
                         )
                     }
                     Surface(
+                        onClick = {
+                            val nextCritter = allCritters[hatchIndex % allCritters.size]
+                            hatchIndex++
+                            testHatchReveal = PendingPetReveal(
+                                critter = nextCritter,
+                                sourceLabel = "Milestone Pond Reward"
+                            )
+                        },
+                        shape = RoundedCornerShape(50),
+                        color = SunnyAmberSoft,
+                        border = BorderStroke(1.2.dp, SunnyAmber),
+                        modifier = Modifier.testTag("dev_pond_test_hatch_button")
+                    ) {
+                        Text(
+                            text = "Test Pet Earned",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = SunnyAmberOnSoft,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                        )
+                    }
+                    Surface(
                         onClick = { isPracticeMode = !isPracticeMode },
                         shape = RoundedCornerShape(50),
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
@@ -658,11 +753,14 @@ private fun DevBiomesAndCrittersShowcase() {
                 if (showAllPetsLive) {
                     PondAllCrittersCanvas(
                         critters = allCritters,
+                        onPetClick = { inspectedPetId = it.id },
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
                     PondCritterCompanionsCanvas(
                         equippedCritters = equippedCritters,
+                        petCareById = devPetCareById,
+                        onPetClick = { inspectedPetId = it.id },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -753,22 +851,41 @@ private fun DevBiomesAndCrittersShowcase() {
     }
 
     if (showPetsDrawer) {
-        PondCollectionDrawer(
-            unlockedCollectibleIds = allCollectibleIds,
-            equippedCritterIds = equippedCritterIds,
-            equippedBiomeId = selectedBiomeId,
-            equippedSkinId = selectedSkinId,
-            baseFrogAppearance = baseFrog,
-            equippedAccessories = EquippedAccessories.EMPTY,
-            levelsCompleted = PondCollectibleCatalog.MAX_PET_UNLOCK_LEVEL,
-            onToggleCritter = { critterId ->
-                toggleEquipPet(critterId)
-                showAllPetsLive = false
-            },
-            onSelectBiome = { biomeId -> selectedBiomeId = biomeId },
-            onSelectSkin = { skinId -> selectedSkinId = skinId },
-            onDismiss = { showPetsDrawer = false }
-        )
+            PondCollectionDrawer(
+                unlockedCollectibleIds = allCollectibleIds,
+                equippedCritterIds = equippedCritterIds,
+                equippedBiomeId = selectedBiomeId,
+                equippedSkinId = selectedSkinId,
+                baseFrogAppearance = baseFrog,
+                equippedAccessories = EquippedAccessories.EMPTY,
+                levelsCompleted = PondCollectibleCatalog.MAX_PET_UNLOCK_LEVEL,
+                petCareById = devPetCareById,
+                onOpenPetDetail = { critterId ->
+                    showPetsDrawer = false
+                    inspectedPetId = critterId
+                },
+                onToggleCritter = { critterId ->
+                    toggleEquipPet(critterId)
+                    showAllPetsLive = false
+                },
+                onSelectBiome = { biomeId -> selectedBiomeId = biomeId },
+                onSelectSkin = { skinId -> selectedSkinId = skinId },
+                onDismiss = { showPetsDrawer = false }
+            )
+        }
+        val activeHatch = testHatchReveal
+        if (activeHatch != null) {
+            PetUnlockedAnimationOverlay(
+                reveal = activeHatch,
+                onHatchSound = { devSoundPlayer.playPetUnlocked(activeHatch.critter.rarity.ordinal) },
+                onContinue = { equipInPond ->
+                    if (equipInPond && activeHatch.critter.id !in equippedCritterIds) {
+                        toggleEquipPet(activeHatch.critter.id)
+                    }
+                    testHatchReveal = null
+                }
+            )
+        }
     }
 }
 

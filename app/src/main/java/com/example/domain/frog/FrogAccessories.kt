@@ -154,7 +154,7 @@ object AccessoryCatalog {
             id = "head_lily_hat",
             name = "Lily Pad Hat",
             category = AccessoryCategory.HEADGEAR,
-            price = 5,
+            price = 15,
             rarity = AccessoryRarity.COMMON,
             description = "A cosy green lily pad hat for sunny pond days."
         ),
@@ -162,7 +162,7 @@ object AccessoryCatalog {
             id = "head_leaf_sprout",
             name = "Twin Sprout",
             category = AccessoryCategory.HEADGEAR,
-            price = 6,
+            price = 20,
             rarity = AccessoryRarity.COMMON,
             description = "Two bouncy little spring leaves right on top!"
         ),
@@ -170,7 +170,7 @@ object AccessoryCatalog {
             id = "head_daisy_flower",
             name = "Pond Daisy",
             category = AccessoryCategory.HEADGEAR,
-            price = 9,
+            price = 35,
             rarity = AccessoryRarity.COMMON,
             description = "A cheerful blooming pond flower."
         ),
@@ -178,7 +178,7 @@ object AccessoryCatalog {
             id = "head_party_hat",
             name = "Confetti Party Hat",
             category = AccessoryCategory.HEADGEAR,
-            price = 15,
+            price = 75,
             rarity = AccessoryRarity.UNCOMMON,
             description = "Striped birthday cone with a fluffy golden pom-pom."
         ),
@@ -186,7 +186,7 @@ object AccessoryCatalog {
             id = "head_wizard_hat",
             name = "Starry Wizard Hat",
             category = AccessoryCategory.HEADGEAR,
-            price = 40,
+            price = 200,
             rarity = AccessoryRarity.RARE,
             description = "Enchanted indigo hat twinkling with maths stars."
         ),
@@ -194,7 +194,7 @@ object AccessoryCatalog {
             id = "head_viking_helm",
             name = "Pond Knight Helm",
             category = AccessoryCategory.HEADGEAR,
-            price = 42,
+            price = 210,
             rarity = AccessoryRarity.RARE,
             description = "Brave gleaming helmet with curved ivory horns."
         ),
@@ -202,7 +202,7 @@ object AccessoryCatalog {
             id = "head_royal_crown",
             name = "Golden Frog Crown",
             category = AccessoryCategory.HEADGEAR,
-            price = 90,
+            price = 450,
             rarity = AccessoryRarity.EPIC,
             description = "A sparkling ruby-studded crown fit for Frog Royalty."
         ),
@@ -210,7 +210,7 @@ object AccessoryCatalog {
             id = "head_samurai_kabuto",
             name = "Shogun Kabuto Helm",
             category = AccessoryCategory.HEADGEAR,
-            price = 96,
+            price = 480,
             rarity = AccessoryRarity.EPIC,
             description = "Crimson-and-gold frog shogun helmet with a gleaming crescent crest!"
         ),
@@ -218,7 +218,7 @@ object AccessoryCatalog {
             id = "head_ice_tiara",
             name = "Frost Crystal Tiara",
             category = AccessoryCategory.HEADGEAR,
-            price = 155,
+            price = 775,
             rarity = AccessoryRarity.LEGENDARY,
             description = "Shimmering sapphire-and-diamond icicle diadem with twinkling frost sparkles."
         ),
@@ -226,7 +226,7 @@ object AccessoryCatalog {
             id = "head_cyber_helm",
             name = "Mecha Cyber Helm",
             category = AccessoryCategory.HEADGEAR,
-            price = 195,
+            price = 975,
             rarity = AccessoryRarity.LEGENDARY,
             description = "Futuristic titanium helmet with glowing neon cyan energy fins!"
         ),
@@ -234,7 +234,7 @@ object AccessoryCatalog {
             id = "head_celestial_halo",
             name = "Astral Orbit Halo",
             category = AccessoryCategory.HEADGEAR,
-            price = 380,
+            price = 1900,
             rarity = AccessoryRarity.MYTHIC,
             description = "Floating celestial golden halo with orbiting crescent moons & stardust!"
         ),
@@ -242,7 +242,7 @@ object AccessoryCatalog {
             id = "head_emperor_diamond_crown",
             name = "Sovereign Diamond Crown",
             category = AccessoryCategory.HEADGEAR,
-            price = 480,
+            price = 2400,
             rarity = AccessoryRarity.MYTHIC,
             description = "Ultimate platinum-and-diamond lotus crown pulsing with prismatic light!"
         ),
@@ -252,7 +252,7 @@ object AccessoryCatalog {
             id = "eye_round_specs",
             name = "Clever Specs",
             category = AccessoryCategory.EYEWEAR,
-            price = 7,
+            price = 25,
             rarity = AccessoryRarity.COMMON,
             description = "Smart round spectacles for speedy thinkers."
         ),
@@ -260,7 +260,7 @@ object AccessoryCatalog {
             id = "eye_heart_glasses",
             name = "Rosy Heart Specs",
             category = AccessoryCategory.EYEWEAR,
-            price = 10,
+            price = 45,
             rarity = AccessoryRarity.COMMON,
             description = "Sweet pink heart-shaped frames."
         ),
@@ -268,7 +268,7 @@ object AccessoryCatalog {
             id = "eye_cool_shades",
             name = "Cool Pond Shades",
             category = AccessoryCategory.EYEWEAR,
-            price = 16,
+            price = 80,
             rarity = AccessoryRarity.UNCOMMON,
             description = "Classic dark sunglasses with a sunny glint."
         ),
@@ -276,7 +276,7 @@ object AccessoryCatalog {
             id = "eye_pirate_patch",
             name = "Pirate Eyepatch",
             category = AccessoryCategory.EYEWEAR,
-            price = 22,
+            price = 110,
             rarity = AccessoryRarity.UNCOMMON,
             description = "Ahoy! Ready to hunt for sunken pond treasure."
         ),
@@ -284,7 +284,7 @@ object AccessoryCatalog {
             id = "eye_star_shades",
             name = "Rockstar Shades",
             category = AccessoryCategory.EYEWEAR,
-            price = 34,
+            price = 170,
             rarity = AccessoryRarity.RARE,
             description = "Dazzling golden star-shaped superstar glasses!"
         ),
@@ -292,7 +292,7 @@ object AccessoryCatalog {
             id = "eye_golden_monocle",
             name = "Royal Monocle",
             category = AccessoryCategory.EYEWEAR,
-            price = 68,
+            price = 340,
             rarity = AccessoryRarity.EPIC,
             description = "Fancy golden monocle with a trailing chain."
         ),
@@ -300,7 +300,7 @@ object AccessoryCatalog {
             id = "eye_steampunk_goggles",
             name = "Clockwork Goggles",
             category = AccessoryCategory.EYEWEAR,
-            price = 80,
+            price = 400,
             rarity = AccessoryRarity.EPIC,
             description = "Polished brass aviator goggles with spinning copper gears & emerald lenses!"
         ),
@@ -308,7 +308,7 @@ object AccessoryCatalog {
             id = "eye_prism_visor",
             name = "Cyber Prism Visor",
             category = AccessoryCategory.EYEWEAR,
-            price = 165,
+            price = 825,
             rarity = AccessoryRarity.LEGENDARY,
             description = "Sleek holographic neon visor with a sweeping rainbow light beam!"
         ),
@@ -316,7 +316,7 @@ object AccessoryCatalog {
             id = "eye_diamond_lorgnette",
             name = "Imperial Diamond Shades",
             category = AccessoryCategory.EYEWEAR,
-            price = 290,
+            price = 1450,
             rarity = AccessoryRarity.MYTHIC,
             description = "Faceted crystal-cut designer shades encrusted with spun gold & diamonds!"
         ),
@@ -324,7 +324,7 @@ object AccessoryCatalog {
             id = "eye_galaxy_shades",
             name = "Nebula Starlight Shades",
             category = AccessoryCategory.EYEWEAR,
-            price = 410,
+            price = 2050,
             rarity = AccessoryRarity.MYTHIC,
             description = "Deep-space cosmic lenses sparkling with live swirling galaxies & stars!"
         ),
@@ -334,7 +334,7 @@ object AccessoryCatalog {
             id = "neck_polka_bow",
             name = "Polka Bow Tie",
             category = AccessoryCategory.NECKWEAR,
-            price = 6,
+            price = 20,
             rarity = AccessoryRarity.COMMON,
             description = "Dapper spotted bow tie for smart frogs."
         ),
@@ -342,7 +342,7 @@ object AccessoryCatalog {
             id = "neck_red_bandana",
             name = "Explorer Bandana",
             category = AccessoryCategory.NECKWEAR,
-            price = 8,
+            price = 30,
             rarity = AccessoryRarity.COMMON,
             description = "Adventure-ready coral kerchief tied neat."
         ),
@@ -350,7 +350,7 @@ object AccessoryCatalog {
             id = "neck_cozy_scarf",
             name = "Striped Scarf",
             category = AccessoryCategory.NECKWEAR,
-            price = 18,
+            price = 90,
             rarity = AccessoryRarity.UNCOMMON,
             description = "Snuggly knitted scarf with cosy stripes."
         ),
@@ -358,7 +358,7 @@ object AccessoryCatalog {
             id = "neck_daisy_lei",
             name = "Flower Garland",
             category = AccessoryCategory.NECKWEAR,
-            price = 20,
+            price = 100,
             rarity = AccessoryRarity.UNCOMMON,
             description = "Colourful ring of tropical pond blossoms."
         ),
@@ -366,7 +366,7 @@ object AccessoryCatalog {
             id = "neck_gold_medal",
             name = "Champion Medal",
             category = AccessoryCategory.NECKWEAR,
-            price = 36,
+            price = 180,
             rarity = AccessoryRarity.RARE,
             description = "Gleaming gold medal on a sky-blue ribbon."
         ),
@@ -374,7 +374,7 @@ object AccessoryCatalog {
             id = "neck_royal_ruff",
             name = "Gemmed Royal Collar",
             category = AccessoryCategory.NECKWEAR,
-            price = 74,
+            price = 370,
             rarity = AccessoryRarity.EPIC,
             description = "Velvet royal collar clasped with an emerald gem."
         ),
@@ -382,7 +382,7 @@ object AccessoryCatalog {
             id = "neck_emerald_pearls",
             name = "Imperial Pearl Necklace",
             category = AccessoryCategory.NECKWEAR,
-            price = 84,
+            price = 420,
             rarity = AccessoryRarity.EPIC,
             description = "Lustrous pond pearls clasped with a faceted royal emerald pendant."
         ),
@@ -390,7 +390,7 @@ object AccessoryCatalog {
             id = "neck_dragon_amulet",
             name = "Golden Dragon Amulet",
             category = AccessoryCategory.NECKWEAR,
-            price = 175,
+            price = 875,
             rarity = AccessoryRarity.LEGENDARY,
             description = "Sculpted golden dragon torque cradling a pulsing ruby fire-heart!"
         ),
@@ -398,7 +398,7 @@ object AccessoryCatalog {
             id = "neck_astral_mantle",
             name = "Celestial Star Mantle",
             category = AccessoryCategory.NECKWEAR,
-            price = 320,
+            price = 1600,
             rarity = AccessoryRarity.MYTHIC,
             description = "Iridescent midnight-cosmos collar laced with gold filigree & orbiting stars!"
         ),
@@ -406,7 +406,7 @@ object AccessoryCatalog {
             id = "neck_sovereign_regalia",
             name = "Grand Sovereign Collar",
             category = AccessoryCategory.NECKWEAR,
-            price = 430,
+            price = 2150,
             rarity = AccessoryRarity.MYTHIC,
             description = "Royal velvet-and-ermine collar crowned with a blinding diamond starburst!"
         ),
@@ -416,7 +416,7 @@ object AccessoryCatalog {
             id = "back_leaf_pack",
             name = "Leaf Backpack",
             category = AccessoryCategory.BACK,
-            price = 9,
+            price = 35,
             rarity = AccessoryRarity.COMMON,
             description = "Handy green adventurer pack for pond snacks."
         ),
@@ -424,7 +424,7 @@ object AccessoryCatalog {
             id = "back_butterfly_wings",
             name = "Butterfly Wings",
             category = AccessoryCategory.BACK,
-            price = 26,
+            price = 130,
             rarity = AccessoryRarity.UNCOMMON,
             description = "Fluttery lilac and amber fairy wings!"
         ),
@@ -432,7 +432,7 @@ object AccessoryCatalog {
             id = "back_hero_cape",
             name = "Super Hero Cape",
             category = AccessoryCategory.BACK,
-            price = 38,
+            price = 190,
             rarity = AccessoryRarity.RARE,
             description = "Flowing crimson cape for super-fast maths hops."
         ),
@@ -440,7 +440,7 @@ object AccessoryCatalog {
             id = "back_jetpack",
             name = "Rocket Jetpack",
             category = AccessoryCategory.BACK,
-            price = 52,
+            price = 260,
             rarity = AccessoryRarity.RARE,
             description = "Twin silver thrusters with bright star sparks!"
         ),
@@ -448,7 +448,7 @@ object AccessoryCatalog {
             id = "back_dragon_wings",
             name = "Emerald Dragon Wings",
             category = AccessoryCategory.BACK,
-            price = 108,
+            price = 540,
             rarity = AccessoryRarity.EPIC,
             description = "Majestic soaring emerald and gold dragon wings."
         ),
@@ -456,7 +456,7 @@ object AccessoryCatalog {
             id = "back_clockwork_wings",
             name = "Steampunk Brass Wings",
             category = AccessoryCategory.BACK,
-            price = 112,
+            price = 560,
             rarity = AccessoryRarity.EPIC,
             description = "Articulated bronze mechanical wings with spinning clockwork gears!"
         ),
@@ -464,7 +464,7 @@ object AccessoryCatalog {
             id = "back_frost_wings",
             name = "Glacial Crystal Wings",
             category = AccessoryCategory.BACK,
-            price = 185,
+            price = 925,
             rarity = AccessoryRarity.LEGENDARY,
             description = "Faceted ice-diamond fairy wings shimmering with drifting snow motes!"
         ),
@@ -472,7 +472,7 @@ object AccessoryCatalog {
             id = "back_phoenix_wings",
             name = "Solar Phoenix Wings",
             category = AccessoryCategory.BACK,
-            price = 230,
+            price = 1150,
             rarity = AccessoryRarity.LEGENDARY,
             description = "Blazing multi-layered fire-feather wings radiating glowing ember sparks!"
         ),
@@ -480,7 +480,7 @@ object AccessoryCatalog {
             id = "back_galaxy_cloak",
             name = "Starlight Nebula Cloak",
             category = AccessoryCategory.BACK,
-            price = 390,
+            price = 1950,
             rarity = AccessoryRarity.MYTHIC,
             description = "Billowing royal midnight-space cape glittering with twinkling constellations!"
         ),
@@ -488,7 +488,7 @@ object AccessoryCatalog {
             id = "back_seraph_sunburst",
             name = "Celestial Sunburst Wings",
             category = AccessoryCategory.BACK,
-            price = 500,
+            price = 2500,
             rarity = AccessoryRarity.MYTHIC,
             description = "Radiant golden-prismatic seraphic wings with a spinning solar halo wheel!"
         ),
@@ -498,7 +498,7 @@ object AccessoryCatalog {
             id = "held_lollipop",
             name = "Swirl Lollipop",
             category = AccessoryCategory.HELD,
-            price = 7,
+            price = 25,
             rarity = AccessoryRarity.COMMON,
             description = "Sweet rainbow-swirl treat on a stick."
         ),
@@ -506,7 +506,7 @@ object AccessoryCatalog {
             id = "held_bubble_wand",
             name = "Bubble Wand",
             category = AccessoryCategory.HELD,
-            price = 8,
+            price = 30,
             rarity = AccessoryRarity.COMMON,
             description = "Blows shimmering pond bubbles everywhere!"
         ),
@@ -514,7 +514,7 @@ object AccessoryCatalog {
             id = "held_leaf_umbrella",
             name = "Leaf Umbrella",
             category = AccessoryCategory.HELD,
-            price = 20,
+            price = 100,
             rarity = AccessoryRarity.UNCOMMON,
             description = "Keeps rain off while hopping across lily pads."
         ),
@@ -522,7 +522,7 @@ object AccessoryCatalog {
             id = "held_wooden_sword",
             name = "Knight's Sword",
             category = AccessoryCategory.HELD,
-            price = 24,
+            price = 120,
             rarity = AccessoryRarity.UNCOMMON,
             description = "Playful wooden sword with a golden hilt."
         ),
@@ -530,7 +530,7 @@ object AccessoryCatalog {
             id = "held_magic_wand",
             name = "Star Magic Wand",
             category = AccessoryCategory.HELD,
-            price = 44,
+            price = 220,
             rarity = AccessoryRarity.RARE,
             description = "Casts sparkling maths spells with a golden star."
         ),
@@ -538,7 +538,7 @@ object AccessoryCatalog {
             id = "held_rainbow_sceptre",
             name = "Rainbow Sceptre",
             category = AccessoryCategory.HELD,
-            price = 102,
+            price = 510,
             rarity = AccessoryRarity.EPIC,
             description = "Prismatic crystal orb staff radiating pond magic!"
         ),
@@ -546,7 +546,7 @@ object AccessoryCatalog {
             id = "held_crystal_trident",
             name = "Abyssal Crystal Trident",
             category = AccessoryCategory.HELD,
-            price = 115,
+            price = 575,
             rarity = AccessoryRarity.EPIC,
             description = "Gleaming aquamarine sea-king trident sparkling with ocean pearls!"
         ),
@@ -554,7 +554,7 @@ object AccessoryCatalog {
             id = "held_dragon_staff",
             name = "Ember Dragon Staff",
             category = AccessoryCategory.HELD,
-            price = 205,
+            price = 1025,
             rarity = AccessoryRarity.LEGENDARY,
             description = "Obsidian-and-gold dragon staff crowned with a flickering fire orb!"
         ),
@@ -562,7 +562,7 @@ object AccessoryCatalog {
             id = "held_astral_orrery",
             name = "Celestial Orrery Staff",
             category = AccessoryCategory.HELD,
-            price = 350,
+            price = 1750,
             rarity = AccessoryRarity.MYTHIC,
             description = "Spinning golden astronomical rings with orbiting miniature planets!"
         ),
@@ -570,7 +570,7 @@ object AccessoryCatalog {
             id = "held_imperial_sceptre",
             name = "Grand Diamond Sceptre",
             category = AccessoryCategory.HELD,
-            price = 520,
+            price = 2600,
             rarity = AccessoryRarity.MYTHIC,
             description = "The rarest treasure of the pond—platinum sceptre crowned with a prismatic diamond!"
         ),
@@ -580,7 +580,7 @@ object AccessoryCatalog {
             id = "head_lily_crown",
             name = "Lotus Garland Crown",
             category = AccessoryCategory.HEADGEAR,
-            price = 45,
+            price = 225,
             rarity = AccessoryRarity.RARE,
             description = "Exclusive Common Stamp Set reward! Woven pond leaves & lotus blooms.",
             isSetBonusExclusive = true
@@ -589,7 +589,7 @@ object AccessoryCatalog {
             id = "neck_explorer_compass",
             name = "Golden Pond Compass",
             category = AccessoryCategory.NECKWEAR,
-            price = 55,
+            price = 275,
             rarity = AccessoryRarity.EPIC,
             description = "Exclusive Rare Stamp Set reward! Points straight to hidden frogs.",
             isSetBonusExclusive = true
@@ -598,7 +598,7 @@ object AccessoryCatalog {
             id = "back_biolum_wings",
             name = "Firefly Glow Wings",
             category = AccessoryCategory.BACK,
-            price = 140,
+            price = 700,
             rarity = AccessoryRarity.LEGENDARY,
             description = "Exclusive Epic Stamp Set reward! Luminous turquoise fairy-pond wings.",
             isSetBonusExclusive = true
@@ -607,7 +607,7 @@ object AccessoryCatalog {
             id = "held_starlight_lantern",
             name = "Starlight Lotus Lantern",
             category = AccessoryCategory.HELD,
-            price = 250,
+            price = 1250,
             rarity = AccessoryRarity.MYTHIC,
             description = "Exclusive Mythic Stamp Set reward! Glowing celestial blossom lantern.",
             isSetBonusExclusive = true
@@ -637,14 +637,14 @@ object AccessoryCatalog {
         ids.filter { mapById.containsKey(it) }.sorted().joinToString(",")
 
     /**
-     * Progressive shop rarity ceiling so early shops offer achievable pond basics
-     * while rarer, cooler prestige gear unlocks deeper into the player's journey.
+     * Progressive shop rarity ceiling scaled across the 5,000-level Maths & English combined journey
+     * so early shops offer achievable pond basics while rarer prestige gear unlocks deeper in the journey.
      */
     fun maxShopRarityForLevels(levelsCompleted: Int): AccessoryRarity = when {
-        levelsCompleted < 20 -> AccessoryRarity.UNCOMMON
-        levelsCompleted < 40 -> AccessoryRarity.RARE
-        levelsCompleted < 70 -> AccessoryRarity.EPIC
-        levelsCompleted < 110 -> AccessoryRarity.LEGENDARY
+        levelsCompleted < 300 -> AccessoryRarity.UNCOMMON
+        levelsCompleted < 1000 -> AccessoryRarity.RARE
+        levelsCompleted < 2200 -> AccessoryRarity.EPIC
+        levelsCompleted < 3500 -> AccessoryRarity.LEGENDARY
         else -> AccessoryRarity.MYTHIC
     }
 
@@ -683,8 +683,8 @@ object AccessoryCatalog {
 
         val picked = mutableListOf<FrogAccessory>()
 
-        // Guarantee at least one achievable starter item on the player's very first shop visit
-        if (levelsCompleted < 20) {
+        // Guarantee at least one achievable starter item on early shop visits
+        if (levelsCompleted < 300) {
             val starterCommons = pool.filter { it.rarity == AccessoryRarity.COMMON }
             if (starterCommons.isNotEmpty()) {
                 val starterPick = starterCommons[rng.nextInt(starterCommons.size)]

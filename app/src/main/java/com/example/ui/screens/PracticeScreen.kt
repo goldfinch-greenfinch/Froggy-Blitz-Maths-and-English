@@ -53,6 +53,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -108,6 +109,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import com.example.ui.components.LilyPadEmblemIcon
 import com.example.ui.components.LuckyLilyPadEncounterOverlay
+import com.example.ui.components.PetUnlockedAnimationOverlay
 import com.example.ui.components.PondBiomeBackdrop
 import com.example.ui.components.RiskOrKeepHopEncounterOverlay
 import com.example.ui.components.SlotMachineEncounterOverlay
@@ -164,6 +166,8 @@ fun PracticeScreen(
     onContinueFromTadpoleWheel: () -> Unit = {},
     onStampSlamSound: (Int) -> Unit = {},
     onDismissStampReveal: () -> Unit = {},
+    onPetUnlockedSound: (Int) -> Unit = {},
+    onDismissPetReveal: (Boolean) -> Unit = {},
     onDismissSetBonus: () -> Unit = {},
     onToggleSound: () -> Unit,
     onFinishSession: () -> Unit
@@ -174,7 +178,7 @@ fun PracticeScreen(
     BackHandler(enabled = state.pendingEncounter != null) {
         when (val encounter = state.pendingEncounter) {
             is WorldEncounter.SlotMachine -> {
-                if (!encounter.hasSpun || encounter.outcome != null) onContinueFromSlot()
+                if (encounter.isRevealComplete) onContinueFromSlot()
             }
             is WorldEncounter.TreasureChest -> onContinueFromChest()
             is WorldEncounter.LuckyLilyPads -> {
@@ -184,12 +188,13 @@ fun PracticeScreen(
                 if (encounter.hasSplashed || encounter.hasBanked) onContinueFromFrogHop()
             }
             is WorldEncounter.TadpoleWheel -> {
-                if (encounter.hasSpun && encounter.outcome != null) onContinueFromTadpoleWheel()
+                if (encounter.isRevealComplete) onContinueFromTadpoleWheel()
             }
             null -> Unit
         }
     }
     BackHandler(enabled = state.pendingStampReveal != null, onBack = onDismissStampReveal)
+    BackHandler(enabled = state.pendingPetReveal != null) { onDismissPetReveal(false) }
     BackHandler(enabled = state.pendingSetBonus != null, onBack = onDismissSetBonus)
 
     PondBiomeBackdrop(
@@ -211,11 +216,11 @@ fun PracticeScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Row 1: Finish, Sound, and Current Level pill — leaves Top-Right clear for Frog Badge + Star HUD!
+                // Row 1: Finish & Sound controls — leaves Top-Right clear for Frog Badge + Level + Star HUD!
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(end = 136.dp),
+                        .padding(end = 196.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -225,7 +230,9 @@ fun PracticeScreen(
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                         border = BorderStroke(1.3.dp, MaterialTheme.colorScheme.outline),
                         shadowElevation = 2.dp,
-                        modifier = Modifier.testTag("finish_session_button")
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("finish_session_button")
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
@@ -262,28 +269,6 @@ fun PracticeScreen(
                                 imageVector = if (soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
                                 contentDescription = "Toggle sound",
                                 tint = if (soundEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                        shadowElevation = 1.dp,
-                        modifier = Modifier.testTag("practice_level_pill")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            LilyPadEmblemIcon(size = 13.dp, tint = MaterialTheme.colorScheme.primary)
-                            Text(
-                                text = "Lvl ${state.currentLevelNumber}",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         }
                     }
@@ -413,13 +398,13 @@ fun PracticeScreen(
                     val question = state.currentQuestion
                     if (question != null) {
                         AnimatedContent(
-                            targetState = question,
+                            targetState = state.sessionQuestionsCount to question,
                             transitionSpec = {
                                 (slideInHorizontally(tween(170)) { it / 4 } + fadeIn(tween(150)))
                                     .togetherWith(slideOutHorizontally(tween(130)) { -it / 4 } + fadeOut(tween(110)))
                             },
                             label = "question_transition"
-                        ) { q ->
+                        ) { (_, q) ->
                             QuestionCardContent(
                                 question = q,
                                 userInput = state.userInput,
@@ -596,7 +581,10 @@ fun PracticeScreen(
 
             // Random Pond World Encounters (Slot Machine, Chests, Lily Pads, Frog Hop, Tadpole Wheel)
             AnimatedVisibility(
-                visible = state.pendingEncounter != null && state.pendingStampReveal == null && state.pendingSetBonus == null,
+                visible = state.pendingEncounter != null &&
+                    state.pendingStampReveal == null &&
+                    state.pendingPetReveal == null &&
+                    state.pendingSetBonus == null,
                 enter = fadeIn(tween(220)) + scaleIn(spring(dampingRatio = 0.72f, stiffness = 320f)),
                 exit = fadeOut(tween(160))
             ) {
@@ -659,6 +647,21 @@ fun PracticeScreen(
                         reveal = reveal,
                         onStampSlamSound = { onStampSlamSound(reveal.stamp.rarity.ordinal) },
                         onContinue = onDismissStampReveal
+                    )
+                }
+            }
+
+            // Theatrical New Pet Earned Hatch & Splash Celebration Animation!
+            AnimatedVisibility(
+                visible = state.pendingPetReveal != null,
+                enter = fadeIn(tween(200)),
+                exit = fadeOut(tween(160))
+            ) {
+                state.pendingPetReveal?.let { reveal ->
+                    PetUnlockedAnimationOverlay(
+                        reveal = reveal,
+                        onHatchSound = { onPetUnlockedSound(reveal.critter.rarity.ordinal) },
+                        onContinue = onDismissPetReveal
                     )
                 }
             }

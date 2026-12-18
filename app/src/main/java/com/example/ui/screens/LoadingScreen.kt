@@ -362,7 +362,11 @@ fun LoadingScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()
-                            .fillMaxWidth(progress.value.coerceIn(0.06f, 1f))
+                            .fillMaxWidth()
+                            .graphicsLayer {
+                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                                scaleX = progress.value.coerceIn(0.06f, 1f)
+                            }
                             .clip(RoundedCornerShape(50))
                             .background(
                                 Brush.horizontalGradient(

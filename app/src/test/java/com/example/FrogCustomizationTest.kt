@@ -61,8 +61,8 @@ class FrogCustomizationTest {
     @Test
     fun `shop rolls 4 distinct random unowned accessories with varied scaled prices`() {
         val prices = AccessoryCatalog.all.map { it.price }
-        assertTrue("Expected cheap accessories (<= 8 stars)", prices.min() <= 8)
-        assertTrue("Expected expensive accessories (>= 50 stars)", prices.max() >= 50)
+        assertTrue("Expected starter accessories (<= 20 stars)", prices.min() <= 20)
+        assertTrue("Expected prestige accessories (>= 2000 stars)", prices.max() >= 2000)
 
         val owned = setOf("head_lily_hat", "eye_round_specs")
         val rolled = AccessoryCatalog.rollShopItems(ownedIds = owned, count = 4, rng = Random(42))
@@ -147,10 +147,10 @@ class FrogCustomizationTest {
             assertTrue("Expected Mythic prestige item in $category", mythics.isNotEmpty())
         }
 
-        // Prices must span from starter gear (<= 8★) up to high-star Mythic prestige (>= 400★)
+        // Prices must span from starter gear (<= 20★) up to high-star Mythic prestige (>= 2000★)
         val shopPrices = shopItems.map { it.price }
-        assertTrue("Expected starter gear <= 8★", shopPrices.min() <= 8)
-        assertTrue("Expected Mythic prestige gear >= 400★", shopPrices.max() >= 400)
+        assertTrue("Expected starter gear <= 20★", shopPrices.min() <= 20)
+        assertTrue("Expected Mythic prestige gear >= 2000★", shopPrices.max() >= 2000)
     }
 
     @Test
@@ -325,21 +325,21 @@ class FrogCustomizationTest {
             assertTrue("Level 10 shop must include at least one Common starter item", rolled.any { it.rarity == AccessoryRarity.COMMON })
         }
 
-        // Mid-game Level 50 unlocks up to Epic, still no Legendary/Mythic
-        assertEquals(AccessoryRarity.EPIC, AccessoryCatalog.maxShopRarityForLevels(50))
+        // Mid-game Level 1500 unlocks up to Epic, still no Legendary/Mythic
+        assertEquals(AccessoryRarity.EPIC, AccessoryCatalog.maxShopRarityForLevels(1500))
         repeat(200) {
-            val rolled = AccessoryCatalog.rollShopItems(ownedIds = emptySet(), levelsCompleted = 50, rng = rng)
-            assertTrue("Level 50 shop must not offer Legendary/Mythic", rolled.all { it.rarity.tier <= AccessoryRarity.EPIC.tier })
+            val rolled = AccessoryCatalog.rollShopItems(ownedIds = emptySet(), levelsCompleted = 1500, rng = rng)
+            assertTrue("Level 1500 shop must not offer Legendary/Mythic", rolled.all { it.rarity.tier <= AccessoryRarity.EPIC.tier })
         }
 
-        // Endgame Level 120 unlocks Mythic prestige gear in shop pool
-        assertEquals(AccessoryRarity.MYTHIC, AccessoryCatalog.maxShopRarityForLevels(120))
+        // Endgame Level 3600 unlocks Mythic prestige gear in shop pool
+        assertEquals(AccessoryRarity.MYTHIC, AccessoryCatalog.maxShopRarityForLevels(3600))
         var sawMythic = false
         repeat(400) {
-            val rolled = AccessoryCatalog.rollShopItems(ownedIds = emptySet(), levelsCompleted = 120, rng = rng)
+            val rolled = AccessoryCatalog.rollShopItems(ownedIds = emptySet(), levelsCompleted = 3600, rng = rng)
             if (rolled.any { it.rarity == AccessoryRarity.MYTHIC }) sawMythic = true
         }
-        assertTrue("Level 120 shop should be able to roll Mythic gear", sawMythic)
+        assertTrue("Level 3600 shop should be able to roll Mythic gear", sawMythic)
     }
 
     @Test
@@ -464,7 +464,7 @@ class FrogCustomizationTest {
         assertTrue(FrogTexture.entries.any { it.tier == FrogTraitTier.MYTHIC })
         assertTrue(FrogPattern.entries.any { it.tier == FrogTraitTier.MYTHIC })
 
-        // Final unlock caps at Level 1000 and unlocks the entire catalog
+        // Final unlock caps at Level 5000 (Maths & English combined) and unlocks the entire catalog
         val maxUnlockLevel = listOf(
             FrogHeadStyle.entries.maxOf { it.unlockLevels },
             FrogEyeStyle.entries.maxOf { it.unlockLevels },
@@ -475,9 +475,10 @@ class FrogCustomizationTest {
             FrogTexture.entries.maxOf { it.unlockLevels },
             FrogPattern.entries.maxOf { it.unlockLevels }
         ).max()
-        assertEquals(1000, maxUnlockLevel)
-        assertEquals(FrogAppearanceUnlocks.totalTraitCount, FrogAppearanceUnlocks.unlockedTraitCount(1000))
-        assertTrue(FrogAppearanceUnlocks.unlockedTraitCount(999) < FrogAppearanceUnlocks.totalTraitCount)
+        assertEquals(5000, FrogAppearanceUnlocks.MAX_TRAIT_UNLOCK_LEVEL)
+        assertEquals(5000, maxUnlockLevel)
+        assertEquals(FrogAppearanceUnlocks.totalTraitCount, FrogAppearanceUnlocks.unlockedTraitCount(5000))
+        assertTrue(FrogAppearanceUnlocks.unlockedTraitCount(4999) < FrogAppearanceUnlocks.totalTraitCount)
     }
 }
 

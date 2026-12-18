@@ -11,7 +11,7 @@ import com.example.domain.model.MathQuestion
 import kotlin.random.Random
 
 /**
- * Strand 6: Reading Comprehension (Categories 31–34, UK KS1 & KS2 Reading Content Domains 1a–1e / 2a–2h).
+ * Strand 6: Reading Comprehension (UK KS1 & KS2 Reading Content Domains 1a–1e / 2a–2h).
  */
 object EnglishReadingGenerators {
 
@@ -62,6 +62,34 @@ object EnglishReadingGenerators {
             "What colour was the duck?", "White",
             listOf("Brown", "Black", "Orange"),
             "The sentence says 'A white duck swam across the calm pond'."
+        ),
+        ReadingQ(
+            "Max's Yellow Bus", "Story",
+            "Max rode the big yellow bus to school.",
+            "How did Max travel to school?", "By yellow bus",
+            listOf("By red train", "On a blue bike", "In a green boat"),
+            "The story says Max 'rode the big yellow bus to school'."
+        ),
+        ReadingQ(
+            "The Tiny Ant", "Story",
+            "A tiny black ant carried a crumb up the log.",
+            "What did the ant carry?", "A crumb",
+            listOf("A pebble", "A feather", "A button"),
+            "The sentence says the ant 'carried a crumb up the log'."
+        ),
+        ReadingQ(
+            "Nora's Kite", "Story",
+            "Nora flew her bright pink kite in the park.",
+            "Where did Nora fly her kite?", "In the park",
+            listOf("In the kitchen", "On the bus", "In the shed"),
+            "The sentence tells us Nora flew her kite 'in the park'."
+        ),
+        ReadingQ(
+            "The Hungry Dog", "Story",
+            "Bruno the dog ate two crunchy biscuits after his walk.",
+            "How many biscuits did Bruno eat?", "Two",
+            listOf("Five", "Ten", "One"),
+            "The sentence says Bruno 'ate two crunchy biscuits'."
         )
     )
     private val retrievalL1 = listOf(
@@ -99,6 +127,34 @@ object EnglishReadingGenerators {
             "On which day does Ava feed Biscuit?", "Friday afternoon",
             listOf("Monday morning", "Wednesday lunchtime", "Sunday evening"),
             "The story states: 'Every Friday afternoon, Ava feeds him'."
+        ),
+        ReadingQ(
+            "Theo's Shell Collection", "Story",
+            "During a trip to Cornwall, Theo collected seven striped shells and kept them inside an old blue biscuit tin.",
+            "Where did Theo keep his shells?", "Inside an old blue biscuit tin",
+            listOf("In his school rucksack", "Under his pillow", "On the kitchen table"),
+            "The story says he 'kept them inside an old blue biscuit tin'."
+        ),
+        ReadingQ(
+            "The Bakery Window", "Story",
+            "Every Tuesday morning, Mr Green bakes warm ginger scones and arranges them on a silver tray by the window.",
+            "What does Mr Green bake on Tuesday mornings?", "Warm ginger scones",
+            listOf("Chocolate cupcakes", "Cheese sandwiches", "Apple pies"),
+            "The text tells us he 'bakes warm ginger scones'."
+        ),
+        ReadingQ(
+            "Ruby's New Scooter", "Story",
+            "Ruby zoomed down the garden path on her turquoise scooter while her puppy Patch trotted behind her.",
+            "What is Ruby's puppy called?", "Patch",
+            listOf("Biscuit", "Milo", "Bruno"),
+            "The sentence says 'her puppy Patch trotted behind her'."
+        ),
+        ReadingQ(
+            "The Rainy Library Visit", "Story",
+            "When rain tapped on the library roof, Tariq borrowed two dinosaur books and a shiny comic about space.",
+            "How many dinosaur books did Tariq borrow?", "Two",
+            listOf("Four", "One", "Six"),
+            "The passage tells us Tariq 'borrowed two dinosaur books'."
         )
     )
     private val retrievalL2 = listOf(
@@ -136,6 +192,34 @@ object EnglishReadingGenerators {
             "True or False: Squirrels help new oak trees grow by burying acorns.", "True",
             listOf("False"),
             "True! Forgotten buried acorns can sprout into new oak trees."
+        ),
+        ReadingQ(
+            "British Badgers", "Fact Card",
+            "Badgers live underground in large family tunnels called setts. They use their strong front claws to dig out earthworms and beetles at dusk.",
+            "What is a badger's underground home called?", "A sett",
+            listOf("A drey", "A burrow nest", "A hive"),
+            "The fact card states: 'large family tunnels called setts'."
+        ),
+        ReadingQ(
+            "Sea Otters", "Fact Card",
+            "Sea otters often float on their backs to eat shellfish. To stop drifting away while sleeping, they sometimes hold paws or wrap themselves in giant kelp.",
+            "True or False: Sea otters sleep high up in pine trees.", "False",
+            listOf("True"),
+            "False! Sea otters float on water and wrap themselves in kelp while sleeping."
+        ),
+        ReadingQ(
+            "Red Postboxes", "Fact Card",
+            "British pillar boxes have been painted bright red since 1874 so people can spot them easily in foggy weather. Each box carries the royal cypher of the monarch on the throne when it was made.",
+            "Why were British pillar boxes painted bright red?", "So people can spot them easily",
+            listOf("Because red paint was free", "To match red apples", "To warn away birds"),
+            "The card explains they were painted red 'so people can spot them easily in foggy weather'."
+        ),
+        ReadingQ(
+            "Ladybirds in the Garden", "Fact Card",
+            "A single ladybird can eat dozens of tiny greenfly in one day, making it a gardener's best helper. Not all ladybirds have seven spots — some have two, ten, or even twenty-two!",
+            "True or False: Every ladybird has exactly seven spots.", "False",
+            listOf("True"),
+            "False! The text states 'some have two, ten, or even twenty-two!'"
         )
     )
     private val retrievalL3 = listOf(
@@ -173,6 +257,34 @@ object EnglishReadingGenerators {
             "How long was Hadrian's Wall?", "73 miles",
             listOf("122 miles", "15 miles", "200 miles"),
             "Scan the numbers carefully: AD 122 was the year, and the wall stretched '73 miles'."
+        ),
+        ReadingQ(
+            "Ancient Egyptian Papyrus", "History",
+            "Over 4,000 years ago, Ancient Egyptians made sheets for writing from papyrus reeds that grew along the River Nile. Scribes used reed brushes dipped in black soot ink to record harvests and stories.",
+            "What did Ancient Egyptians use to make writing sheets?", "Papyrus reeds from the River Nile",
+            listOf("Oak tree bark", "Woven sheep's wool", "Flat clay roof tiles"),
+            "The passage says they made sheets 'from papyrus reeds that grew along the River Nile'."
+        ),
+        ReadingQ(
+            "Magnets and Poles", "Science",
+            "Every bar magnet has a north pole and a south pole. Opposite poles attract and pull together, whereas two poles of the same kind repel and push each other apart.",
+            "What happens when two north poles are brought close together?", "They repel and push each other apart",
+            listOf("They stick tightly together", "They melt into liquid metal", "They lose all magnetism"),
+            "The text states: 'two poles of the same kind repel and push each other apart'."
+        ),
+        ReadingQ(
+            "The River Severn", "Geography",
+            "Rising in the Cambrian Mountains of mid-Wales, the River Severn is the longest river in Great Britain at 220 miles. It flows through Shrewsbury, Worcester, and Gloucester before meeting the Bristol Channel.",
+            "Where does the River Severn begin?", "In the Cambrian Mountains of mid-Wales",
+            listOf("In the Scottish Highlands", "At the Bristol Channel", "Near London Bridge"),
+            "The opening phrase states: 'Rising in the Cambrian Mountains of mid-Wales'."
+        ),
+        ReadingQ(
+            "Stonehenge", "History",
+            "Standing on Salisbury Plain in Wiltshire, Stonehenge was built in stages starting around 5,000 years ago. Its smaller bluestones were transported more than 140 miles from the Preseli Hills in Wales.",
+            "Where did Stonehenge's smaller bluestones come from?", "The Preseli Hills in Wales",
+            listOf("The White Cliffs of Dover", "The Lake District", "Yorkshire quarries"),
+            "The extract tells us they 'were transported more than 140 miles from the Preseli Hills in Wales'."
         )
     )
     private val retrievalL4 = listOf(
@@ -210,6 +322,34 @@ object EnglishReadingGenerators {
             "What is a baby puffin called?", "A puffling",
             listOf("A cygnet", "A fledgling", "A skomer"),
             "The final clause gives the exact name: 'called a puffling'."
+        ),
+        ReadingQ(
+            "Florence Nightingale", "Biography",
+            "During the Crimean War in 1854, Florence Nightingale travelled to Scutari hospital with thirty-eight trained nurses. By insisting on clean bedding, fresh air, and handwashing, she dramatically cut hospital infection rates.",
+            "How many nurses travelled with Florence Nightingale to Scutari?", "Thirty-eight",
+            listOf("Eighteen", "Fifty-four", "Twelve"),
+            "Scan carefully: 1854 is the year; she travelled 'with thirty-eight trained nurses'."
+        ),
+        ReadingQ(
+            "The Giant's Causeway", "Geography",
+            "Along the County Antrim coast of Northern Ireland lie roughly 40,000 interlocking basalt columns formed by cooling volcanic lava around 60 million years ago. Most columns are hexagonal, though some have four, five, or seven sides.",
+            "What rock formed the interlocking columns of the Giant's Causeway?", "Basalt from cooling volcanic lava",
+            listOf("Chalk from ancient shells", "Sandstone from river beds", "Limestone from coral reefs"),
+            "The passage specifies 'interlocking basalt columns formed by cooling volcanic lava'."
+        ),
+        ReadingQ(
+            "Anglo-Saxon Sutton Hoo", "History",
+            "In 1939, archaeologist Basil Brown uncovered an Anglo-Saxon ship burial at Sutton Hoo in Suffolk. Inside the 27-metre wooden ship lay an ornate iron helmet, gold belt buckle, and silver bowls from across Europe.",
+            "Who uncovered the ship burial at Sutton Hoo?", "Basil Brown",
+            listOf("Howard Carter", "Mary Anning", "King Alfred"),
+            "The first sentence states: 'archaeologist Basil Brown uncovered an Anglo-Saxon ship burial'."
+        ),
+        ReadingQ(
+            "Red Kites of the Chilterns", "Wildlife",
+            "Once driven close to extinction in England, red kites were reintroduced to the Chiltern Hills in 1989. Recognisable by their forked reddish-brown tails, these graceful scavengers now glide effortlessly above motorways and farmland.",
+            "Which body feature makes a red kite easy to recognise?", "Its forked reddish-brown tail",
+            listOf("Its bright blue crest", "Its webbed white feet", "Its short rounded beak"),
+            "The text says they are 'Recognisable by their forked reddish-brown tails'."
         )
     )
     private val retrievalL5 = listOf(
@@ -247,6 +387,34 @@ object EnglishReadingGenerators {
             "At what exact time does the red time ball drop each day?", "1 p.m.",
             listOf("12 noon", "6 p.m.", "8 a.m."),
             "The passage specifies: 'Every afternoon at 1 p.m. since 1833'."
+        ),
+        ReadingQ(
+            "The Forth Bridge", "Engineering",
+            "Opened on 4th March 1890 across the Firth of Forth in Scotland, this crimson cantilever railway bridge spans 2,467 metres and required 54,000 tonnes of steel. For decades, repainting its ironwork was famed as an endless job.",
+            "How many tonnes of steel were needed to build the Forth Bridge?", "54,000 tonnes",
+            listOf("2,467 tonnes", "1,890 tonnes", "40,000 tonnes"),
+            "Watch out for the distractor numbers: 2,467 is its length in metres, and it needed '54,000 tonnes of steel'."
+        ),
+        ReadingQ(
+            "The Botanical Expedition", "Fiction",
+            "Before boarding the brigantine Endeavour at Plymouth, botanist Dr Linwood packed thirty-six linen presses, three glass phials of distilled water, and a leather-bound sketchbook watermarked in Bristol.",
+            "From which port did Dr Linwood board the Endeavour?", "Plymouth",
+            listOf("Bristol", "Greenwich", "Portsmouth"),
+            "Scan carefully: the sketchbook was watermarked in Bristol, but she boarded 'at Plymouth'."
+        ),
+        ReadingQ(
+            "Migration of the Arctic Tern", "Science",
+            "Weighing barely 100 grams, the Arctic tern completes the longest migration of any known animal. Each year it flies roughly 44,000 miles round-trip between its Arctic breeding grounds and Antarctic pack ice, experiencing two summers annually.",
+            "Roughly how far is the Arctic tern's annual round-trip?", "44,000 miles",
+            listOf("100 miles", "4,400 miles", "14,000 miles"),
+            "Exact figure in the text: 'roughly 44,000 miles round-trip'."
+        ),
+        ReadingQ(
+            "Bletchley Park", "History",
+            "During the Second World War, more than 9,000 mathematicians, linguists, and engineers worked in secrecy at Bletchley Park in Buckinghamshire. Operating in numbered wooden huts, teams decoded encrypted messages vital to Allied convoys.",
+            "In which county was Bletchley Park located?", "Buckinghamshire",
+            listOf("Oxfordshire", "Yorkshire", "Cambridgeshire"),
+            "Exact evidence in sentence one: 'at Bletchley Park in Buckinghamshire'."
         )
     )
 
@@ -300,7 +468,7 @@ object EnglishReadingGenerators {
             "Comparing it to 'tiny silver stars' shows 'glimmering' means shining softly.", "glimmering"
         ),
         ReadingQ(
-            "A Generous Robin", "Story",
+            "A Generous Squirrel", "Story",
             "The generous squirrel shared half of his acorn pile with his hungry neighbour.",
             "What does 'generous' mean here?", "Kind and happy to share",
             listOf("Greedy and selfish", "Scared of noises", "Fast at climbing"),
@@ -312,6 +480,34 @@ object EnglishReadingGenerators {
             "What does 'weary' mean in this story?", "Very tired",
             listOf("Excited to run", "Soaking wet", "Ready to sing"),
             "Sitting down and yawning after three steep hills tells us 'weary' means very tired.", "weary"
+        ),
+        ReadingQ(
+            "The Timid Mouse", "Story",
+            "The timid little mouse hid behind the teapot whenever anyone stepped into the pantry.",
+            "What does 'timid' mean here?", "Shy and easily frightened",
+            listOf("Loud and boastful", "Giant and heavy", "Angry and fierce"),
+            "Hiding behind the teapot whenever someone enters shows 'timid' means shy or nervous.", "timid"
+        ),
+        ReadingQ(
+            "The Splendid Cake", "Story",
+            "Gran baked a splendid birthday cake topped with strawberries and golden ribbons.",
+            "What does 'splendid' mean in this sentence?", "Wonderful and impressive",
+            listOf("Burnt and crumbly", "Soggy and plain", "Tiny and sour"),
+            "Decorating a birthday cake with strawberries and ribbons shows 'splendid' means wonderful!", "splendid"
+        ),
+        ReadingQ(
+            "The Drizzling Afternoon", "Story",
+            "A light, drizzling rain spotted the windowpanes as the children pulled on their waterproof coats.",
+            "What does 'drizzling' describe?", "Fine, light rainfall",
+            listOf("Heavy hailstones", "Bright sunshine", "Strong thunder"),
+            "The clue 'light... rain spotted the windowpanes' shows 'drizzling' means fine, light rain.", "drizzling"
+        ),
+        ReadingQ(
+            "The Curious Otter", "Story",
+            "The curious otter poked his nose into every reed tuft to see what was hiding inside.",
+            "What does 'curious' mean here?", "Eager to explore and find out",
+            listOf("Fast asleep", "Frightened of water", "Unable to swim"),
+            "Poking his nose into every reed tuft to see what is inside shows 'curious' means eager to know!", "curious"
         )
     )
     private val vocabL2 = listOf(
@@ -349,6 +545,34 @@ object EnglishReadingGenerators {
             "What does 'abundant' mean here?", "Plentiful and overflowing",
             listOf("Tiny and scarce", "Sour and unripe", "Frozen solid"),
             "Branches bending under dozens of ripe apples shows 'abundant' means plentiful!", "abundant"
+        ),
+        ReadingQ(
+            "The Treacherous Path", "Adventure",
+            "Loose pebbles and slick black ice made the mountain ridge treacherous, forcing the climbers to rope themselves together.",
+            "Using the context clues, what does 'treacherous' mean?", "Dangerous and full of hidden hazards",
+            listOf("Flat and sunny", "Short and easy", "Soft and grassy"),
+            "Loose pebbles, black ice, and needing ropes show 'treacherous' means dangerously unsafe.", "treacherous"
+        ),
+        ReadingQ(
+            "The Miniature Train", "Story",
+            "Inside the museum display stood a miniature steam engine no bigger than a loaf of bread, yet every tiny brass wheel turned.",
+            "What does 'miniature' mean in this passage?", "Much smaller than normal size",
+            listOf("Enormous and towering", "Broken and rusty", "Made of cardboard"),
+            "The clue 'no bigger than a loaf of bread' shows 'miniature' means tiny-scale!", "miniature"
+        ),
+        ReadingQ(
+            "The Boisterous Puppies", "Story",
+            "Three boisterous puppies tumbled over the rug, knocking over cushions and barking cheerfully at the postman.",
+            "What does 'boisterous' mean here?", "Noisy, lively, and full of energy",
+            listOf("Silent and timid", "Slow and sleepy", "Grumpy and still"),
+            "Tumbling, knocking over cushions, and barking cheerfully show 'boisterous' means lively and noisy.", "boisterous"
+        ),
+        ReadingQ(
+            "The Scarce Water", "Geography",
+            "Because rain rarely falls in the Atacama Desert, fresh water is scarce, and local plants collect tiny droplets from morning fog.",
+            "What does 'scarce' mean in this sentence?", "In very short supply",
+            listOf("Flooding everywhere", "Salty and warm", "Cheap and plentiful"),
+            "Collecting tiny droplets from fog because rain rarely falls shows 'scarce' means rare or in short supply.", "scarce"
         )
     )
     private val tapInPassageVocab = listOf(
@@ -376,6 +600,26 @@ object EnglishReadingGenerators {
             EnglishVisual.ReadingPassageCard("The Old Castle", "History", "Visitors explored the ancient fortress overlooking the quiet valley."),
             "Tap the word in the passage that means 'VERY OLD'!",
             "ancient" to "'ancient' means very old, from long ago!"
+        ),
+        Triple(
+            EnglishVisual.ReadingPassageCard("The Winter Marsh", "Story", "Thick silver mist began to vanish as the bright morning sun climbed."),
+            "Tap the word in the passage that means 'DISAPPEAR'!",
+            "vanish" to "'vanish' means to disappear suddenly or completely!"
+        ),
+        Triple(
+            EnglishVisual.ReadingPassageCard("The Jewellery Box", "Mystery", "Inside lay a precious emerald ring wrapped in faded velvet."),
+            "Tap the word in the passage that means 'VERY VALUABLE'!",
+            "precious" to "'precious' means of great value and worth treasuring!"
+        ),
+        Triple(
+            EnglishVisual.ReadingPassageCard("The Snowy Summit", "Adventure", "Two brave climbers struggled upwards through the freezing blizzard."),
+            "Tap the word in the passage that means 'FIERCE SNOWSTORM'!",
+            "blizzard" to "'blizzard' means a severe storm with heavy snow and strong winds!"
+        ),
+        Triple(
+            EnglishVisual.ReadingPassageCard("The Clever Fox", "Fable", "The cunning fox devised a swift plan to reach the high basket."),
+            "Tap the word in the passage that means 'SLY / CLEVER AT TRICKING'!",
+            "cunning" to "'cunning' means clever in a sly or crafty way!"
         )
     )
     private val vocabL4 = listOf(
@@ -413,6 +657,34 @@ object EnglishReadingGenerators {
             "What does 'relentless' mean in this context?", "Never stopping or easing up",
             listOf("Gentle and occasional", "Warm and tropical", "Brief and harmless"),
             "Waves pounding cliffs for centuries without stopping are 'relentless'.", "relentless"
+        ),
+        ReadingQ(
+            "The Ingenious Invention", "Biography",
+            "Using recycled bicycle gears and old clock springs, the ingenious engineer built a wind-powered water pump for the village.",
+            "What does 'ingenious' tell us about the engineer?", "Clever, original, and inventive",
+            listOf("Clumsy and impatient", "Wealthy and boastful", "Nervous and shy"),
+            "Turning spare gears and springs into a working pump shows 'ingenious' means brilliantly inventive!", "ingenious"
+        ),
+        ReadingQ(
+            "The Desolate Moor", "Fiction",
+            "For miles ahead stretched a desolate moor with neither cottage nor footpath, only windswept heather under leaden clouds.",
+            "What does 'desolate' suggest about the moor?", "Empty, bleak, and uninhabited",
+            listOf("Crowded with tourists", "Lush with tropical fruit", "Bright and welcoming"),
+            "'Neither cottage nor footpath' under leaden clouds shows 'desolate' means bleak and lonely.", "desolate"
+        ),
+        ReadingQ(
+            "The Meticulous Archivist", "Non-Fiction",
+            "Wearing cotton gloves, the meticulous archivist catalogued every torn parchment by date, ink colour, and seal mark.",
+            "What does 'meticulous' mean here?", "Showing extreme care for tiny details",
+            listOf("Rushing carelessly", "Forgetting important dates", "Throwing away old papers"),
+            "Cataloguing every detail in cotton gloves shows 'meticulous' means painstakingly careful.", "meticulous"
+        ),
+        ReadingQ(
+            "The Volatile Volcano", "Science",
+            "Geologists monitor volatile volcanoes around the clock because sudden tremors can signal an eruption within hours.",
+            "What does 'volatile' mean in this sentence?", "Liable to change or erupt suddenly",
+            listOf("Completely extinct forever", "Covered in calm lakes", "Safe for picnics"),
+            "Sudden tremors signalling an eruption within hours show 'volatile' means unpredictable and explosive.", "volatile"
         )
     )
     private val vocabL5 = listOf(
@@ -450,6 +722,34 @@ object EnglishReadingGenerators {
             "Why did the author use the verb 'swallowing'?", "To make the storm seem vast and overpowering",
             listOf("To show the lighthouse was delicious", "To suggest the mist was tiny", "To show the sky was clear"),
             "Domain 2g: 'swallowing' makes the mist feel huge and all-consuming.", "swallowing"
+        ),
+        ReadingQ(
+            "The Market Square", "Fiction",
+            "At sunrise, the cobbled square burst into life as stallholders hollered prices and brass bells jangled above baskets of plums.",
+            "What effect does the phrase 'burst into life' create?", "A sudden rush of bustling energy and movement",
+            listOf("A quiet, sleepy atmosphere", "A sense of fear and danger", "The impression that the market was closed"),
+            "Domain 2g: 'burst into life' suggests energy exploding suddenly across the square.", "burst into life"
+        ),
+        ReadingQ(
+            "The Frozen Canal", "Fiction",
+            "Bitter wind sliced through the narrow towpath, biting at Tom's cheeks until his fingers felt like brittle twigs.",
+            "Why did the author choose the verb 'sliced' for the wind?", "To emphasise how painfully sharp and freezing it felt",
+            listOf("To show Tom was cutting bread", "To make the breeze sound warm and mild", "To suggest the towpath was wide and sunny"),
+            "Domain 2g: comparing wind to a blade that 'sliced' conveys intense, painful cold.", "sliced"
+        ),
+        ReadingQ(
+            "The Library Vault", "Fiction",
+            "Leather-bound tomes slumbered along towering mahogany shelves, guarding centuries of whispered secrets.",
+            "What impression does the verb 'slumbered' give about the books?", "That they are ancient, peaceful, and undisturbed",
+            listOf("That they are falling off the shelves", "That someone just printed them today", "That the library is loud and chaotic"),
+            "Domain 2g: 'slumbered' personifies the old books as peacefully resting through the ages.", "slumbered"
+        ),
+        ReadingQ(
+            "The Midnight Corridor", "Fiction",
+            "Every floorboard groaned in protest beneath Maya's trainers as she crept past the portrait gallery.",
+            "Why did the author write that the floorboards 'groaned in protest'?", "To heighten suspense and make the noise feel loud and risky",
+            listOf("To show Maya was cheering happily", "To suggest the floor was brand new and silent", "To make the scene sound like a comedy"),
+            "Domain 2g: personifying the creaking boards as 'groaning in protest' builds tension as Maya sneaks past.", "groaned in protest"
         )
     )
 
@@ -528,6 +828,34 @@ object EnglishReadingGenerators {
             "How is Ben feeling?", "A little scared",
             listOf("Very hungry", "Overjoyed", "Impatient for school"),
             "Pulling the duvet up to his chin at night-time sounds shows he feels a little scared."
+        ),
+        ReadingQ(
+            "The Stolen Sandwich", "Story",
+            "Freya stomped her foot, crossed her arms tightly, and glared at the cheeky seagull flying off with her lunch.",
+            "How is Freya feeling right now?", "Cross and annoyed",
+            listOf("Sleepy and calm", "Shy and nervous", "Delighted and giggly"),
+            "Stomping her foot, crossing her arms, and glaring show she feels cross!"
+        ),
+        ReadingQ(
+            "The New Pupil", "Story",
+            "Standing in the classroom doorway, Omar stared down at his shiny shoes and kept tight hold of Dad's hand.",
+            "How is Omar probably feeling?", "Shy and a bit nervous",
+            listOf("Bored and sleepy", "Angry and loud", "Ready to go to bed"),
+            "Looking down at his shoes and holding Dad's hand tightly show he feels shy on his first day."
+        ),
+        ReadingQ(
+            "The Surprise Box", "Story",
+            "Elsie knelt beside the wriggling cardboard box, her eyes wide with wonder as a tiny wet nose poked out.",
+            "How does Elsie feel right now?", "Amazed and delighted",
+            listOf("Furious and grumpy", "Exhausted and yawning", "Disappointed and sad"),
+            "Eyes wide with wonder at a puppy poking out show she is amazed and delighted!"
+        ),
+        ReadingQ(
+            "The Long Car Ride", "Story",
+            "Callum rested his chin on his hand, stared blankly at the motorway signs, and asked for the fifth time, 'Are we there yet?'",
+            "How is Callum feeling?", "Bored and impatient",
+            listOf("Terrified", "Proud", "Thrilled"),
+            "Staring blankly and repeatedly asking 'Are we there yet?' show he is bored and impatient."
         )
     )
     private val predictL2 = listOf(
@@ -565,6 +893,34 @@ object EnglishReadingGenerators {
             "What is about to happen next?", "The whistle will blow and the race will start",
             listOf("Everyone will sit down for lunch", "The runners will walk home", "It will start snowing indoors"),
             "Runners in blocks and a raised whistle signal the race is about to begin!"
+        ),
+        ReadingQ(
+            "The Melting Snowman", "Story",
+            "By midday, bright sunshine warmed the garden and tiny silver puddles began pooling around the snowman's scarf.",
+            "What is most likely to happen by evening?", "The snowman will shrink and melt away",
+            listOf("The snowman will grow twice as tall", "The garden will freeze into a glacier", "The scarf will fly to the moon"),
+            "Warm sunshine and pooling puddles predict the snowman will melt!"
+        ),
+        ReadingQ(
+            "The Loose Shoelace", "Story",
+            "Kieran sprinted down the corridor to catch the bus without noticing that his left shoelace was trailing right under his right heel.",
+            "What is most likely to happen next?", "Kieran might trip over his untied lace",
+            listOf("His shoe will tie itself up", "The bus will drive inside the school", "He will turn into a frog"),
+            "Running fast with a trailing lace underfoot strongly hints that he could trip!"
+        ),
+        ReadingQ(
+            "The Crowded Bird Table", "Story",
+            "Grandma scattered sunflower seeds onto the wooden bird table and stepped quietly back behind the kitchen curtains.",
+            "What will probably happen next?", "Garden birds will swoop down to eat the seeds",
+            listOf("A whale will swim across the lawn", "The seeds will turn into bricks", "The curtains will fly outside"),
+            "Putting out seeds and stepping out of sight invites hungry garden birds to land and feed."
+        ),
+        ReadingQ(
+            "The Flickering Torch", "Story",
+            "Deep inside the dusty attic, Hannah's torch beam dimmed from bright white to a faint orange glow and began to blink.",
+            "What is most likely to happen very soon?", "The torch battery will run out and go dark",
+            listOf("The torch will shine brighter than the Sun", "The attic will turn into a swimming pool", "A rainbow will fill the ceiling"),
+            "Dimming to a faint blinking glow is a clear clue the battery is nearly flat!"
         )
     )
     private val inferL3 = listOf(
@@ -602,6 +958,34 @@ object EnglishReadingGenerators {
             "Why did Mr Patel tap the sign and raise an eyebrow?", "To remind the boys silently to lower their voices",
             listOf("To invite them to sing louder", "To ask them to paint the wall", "Because he could not read the sign"),
             "Tapping a 'Quiet Please' sign gives a polite silent reminder to stop giggling."
+        ),
+        ReadingQ(
+            "The Last Slice", "Story",
+            "Seeing only one warm cheese scone left on the plate, Maya quietly cut it in half and slid the larger piece towards her younger sister.",
+            "What does Maya's action show about her?", "She is thoughtful and generous",
+            listOf("She dislikes eating cheese scones", "She is greedy and wants the whole plate", "She dropped the plate by mistake"),
+            "Dividing the last scone and giving her sister the bigger half shows generosity!"
+        ),
+        ReadingQ(
+            "The Broken Vase", "Story",
+            "Before Mum even noticed the shards behind the armchair, Daniel fetched a dustpan, told her honestly what had happened, and offered his pocket money.",
+            "What does this reveal about Daniel?", "He is honest and takes responsibility",
+            listOf("He tries to blame the cat", "He wants to hide the broken pieces", "He forgot who broke the vase"),
+            "Admitting his mistake immediately and helping clean up shows honesty and responsibility."
+        ),
+        ReadingQ(
+            "The Unused Bicycle", "Story",
+            "Cobwebs linked the spokes of the green bicycle in the shed, and both tyres had slumped completely flat against the concrete.",
+            "What can you infer about the bicycle?", "Nobody has ridden it for a long time",
+            listOf("Someone just cycled to school on it", "It won a race yesterday afternoon", "It has just been bought from a shop"),
+            "Cobwebs on the wheels and flat tyres are clear clues it has sat unused for ages."
+        ),
+        ReadingQ(
+            "The Quiet Audition", "Story",
+            "Even though her voice trembled on the very first note, Sofia took a steady breath, met the music teacher's eyes, and finished the chorus strongly.",
+            "What does this tell us about Sofia?", "She is brave and overcomes her nerves",
+            listOf("She ran off the stage in tears", "She forgot all the words to the song", "She refused to sing a single note"),
+            "Pushing past a trembling start to finish strongly shows real courage!"
         )
     )
     private val factVsOpinionL4 = listOf(
@@ -639,6 +1023,34 @@ object EnglishReadingGenerators {
             "Which statement is an OPINION?", "Nothing is more thrilling than riding behind a steam engine",
             listOf("The Flying Scotsman was built in Doncaster", "It was built in 1923", "It is a steam locomotive"),
             "'More thrilling' expresses a personal feeling — that is an opinion!"
+        ),
+        ReadingQ(
+            "School Dinners", "Newsletter",
+            "Every Thursday our kitchen serves roast vegetables grown in Kent alongside freshly baked bread. Everybody knows Thursday's lunch is the tastiest meal of the whole week.",
+            "Which statement is a FACT?", "Roast vegetables are served on Thursdays",
+            listOf("Thursday's lunch is the tastiest meal", "Vegetables taste nicer than fruit", "Everyone prefers warm bread"),
+            "What is on the menu can be checked and proven — calling it 'the tastiest' is an opinion!"
+        ),
+        ReadingQ(
+            "York Minster", "Guidebook",
+            "York Minster's Great East Window was completed in 1408 and contains 311 stained-glass panels. No other cathedral in Europe looks quite as magnificent at sunset.",
+            "Which statement is an OPINION?", "No other cathedral looks as magnificent at sunset",
+            listOf("The Great East Window was completed in 1408", "It contains 311 stained-glass panels", "The window is made of stained glass"),
+            "'Magnificent' is a personal value judgement (opinion), whereas dates and panel counts are facts."
+        ),
+        ReadingQ(
+            "Octopuses", "Science Card",
+            "An octopus has three hearts, blue blood, and eight flexible arms lined with suckers. Surely octopuses are the cleverest and strangest creatures in the entire sea.",
+            "Which statement is a FACT?", "An octopus has three hearts and blue blood",
+            listOf("Octopuses are the strangest creatures in the sea", "Blue blood looks prettier than red blood", "Sea creatures are more exciting than land animals"),
+            "Having three hearts and blue blood is a proven biological fact!"
+        ),
+        ReadingQ(
+            "Park Run", "Report",
+            "Last Sunday, 184 junior runners completed the two-kilometre course around Victoria Park. Running in crisp autumn sunshine is undeniably the finest way to spend a weekend.",
+            "Which statement is an OPINION?", "Running in autumn sunshine is the finest way to spend a weekend",
+            listOf("184 junior runners took part", "The course was two kilometres long", "The event took place in Victoria Park"),
+            "'The finest way to spend a weekend' is a personal preference, not a verifiable fact."
         )
     )
     private val inferL5 = listOf(
@@ -676,6 +1088,34 @@ object EnglishReadingGenerators {
             "What does the evidence imply happened here?", "The people left very suddenly in a hurry",
             listOf("Nobody has lived in the hall for a century", "Everyone finished a tidy feast and cleaned up", "A baker is currently kneading dough"),
             "Half-eaten food, an overturned goblet, and a warm hearth imply a hasty, sudden departure!"
+        ),
+        ReadingQ(
+            "The Borrowed Coat", "Fiction",
+            "Clara tucked her hands deep inside sleeves that hung well past her knuckles, grinning up at her older brother whenever the icy harbour wind blew.",
+            "What can you infer about the coat Clara is wearing?", "Her older brother lent her his larger coat to keep her warm",
+            listOf("She tailored the coat to fit herself perfectly", "It is a scorching summer afternoon", "She is cross with her brother"),
+            "Sleeves hanging past her knuckles and grinning gratefully at her brother imply he lent her his coat."
+        ),
+        ReadingQ(
+            "The Second-Place Medal", "Fiction",
+            "As the winner stepped onto the top podium, Malik swallowed hard, blinked away a hot sting in his eyes, and was the very first runner to shake his rival's hand.",
+            "What can we infer about Malik's character?", "He feels disappointed yet shows admirable sportsmanship",
+            listOf("He doesn't care at all about running", "He refuses to congratulate the winner", "He won the gold medal effortlessly"),
+            "Blinking back tears shows disappointment, while being first to shake hands reveals true sportsmanship."
+        ),
+        ReadingQ(
+            "The Faded Timetable", "Fiction",
+            "Ivy trailed a gloved finger down the peeling yellow railway poster; weeds thrust boldly between the rusted tracks where no whistle had echoed since 1964.",
+            "What does the passage imply about the railway station?", "It has been closed and disused for decades",
+            listOf("An express train is due in five minutes", "Workers finished painting the platform today", "Crowds of commuters are queueing for tickets"),
+            "Peeling posters, weeds between rusted tracks, and silence since 1964 imply a long-closed station."
+        ),
+        ReadingQ(
+            "The Whispered Map", "Fiction",
+            "Whenever the innkeeper glanced towards their corner booth, Captain Vance swiftly slid his ledger over the inked coastline and spoke loudly about the price of wool.",
+            "Why does Captain Vance change the subject when the innkeeper looks over?", "He is hiding a secret map and does not trust the innkeeper",
+            listOf("He is eager to show everyone his coastline map", "He works as a sheep farmer", "He forgot what was written in his ledger"),
+            "Covering the coastline map and abruptly talking about wool implies secrecy and distrust."
         )
     )
 
@@ -712,7 +1152,10 @@ object EnglishReadingGenerators {
         listOf("Put on your coat", "Go out to play"),
         listOf("Wash your hands", "Eat your lunch"),
         listOf("Brush your teeth", "Climb into bed"),
-        listOf("Open the storybook", "Read the first page")
+        listOf("Open the storybook", "Read the first page"),
+        listOf("Put on your wellies", "Splash in the puddle"),
+        listOf("Pour cold milk in", "Eat your cereal"),
+        listOf("Pack your school bag", "Walk to the gate")
     )
     private val storySequences = listOf(
         listOf("Plant the sunflower seed", "Water the soil gently", "A tall yellow flower blooms"),
@@ -720,7 +1163,10 @@ object EnglishReadingGenerators {
         listOf("Dark storm clouds gather", "Heavy rain splashes the pond", "A bright rainbow appears"),
         listOf("Put on muddy football boots", "Score a winning goal", "Lift the shiny trophy"),
         listOf("Pack a compass and map", "Hike up the grassy hill", "Admire the view from the peak"),
-        listOf("Caterpillar eats green leaves", "It spins a cosy chrysalis", "A bright butterfly emerges")
+        listOf("Caterpillar eats green leaves", "It spins a cosy chrysalis", "A bright butterfly emerges"),
+        listOf("Tie a long ribbon tail", "Run across the breezy park", "Watch the kite soar high"),
+        listOf("Collect dry autumn twigs", "Build a cosy hedgehog nest", "Hedgehog curls up for winter"),
+        listOf("Check out a library book", "Read every exciting chapter", "Return it on the due date")
     )
     private val mainIdeas = listOf(
         ReadingQ(
@@ -757,6 +1203,34 @@ object EnglishReadingGenerators {
             "Which title BEST summarises this extract?", "Clean Electricity From Sunlight",
             listOf("How to Paint a Roof", "The Coldest Planets in Space", "Why Nights Are Longer in Winter"),
             "The extract focuses on how solar panels generate clean, renewable electricity."
+        ),
+        ReadingQ(
+            "Why Bees Matter", "Science",
+            "As bumblebees buzz from blossom to blossom collecting pollen, they fertilise apple trees, strawberries, and runner beans. Without pollinating insects, many of our favourite foods would fail to grow.",
+            "What is the main idea of this paragraph?", "Bees play a vital role in helping food crops grow",
+            listOf("How to make strawberry jam", "Why apples turn brown when cut", "How wasps build paper nests"),
+            "Domain 2c: every sentence shows how bee pollination helps food plants grow."
+        ),
+        ReadingQ(
+            "Roman Baths", "History",
+            "Roman public bathhouses were far more than places to wash. Citizens met friends to chat, exercised in open courtyards, and relaxed in steaming hot and chilly plunge pools.",
+            "Which heading BEST summarises this paragraph?", "Roman Baths: Washing and Socialising",
+            listOf("How to Build a Swimming Pool", "Ancient Greek Olympic Games", "What Roman Soldiers Ate for Dinner"),
+            "The paragraph highlights both washing and socialising/exercise at Roman bathhouses."
+        ),
+        ReadingQ(
+            "Recycling Paper", "Environment",
+            "When old newspapers and cardboard boxes are recycled, factories pulp the fibres and press them into fresh paper. This saves millions of trees and uses far less energy than making paper from scratch.",
+            "What is the main message of this extract?", "Recycling paper saves trees and energy",
+            listOf("How to fold a paper aeroplane", "Why newspapers have photographs", "Where oak trees grow fastest"),
+            "The paragraph summarises how recycling paper conserves both trees and energy."
+        ),
+        ReadingQ(
+            "Preparing for Winter", "Nature",
+            "As autumn days shorten, animals adapt in remarkable ways. Swallows fly thousands of miles south to warmer skies, squirrels stash nuts in hollow trees, and dormice curl into deep hibernation.",
+            "Which title BEST fits this paragraph?", "How Animals Survive the Cold Winter",
+            listOf("Where Swallows Build Nests in May", "Why Leaves Turn Green in Spring", "How to Care for a Pet Hamster"),
+            "Every example explains a different strategy animals use to survive winter."
         )
     )
     private val nonFictionFeatures = listOf(
@@ -766,7 +1240,10 @@ object EnglishReadingGenerators {
         Triple("What breaks a long information page into clear smaller sections?", "Subheadings", listOf("Speech marks", "Rhyme schemes", "Cliffhangers")),
         Triple("Which page at the FRONT of a book lists chapters in order with their starting page?", "Contents page", listOf("Index", "Glossary", "Blurb")),
         Triple("What is the short summary on the BACK cover designed to make readers pick up the book?", "Blurb", listOf("Index", "Caption", "Heading")),
-        Triple("Which visual feature uses arrows and short labels to explain parts of a machine or plant?", "Labelled diagram", listOf("Contents page", "Glossary", "Dialogue"))
+        Triple("Which visual feature uses arrows and short labels to explain parts of a machine or plant?", "Labelled diagram", listOf("Contents page", "Glossary", "Dialogue")),
+        Triple("Which boxed panel highlights quick, surprising 'Did You Know?' snippets beside the main text?", "Fact box", listOf("Index", "Contents page", "Stage direction")),
+        Triple("Which visual feature displays historical events in date order along a line?", "Timeline", listOf("Glossary", "Blurb", "Caption")),
+        Triple("Why do non-fiction authors print key technical vocabulary in BOLD print?", "To show important words often defined in the glossary", listOf("Because they ran out of thin ink", "To show a character is shouting", "To make every word rhyme"))
     )
     private val genrePurpose = listOf(
         ReadingQ(
@@ -803,6 +1280,34 @@ object EnglishReadingGenerators {
             "What is the author's main purpose here?", "To explain how something happens",
             listOf("To advertise holidays", "To entertain with jokes", "To give cooking instructions"),
             "Cause-and-effect language ('When pressure builds...') identifies an explanation text!"
+        ),
+        ReadingQ(
+            "Dear Councillor Hughes,", "Letter",
+            "I am writing to request a zebra crossing outside Oakwood Primary School. Traffic speeds past at 8:30 a.m. each morning. Yours sincerely, A. Patel.",
+            "What type of text is this?", "Formal persuasive letter",
+            listOf("Fairy tale", "Recipe instructions", "Comic strip"),
+            "A formal greeting ('Dear Councillor...'), polite request, and 'Yours sincerely' mark a formal letter!"
+        ),
+        ReadingQ(
+            "All About Barn Owls", "Information",
+            "Habitat: Barn owls roost in old barns and hollow trees. Diet: They hunt field voles and shrews silently after dark.",
+            "What type of text is this?", "Non-chronological report",
+            listOf("Diary entry", "Playscript", "Adventure story"),
+            "Fact-filled sections grouped by topic (Habitat, Diet) in present tense mark a non-chronological report!"
+        ),
+        ReadingQ(
+            "The Life of Ada Lovelace", "Biography",
+            "Born in London in 1815, Ada Lovelace showed a remarkable flair for mathematics. In 1843, she published notes containing the first algorithm written for a computing machine.",
+            "What type of text is this?", "Biography",
+            listOf("Autobiography", "Persuasive leaflet", "Instruction manual"),
+            "Third-person ('she') life events in date order tell the true story of someone's life — a biography!"
+        ),
+        ReadingQ(
+            "Should School Uniforms Be Compulsory?", "Discussion",
+            "Supporters argue that uniforms build pride and save time each morning. On the other hand, critics believe pupils should be free to express their individuality.",
+            "What type of text is this?", "Balanced argument",
+            listOf("Personal diary", "Fairy story", "Recipe"),
+            "Presenting both 'Supporters argue...' and 'On the other hand, critics believe...' marks a balanced argument!"
         )
     )
     private val compareSummaryL5 = listOf(
@@ -840,6 +1345,41 @@ object EnglishReadingGenerators {
             "How did the two captains' methods contrast?", "Ward was cautious and methodical; Drake was bold and risk-taking",
             listOf("Both refused to leave harbour", "Ward raced recklessly; Drake drew maps", "Neither captain owned a ship"),
             "Domain 2h: 'carefully charted' contrasts directly with 'relied on instinct and raced'."
+        ),
+        ReadingQ(
+            "The Sudden Flashback", "Structure (2f)",
+            "Paragraph 1 shows old Henry clutching a brass key at the harbour. Paragraph 2 jumps back fifty years to the stormy night his father first placed that key into his palm.",
+            "How does the flashback in Paragraph 2 contribute to the story as a whole?", "It explains why the brass key matters so deeply to Henry",
+            listOf("It proves Henry lost the key at sea", "It switches the text into a science report", "It hides the setting of the harbour"),
+            "Domain 2f: a flashback reveals vital backstory that deepens meaning in the present scene!"
+        ),
+        ReadingQ(
+            "The Single-Line Paragraph", "Structure (2f)",
+            "After three long paragraphs describing the empty corridors of the castle, the author leaves a single sentence on its own line: 'Then the cellar door clicked open.'",
+            "Why did the author put that short sentence on a line by itself?", "To create a sudden shock and build dramatic suspense",
+            listOf("Because the author ran out of adjectives", "To make the castle sound cheerful and cosy", "To start a glossary of castle words"),
+            "Domain 2f: contrasting long descriptive paragraphs with a lone short line dramatically spikes tension!"
+        ),
+        ReadingQ(
+            "The Circular Ending", "Structure (2f)",
+            "The novel opens with Maya watching a solitary red kite circle above the grey moor on her first lonely morning. In the final chapter, the same red kite glides overhead as Maya laughs with her new friends.",
+            "What effect does repeating the red kite image at the end have?", "It shows how much Maya's happiness has changed since the start",
+            listOf("It proves the author forgot the first chapter", "It turns the novel into a wildlife manual", "It shows Maya is still completely lonely"),
+            "Domain 2f: a circular structure echoes an opening image to highlight a character's transformation!"
+        ),
+        ReadingQ(
+            "Headline and Subheadings", "Structure (2f)",
+            "An article about plastic pollution opens with a dramatic question ('Could Our Oceans Soon Hold More Plastic Than Fish?'), followed by three subheadings: 'The Problem', 'Impact on Wildlife', and 'How You Can Help'.",
+            "How does this structure help the reader?", "It hooks interest first, then guides the reader from problem to action",
+            listOf("It mixes up the facts in random order", "It hides what the article is about until the end", "It tells a fictional fairy tale"),
+            "Domain 2f: moving from hook → problem → impact → action builds a clear, persuasive structure!"
+        ),
+        ReadingQ(
+            "Autumn vs Spring", "Comparison",
+            "In October, Sam dreaded the early darkness and biting drizzle on his walk to school. By April, the very same lane felt transformed by blossom-laden boughs and bright morning birdsong.",
+            "How does the author contrast the two seasons?", "Dark, gloomy drizzle in October contrasts with bright, lively blossom in April",
+            listOf("Both months are described as freezing and dark", "Sam walked down two completely different lanes", "April had worse drizzle than October"),
+            "Domain 2h: comparing sensory details across the same setting highlights the seasonal shift!"
         )
     )
 
@@ -878,7 +1418,7 @@ object EnglishReadingGenerators {
             MathQuestion(
                 id = nextId("eng_reading_summary"), categoryId = "eng_reading_summary", level = 4, relativeScale = scale,
                 prompt = item.prompt,
-                englishVisual = EnglishVisual.ReadingPassageCard(item.title, item.genre, item.passage),
+                englishVisual = EnglishVisual.ReadingPassageCard(item.title, "Text Extract", item.passage),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = item.answer, choices = uniqueChoices(item.answer, item.distractors, 4, rng),
                 explanation = item.explanation, speechText = item.passage
             )

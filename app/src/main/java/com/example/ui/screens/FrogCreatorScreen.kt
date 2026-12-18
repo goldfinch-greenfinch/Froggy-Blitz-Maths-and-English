@@ -161,7 +161,7 @@ fun FrogCreatorScreen(
     val showLockedNotice: (String, Int) -> Unit = { traitName, requiredLevels ->
         val remaining = (requiredLevels - levelsCompleted).coerceAtLeast(1)
         val message = if (levelsCompleted == 0) {
-            "Complete $requiredLevels levels to unlock $traitName!"
+            "Complete $requiredLevels Maths & English levels to unlock $traitName!"
         } else {
             "Complete $remaining more level${if (remaining == 1) "" else "s"} (Lvl $requiredLevels) to unlock $traitName!"
         }
@@ -365,7 +365,7 @@ fun FrogCreatorScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(end = if (isInitialCreation) 0.dp else 136.dp),
+                                    .padding(end = 168.dp),
                                 horizontalArrangement = Arrangement.Start,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -399,9 +399,9 @@ fun FrogCreatorScreen(
                                     )
                                     Text(
                                         text = if (isInitialCreation) {
-                                            "Pick a starter frog • Unlock exotic looks by playing!"
+                                            "Lvl 1 • Unlock looks up to Lvl ${FrogAppearanceUnlocks.MAX_TRAIT_UNLOCK_LEVEL}"
                                         } else {
-                                            "$unlockedTraitCount/${FrogAppearanceUnlocks.totalTraitCount} frog looks unlocked"
+                                            "Lvl ${levelsCompleted + 1} • $unlockedTraitCount/${FrogAppearanceUnlocks.totalTraitCount} looks"
                                         },
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,

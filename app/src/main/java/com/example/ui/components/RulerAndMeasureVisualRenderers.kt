@@ -1352,16 +1352,20 @@ object RulerAndMeasureVisualRenderers {
             )
         }
 
-        // Crystal-clear clock numerals 1..12
+        // Crystal-clear clock numerals 1..12 (or Roman numerals I..XII for Y3 statutory time!)
+        val romanNumerals = listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")
         for (h in 1..12) {
             val angle = Math.toRadians((h * 30 - 90).toDouble())
-            val tx = cx + (r * 0.64f * cos(angle)).toFloat()
-            val ty = cy + (r * 0.64f * sin(angle)).toFloat()
+            val labelDist = if (v.useRomanNumerals) 0.62f else 0.64f
+            val tx = cx + (r * labelDist * cos(angle)).toFloat()
+            val ty = cy + (r * labelDist * sin(angle)).toFloat()
+            val labelText = if (v.useRomanNumerals) romanNumerals[h - 1] else h.toString()
+            val textPx = if (v.useRomanNumerals) r * 0.165f else r * 0.23f
             drawTextCentered(
-                text = h.toString(),
+                text = labelText,
                 x = tx,
                 y = ty,
-                textSizePx = r * 0.23f,
+                textSizePx = textPx,
                 colorInt = if (h % 3 == 0) PondDeep.toArgbInt() else dialInk.toArgbInt()
             )
         }

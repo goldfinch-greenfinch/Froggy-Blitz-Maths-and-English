@@ -171,7 +171,7 @@ fun WardrobeScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(end = 136.dp),
+                                .padding(end = 168.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
@@ -194,16 +194,20 @@ fun WardrobeScreen(
                                 }
                             }
                             Spacer(modifier = Modifier.width(10.dp))
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Frog Wardrobe",
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     color = MaterialTheme.colorScheme.onBackground
                                 )
                                 Text(
-                                    text = "${ownedIds.size}/${AccessoryCatalog.all.size} gear • ${appearance.texture.label}",
+                                    text = "Lvl ${profile.levelsCompleted + 1} • ${ownedIds.size}/${AccessoryCatalog.all.size} gear",
                                     style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }

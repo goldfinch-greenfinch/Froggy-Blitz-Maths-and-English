@@ -203,11 +203,11 @@ fun ShopScreen(
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                // Header leaving clear space on top-right for persistent Star Counter Pill
+                // Header leaving clear space on top-right for persistent Level & Star HUD
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(end = 136.dp),
+                        .padding(end = 168.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -219,16 +219,20 @@ fun ShopScreen(
                     val maxShopTier = remember(profile.levelsCompleted) {
                         AccessoryCatalog.maxShopRarityForLevels(profile.levelsCompleted)
                     }
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Mystery Pond Shop",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "Lvl ${shopState.milestoneLevel} • Up to ${maxShopTier.label} gear",
+                            text = "Lvl ${profile.levelsCompleted + 1} • Up to ${maxShopTier.label} gear",
                             style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

@@ -132,9 +132,14 @@ object QuestionSpeechFormatter {
         text = text.replace(">", " is greater than ")
         text = text.replace("²", " squared ")
         text = text.replace("³", " cubed ")
+        text = text.replace("√", " square root of ")
+        text = text.replace("≈", " approximately equals ")
+        text = text.replace("□", " missing number ")
         text = text.replace("°", " degrees ")
         text = text.replace("%", " percent ")
+        text = text.replace("↔", " to ")
         text = text.replace("→", " to ")
+        text = text.replace(" : ", " to ")
 
         // Negative numbers like -5 when preceded by start/space/operator
         text = text.replace(Regex("(?<=^|[\\s(,])-(?=\\d)"), "minus ")

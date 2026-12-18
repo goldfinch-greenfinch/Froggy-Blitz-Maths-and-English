@@ -8,10 +8,13 @@ import com.example.data.local.CategoryProgressEntity
 import com.example.data.local.ChildProfileEntity
 import com.example.data.local.ClaimedStampSetBonusEntity
 import com.example.data.local.CollectedStampEntity
+import com.example.data.local.PetCareEntity
 import com.example.data.local.SessionCategoryDiffEntity
 import com.example.data.local.SessionRecordEntity
 import com.example.data.local.UnlockedAchievementEntity
 import com.example.data.local.UnlockedPondCollectibleEntity
+import com.example.data.local.toEntity
+import com.example.data.local.toSnapshot
 import com.example.domain.curriculum.CurriculumRegistry
 import com.example.domain.curriculum.Subject
 import com.example.domain.engine.AdaptiveEngine
@@ -20,6 +23,9 @@ import com.example.domain.gamification.ChestLootItem
 import com.example.domain.gamification.ChestTier
 import com.example.domain.gamification.FrogHopBonusPrize
 import com.example.domain.gamification.LilyPadPrize
+import com.example.domain.gamification.PetCareAction
+import com.example.domain.gamification.PetCareEngine
+import com.example.domain.gamification.PetCareSnapshot
 import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.domain.gamification.PondCollectibleItem
 import com.example.domain.gamification.SlotOutcome
@@ -42,6 +48,7 @@ class MathsRepository(private val db: AppDatabase) {
     private val sessionDao = db.sessionDao()
     private val stampDao = db.stampDao()
     private val pondCollectibleDao = db.pondCollectibleDao()
+    private val petCareDao = db.petCareDao()
 
     fun observeAllProfiles(): Flow<List<ChildProfileEntity>> = profileDao.observeAllProfiles()
 
@@ -70,6 +77,9 @@ class MathsRepository(private val db: AppDatabase) {
 
     fun observeUnlockedCollectibles(profileId: Long): Flow<List<UnlockedPondCollectibleEntity>> =
         pondCollectibleDao.observeUnlockedCollectibles(profileId)
+
+    fun observePetCareStates(profileId: Long): Flow<List<PetCareEntity>> =
+        petCareDao.observePetCareForProfile(profileId)
 
     suspend fun getUnlockedCollectibles(profileId: Long): List<UnlockedPondCollectibleEntity> =
         pondCollectibleDao.getUnlockedCollectibles(profileId)
@@ -123,20 +133,23 @@ class MathsRepository(private val db: AppDatabase) {
 
     suspend fun ensureAllCategoriesSeeded(profileId: Long): List<CategoryProgressEntity> = db.withTransaction {
         val existing = progressDao.getProgressForProfile(profileId)
-        val existingById = existing.associateBy { it.categoryId }
+        val workingById = existing.associateBy { it.categoryId }.toMutableMap()
 
         val missing = CurriculumRegistry.allCategories
-            .filter { it.id !in existingById }
+            .sortedBy { it.curriculumOrder }
+            .filter { it.id !in workingById }
             .map { cat ->
                 val canUnlock = cat.prerequisites.isEmpty() ||
-                    AdaptiveEngine.arePrerequisitesMet(cat.id, existingById)
-                CategoryProgressEntity(
+                    AdaptiveEngine.arePrerequisitesMet(cat.id, workingById)
+                val entity = CategoryProgressEntity(
                     profileId = profileId,
                     categoryId = cat.id,
                     masteryScore = if (canUnlock) 6.0 else 0.0,
                     currentLevel = 1,
                     isUnlocked = canUnlock
                 )
+                workingById[cat.id] = entity
+                entity
             }
         if (missing.isNotEmpty()) {
             progressDao.insertMissingProgress(missing)
@@ -627,5 +640,65 @@ class MathsRepository(private val db: AppDatabase) {
         profileDao.updateProfile(updated)
         updated
     }
+
+    suspend fun equipCritter(
+        profileId: Long,
+        critterId: String
+    ): ChildProfileEntity? = db.withTransaction {
+        val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
+        val ownedIds = pondCollectibleDao.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
+        if (critterId !in ownedIds || PondCollectibleCatalog.critterById(critterId) == null) {
+            return@withTransaction null
+        }
+        val current = PondCollectibleCatalog.parseEquippedCritterIds(profile.equippedCritterIds).toMutableList()
+        if (critterId !in current) {
+            if (current.size >= PondCollectibleCatalog.MAX_EQUIPPED_CRITTERS) {
+                current.removeAt(0)
+            }
+            current.add(critterId)
+        }
+        val updated = profile.copy(
+            equippedCritterIds = PondCollectibleCatalog.serializeEquippedCritterIds(current)
+        )
+        profileDao.updateProfile(updated)
+        updated
+    }
+
+    suspend fun renamePet(
+        profileId: Long,
+        critterId: String,
+        newName: String
+    ): PetCareSnapshot? = db.withTransaction {
+        if (PondCollectibleCatalog.critterById(critterId) == null) return@withTransaction null
+        val ownedIds = pondCollectibleDao.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
+        if (critterId !in ownedIds) return@withTransaction null
+
+        val now = System.currentTimeMillis()
+        val sanitized = PetCareEngine.sanitizePetName(newName)
+        val existing = petCareDao.getPetCare(profileId, critterId)?.toSnapshot()
+            ?: PetCareEngine.defaultSnapshot(critterId, now)
+        val drifted = PetCareEngine.withTimeDrift(existing, now)
+        val updated = drifted.copy(customName = sanitized, lastUpdatedAt = now)
+        petCareDao.upsertPetCare(updated.toEntity(profileId))
+        updated
+    }
+
+    suspend fun performPetCareAction(
+        profileId: Long,
+        critterId: String,
+        action: PetCareAction
+    ): PetCareSnapshot? = db.withTransaction {
+        if (PondCollectibleCatalog.critterById(critterId) == null) return@withTransaction null
+        val ownedIds = pondCollectibleDao.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
+        if (critterId !in ownedIds) return@withTransaction null
+
+        val now = System.currentTimeMillis()
+        val existing = petCareDao.getPetCare(profileId, critterId)?.toSnapshot()
+            ?: PetCareEngine.defaultSnapshot(critterId, now)
+        val updated = PetCareEngine.applyAction(existing, action, now)
+        petCareDao.upsertPetCare(updated.toEntity(profileId))
+        updated
+    }
 }
+
 

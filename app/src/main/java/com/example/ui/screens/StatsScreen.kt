@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,8 +45,10 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -118,6 +121,7 @@ fun StatsScreen(
     var selectedSubject by remember { mutableStateOf(Subject.MATHS) }
     var selectedCategory by remember { mutableStateOf<MathCategory?>(null) }
     var inspectedAchievement by remember { mutableStateOf<AchievementDefinition?>(null) }
+    var lockedAchievementHint by remember { mutableStateOf<AchievementDefinition?>(null) }
     BackHandler(enabled = inspectedAchievement != null) { inspectedAchievement = null }
     val progressById = remember(progressList) { progressList.associateBy { it.categoryId } }
     val unlockedAchievementIds = remember(achievements) { achievements.map { it.achievementId }.toSet() }
@@ -160,7 +164,9 @@ fun StatsScreen(
                             )
                             Text(
                                 text = stringResource(R.string.stats_title),
-                                style = MaterialTheme.typography.headlineSmall
+                                style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     },
@@ -176,7 +182,7 @@ fun StatsScreen(
                         }
                     },
                     actions = {
-                        Spacer(modifier = Modifier.width(136.dp))
+                        Spacer(modifier = Modifier.width(168.dp))
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = Color.Transparent
@@ -221,7 +227,7 @@ fun StatsScreen(
                 item {
                     AmphibianSectionHeader(
                         title = "Frog Trophies (${unlockedAchievementIds.size}/${CurriculumRegistry.achievements.size})",
-                        subtitle = if (unlockedAchievementIds.isNotEmpty()) "Tap an earned trophy to admire it!" else null,
+                        subtitle = "Tap any trophy to admire it or see how to unlock it!",
                         accent = SunnyAmber
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -229,15 +235,18 @@ fun StatsScreen(
                         items(CurriculumRegistry.achievements, key = { it.id }) { ach ->
                             val earned = ach.id in unlockedAchievementIds
                             Surface(
-                                onClick = { if (earned) inspectedAchievement = ach },
-                                enabled = earned,
+                                onClick = {
+                                    if (earned) inspectedAchievement = ach else lockedAchievementHint = ach
+                                },
                                 shape = RoundedCornerShape(18.dp),
                                 color = if (earned) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                                 border = BorderStroke(
                                     1.2.dp,
                                     if (earned) SunnyAmber.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline
                                 ),
-                                modifier = Modifier.testTag("achievement_badge_${ach.id}")
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("achievement_badge_${ach.id}")
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -375,6 +384,30 @@ fun StatsScreen(
         FrogTrophyCelebrationOverlay(
             achievement = ach,
             onContinue = { inspectedAchievement = null }
+        )
+    }
+    lockedAchievementHint?.let { ach ->
+        AlertDialog(
+            onDismissRequest = { lockedAchievementHint = null },
+            icon = {
+                Icon(
+                    imageVector = Icons.Filled.Lock,
+                    contentDescription = null,
+                    tint = SunnyAmber
+                )
+            },
+            title = { Text(text = ach.title) },
+            text = {
+                Text(
+                    text = "How to unlock: ${ach.subtitle}\n\nReward: +5 ★ when earned!",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { lockedAchievementHint = null }) {
+                    Text("Got it!")
+                }
+            }
         )
     }
 }
@@ -627,10 +660,10 @@ private fun CategoryOverviewCard(
     }
 
     Card(
+        onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("stats_category_${category.id}")
-            .clickable(onClick = onClick),
+            .testTag("stats_category_${category.id}"),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (unlocked) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)

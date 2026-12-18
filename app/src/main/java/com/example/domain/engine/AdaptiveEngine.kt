@@ -43,7 +43,7 @@ object AdaptiveEngine {
 
     /**
      * Unified cross-curriculum difficulty rank for a category at a given mastery score (0..100).
-     * Combines each category's calibrated `baseDifficultyRank` (0.0 for Reception roots .. 6.05 for Year 6 Mean)
+     * Combines each category's calibrated `baseDifficultyRank` (0.0 for Reception roots .. 6.28 for Year 6 Mean)
      * with its per-level slope (`levelSlope`), so:
      * - Harder topics naturally come after building solid foundations in earlier topics.
      * - Simpler Level 1–2 topics rank below hard Level 4–5 stretches (like awkward gap sequences)
@@ -212,8 +212,8 @@ object AdaptiveEngine {
             return listOf(nextCandidate.id)
         }
 
-        // Keep the new-topic exploration queue focused without throttling quick learners
-        val unexploredCount = unlockedProgress.count { it.questionsAnswered == 0 || (it.questionsAnswered < 2 && it.masteryScore < 20.0) }
+        // Keep the new-topic exploration queue focused without throttling quick learners or Year 2-6 starters
+        val unexploredCount = unlockedProgress.count { it.questionsAnswered < 2 && it.masteryScore < 20.0 }
         if (unexploredCount >= 3) return emptyList()
 
         val candidateEntryRank = globalDifficultyRank(nextCandidate.id, 0.0)
@@ -299,9 +299,9 @@ object AdaptiveEngine {
 
         val eligible = unlocked.filter { it.categoryId != avoidTriple }.ifEmpty { unlocked }
 
-        // 2. Introduce newly unlocked / unpractised topics smoothly (prefer lowest difficulty rank first)
+        // 2. Introduce newly unlocked / unpractised entry-level topics smoothly (prefer lowest difficulty rank first)
         val unpractised = eligible
-            .filter { (it.questionsAnswered == 0 || (it.questionsAnswered < 2 && it.masteryScore < 20.0)) && it.categoryId != lastCategoryId }
+            .filter { it.questionsAnswered < 2 && it.masteryScore < 20.0 && it.categoryId != lastCategoryId }
             .sortedBy { globalDifficultyRank(it.categoryId, it.masteryScore) }
 
         if (unpractised.isNotEmpty() && (newlyUnlocked.isNotEmpty() || rng.nextDouble() < 0.45)) {
@@ -324,7 +324,8 @@ object AdaptiveEngine {
 
         // 3. Occasional spaced review of mastered topics (~10% chance)
         if (mastered.isNotEmpty() && (frontier.isEmpty() || rng.nextDouble() < 0.10)) {
-            val oldestMastered = mastered.minBy { it.lastPractisedAt }
+            val reviewPool = mastered.filter { it.categoryId != lastCategoryId }.ifEmpty { mastered }
+            val oldestMastered = reviewPool.minBy { it.lastPractisedAt }
             val q = generateFreshQuestion(
                 categoryId = oldestMastered.categoryId,
                 level = oldestMastered.currentLevel,
@@ -497,7 +498,7 @@ object AdaptiveEngine {
     }
 
     /**
-     * Seeds all 68 categories cleanly (34 Maths + 34 English). Fresh profiles (`startingYearGroup = 0`)
+     * Seeds all 82 categories cleanly (42 Maths + 40 English). Fresh profiles (`startingYearGroup = 0`)
      * start with the 3 prerequisite-free root topics unlocked in each subject and unlock dependent topics
      * automatically as prerequisites are reached.
      */

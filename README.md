@@ -8,7 +8,7 @@ An offline-first, adaptive Android learning game built for UK primary-school chi
 
 ## Highlights
 
-- **Adaptive Maths & English:** 68 UK primary curriculum topics (34 Maths + 34 English covering phonics, spelling, grammar, punctuation, vocabulary, and reading) that dynamically adapt to each child's Maths Age and English Age.
+- **Adaptive Maths & English:** 74 UK primary curriculum topics (34 Maths + 40 English covering phonics, spelling, grammar, punctuation, vocabulary, and reading) that dynamically adapt to each child's Maths Age and English Age.
 - **Interactive Learning:** Visual diagrams, phonics sound buttons, letter-tile scrambles, sentence builders, and optional on-device UK read-aloud audio.
 - **Custom Frogs & Pond World:** Multiple local profiles, Frog Creator, Mystery Pond Shop, Wardrobe outfits, pond pets, biomes, rare frog skins, bonus pond mini-games, and a 36-stamp Frog Stamp Book.
 - **100% On-Device & Child-Safe:** Completely offline using local Room storage — no adverts, no analytics/trackers, no in-app purchases, and no accounts required. See [PRIVACY_POLICY.md](PRIVACY_POLICY.md) (also published from `docs/index.html`).

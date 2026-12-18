@@ -482,6 +482,102 @@ internal fun DrawScope.drawNotchedLilyPad(
     }
 }
 
+/**
+ * Draws a natural perspective-foreshortened horizontal lily pad floating flat on water,
+ * complete with submerged shadow, 3D underside rim, elliptical V-notch, leaf veins, and rim highlight.
+ */
+internal fun DrawScope.drawFloatingLilyPad(
+    center: Offset,
+    radiusX: Float,
+    radiusY: Float,
+    notchAngleDeg: Float = 20f,
+    topColor: Color = Color(0xFF4ADE80),
+    bottomColor: Color = Color(0xFF16A34A),
+    rimColor: Color = Color(0xFF15803D),
+    veinColor: Color = Color(0xFFBBF7D0),
+    shadowAlpha: Float = 0.22f
+) {
+    val notchHalfAngle = 16f
+    val startAngle = notchAngleDeg + notchHalfAngle
+    val sweepAngle = 360f - notchHalfAngle * 2f
+    val thicknessPx = (radiusY * 0.16f).coerceIn(2.dp.toPx(), 5.5.dp.toPx())
+
+    fun padPath(cy: Float, rx: Float, ry: Float): Path {
+        val rect = Rect(
+            left = center.x - rx,
+            top = cy - ry,
+            right = center.x + rx,
+            bottom = cy + ry
+        )
+        return Path().apply {
+            moveTo(center.x, cy)
+            arcTo(rect, startAngle, sweepAngle, forceMoveTo = false)
+            close()
+        }
+    }
+
+    // 1. Soft submerged pond shadow
+    drawPath(
+        path = padPath(center.y + thicknessPx * 1.9f, radiusX * 1.03f, radiusY * 1.04f),
+        color = Color(0xFF063A2B).copy(alpha = shadowAlpha)
+    )
+
+    // 2. 3D underside leaf rim thickness
+    drawPath(
+        path = padPath(center.y + thicknessPx, radiusX, radiusY),
+        color = rimColor
+    )
+
+    // 3. Main lush horizontal leaf top surface with radial/vertical botanical shading
+    val mainPath = padPath(center.y, radiusX, radiusY)
+    drawPath(
+        path = mainPath,
+        brush = Brush.verticalGradient(
+            colors = listOf(topColor, bottomColor),
+            startY = center.y - radiusY,
+            endY = center.y + radiusY
+        )
+    )
+
+    // 4. Subtle glossy sunlit patch on upper-left quadrant
+    drawOval(
+        color = Color.White.copy(alpha = 0.22f),
+        topLeft = Offset(center.x - radiusX * 0.62f, center.y - radiusY * 0.72f),
+        size = Size(radiusX * 0.92f, radiusY * 0.62f)
+    )
+
+    // 5. Perspective-foreshortened radial leaf veins radiating from stem center
+    val veinOffsets = listOf(58f, 108f, 158f, 206f, 256f, 306f)
+    veinOffsets.forEach { offsetDeg ->
+        val rad = (notchAngleDeg + offsetDeg) * PI / 180.0
+        val end = Offset(
+            x = center.x + (cos(rad) * radiusX * 0.80f).toFloat(),
+            y = center.y + (sin(rad) * radiusY * 0.78f).toFloat()
+        )
+        drawLine(
+            color = veinColor.copy(alpha = 0.42f),
+            start = center,
+            end = end,
+            strokeWidth = (radiusY * 0.055f).coerceIn(1.dp.toPx(), 2.2.dp.toPx()),
+            cap = StrokeCap.Round
+        )
+    }
+
+    // 6. Crisp botanical leaf outline
+    drawPath(
+        path = mainPath,
+        color = rimColor.copy(alpha = 0.55f),
+        style = Stroke(width = 1.4.dp.toPx())
+    )
+
+    // Tiny stem dimple at center of pad
+    drawOval(
+        color = rimColor.copy(alpha = 0.35f),
+        topLeft = Offset(center.x - radiusX * 0.06f, center.y - radiusY * 0.08f),
+        size = Size(radiusX * 0.12f, radiusY * 0.16f)
+    )
+}
+
 internal fun DrawScope.drawMiniLotusBloom(
     center: Offset,
     radius: Float,

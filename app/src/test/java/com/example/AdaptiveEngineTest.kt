@@ -254,8 +254,8 @@ class AdaptiveEngineTest {
     }
 
     @Test
-    fun `all 34 categories generate unambiguous valid questions across all 5 levels`() {
-        assertEquals(34, CurriculumRegistry.categories.size)
+    fun `all 42 categories generate unambiguous valid questions across all 5 levels`() {
+        assertEquals(42, CurriculumRegistry.categories.size)
         val rng = Random(1234)
         for (cat in CurriculumRegistry.categories) {
             for (lvl in 1..5) {
@@ -417,6 +417,80 @@ class AdaptiveEngineTest {
         val spokenPhonics = QuestionSpeechFormatter.format(phonicsQ)
         assertTrue("Spoken phonics should include the prompt", spokenPhonics.contains("boat"))
         assertFalse("Spoken phonics must NOT read out '?' placeholder", spokenPhonics.contains(" ? "))
+
+        // New symbols: square root, approximately equals, missing box, ratio colon (without breaking clock times)
+        val ratioQ = MathQuestion(
+            id = "m3",
+            categoryId = "ratio_proportion",
+            level = 2,
+            relativeScale = 0.5,
+            prompt = "Simplify the ratio",
+            expression = "6 : 9 = ?",
+            inputMode = InputMode.MULTIPLE_CHOICE,
+            correctAnswer = "2 : 3",
+            choices = listOf("2 : 3", "3 : 2"),
+            explanation = "Divide by 3"
+        )
+        val spokenRatio = QuestionSpeechFormatter.format(ratioQ)
+        assertTrue("Expected 'to' for ratio colon in '$spokenRatio'", spokenRatio.contains("6 to 9"))
+
+        val rootText = QuestionSpeechFormatter.humanizeMathText("√36 ≈ 6 and □ + 2 = 5 at 09:30")
+        assertTrue("Expected 'square root of' in '$rootText'", rootText.contains("square root of"))
+        assertTrue("Expected 'approximately equals' in '$rootText'", rootText.contains("approximately equals"))
+        assertTrue("Expected 'missing number' in '$rootText'", rootText.contains("missing number"))
+        assertTrue("Digital time 09:30 should stay intact in '$rootText'", rootText.contains("09:30"))
+    }
+
+    @Test
+    fun `year 0 to year 6 seeding keeps prerequisites sound and lets Year 4 and 5 starters unlock upper KS2 topics`() {
+        for (year in 0..6) {
+            val seeded = AdaptiveEngine.seedInitialProgress(1L, year)
+            val mathsSeeded = seeded.filter { CurriculumRegistry.subjectOfCategory(it.categoryId) == Subject.MATHS }
+            assertEquals("Expected 42 Maths rows for Year $year", 42, mathsSeeded.size)
+            val unlockedMaths = mathsSeeded.filter { it.isUnlocked }
+            assertTrue("Year $year should have unlocked Maths topics", unlockedMaths.isNotEmpty())
+        }
+
+        // Verify a Year 4 starter cleanly progresses and unlocks Year 5/6 topics (not blocked by pre-seeded mastery)
+        val y4Progress = AdaptiveEngine.seedInitialProgress(1L, 4).associateBy { it.categoryId }.toMutableMap()
+        val rng = Random(2026)
+        var lastId: String? = null
+        var secondLastId: String? = null
+        val newlyUnlocked = mutableSetOf<String>()
+
+        repeat(80) { step ->
+            val plan = AdaptiveEngine.selectNextQuestion(
+                progressList = y4Progress.values.toList(),
+                globalConsecutiveWrong = 0,
+                lastCategoryId = lastId,
+                secondLastCategoryId = secondLastId,
+                subject = Subject.MATHS,
+                rng = rng
+            )
+            plan.newlyUnlockedCategoryIds.forEach { uid ->
+                y4Progress[uid]?.let {
+                    y4Progress[uid] = it.copy(isUnlocked = true)
+                    newlyUnlocked += uid
+                }
+            }
+            val q = plan.question
+            val cur = y4Progress.getValue(q.categoryId)
+            val outcome = AdaptiveEngine.scoreAttempt(
+                current = cur,
+                relativeScale = q.relativeScale,
+                isCorrect = true,
+                rawResponseTimeMs = 2000L,
+                nowMs = 10_000L + step * 5000L
+            )
+            y4Progress[q.categoryId] = outcome.updatedProgress
+            secondLastId = lastId
+            lastId = q.categoryId
+        }
+
+        assertTrue(
+            "Year 4 starter answering accurately should unlock new Upper KS2 categories (unlocked: $newlyUnlocked)",
+            newlyUnlocked.size >= 4
+        )
     }
 }
 

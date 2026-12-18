@@ -1,0 +1,768 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Pets
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.domain.gamification.PetCareAction
+import com.example.domain.gamification.PetCareEngine
+import com.example.domain.gamification.PetCareSnapshot
+import com.example.domain.gamification.PondBiome
+import com.example.domain.gamification.PondCritter
+import com.example.ui.components.PetSanctuaryStage
+import com.example.ui.components.PetStageEffectEvent
+import com.example.ui.components.PetTreatIcon
+import com.example.ui.components.PondBiomeBackdrop
+import com.example.ui.components.PondCritterPreviewIcon
+import com.example.ui.components.WaterRippleProgressBar
+import com.example.ui.theme.BerryPlum
+import com.example.ui.theme.FrogGold
+import com.example.ui.theme.InkCharcoal
+import com.example.ui.theme.InkMuted
+import com.example.ui.theme.SkyCerulean
+import com.example.ui.theme.SproutEmerald
+import com.example.ui.theme.SunnyAmber
+import kotlinx.coroutines.delay
+
+/**
+ * Dedicated Pet Sanctuary screen where kids can inspect any unlocked pet up close,
+ * give it a custom name, feed it its favourite treat, pet/cuddle it, clean it with
+ * a bubble bath, track its bond level, and toggle it in their pond.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PetDetailScreen(
+    critter: PondCritter,
+    careSnapshot: PetCareSnapshot,
+    biome: PondBiome,
+    isEquippedInPond: Boolean,
+    unlockedCritters: List<PondCritter>,
+    petCareById: Map<String, PetCareSnapshot>,
+    onSelectOtherPet: (String) -> Unit,
+    onRenamePet: (String) -> Unit,
+    onFeedPet: () -> Unit,
+    onPetCuddle: () -> Unit,
+    onCleanPet: () -> Unit,
+    onToggleEquipInPond: () -> Unit,
+    onBack: () -> Unit
+) {
+    BackHandler(onBack = onBack)
+
+    val effectiveCare = remember(careSnapshot) {
+        PetCareEngine.withTimeDrift(careSnapshot)
+    }
+    val displayName = effectiveCare.displayName(critter)
+    val treat = remember(critter.id) { PetCareEngine.treatFor(critter.id) }
+    val rarityColor = Color(critter.rarity.borderHex)
+    val rarityBg = Color(critter.rarity.badgeBgHex)
+    val rarityText = Color(critter.rarity.badgeTextHex)
+
+    val headerTextColor = if (biome.isDarkBackdrop) Color(0xFFF0FDF9) else InkCharcoal
+    val headerSubColor = if (biome.isDarkBackdrop) Color(0xFFB7E4DC) else InkMuted
+
+    var showRenameDialog by remember { mutableStateOf(false) }
+    var effectCounter by remember { mutableLongStateOf(0L) }
+    var activeEffect by remember(critter.id) { mutableStateOf<PetStageEffectEvent?>(null) }
+
+    LaunchedEffect(activeEffect?.id) {
+        val currentId = activeEffect?.id ?: return@LaunchedEffect
+        delay(1750L)
+        if (activeEffect?.id == currentId) {
+            activeEffect = null
+        }
+    }
+
+    fun triggerAction(action: PetCareAction) {
+        effectCounter += 1L
+        val reaction = when (action) {
+            PetCareAction.FEED -> {
+                onFeedPet()
+                treat.yumMessage
+            }
+            PetCareAction.PET -> {
+                onPetCuddle()
+                "Aww! $displayName loves cuddles!"
+            }
+            PetCareAction.CLEAN -> {
+                onCleanPet()
+                "Splash! Sparkling clean & shiny!"
+            }
+        }
+        activeEffect = PetStageEffectEvent(
+            id = effectCounter,
+            action = action,
+            reactionText = reaction
+        )
+    }
+
+    Scaffold(containerColor = Color.Transparent) { innerPadding ->
+        PondBiomeBackdrop(
+            biome = biome,
+            isPracticeMode = false,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 600.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Top Bar: Back + In Pond Toggle on the left so Top-Right Level & Star HUD stays clear
+                    FlowRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(end = 188.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                            border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline),
+                            shadowElevation = 2.dp,
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        ) {
+                            IconButton(
+                                onClick = onBack,
+                                modifier = Modifier.testTag("pet_detail_back_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Back to Pond",
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+
+                        Surface(
+                            onClick = onToggleEquipInPond,
+                            shape = RoundedCornerShape(50),
+                            color = if (isEquippedInPond) SproutEmerald else MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                            border = BorderStroke(
+                                1.5.dp,
+                                if (isEquippedInPond) SproutEmerald else SproutEmerald.copy(alpha = 0.65f)
+                            ),
+                            shadowElevation = 2.dp,
+                            modifier = Modifier
+                                .align(Alignment.CenterVertically)
+                                .minimumInteractiveComponentSize()
+                                .testTag("pet_detail_equip_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isEquippedInPond) Icons.Filled.CheckCircle else Icons.Filled.Pets,
+                                    contentDescription = null,
+                                    tint = if (isEquippedInPond) Color.White else SproutEmerald,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                Text(
+                                    text = if (isEquippedInPond) "In Pond" else "Add to Pond",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = if (isEquippedInPond) Color.White else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Pet Name Header + Edit Name Pill
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = displayName,
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = headerTextColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .testTag("pet_detail_name_text")
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                            border = BorderStroke(1.2.dp, rarityColor.copy(alpha = 0.7f)),
+                            shadowElevation = 2.dp
+                        ) {
+                            IconButton(
+                                onClick = { showRenameDialog = true },
+                                modifier = Modifier.testTag("pet_detail_rename_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Edit,
+                                    contentDescription = "Name your pet",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = rarityBg,
+                            border = BorderStroke(1.dp, rarityColor)
+                        ) {
+                            Text(
+                                text = critter.rarity.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = rarityText,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                            )
+                        }
+                        Text(
+                            text = if (effectiveCare.customName.isNotBlank()) {
+                                "${critter.name} • ${effectiveCare.overallMood.label}"
+                            } else {
+                                effectiveCare.overallMood.label
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = headerSubColor
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Interactive Pet Sanctuary Stage
+                    PetSanctuaryStage(
+                        critter = critter,
+                        biome = biome,
+                        cleanliness = effectiveCare.cleanliness,
+                        effectEvent = activeEffect,
+                        onTapPet = { triggerAction(PetCareAction.PET) }
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // 3 Tactile Care Action Buttons: Feed | Pet | Clean
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        PetActionTile(
+                            label = "Feed",
+                            sublabel = treat.shortLabel,
+                            icon = Icons.Filled.Restaurant,
+                            accent = Color(treat.primaryHex),
+                            containerBg = Color(0xFFFFF7E0),
+                            onClick = { triggerAction(PetCareAction.FEED) },
+                            customBadgeContent = {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color.White,
+                                    border = BorderStroke(1.5.dp, Color(treat.primaryHex).copy(alpha = 0.65f)),
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        PetTreatIcon(treat = treat, size = 30.dp)
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("pet_action_feed_button")
+                        )
+                        PetActionTile(
+                            label = "Pet",
+                            sublabel = "Cuddle",
+                            icon = Icons.Filled.Favorite,
+                            accent = Color(0xFFE0578A),
+                            containerBg = Color(0xFFFFEBF2),
+                            onClick = { triggerAction(PetCareAction.PET) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("pet_action_pet_button")
+                        )
+                        PetActionTile(
+                            label = "Clean",
+                            sublabel = "Bubble Bath",
+                            icon = Icons.Filled.CleaningServices,
+                            accent = SkyCerulean,
+                            containerBg = Color(0xFFE6F8FD),
+                            onClick = { triggerAction(PetCareAction.CLEAN) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("pet_action_clean_button")
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Care Status Meters + Bond Level Card
+                    Card(
+                        shape = RoundedCornerShape(24.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+                        ),
+                        border = BorderStroke(1.3.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(11.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = FrogGold,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = "Bond Lvl ${effectiveCare.bondLevel} • ${effectiveCare.bondTitle}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.testTag("pet_bond_level_text")
+                                    )
+                                }
+                                Text(
+                                    text = "${(effectiveCare.bondLevelProgress * 100).toInt()}%",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+
+                            WaterRippleProgressBar(
+                                progress = effectiveCare.bondLevelProgress,
+                                fillColor = BerryPlum,
+                                secondaryFillColor = FrogGold,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                height = 6.dp
+                            )
+
+                            PetStatMeterRow(
+                                label = "Fullness",
+                                value = effectiveCare.fullness,
+                                icon = Icons.Filled.Restaurant,
+                                barColor = SunnyAmber,
+                                secondaryColor = FrogGold,
+                                testTag = "pet_stat_fullness"
+                            )
+                            PetStatMeterRow(
+                                label = "Happiness",
+                                value = effectiveCare.happiness,
+                                icon = Icons.Filled.Favorite,
+                                barColor = Color(0xFFE0578A),
+                                secondaryColor = Color(0xFFFF85A2),
+                                testTag = "pet_stat_happiness"
+                            )
+                            PetStatMeterRow(
+                                label = "Cleanliness",
+                                value = effectiveCare.cleanliness,
+                                icon = Icons.Filled.WaterDrop,
+                                barColor = SkyCerulean,
+                                secondaryColor = Color(0xFF72EFDD),
+                                testTag = "pet_stat_cleanliness"
+                            )
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                PetTreatIcon(treat = treat, size = 24.dp)
+                                Text(
+                                    text = "Favourite food: ${treat.treatName} • ${critter.description}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
+                    // Quick Switcher Strip for other unlocked pets
+                    if (unlockedCritters.size > 1) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Your Unlocked Pets (${unlockedCritters.size})",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = headerTextColor
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                unlockedCritters.forEach { other ->
+                                    val selected = other.id == critter.id
+                                    val otherName = petCareById[other.id]?.displayName(other)
+                                        ?: other.name.substringBefore(" ")
+                                    Surface(
+                                        onClick = { if (!selected) onSelectOtherPet(other.id) },
+                                        shape = RoundedCornerShape(18.dp),
+                                        color = if (selected) {
+                                            SproutEmerald.copy(alpha = 0.20f)
+                                        } else {
+                                            MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+                                        },
+                                        border = BorderStroke(
+                                            width = if (selected) 2.2.dp else 1.dp,
+                                            color = if (selected) SproutEmerald else Color(other.rarity.borderHex).copy(alpha = 0.55f)
+                                        ),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("pet_switcher_${other.id}")
+                                    ) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                        ) {
+                                            PondCritterPreviewIcon(critter = other, size = 38.dp)
+                                            Text(
+                                                text = otherName,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.widthIn(max = 76.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+                }
+            }
+        }
+    }
+
+    if (showRenameDialog) {
+        RenamePetDialog(
+            speciesName = critter.name,
+            currentCustomName = effectiveCare.customName,
+            onDismiss = { showRenameDialog = false },
+            onSave = { newName ->
+                onRenamePet(newName)
+                showRenameDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun PetActionTile(
+    label: String,
+    sublabel: String,
+    icon: ImageVector,
+    accent: Color,
+    containerBg: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    customBadgeContent: (@Composable () -> Unit)? = null
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(22.dp),
+        color = containerBg,
+        border = BorderStroke(1.8.dp, accent.copy(alpha = 0.72f)),
+        shadowElevation = 3.dp,
+        modifier = modifier.minimumInteractiveComponentSize()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (customBadgeContent != null) {
+                customBadgeContent()
+            } else {
+                Surface(
+                    shape = CircleShape,
+                    color = accent,
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = label,
+                            tint = Color.White,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                }
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = InkCharcoal,
+                maxLines = 1
+            )
+            Text(
+                text = sublabel,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = InkMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+private fun PetStatMeterRow(
+    label: String,
+    value: Int,
+    icon: ImageVector,
+    barColor: Color,
+    secondaryColor: Color,
+    testTag: String
+) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = (value / 100f).coerceIn(0f, 1f),
+        animationSpec = tween(360),
+        label = "stat_$label"
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = barColor,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Text(
+                text = "$value%",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = barColor
+            )
+        }
+        WaterRippleProgressBar(
+            progress = animatedProgress,
+            fillColor = barColor,
+            secondaryFillColor = secondaryColor,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
+            height = 7.dp
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RenamePetDialog(
+    speciesName: String,
+    currentCustomName: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var draft by remember(currentCustomName) { mutableStateOf(currentCustomName) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        title = {
+            Text(
+                text = "Name Your Pet",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Give your $speciesName a fun nickname!",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { next ->
+                        if (next.length <= PetCareEngine.MAX_NAME_LENGTH) draft = next
+                    },
+                    singleLine = true,
+                    label = { Text("Pet nickname") },
+                    placeholder = { Text(speciesName) },
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("pet_rename_input")
+                )
+                Text(
+                    text = "Quick ideas:",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    PetCareEngine.suggestedNames.take(8).forEach { idea ->
+                        Surface(
+                            onClick = { draft = idea },
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Text(
+                                text = idea,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(draft) },
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = SproutEmerald),
+                modifier = Modifier.testTag("pet_rename_save_button")
+            ) {
+                Text("Save Name", fontWeight = FontWeight.Bold, color = Color.White)
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (currentCustomName.isNotBlank()) {
+                    TextButton(onClick = { onSave("") }) {
+                        Text("Reset")
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel")
+                }
+            }
+        }
+    )
+}

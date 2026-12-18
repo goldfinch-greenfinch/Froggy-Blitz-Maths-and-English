@@ -16,11 +16,12 @@ import kotlin.random.Random
 class EnglishCurriculumAndAdaptiveTest {
 
     @Test
-    fun `all 34 UK English categories have valid acyclic prerequisite graph and 5 levels`() {
+    fun `all 40 UK English categories have valid acyclic prerequisite graph and 5 levels`() {
         val english = CurriculumRegistry.englishCategories
-        assertEquals(34, english.size)
-        assertEquals(68, CurriculumRegistry.allCategories.size)
-        assertEquals(34, english.map { it.id }.distinct().size)
+        assertEquals(40, english.size)
+        assertEquals(82, CurriculumRegistry.allCategories.size)
+        assertEquals(40, english.map { it.id }.distinct().size)
+        assertEquals("curriculumOrder must be strictly 1..40", (1..40).toList(), english.map { it.curriculumOrder })
 
         val byId = english.associateBy { it.id }
         for (cat in english) {
@@ -39,7 +40,7 @@ class EnglishCurriculumAndAdaptiveTest {
     }
 
     @Test
-    fun `all 34 English categories generate valid questions matching every InputMode contract across all 5 levels`() {
+    fun `all 40 English categories generate valid questions matching every InputMode contract across all 5 levels`() {
         val rng = Random(2026)
         val observedModes = mutableSetOf<InputMode>()
 
@@ -145,7 +146,7 @@ class EnglishCurriculumAndAdaptiveTest {
     fun `English adaptive spiral progression unlocks topics in order and keeps Maths completely isolated`() {
         val progress = AdaptiveEngine.seedInitialProgress(1L, 0).associateBy { it.categoryId }.toMutableMap()
         val initialMathsComposite = AdaptiveEngine.computeCompositeScore(progress.values.toList(), Subject.MATHS)
-        assertEquals(68, progress.size)
+        assertEquals(82, progress.size)
         assertTrue(progress.getValue("eng_letter_sounds").isUnlocked)
         assertTrue(progress.getValue("eng_capitals_stops").isUnlocked)
         assertTrue(progress.getValue("eng_alphabet_order").isUnlocked)
@@ -418,20 +419,84 @@ class EnglishCurriculumAndAdaptiveTest {
             assertEquals(setOf("a", "an"), q.choices.toSet())
         }
 
-        // Every one of all 170 English tiers (34 categories x 5 levels) has meaningful variety (>= 4 distinct items)
+        // Every one of all 200 English tiers (40 categories x 5 levels) has strong variety (>= 6 distinct items)
         for (cat in CurriculumRegistry.englishCategories) {
             for (lvl in 1..5) {
-                val distinctItems = (1..120).map { iter ->
+                val distinctItems = (1..180).map { iter ->
                     val scale = (iter % 5) * 0.20 + 0.10
                     val q = QuestionGenerator.generate(cat.id, lvl, scale, rng)
                     "${q.prompt}|${q.correctAnswer}|${q.englishVisual}|${q.sentenceTokens}"
                 }.toSet()
                 assertTrue(
-                    "Expected >= 4 distinct questions for ${cat.id} L$lvl, found only ${distinctItems.size}",
-                    distinctItems.size >= 4
+                    "Expected >= 6 distinct questions for ${cat.id} L$lvl, found only ${distinctItems.size}",
+                    distinctItems.size >= 6
                 )
             }
         }
+    }
+
+    @Test
+    fun `all 6 new UK primary English statutory categories and expanded pools generate rich curriculum content`() {
+        val rng = Random(2026)
+        val newIds = listOf(
+            "eng_phonics_screening",
+            "eng_ks1_spelling_patterns",
+            "eng_noun_phrases",
+            "eng_ks2_spelling_patterns",
+            "eng_cohesion_paragraphs",
+            "eng_poetry_drama"
+        )
+        for (id in newIds) {
+            val cat = CurriculumRegistry.getCategory(id)
+            assertEquals(Subject.ENGLISH, cat.subject)
+            for (lvl in 1..5) {
+                val distinct = (1..100).map {
+                    val q = QuestionGenerator.generate(id, lvl, (it % 5) * 0.20 + 0.10, rng)
+                    assertTrue("Blank prompt in $id L$lvl", q.prompt.isNotBlank())
+                    assertTrue("Blank answer in $id L$lvl", q.correctAnswer.isNotBlank())
+                    "${q.prompt}|${q.correctAnswer}|${q.englishVisual}"
+                }.toSet()
+                assertTrue("New category $id L$lvl should have >= 6 distinct items (got ${distinct.size})", distinct.size >= 6)
+            }
+        }
+
+        // Year 1 Phonics Screening Check L5 should exercise Real vs Alien words
+        val screeningL5Answers = (1..80).map {
+            QuestionGenerator.generate("eng_phonics_screening", level = 5, targetScale = 0.5, rng = rng).correctAnswer
+        }.toSet()
+        assertTrue("Phonics screening L5 should test real vs alien words: $screeningL5Answers", screeningL5Answers.size >= 2)
+
+        // Expanded Year 3/4 and Year 5/6 statutory word lists should cover rich DfE pools (60+ distinct words sampled across L1-L4)
+        val y34Words = (1..4).flatMap { lvl ->
+            (1..120).mapNotNull { QuestionGenerator.generate("eng_statutory_y34", lvl, 0.5, rng).speechText?.lowercase() }
+        }.toSet()
+        assertTrue("Expected >= 65 distinct Y3/4 statutory words across L1-L4, got ${y34Words.size}", y34Words.size >= 65)
+
+        val y56Words = (1..4).flatMap { lvl ->
+            (1..120).mapNotNull { QuestionGenerator.generate("eng_statutory_y56", lvl, 0.5, rng).speechText?.lowercase() }
+        }.toSet()
+        assertTrue("Expected >= 65 distinct Y5/6 statutory words across L1-L4, got ${y56Words.size}", y56Words.size >= 65)
+
+        // Year 5 verb prefixes de- and over- appear in eng_prefixes
+        val prefixAnswers = (1..5).flatMap { lvl ->
+            (1..80).map { QuestionGenerator.generate("eng_prefixes", lvl, 0.5, rng).correctAnswer }
+        }.toSet()
+        assertTrue("Expected Y5 prefix 'de-' in eng_prefixes, got $prefixAnswers", "de-" in prefixAnswers)
+        assertTrue("Expected Y5 prefix 'over-' in eng_prefixes, got $prefixAnswers", "over-" in prefixAnswers)
+
+        // Year 6 bullet points & complex-list semicolons appear in eng_advanced_punctuation L5
+        val advL5Prompts = (1..150).map {
+            val q = QuestionGenerator.generate("eng_advanced_punctuation", 5, 0.5, rng)
+            "${q.prompt} ${q.explanation}"
+        }
+        assertTrue("Expected bullet-point punctuation coverage in eng_advanced_punctuation L5", advL5Prompts.any { it.contains("bullet", ignoreCase = true) })
+        assertTrue("Expected complex-list semicolon coverage in eng_advanced_punctuation L5", advL5Prompts.any { it.contains("complex list", ignoreCase = true) || it.contains("semicolon", ignoreCase = true) })
+
+        // Reading Domain 2f text-structure contribution appears in eng_reading_summary L5
+        val summaryL5Explanations = (1..120).map {
+            QuestionGenerator.generate("eng_reading_summary", 5, 0.5, rng).explanation
+        }
+        assertTrue("Expected Reading Domain 2f coverage in eng_reading_summary L5", summaryL5Explanations.any { it.contains("2f", ignoreCase = true) })
     }
 
     @Test

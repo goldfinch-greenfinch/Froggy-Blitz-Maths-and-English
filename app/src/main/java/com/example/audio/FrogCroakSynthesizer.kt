@@ -1,14 +1,15 @@
 package com.example.audio
 
+import com.example.domain.gamification.FrogStampCatalog
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
 
 /**
- * Synthesis recipe for a distinct species frog call/croak.
+ * Synthesis recipe for a distinct species amphibian call/sound.
  * Uses pure mathematical PCM synthesis (frequency glide, amplitude modulation, resonant harmonics,
- * and rhythmic call pulses) so every collected stamp plays its own unmistakable sound with zero
- * external audio files.
+ * and rhythmic pulses) so every one of the 36 collected stamps—frogs, toads, salamanders, newts,
+ * axolotls, olms, sirens, caecilians, and Mythic legends—plays its own unmistakable sound.
  */
 data class FrogCroakProfile(
     val stampId: String,
@@ -27,7 +28,7 @@ data class FrogCroakProfile(
 object FrogCroakSynthesizer {
 
     val allProfiles: List<FrogCroakProfile> = listOf(
-        // === COMMON (9) ===
+        // === COMMON (#01-#09) ===
         FrogCroakProfile(
             stampId = "stamp_green_tree",
             callText = "Queenk! Queenk!",
@@ -77,18 +78,6 @@ object FrogCroakSynthesizer {
             harmonicMix = 0.50
         ),
         FrogCroakProfile(
-            stampId = "stamp_leopard_frog",
-            callText = "Grrr-chuck-chuck!",
-            baseFreqHz = 245.0,
-            endFreqHz = 320.0,
-            pulseCount = 3,
-            pulseDurationMs = 95,
-            gapMs = 45,
-            amRateHz = 52.0,
-            harmonicMix = 0.48,
-            trillDepth = 0.08
-        ),
-        FrogCroakProfile(
             stampId = "stamp_garden_toad",
             callText = "Qwark... qwark!",
             baseFreqHz = 180.0,
@@ -98,18 +87,6 @@ object FrogCroakSynthesizer {
             gapMs = 110,
             amRateHz = 28.0,
             harmonicMix = 0.55
-        ),
-        FrogCroakProfile(
-            stampId = "stamp_whites_tree",
-            callText = "Brawk-brawk!",
-            baseFreqHz = 310.0,
-            endFreqHz = 275.0,
-            pulseCount = 2,
-            pulseDurationMs = 135,
-            gapMs = 80,
-            amRateHz = 30.0,
-            harmonicMix = 0.44,
-            trillDepth = 0.04
         ),
         FrogCroakProfile(
             stampId = "stamp_spring_peeper",
@@ -125,19 +102,43 @@ object FrogCroakSynthesizer {
             volume = 0.26
         ),
         FrogCroakProfile(
-            stampId = "stamp_pacific_chorus",
-            callText = "Krek-ek! Rib-bit!",
-            baseFreqHz = 470.0,
-            endFreqHz = 680.0,
+            stampId = "stamp_smooth_newt",
+            callText = "Bloop-swish-bloop!",
+            baseFreqHz = 360.0,
+            endFreqHz = 590.0,
+            pulseCount = 3,
+            pulseDurationMs = 82,
+            gapMs = 58,
+            amRateHz = 18.0,
+            harmonicMix = 0.22,
+            trillDepth = 0.05
+        ),
+        FrogCroakProfile(
+            stampId = "stamp_spotted_salamander",
+            callText = "Chik-chik! Rustle!",
+            baseFreqHz = 620.0,
+            endFreqHz = 440.0,
+            pulseCount = 3,
+            pulseDurationMs = 62,
+            gapMs = 64,
+            amRateHz = 38.0,
+            harmonicMix = 0.30,
+            trillDepth = 0.04
+        ),
+        FrogCroakProfile(
+            stampId = "stamp_eastern_red_eft",
+            callText = "Pip-pip! Moss-step!",
+            baseFreqHz = 860.0,
+            endFreqHz = 1040.0,
             pulseCount = 2,
-            pulseDurationMs = 110,
-            gapMs = 55,
-            amRateHz = 44.0,
-            harmonicMix = 0.40,
-            trillDepth = 0.06
+            pulseDurationMs = 74,
+            gapMs = 70,
+            amRateHz = 26.0,
+            harmonicMix = 0.20,
+            trillDepth = 0.04
         ),
 
-        // === RARE (10) ===
+        // === RARE (#10-#19) ===
         FrogCroakProfile(
             stampId = "stamp_red_eyed_tree",
             callText = "Chack! Chack!",
@@ -174,28 +175,40 @@ object FrogCroakSynthesizer {
             trillDepth = 0.03
         ),
         FrogCroakProfile(
-            stampId = "stamp_pacman_horned",
-            callText = "Waaah-honk!",
-            baseFreqHz = 260.0,
-            endFreqHz = 175.0,
-            pulseCount = 2,
-            pulseDurationMs = 165,
-            gapMs = 70,
-            amRateHz = 34.0,
-            harmonicMix = 0.60,
-            trillDepth = 0.05
+            stampId = "stamp_pink_axolotl",
+            callText = "Blub-blub! Glug!",
+            baseFreqHz = 410.0,
+            endFreqHz = 880.0,
+            pulseCount = 3,
+            pulseDurationMs = 90,
+            gapMs = 52,
+            amRateHz = 16.0,
+            harmonicMix = 0.18,
+            trillDepth = 0.07
         ),
         FrogCroakProfile(
-            stampId = "stamp_tomato_frog",
-            callText = "Boing-glug!",
-            baseFreqHz = 310.0,
-            endFreqHz = 480.0,
+            stampId = "stamp_fire_salamander",
+            callText = "Krr-crackle! Hiss!",
+            baseFreqHz = 290.0,
+            endFreqHz = 210.0,
+            pulseCount = 2,
+            pulseDurationMs = 150,
+            gapMs = 75,
+            amRateHz = 50.0,
+            harmonicMix = 0.56,
+            trillDepth = 0.08
+        ),
+        FrogCroakProfile(
+            stampId = "stamp_great_crested_newt",
+            callText = "Splish-thrumm!",
+            baseFreqHz = 250.0,
+            endFreqHz = 420.0,
             pulseCount = 2,
             pulseDurationMs = 140,
-            gapMs = 75,
-            amRateHz = 26.0,
+            gapMs = 70,
+            amRateHz = 28.0,
             harmonicMix = 0.44,
-            trillDepth = 0.07
+            trillDepth = 0.06
         ),
         FrogCroakProfile(
             stampId = "stamp_flying_frog",
@@ -210,6 +223,18 @@ object FrogCroakSynthesizer {
             trillDepth = 0.09
         ),
         FrogCroakProfile(
+            stampId = "stamp_malaysian_leaf",
+            callText = "Honk! Kang-kang!",
+            baseFreqHz = 370.0,
+            endFreqHz = 260.0,
+            pulseCount = 2,
+            pulseDurationMs = 155,
+            gapMs = 90,
+            amRateHz = 32.0,
+            harmonicMix = 0.56,
+            trillDepth = 0.05
+        ),
+        FrogCroakProfile(
             stampId = "stamp_strawberry_dart",
             callText = "Chirp-chirp-buzz!",
             baseFreqHz = 980.0,
@@ -222,56 +247,19 @@ object FrogCroakSynthesizer {
             trillDepth = 0.09
         ),
         FrogCroakProfile(
-            stampId = "stamp_bumblebee_dart",
-            callText = "Trrr-weet-trrr!",
-            baseFreqHz = 1120.0,
-            endFreqHz = 1360.0,
-            pulseCount = 4,
-            pulseDurationMs = 64,
-            gapMs = 38,
-            amRateHz = 70.0,
-            harmonicMix = 0.26,
-            trillDepth = 0.11
-        ),
-        FrogCroakProfile(
-            stampId = "stamp_goliath_frog",
-            callText = "WHOOOM-rumble!",
-            baseFreqHz = 108.0,
-            endFreqHz = 84.0,
-            pulseCount = 2,
-            pulseDurationMs = 240,
-            gapMs = 105,
-            amRateHz = 16.0,
-            harmonicMix = 0.65,
-            trillDepth = 0.03,
-            volume = 0.34
-        ),
-        FrogCroakProfile(
-            stampId = "stamp_malaysian_leaf",
-            callText = "Honk! Kang-kang!",
-            baseFreqHz = 370.0,
-            endFreqHz = 260.0,
-            pulseCount = 2,
-            pulseDurationMs = 155,
-            gapMs = 90,
-            amRateHz = 32.0,
-            harmonicMix = 0.56,
+            stampId = "stamp_ringed_caecilian",
+            callText = "Thump-burr-burr!",
+            baseFreqHz = 165.0,
+            endFreqHz = 225.0,
+            pulseCount = 3,
+            pulseDurationMs = 92,
+            gapMs = 54,
+            amRateHz = 34.0,
+            harmonicMix = 0.48,
             trillDepth = 0.05
         ),
 
-        // === EPIC (10) ===
-        FrogCroakProfile(
-            stampId = "stamp_golden_poison",
-            callText = "Trrr-r-r-ing!",
-            baseFreqHz = 1080.0,
-            endFreqHz = 1220.0,
-            pulseCount = 4,
-            pulseDurationMs = 65,
-            gapMs = 35,
-            amRateHz = 74.0,
-            harmonicMix = 0.30,
-            trillDepth = 0.12
-        ),
+        // === EPIC (#20-#29) ===
         FrogCroakProfile(
             stampId = "stamp_desert_rain",
             callText = "Squeeeak! Meep!",
@@ -298,17 +286,6 @@ object FrogCroakSynthesizer {
             trillDepth = 0.04
         ),
         FrogCroakProfile(
-            stampId = "stamp_purple_indian",
-            callText = "Cluck-cluck-cluck!",
-            baseFreqHz = 490.0,
-            endFreqHz = 360.0,
-            pulseCount = 4,
-            pulseDurationMs = 62,
-            gapMs = 45,
-            amRateHz = 46.0,
-            harmonicMix = 0.46
-        ),
-        FrogCroakProfile(
             stampId = "stamp_amazon_milk",
             callText = "Bong-bong-ribbet!",
             baseFreqHz = 390.0,
@@ -319,19 +296,6 @@ object FrogCroakSynthesizer {
             amRateHz = 22.0,
             harmonicMix = 0.34,
             trillDepth = 0.06
-        ),
-        FrogCroakProfile(
-            stampId = "stamp_black_rain",
-            callText = "Meeep! Grump!",
-            baseFreqHz = 1180.0,
-            endFreqHz = 1520.0,
-            pulseCount = 2,
-            pulseDurationMs = 145,
-            gapMs = 70,
-            amRateHz = 20.0,
-            harmonicMix = 0.28,
-            trillDepth = 0.06,
-            volume = 0.28
         ),
         FrogCroakProfile(
             stampId = "stamp_harlequin_toad",
@@ -347,7 +311,7 @@ object FrogCroakSynthesizer {
         ),
         FrogCroakProfile(
             stampId = "stamp_pumpkin_toadlet",
-            callText = "Bzz-pip-pip!",
+            callText = "Bzz-glow-pip!",
             baseFreqHz = 1320.0,
             endFreqHz = 1640.0,
             pulseCount = 4,
@@ -359,16 +323,52 @@ object FrogCroakSynthesizer {
             volume = 0.26
         ),
         FrogCroakProfile(
-            stampId = "stamp_surinam_horned",
-            callText = "Mrrr-waaah!",
-            baseFreqHz = 240.0,
-            endFreqHz = 190.0,
-            pulseCount = 2,
-            pulseDurationMs = 175,
-            gapMs = 65,
-            amRateHz = 38.0,
-            harmonicMix = 0.58,
+            stampId = "stamp_cave_olm",
+            callText = "Echo-drip... ping!",
+            baseFreqHz = 680.0,
+            endFreqHz = 1140.0,
+            pulseCount = 3,
+            pulseDurationMs = 128,
+            gapMs = 72,
+            amRateHz = 12.0,
+            harmonicMix = 0.16,
             trillDepth = 0.06
+        ),
+        FrogCroakProfile(
+            stampId = "stamp_japanese_giant_salamander",
+            callText = "WHOOOM-river-rumble!",
+            baseFreqHz = 104.0,
+            endFreqHz = 82.0,
+            pulseCount = 2,
+            pulseDurationMs = 245,
+            gapMs = 100,
+            amRateHz = 15.0,
+            harmonicMix = 0.65,
+            trillDepth = 0.03,
+            volume = 0.34
+        ),
+        FrogCroakProfile(
+            stampId = "stamp_greater_siren",
+            callText = "Tik-tik-sing!",
+            baseFreqHz = 540.0,
+            endFreqHz = 920.0,
+            pulseCount = 4,
+            pulseDurationMs = 68,
+            gapMs = 44,
+            amRateHz = 40.0,
+            harmonicMix = 0.28,
+            trillDepth = 0.08
+        ),
+        FrogCroakProfile(
+            stampId = "stamp_purple_indian",
+            callText = "Cluck-cluck-cluck!",
+            baseFreqHz = 490.0,
+            endFreqHz = 360.0,
+            pulseCount = 4,
+            pulseDurationMs = 62,
+            gapMs = 45,
+            amRateHz = 46.0,
+            harmonicMix = 0.46
         ),
         FrogCroakProfile(
             stampId = "stamp_starry_reed",
@@ -383,7 +383,7 @@ object FrogCroakSynthesizer {
             trillDepth = 0.05
         ),
 
-        // === MYTHIC (7) ===
+        // === MYTHIC (#30-#36 — Increasingly Musical & Majestic Fanfares!) ===
         FrogCroakProfile(
             stampId = "stamp_golden_toad",
             callText = "Shimmerrr-croak!",
@@ -397,87 +397,88 @@ object FrogCroakSynthesizer {
             trillDepth = 0.08
         ),
         FrogCroakProfile(
-            stampId = "stamp_starlight_crystal",
-            callText = "Twinkle-ribbit!",
-            baseFreqHz = 880.0,
-            endFreqHz = 1567.98,
-            pulseCount = 3,
-            pulseDurationMs = 115,
-            gapMs = 55,
-            amRateHz = 26.0,
-            harmonicMix = 0.24,
-            trillDepth = 0.10
-        ),
-        FrogCroakProfile(
-            stampId = "stamp_emperor_pond",
-            callText = "Royal Ribbit-Fanfare!",
-            baseFreqHz = 392.0,
-            endFreqHz = 783.99,
-            pulseCount = 4,
-            pulseDurationMs = 105,
-            gapMs = 45,
-            amRateHz = 28.0,
-            harmonicMix = 0.40,
-            trillDepth = 0.06,
-            volume = 0.32
-        ),
-        FrogCroakProfile(
-            stampId = "stamp_koi_lotus",
-            callText = "Koi-ploop-chime!",
+            stampId = "stamp_koi_salamander",
+            callText = "Sakura-ploop-chime!",
             baseFreqHz = 587.33,
             endFreqHz = 880.0,
             pulseCount = 3,
             pulseDurationMs = 125,
-            gapMs = 55,
+            gapMs = 52,
             amRateHz = 20.0,
             harmonicMix = 0.26,
             trillDepth = 0.07
         ),
         FrogCroakProfile(
+            stampId = "stamp_starlight_axolotl",
+            callText = "Starlight-blub-chime!",
+            baseFreqHz = 880.0,
+            endFreqHz = 1567.98,
+            pulseCount = 4,
+            pulseDurationMs = 108,
+            gapMs = 48,
+            amRateHz = 24.0,
+            harmonicMix = 0.24,
+            trillDepth = 0.10
+        ),
+        FrogCroakProfile(
             stampId = "stamp_aurora_glass",
-            callText = "Aurora-shimmer!",
+            callText = "Aurora-prism-shimmer!",
             baseFreqHz = 783.99,
             endFreqHz = 1396.91,
-            pulseCount = 3,
-            pulseDurationMs = 130,
-            gapMs = 50,
+            pulseCount = 4,
+            pulseDurationMs = 120,
+            gapMs = 46,
             amRateHz = 18.0,
-            harmonicMix = 0.20,
+            harmonicMix = 0.22,
             trillDepth = 0.11
         ),
         FrogCroakProfile(
             stampId = "stamp_jade_dragon",
-            callText = "Dragon-gong-croak!",
+            callText = "Jade-Dragon-Gong!",
             baseFreqHz = 293.66,
             endFreqHz = 587.33,
-            pulseCount = 3,
-            pulseDurationMs = 145,
-            gapMs = 55,
+            pulseCount = 4,
+            pulseDurationMs = 138,
+            gapMs = 48,
             amRateHz = 24.0,
             harmonicMix = 0.50,
-            trillDepth = 0.07,
+            trillDepth = 0.08,
             volume = 0.33
         ),
         FrogCroakProfile(
             stampId = "stamp_solar_phoenix",
-            callText = "Solar-flare-ribbit!",
+            callText = "Solar-Flare-Crescendo!",
             baseFreqHz = 659.25,
             endFreqHz = 1318.51,
             pulseCount = 4,
-            pulseDurationMs = 100,
-            gapMs = 42,
+            pulseDurationMs = 112,
+            gapMs = 40,
             amRateHz = 34.0,
-            harmonicMix = 0.34,
-            trillDepth = 0.09,
-            volume = 0.32
+            harmonicMix = 0.36,
+            trillDepth = 0.10,
+            volume = 0.33
+        ),
+        FrogCroakProfile(
+            stampId = "stamp_emperor_pond",
+            callText = "Grand Sovereign Fanfare!",
+            baseFreqHz = 392.0,
+            endFreqHz = 1046.50,
+            pulseCount = 5,
+            pulseDurationMs = 115,
+            gapMs = 38,
+            amRateHz = 26.0,
+            harmonicMix = 0.44,
+            trillDepth = 0.08,
+            volume = 0.34
         )
     )
 
     private val profileByStampId: Map<String, FrogCroakProfile> = allProfiles.associateBy { it.stampId }
 
-    fun profileFor(stampId: String): FrogCroakProfile =
-        profileByStampId[stampId] ?: FrogCroakProfile(
-            stampId = stampId,
+    fun profileFor(stampId: String): FrogCroakProfile {
+        val canonical = FrogStampCatalog.canonicalId(stampId)
+        return profileByStampId[canonical] ?: FrogCroakProfile(
+            stampId = canonical,
             callText = "Ribbit! Ribbit!",
             baseFreqHz = 420.0,
             endFreqHz = 580.0,
@@ -487,6 +488,7 @@ object FrogCroakSynthesizer {
             amRateHz = 32.0,
             harmonicMix = 0.38
         )
+    }
 
     fun synthesizePcm(
         profile: FrogCroakProfile,
@@ -501,7 +503,6 @@ object FrogCroakSynthesizer {
         var offset = 0
 
         for (p in 0 until profile.pulseCount) {
-            // Slight natural pitch lift on each pulse so multi-pulse calls sound lively
             val pulsePitchScale = 1.0 + (p * 0.045)
             var phase = 0.0
             for (i in 0 until pulseSamples) {

@@ -126,9 +126,11 @@ fun StampBookScreen(
     BackHandler(enabled = inspectedStamp != null && inspectedSetBonus == null) { inspectedStamp = null }
     BackHandler(enabled = inspectedStamp == null && inspectedSetBonus == null, onBack = onBack)
 
-    val collectedById = remember(collectedStamps) { collectedStamps.associateBy { it.stampId } }
+    val collectedById = remember(collectedStamps) {
+        collectedStamps.associateBy { FrogStampCatalog.canonicalId(it.stampId) }
+    }
     val totalCount = FrogStampCatalog.all.size
-    val collectedCount = collectedById.size
+    val collectedCount = FrogStampCatalog.all.count { it.id in collectedById }
 
     val filteredStamps = remember(selectedFilter) {
         if (selectedFilter == null) FrogStampCatalog.all else FrogStampCatalog.byRarity(selectedFilter!!)
@@ -150,12 +152,12 @@ fun StampBookScreen(
                         .fillMaxSize()
                         .widthIn(max = 640.dp)
                 ) {
-                    // Top Bar leaving top-right clear for persistent HUD
+                    // Top Bar leaving top-right clear for persistent Frog + Level + Star HUD
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .statusBarsPadding()
-                            .padding(start = 16.dp, end = 152.dp, top = 12.dp, bottom = 8.dp),
+                            .padding(start = 16.dp, end = 196.dp, top = 12.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -179,22 +181,26 @@ fun StampBookScreen(
                             }
                         }
 
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 LilyPadEmblemIcon(size = 18.dp, tint = SproutEmerald, showBloom = true)
                                 Text(
-                                    text = "Frog Stamp Book",
-                                    style = MaterialTheme.typography.headlineSmall,
+                                    text = "Stamp Book",
+                                    style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     color = MaterialTheme.colorScheme.onBackground
                                 )
                             }
                             Text(
-                                text = "$collectedCount of $totalCount real & mythic frogs",
+                                text = "$collectedCount/$totalCount amphibians • Lvl ${profile.levelsCompleted + 1}",
                                 style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -396,6 +402,7 @@ private fun StampSetCompletionBonusStrip(
                 val isCompleted = owned >= total || def.rarity.name in claimedSetBonusRarities
                 Surface(
                     onClick = { if (isCompleted) onInspectBonus(def) },
+                    enabled = isCompleted,
                     shape = RoundedCornerShape(18.dp),
                     color = if (isCompleted) Color(def.rarity.badgeBgHex) else MaterialTheme.colorScheme.surface,
                     border = BorderStroke(
@@ -545,7 +552,7 @@ private fun StampAlbumSlotCard(
             }
             Spacer(modifier = Modifier.height(5.dp))
             Text(
-                text = if (collected) stamp.name else "Locked Frog",
+                text = if (collected) stamp.name else "Locked Stamp",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = if (collected) {
@@ -711,12 +718,12 @@ private fun StampDetailOverlay(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                                contentDescription = "Play frog croak",
+                                contentDescription = "Play amphibian call",
                                 tint = rarityText,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "Hear Croak: \"${croakProfile.callText}\"",
+                                text = "Hear Call: \"${croakProfile.callText}\"",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = rarityText
@@ -745,9 +752,18 @@ private fun StampDetailOverlay(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Surface(shape = RoundedCornerShape(50), color = rarityBg) {
+                            Text(
+                                text = stamp.amphibianGroup,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = rarityText,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
                         Surface(shape = RoundedCornerShape(50), color = Color(0xFFE7F5EC)) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -759,20 +775,23 @@ private fun StampDetailOverlay(
                                     text = stamp.habitat,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF0A5C34)
+                                    color = Color(0xFF0A5C34),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
-                        if (record != null && record.count >= 2) {
-                            Surface(shape = RoundedCornerShape(50), color = Color(0xFFFFF2D4)) {
-                                Text(
-                                    text = "★ Shiny Foil ×${record.count}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFF7A4A00),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
+                    }
+                    if (record != null && record.count >= 2) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Surface(shape = RoundedCornerShape(50), color = Color(0xFFFFF2D4)) {
+                            Text(
+                                text = "★ Shiny Foil ×${record.count}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF7A4A00),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
                         }
                     }
 
@@ -799,7 +818,7 @@ private fun StampDetailOverlay(
                     }
                 } else {
                     Text(
-                        text = "Undiscovered ${stamp.rarity.label} Frog",
+                        text = "Undiscovered ${stamp.rarity.label} Amphibian",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
                         color = InkCharcoal,

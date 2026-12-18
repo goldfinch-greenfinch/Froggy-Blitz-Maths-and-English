@@ -18,10 +18,10 @@ enum class FrogTraitTier(
     companion object {
         fun forLevel(requiredLevels: Int): FrogTraitTier = when {
             requiredLevels <= 0 -> STARTER
-            requiredLevels <= 90 -> UNCOMMON
-            requiredLevels <= 240 -> RARE
-            requiredLevels <= 460 -> EPIC
-            requiredLevels <= 700 -> LEGENDARY
+            requiredLevels <= 450 -> UNCOMMON
+            requiredLevels <= 1200 -> RARE
+            requiredLevels <= 2300 -> EPIC
+            requiredLevels <= 3500 -> LEGENDARY
             else -> MYTHIC
         }
     }
@@ -31,16 +31,16 @@ enum class FrogHeadStyle(val label: String, val subtitle: String, val unlockLeve
     CLASSIC_DOME("Classic Pond", "Sculpted brow & cheeks", 0),
     SLEEPY_CHILL("Chill Zen", "Soft mellow dome", 0),
     ROUND_RAIN("Rain Pebble", "Plump round pebble", 0),
-    BIG_EYED_TREE("Starry Tree", "Tall glossy eye turrets", 20),
-    CHEEKY_DART("Cheeky Dart", "Tapered snout & dimples", 65),
-    LONG_SNOUT("Explorer Snout", "Pointy Pinocchio nose", 135),
-    MOSSY_CREST("Mossy Leaf", "Fringed leafy ear tufts", 220),
-    HORNED_PACMAN("Horned Frog", "Wide jaw & ivory horns", 330),
-    LOTUS_BLOOM("Lotus Crest", "Blooming waterlily petals", 440),
-    CROWNED_TOAD("Crowned Toad", "Regal bony brow ridges", 550),
-    DRAGON_CREST("Pond Dragon", "Jade horns & flowing whiskers", 650),
-    AXOLOTL_GILL("Water Sprite", "Feathery glowing gills", 760),
-    CELESTIAL_HALO("Star Sovereign", "Orbiting golden starlight halo", 910);
+    BIG_EYED_TREE("Starry Tree", "Tall glossy eye turrets", 100),
+    CHEEKY_DART("Cheeky Dart", "Tapered snout & dimples", 325),
+    LONG_SNOUT("Explorer Snout", "Pointy Pinocchio nose", 675),
+    MOSSY_CREST("Mossy Leaf", "Fringed leafy ear tufts", 1100),
+    HORNED_PACMAN("Horned Frog", "Wide jaw & ivory horns", 1650),
+    LOTUS_BLOOM("Lotus Crest", "Blooming waterlily petals", 2200),
+    CROWNED_TOAD("Crowned Toad", "Regal bony brow ridges", 2750),
+    DRAGON_CREST("Pond Dragon", "Jade horns & flowing whiskers", 3250),
+    AXOLOTL_GILL("Water Sprite", "Feathery glowing gills", 3800),
+    CELESTIAL_HALO("Star Sovereign", "Orbiting golden starlight halo", 4550);
 
     val tier: FrogTraitTier get() = FrogTraitTier.forLevel(unlockLevels)
 }
@@ -49,14 +49,14 @@ enum class FrogEyeStyle(val label: String, val subtitle: String, val unlockLevel
     BRIGHT_POND("Bright Pond", "Glossy round catchlights", 0),
     SLEEPY_ZEN("Chill Lids", "Relaxed half-closed lids", 0),
     BUTTON_PEBBLE("Button Beads", "Glossy plush bead eyes", 0),
-    RED_EYED_TREE("Ruby Tree", "Vibrant ruby vertical slit", 35),
-    HEART_SHINE("Sweet Hearts", "Glowing heart catchlights", 105),
-    GOLDEN_CAT("Golden Amber", "Metallic gold slit iris", 195),
-    HYPNO_SWIRL("Pond Ripple", "Shimmering aqua rings", 310),
-    SOLAR_FLARE("Solar Flare", "Blazing rotating sun iris", 490),
-    STARRY_SPARKLE("Starry Eyes", "Twin starlight sparkles", 610),
-    PRISM_GEM("Prism Gem", "Shifting rainbow crystal iris", 740),
-    GALAXY_VORTEX("Cosmic Swirl", "Spinning nebula vortex", 940);
+    RED_EYED_TREE("Ruby Tree", "Vibrant ruby vertical slit", 175),
+    HEART_SHINE("Sweet Hearts", "Glowing heart catchlights", 525),
+    GOLDEN_CAT("Golden Amber", "Metallic gold slit iris", 975),
+    HYPNO_SWIRL("Pond Ripple", "Shimmering aqua rings", 1550),
+    SOLAR_FLARE("Solar Flare", "Blazing rotating sun iris", 2450),
+    STARRY_SPARKLE("Starry Eyes", "Twin starlight sparkles", 3050),
+    PRISM_GEM("Prism Gem", "Shifting rainbow crystal iris", 3700),
+    GALAXY_VORTEX("Cosmic Swirl", "Spinning nebula vortex", 4700);
 
     val tier: FrogTraitTier get() = FrogTraitTier.forLevel(unlockLevels)
 }
@@ -65,14 +65,14 @@ enum class FrogMouthStyle(val label: String, val subtitle: String, val unlockLev
     HAPPY_SMILE("Pond Smile", "Classic cheerful grin", 0),
     GRUMPY_POUT("Rain Pout", "Adorable grumpy frown", 0),
     WHISTLE_O("Curious O", "Cute little humming O", 0),
-    CAT_SMILE("Bouncy :3", "Sweet curled W-smile", 15),
-    OPEN_CROAK("Joyful Croak", "Singing open smile", 55),
-    WIDE_PACMAN("Big Grin", "Extra-wide happy mouth", 125),
-    CHEEKY_BLEP("Cheeky Blep", "Wiggling pink tongue", 210),
-    BUBBLE_BLOW("Bubble Pop", "Shimmering floating bubble", 295),
-    TOOTHY_GRIN("Tiny Fang", "Playful little baby fang", 410),
-    SPARKLE_SMILE("Dazzle Grin", "Gleaming star-flash smile", 580),
-    DRAGON_PUFF("Ember Puff", "Dancing magic flame wisps", 825);
+    CAT_SMILE("Bouncy :3", "Sweet curled W-smile", 75),
+    OPEN_CROAK("Joyful Croak", "Singing open smile", 275),
+    WIDE_PACMAN("Big Grin", "Extra-wide happy mouth", 625),
+    CHEEKY_BLEP("Cheeky Blep", "Wiggling pink tongue", 1050),
+    BUBBLE_BLOW("Bubble Pop", "Shimmering floating bubble", 1475),
+    TOOTHY_GRIN("Tiny Fang", "Playful little baby fang", 2050),
+    SPARKLE_SMILE("Dazzle Grin", "Gleaming star-flash smile", 2900),
+    DRAGON_PUFF("Ember Puff", "Dancing magic flame wisps", 4125);
 
     val tier: FrogTraitTier get() = FrogTraitTier.forLevel(unlockLevels)
 }
@@ -81,14 +81,14 @@ enum class FrogBodyStyle(val label: String, val subtitle: String, val unlockLeve
     PLUMP_PEAR("Classic Plump", "Friendly pear belly", 0),
     ROUND_CHUBBY("Chubby Orb", "Super round pebble", 0),
     SLEEK_ATHLETIC("Nimble Tree", "Agile jumper torso", 0),
-    LONG_DART("Slender Dart", "Graceful arched torso", 45),
-    WIDE_BULLFROG("Mighty Bull", "Wide proud chest", 115),
-    MOSSY_HUNCH("Forest Toad", "Broad mossy shoulders", 200),
-    TINY_TADPOLE("Tadpole Tail", "Curled pond swimmer tail", 305),
-    BUBBLE_SAC("Vocal Croaker", "Giant shimmering sac", 475),
-    CRYSTAL_SHELL("Crystal Back", "Glowing amethyst gem ridges", 565),
-    ROYAL_PUFF("Puffy Chest", "Plush scalloped belly", 675),
-    ASTRAL_CLOAK("Nebula Float", "Orbiting cosmic rune ring", 855);
+    LONG_DART("Slender Dart", "Graceful arched torso", 225),
+    WIDE_BULLFROG("Mighty Bull", "Wide proud chest", 575),
+    MOSSY_HUNCH("Forest Toad", "Broad mossy shoulders", 1000),
+    TINY_TADPOLE("Tadpole Tail", "Curled pond swimmer tail", 1525),
+    BUBBLE_SAC("Vocal Croaker", "Giant shimmering sac", 2375),
+    CRYSTAL_SHELL("Crystal Back", "Glowing amethyst gem ridges", 2825),
+    ROYAL_PUFF("Puffy Chest", "Plush scalloped belly", 3375),
+    ASTRAL_CLOAK("Nebula Float", "Orbiting cosmic rune ring", 4275);
 
     val tier: FrogTraitTier get() = FrogTraitTier.forLevel(unlockLevels)
 }
@@ -96,14 +96,14 @@ enum class FrogBodyStyle(val label: String, val subtitle: String, val unlockLeve
 enum class FrogLegStyle(val label: String, val subtitle: String, val unlockLevels: Int = 0) {
     CLASSIC_WEBBED("Webbed Hop", "Classic 3-toe webs", 0),
     CHUBBY_STUBBY("Stubby Paws", "Tiny tucked toe beans", 0),
-    TREE_SUCKER("Sticky Pads", "Bright round suckers", 25),
-    SPRINGY_LONG("High Jumper", "Long springy knees", 80),
-    FINNED_SWIMMER("Pond Flippers", "Wide aqua paddles", 175),
-    MOSSY_FRINGED("Leafy Fringes", "Camo leaf-fringed legs", 280),
-    ROYAL_BOOTED("Tufted Toes", "Curled golden tips", 505),
-    CLOUD_BOUNCE("Cloud Hoppers", "Floating puffy cloud paws", 620),
-    GLIDING_PARACHUTE("Glider Webs", "Huge flying-frog fans", 720),
-    STARLIGHT_STEP("Astral Steps", "Orbiting comet-ring boots", 885);
+    TREE_SUCKER("Sticky Pads", "Bright round suckers", 125),
+    SPRINGY_LONG("High Jumper", "Long springy knees", 400),
+    FINNED_SWIMMER("Pond Flippers", "Wide aqua paddles", 875),
+    MOSSY_FRINGED("Leafy Fringes", "Camo leaf-fringed legs", 1400),
+    ROYAL_BOOTED("Tufted Toes", "Curled golden tips", 2525),
+    CLOUD_BOUNCE("Cloud Hoppers", "Floating puffy cloud paws", 3100),
+    GLIDING_PARACHUTE("Glider Webs", "Huge flying-frog fans", 3600),
+    STARLIGHT_STEP("Astral Steps", "Orbiting comet-ring boots", 4425);
 
     val tier: FrogTraitTier get() = FrogTraitTier.forLevel(unlockLevels)
 }
@@ -172,7 +172,7 @@ enum class FrogColorPalette(
         eyeIrisHex = 0xFFFFE57F,
         badgeBgHex = 0xFFD4F3EE,
         patternHex = 0xFF042B30,
-        unlockLevels = 10
+        unlockLevels = 50
     ),
     TANGERINE(
         label = "Sunset Hop",
@@ -183,7 +183,7 @@ enum class FrogColorPalette(
         eyeIrisHex = 0xFFFFFBEB,
         badgeBgHex = 0xFFFFE8D6,
         patternHex = 0xFF8C2800,
-        unlockLevels = 30
+        unlockLevels = 150
     ),
     STRAWBERRY(
         label = "Berry Red",
@@ -194,7 +194,7 @@ enum class FrogColorPalette(
         eyeIrisHex = 0xFFFFFFFF,
         badgeBgHex = 0xFFFFE3E7,
         patternHex = 0xFF630A1A,
-        unlockLevels = 60
+        unlockLevels = 300
     ),
     CERULEAN(
         label = "Blue Dart",
@@ -205,7 +205,7 @@ enum class FrogColorPalette(
         eyeIrisHex = 0xFFFFF5CC,
         badgeBgHex = 0xFFD9EEFF,
         patternHex = 0xFF091E4D,
-        unlockLevels = 95
+        unlockLevels = 475
     ),
     CORAL_REEF(
         label = "Coral Reef",
@@ -216,7 +216,7 @@ enum class FrogColorPalette(
         eyeIrisHex = 0xFFE0FBFC,
         badgeBgHex = 0xFFFFE8E0,
         patternHex = 0xFF0D8A8A,
-        unlockLevels = 150
+        unlockLevels = 750
     ),
     SAKURA(
         label = "Lotus Pink",
@@ -227,7 +227,7 @@ enum class FrogColorPalette(
         eyeIrisHex = 0xFFFFFFFF,
         badgeBgHex = 0xFFFFE3F0,
         patternHex = 0xFF8C2058,
-        unlockLevels = 215
+        unlockLevels = 1075
     ),
     ARCTIC_FROST(
         label = "Glacier Ice",
@@ -238,7 +238,7 @@ enum class FrogColorPalette(
         eyeIrisHex = 0xFFFFFFFF,
         badgeBgHex = 0xFFE6F7FF,
         patternHex = 0xFF2B6CB0,
-        unlockLevels = 270
+        unlockLevels = 1350
     ),
     MINT_GLASS(
         label = "Aqua Glass",
@@ -249,7 +249,7 @@ enum class FrogColorPalette(
         eyeIrisHex = 0xFFE8FFF9,
         badgeBgHex = 0xFFD9FFF5,
         patternHex = 0xFF0E87C9,
-        unlockLevels = 360
+        unlockLevels = 1800
     ),
     SAKURA_GOLD(
         label = "Royal Blossom",
@@ -260,7 +260,7 @@ enum class FrogColorPalette(
         eyeIrisHex = 0xFFFFF8DC,
         badgeBgHex = 0xFFFFE3F3,
         patternHex = 0xFFD4920B,
-        unlockLevels = 450
+        unlockLevels = 2250
     ),
     POISON_GOLD(
         label = "Bumble Dart",
@@ -271,7 +271,7 @@ enum class FrogColorPalette(
         eyeIrisHex = 0xFFFFFFFF,
         badgeBgHex = 0xFFFFF8CC,
         patternHex = 0xFF181A20,
-        unlockLevels = 525
+        unlockLevels = 2625
     ),
     BERRY_PLUM(
         label = "Galaxy Plum",
@@ -282,7 +282,7 @@ enum class FrogColorPalette(
         eyeIrisHex = 0xFFFFF0A6,
         badgeBgHex = 0xFFEDE6FF,
         patternHex = 0xFF3B1385,
-        unlockLevels = 640
+        unlockLevels = 3200
     ),
     AURORA_NEON(
         label = "Aurora Neon",
@@ -293,7 +293,7 @@ enum class FrogColorPalette(
         eyeIrisHex = 0xFFE0F7FF,
         badgeBgHex = 0xFFD5FFF7,
         patternHex = 0xFF7C3AED,
-        unlockLevels = 730
+        unlockLevels = 3650
     ),
     SUNBURST(
         label = "Golden Toad",
@@ -304,7 +304,7 @@ enum class FrogColorPalette(
         eyeIrisHex = 0xFFFFFCE6,
         badgeBgHex = 0xFFFFF2C2,
         patternHex = 0xFF9C4B00,
-        unlockLevels = 800
+        unlockLevels = 4000
     ),
     OBSIDIAN_STAR(
         label = "Midnight Ink",
@@ -315,7 +315,7 @@ enum class FrogColorPalette(
         eyeIrisHex = 0xFF72EFDD,
         badgeBgHex = 0xFFE2E5F8,
         patternHex = 0xFF72EFDD,
-        unlockLevels = 925
+        unlockLevels = 4625
     ),
     SOLAR_PHOENIX(
         label = "Solar Phoenix",
@@ -326,7 +326,7 @@ enum class FrogColorPalette(
         eyeIrisHex = 0xFFFFF5B8,
         badgeBgHex = 0xFFFFE2DC,
         patternHex = 0xFFFF8C00,
-        unlockLevels = 985
+        unlockLevels = 4925
     );
 
     val tier: FrogTraitTier get() = FrogTraitTier.forLevel(unlockLevels)
@@ -335,16 +335,16 @@ enum class FrogColorPalette(
 enum class FrogTexture(val label: String, val subtitle: String, val unlockLevels: Int = 0) {
     SMOOTH("Smooth", "Soft satin pond skin", 0),
     GLOSSY("Dewy Gloss", "Wet glossy droplets", 0),
-    PEBBLED("Pebbled", "River stone dimples", 40),
-    BUMPY("Bumpy Toad", "3D warts & knobby ridges", 90),
-    FUZZY("Mossy Plush", "Soft fuzzy pond tufts", 165),
-    SCALY("Pond Scales", "Overlapping dragon scales", 260),
-    CERAMIC_GLAZE("Porcelain", "Crisp painted studio glaze", 390),
-    SHIMMER("Stardust", "Twinkling magic sheen", 600),
-    HOLOGRAPHIC("Holo Prism", "Shifting rainbow foil sheen", 710),
-    CRYSTAL("Crystal", "Prismatic glass facets", 785),
-    BIOLUMINESCENT("Firefly Glow", "Luminous neon speckles", 955),
-    NEBULA_AURA("Cosmic Mist", "Swirling nebula & stardust", 1000);
+    PEBBLED("Pebbled", "River stone dimples", 200),
+    BUMPY("Bumpy Toad", "3D warts & knobby ridges", 450),
+    FUZZY("Mossy Plush", "Soft fuzzy pond tufts", 825),
+    SCALY("Pond Scales", "Overlapping dragon scales", 1300),
+    CERAMIC_GLAZE("Porcelain", "Crisp painted studio glaze", 1950),
+    SHIMMER("Stardust", "Twinkling magic sheen", 3000),
+    HOLOGRAPHIC("Holo Prism", "Shifting rainbow foil sheen", 3550),
+    CRYSTAL("Crystal", "Prismatic glass facets", 3925),
+    BIOLUMINESCENT("Firefly Glow", "Luminous neon speckles", 4775),
+    NEBULA_AURA("Cosmic Mist", "Swirling nebula & stardust", 5000);
 
     val tier: FrogTraitTier get() = FrogTraitTier.forLevel(unlockLevels)
 }
@@ -352,17 +352,17 @@ enum class FrogTexture(val label: String, val subtitle: String, val unlockLevels
 enum class FrogPattern(val label: String, val subtitle: String, val unlockLevels: Int = 0) {
     NONE("Solid", "Clean classic skin", 0),
     FRECKLES("Freckles", "Cute cheek dots", 0),
-    SPOTS("Polka Spots", "Dart-frog speckles", 12),
-    STRIPES("Pond Stripes", "Playful tiger bands", 50),
-    COW_PATCHES("Lily Patches", "Dappled pond camo", 110),
-    DIAMONDS("Diamonds", "Tropical patches", 185),
-    HEART_BELLY("Heart Belly", "Sweet belly emblem", 250),
-    CHEVRON_BACK("Chevrons", "Layered jungle V-stripes", 350),
-    MASK_BANDIT("Eye Mask", "Sleek rainforest mask", 535),
-    DART_SADDLE("Dart Marble", "Bold poison-dart blotches", 690),
-    AURORA_RIBBONS("Aurora Waves", "Flowing northern-lights ribbons", 770),
-    STAR_GALAXY("Starry Sky", "Twinkling moon & stars", 895),
-    SACRED_RUNES("Mystic Runes", "Pulsing astral sigils", 970);
+    SPOTS("Polka Spots", "Dart-frog speckles", 60),
+    STRIPES("Pond Stripes", "Playful tiger bands", 250),
+    COW_PATCHES("Lily Patches", "Dappled pond camo", 550),
+    DIAMONDS("Diamonds", "Tropical patches", 925),
+    HEART_BELLY("Heart Belly", "Sweet belly emblem", 1250),
+    CHEVRON_BACK("Chevrons", "Layered jungle V-stripes", 1750),
+    MASK_BANDIT("Eye Mask", "Sleek rainforest mask", 2675),
+    DART_SADDLE("Dart Marble", "Bold poison-dart blotches", 3450),
+    AURORA_RIBBONS("Aurora Waves", "Flowing northern-lights ribbons", 3850),
+    STAR_GALAXY("Starry Sky", "Twinkling moon & stars", 4475),
+    SACRED_RUNES("Mystic Runes", "Pulsing astral sigils", 4850);
 
     val tier: FrogTraitTier get() = FrogTraitTier.forLevel(unlockLevels)
 }
@@ -386,6 +386,8 @@ data class FrogTraitUnlockEvent(
 )
 
 object FrogAppearanceUnlocks {
+
+    const val MAX_TRAIT_UNLOCK_LEVEL = 5000
 
     val totalTraitCount: Int =
         FrogHeadStyle.entries.size +

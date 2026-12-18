@@ -112,18 +112,18 @@ data class StampSetBonusDefinition(
 object PondCollectibleCatalog {
 
     const val MAX_EQUIPPED_CRITTERS = 3
-    const val MAX_PET_UNLOCK_LEVEL = 1000
+    const val MAX_PET_UNLOCK_LEVEL = 5000
     const val DEFAULT_BIOME_ID = "biome_sunny_pond"
 
     val critters: List<PondCritter> = listOf(
-        // --- Tier 1: Common Starter Pond Bugs & Snails (Levels 5–20) ---
+        // --- Tier 1: Common Starter Pond Bugs & Snails (Levels 25–100) ---
         PondCritter(
             id = "critter_glowing_firefly",
             name = "Glowing Firefly",
             description = "Floats near your frog with a cosy golden lantern glow.",
             rarity = CollectibleRarity.COMMON,
-            unlockHint = "Win in pond games or complete 5 levels",
-            milestoneLevelsRequired = 5,
+            unlockHint = "Win in pond games or complete 25 levels",
+            milestoneLevelsRequired = 25,
             motion = CritterMotion.HOVER,
             primaryHex = 0xFFFFE066,
             secondaryHex = 0xFF3E4C3A,
@@ -134,21 +134,21 @@ object PondCollectibleCatalog {
             name = "Pearl Spiral Snail",
             description = "A cosy lavender-and-gold shell friend perched by your lily pad.",
             rarity = CollectibleRarity.COMMON,
-            unlockHint = "Win in pond games or complete 20 levels",
-            milestoneLevelsRequired = 20,
+            unlockHint = "Win in pond games or complete 100 levels",
+            milestoneLevelsRequired = 100,
             motion = CritterMotion.PERCH,
             primaryHex = 0xFFB388EB,
             secondaryHex = 0xFFFFE5A3,
             accentHex = 0xFFF7AEF8
         ),
-        // --- Tier 2: Uncommon Classic Pond Critters (Levels 35–95) ---
+        // --- Tier 2: Uncommon Classic Pond Critters (Levels 175–475) ---
         PondCritter(
             id = "critter_golden_dragonfly",
             name = "Golden Dragonfly",
             description = "Darts in playful figure-eights with shimmering amber wings.",
             rarity = CollectibleRarity.UNCOMMON,
-            unlockHint = "Win in pond games or complete 35 levels",
-            milestoneLevelsRequired = 35,
+            unlockHint = "Win in pond games or complete 175 levels",
+            milestoneLevelsRequired = 175,
             motion = CritterMotion.HOVER,
             primaryHex = 0xFFFFB703,
             secondaryHex = 0xFF00B4D8,
@@ -159,8 +159,8 @@ object PondCollectibleCatalog {
             name = "Jewel Snapping Beetle",
             description = "An iridescent emerald beetle perched happily on the reeds.",
             rarity = CollectibleRarity.UNCOMMON,
-            unlockHint = "Win in pond games or complete 60 levels",
-            milestoneLevelsRequired = 60,
+            unlockHint = "Win in pond games or complete 300 levels",
+            milestoneLevelsRequired = 300,
             motion = CritterMotion.PERCH,
             primaryHex = 0xFF10B981,
             secondaryHex = 0xFF065F46,
@@ -171,21 +171,21 @@ object PondCollectibleCatalog {
             name = "Painted Pond Turtle",
             description = "A friendly little turtle sunning itself by your lily pad.",
             rarity = CollectibleRarity.UNCOMMON,
-            unlockHint = "Win in pond games or complete 95 levels",
-            milestoneLevelsRequired = 95,
+            unlockHint = "Win in pond games or complete 475 levels",
+            milestoneLevelsRequired = 475,
             motion = CritterMotion.PERCH,
             primaryHex = 0xFF3A864C,
             secondaryHex = 0xFFE9C46A,
             accentHex = 0xFFE76F51
         ),
-        // --- Tier 3: Rare Charming Pond Animals (Levels 140–260) ---
+        // --- Tier 3: Rare Charming Pond Animals (Levels 700–1,300) ---
         PondCritter(
             id = "critter_koi_minnow",
             name = "Koi Minnow",
             description = "Swishes gracefully beneath the pond ripples in orange and pearl.",
             rarity = CollectibleRarity.RARE,
-            unlockHint = "Win in Emerald/Royal Chests, Wheel, or 140 levels",
-            milestoneLevelsRequired = 140,
+            unlockHint = "Win in Emerald/Royal Chests, Wheel, or 700 levels",
+            milestoneLevelsRequired = 700,
             motion = CritterMotion.SWIM,
             primaryHex = 0xFFFF6B35,
             secondaryHex = 0xFFFFFBF2,
@@ -196,8 +196,8 @@ object PondCollectibleCatalog {
             name = "Lotus Crown Duckling",
             description = "A sunny golden duckling paddling along in a blooming lotus hat!",
             rarity = CollectibleRarity.RARE,
-            unlockHint = "Win in Emerald/Royal Chests, Wheel, or 195 levels",
-            milestoneLevelsRequired = 195,
+            unlockHint = "Win in Emerald/Royal Chests, Wheel, or 975 levels",
+            milestoneLevelsRequired = 975,
             motion = CritterMotion.SWIM,
             primaryHex = 0xFFFFD166,
             secondaryHex = 0xFFF77F00,
@@ -208,21 +208,21 @@ object PondCollectibleCatalog {
             name = "Splashy Otter Pup",
             description = "Floats playfully on the ripples clutching a lucky river clam!",
             rarity = CollectibleRarity.RARE,
-            unlockHint = "Win in Emerald/Royal Chests, Wheel, or 260 levels",
-            milestoneLevelsRequired = 260,
+            unlockHint = "Win in Emerald/Royal Chests, Wheel, or 1,300 levels",
+            milestoneLevelsRequired = 1300,
             motion = CritterMotion.SWIM,
             primaryHex = 0xFF8D5524,
             secondaryHex = 0xFFF3D5B5,
             accentHex = 0xFF56CFE1
         ),
-        // --- Tier 4: Epic Exotic & Magical Pond Creatures (Levels 335–510) ---
+        // --- Tier 4: Epic Exotic & Magical Pond Creatures (Levels 1,675–2,550) ---
         PondCritter(
             id = "critter_kingfisher",
             name = "Sapphire Kingfisher",
             description = "A dazzling cobalt-and-amber pond bird darting above the reeds.",
             rarity = CollectibleRarity.EPIC,
-            unlockHint = "Win in Royal Chest, Tadpole Wheel, or 335 levels",
-            milestoneLevelsRequired = 335,
+            unlockHint = "Win in Royal Chest, Tadpole Wheel, or 1,675 levels",
+            milestoneLevelsRequired = 1675,
             motion = CritterMotion.HOVER,
             primaryHex = 0xFF0077B6,
             secondaryHex = 0xFFFB8500,
@@ -233,8 +233,8 @@ object PondCollectibleCatalog {
             name = "Moonbeam Luna Moth",
             description = "Glides softly with seafoam swallowtail wings and glowing moonspots.",
             rarity = CollectibleRarity.EPIC,
-            unlockHint = "Win in Royal Chest, Tadpole Wheel, or 420 levels",
-            milestoneLevelsRequired = 420,
+            unlockHint = "Win in Royal Chest, Tadpole Wheel, or 2,100 levels",
+            milestoneLevelsRequired = 2100,
             motion = CritterMotion.HOVER,
             primaryHex = 0xFF80ED99,
             secondaryHex = 0xFFC77DFF,
@@ -245,21 +245,21 @@ object PondCollectibleCatalog {
             name = "Rosy Axolotl",
             description = "A beloved smiling water sprite with feathery pink gills!",
             rarity = CollectibleRarity.EPIC,
-            unlockHint = "Rare prize from Royal Chest, Tadpole Wheel, or 510 levels",
-            milestoneLevelsRequired = 510,
+            unlockHint = "Rare prize from Royal Chest, Tadpole Wheel, or 2,550 levels",
+            milestoneLevelsRequired = 2550,
             motion = CritterMotion.SWIM,
             primaryHex = 0xFFFFAFCC,
             secondaryHex = 0xFFFF5D8F,
             accentHex = 0xFFFFE5EC
         ),
-        // --- Tier 5: Legendary Crystalline & Celestial Pets (Levels 605–800) ---
+        // --- Tier 5: Legendary Crystalline & Celestial Pets (Levels 3,025–4,000) ---
         PondCritter(
             id = "critter_crystal_newt",
             name = "Crystal Reef Newt",
             description = "A sparkling aquamarine pond newt with a glowing amethyst crest!",
             rarity = CollectibleRarity.LEGENDARY,
-            unlockHint = "Legendary prize in Royal Chest, Wheel, or 605 levels",
-            milestoneLevelsRequired = 605,
+            unlockHint = "Legendary prize in Royal Chest, Wheel, or 3,025 levels",
+            milestoneLevelsRequired = 3025,
             motion = CritterMotion.SWIM,
             primaryHex = 0xFF48CAE4,
             secondaryHex = 0xFF7209B7,
@@ -270,8 +270,8 @@ object PondCollectibleCatalog {
             name = "Prism Pond Seahorse",
             description = "A curly-tailed prismatic seahorse shimmering in coral, gold, and aqua!",
             rarity = CollectibleRarity.LEGENDARY,
-            unlockHint = "Legendary prize in Royal Chest, Wheel, or 700 levels",
-            milestoneLevelsRequired = 700,
+            unlockHint = "Legendary prize in Royal Chest, Wheel, or 3,500 levels",
+            milestoneLevelsRequired = 3500,
             motion = CritterMotion.SWIM,
             primaryHex = 0xFFFF6B9D,
             secondaryHex = 0xFF4CC9F0,
@@ -282,21 +282,21 @@ object PondCollectibleCatalog {
             name = "Starlight Pond Jelly",
             description = "A floating celestial jellyfish trailing luminous starlight ribbons.",
             rarity = CollectibleRarity.LEGENDARY,
-            unlockHint = "Legendary prize in Royal Chest, Wheel, or 800 levels",
-            milestoneLevelsRequired = 800,
+            unlockHint = "Legendary prize in Royal Chest, Wheel, or 4,000 levels",
+            milestoneLevelsRequired = 4000,
             motion = CritterMotion.HOVER,
             primaryHex = 0xFF9B5DE5,
             secondaryHex = 0xFF00F5D4,
             accentHex = 0xFFF15BB5
         ),
-        // --- Tier 6: Mythic Pond Legends (Levels 900–1,000) ---
+        // --- Tier 6: Mythic Pond Legends (Levels 4,500–5,000) ---
         PondCritter(
             id = "critter_emerald_water_dragon",
             name = "Jade Pond Wyrmling",
             description = "A friendly emerald-and-gold water dragon guarding your lily pad!",
             rarity = CollectibleRarity.MYTHIC,
-            unlockHint = "Mythic prize in Royal Chest, Wheel, or 900 levels",
-            milestoneLevelsRequired = 900,
+            unlockHint = "Mythic prize in Royal Chest, Wheel, or 4,500 levels",
+            milestoneLevelsRequired = 4500,
             motion = CritterMotion.HOVER,
             primaryHex = 0xFF10B981,
             secondaryHex = 0xFFFFCA3A,
@@ -305,9 +305,9 @@ object PondCollectibleCatalog {
         PondCritter(
             id = "critter_celestial_lotus_phoenix",
             name = "Celestial Lotus Phoenix",
-            description = "The legendary Level 1,000 spirit bird crowned with orbiting stardust!",
+            description = "The legendary Level 5,000 spirit bird crowned with orbiting stardust!",
             rarity = CollectibleRarity.MYTHIC,
-            unlockHint = "Ultimate Mythic pet — Royal Chest, Wheel, or 1,000 levels!",
+            unlockHint = "Ultimate Mythic pet — Royal Chest, Wheel, or 5,000 levels!",
             milestoneLevelsRequired = MAX_PET_UNLOCK_LEVEL,
             motion = CritterMotion.HOVER,
             primaryHex = 0xFFFFB703,
@@ -337,8 +337,8 @@ object PondCollectibleCatalog {
             name = "Tropical Rainforest Mist",
             description = "Lush emerald ferns, soft canopy mist, and shimmering dew.",
             rarity = CollectibleRarity.UNCOMMON,
-            unlockHint = "Win in pond games or complete 25 levels",
-            milestoneLevelsRequired = 25,
+            unlockHint = "Win in pond games or complete 400 levels",
+            milestoneLevelsRequired = 400,
             isDarkBackdrop = false,
             topBgHex = 0xFFAEE8D5,
             midBgHex = 0xFFE9FAF4,
@@ -351,8 +351,8 @@ object PondCollectibleCatalog {
             name = "Sunset Swamp",
             description = "Golden amber skies reflecting across swaying cattail reeds.",
             rarity = CollectibleRarity.RARE,
-            unlockHint = "Win in Emerald/Royal Chests, Wheel, or 50 levels",
-            milestoneLevelsRequired = 50,
+            unlockHint = "Win in Emerald/Royal Chests, Wheel, or 1,200 levels",
+            milestoneLevelsRequired = 1200,
             isDarkBackdrop = false,
             topBgHex = 0xFFFFD8A8,
             midBgHex = 0xFFFFF3E0,
@@ -365,8 +365,8 @@ object PondCollectibleCatalog {
             name = "Sakura Koi Garden",
             description = "Drifting cherry blossom petals over tranquil jade waters.",
             rarity = CollectibleRarity.RARE,
-            unlockHint = "Win in Emerald/Royal Chests, Wheel, or 80 levels",
-            milestoneLevelsRequired = 80,
+            unlockHint = "Win in Emerald/Royal Chests, Wheel, or 2,200 levels",
+            milestoneLevelsRequired = 2200,
             isDarkBackdrop = false,
             topBgHex = 0xFFFFDCE8,
             midBgHex = 0xFFFFF7FA,
@@ -379,8 +379,8 @@ object PondCollectibleCatalog {
             name = "Bioluminescent Night Pond",
             description = "Moonlit starlight water glowing with electric cyan fireflies.",
             rarity = CollectibleRarity.EPIC,
-            unlockHint = "Rare prize from Royal Chest, Tadpole Wheel, or 130 levels",
-            milestoneLevelsRequired = 130,
+            unlockHint = "Rare prize from Royal Chest, Tadpole Wheel, or 3,600 levels",
+            milestoneLevelsRequired = 3600,
             isDarkBackdrop = true,
             topBgHex = 0xFF0D1B2A,
             midBgHex = 0xFF162C3D,
@@ -396,8 +396,8 @@ object PondCollectibleCatalog {
             name = "Blue Poison Dart",
             description = "Electric rainforest cobalt coated in glossy ink-black spots.",
             rarity = CollectibleRarity.RARE,
-            unlockHint = "Win in Emerald/Royal Chests, Wheel, or 45 levels",
-            milestoneLevelsRequired = 45,
+            unlockHint = "Win in Emerald/Royal Chests, Wheel, or 900 levels",
+            milestoneLevelsRequired = 900,
             palette = FrogColorPalette.CERULEAN,
             texture = FrogTexture.GLOSSY,
             pattern = FrogPattern.SPOTS,
@@ -408,8 +408,8 @@ object PondCollectibleCatalog {
             name = "Crystal Glass Frog",
             description = "Prismatic emerald-mint sheen with glistening crystal facets!",
             rarity = CollectibleRarity.RARE,
-            unlockHint = "Win in Emerald/Royal Chests, Wheel, or 75 levels",
-            milestoneLevelsRequired = 75,
+            unlockHint = "Win in Emerald/Royal Chests, Wheel, or 1,800 levels",
+            milestoneLevelsRequired = 1800,
             palette = FrogColorPalette.MINT_GLASS,
             texture = FrogTexture.CRYSTAL,
             pattern = FrogPattern.HEART_BELLY,
@@ -420,8 +420,8 @@ object PondCollectibleCatalog {
             name = "Sakura Lotus",
             description = "Delicate petal-pink iridescent finish with twinkling stardust.",
             rarity = CollectibleRarity.EPIC,
-            unlockHint = "Rare prize from Royal Chest, Tadpole Wheel, or 120 levels",
-            milestoneLevelsRequired = 120,
+            unlockHint = "Rare prize from Royal Chest, Tadpole Wheel, or 3,100 levels",
+            milestoneLevelsRequired = 3100,
             palette = FrogColorPalette.SAKURA,
             texture = FrogTexture.SHIMMER,
             pattern = FrogPattern.FRECKLES,
@@ -432,8 +432,8 @@ object PondCollectibleCatalog {
             name = "Golden Mantella",
             description = "Dazzling sunburst gold shimmer with warm starry glow!",
             rarity = CollectibleRarity.EPIC,
-            unlockHint = "Rare prize from Royal Chest, Tadpole Wheel, or 160 levels",
-            milestoneLevelsRequired = 160,
+            unlockHint = "Rare prize from Royal Chest, Tadpole Wheel, or 4,400 levels",
+            milestoneLevelsRequired = 4400,
             palette = FrogColorPalette.SUNBURST,
             texture = FrogTexture.SHIMMER,
             pattern = FrogPattern.DIAMONDS,
@@ -484,14 +484,14 @@ object PondCollectibleCatalog {
     }
 
     /**
-     * Progressive rarity ceiling for random pond mini-game collectible drops so starter critters
-     * unlock first while cooler Epic, Legendary, and Mythic pets stay reserved for higher levels.
+     * Progressive rarity ceiling for random pond mini-game collectible drops across the 5,000-level
+     * Maths & English combined journey so starter critters unlock first while Mythic pets stay endgame.
      */
     fun maxCollectibleRarityForLevels(levelsCompleted: Int): CollectibleRarity = when {
-        levelsCompleted < 60 -> CollectibleRarity.UNCOMMON
-        levelsCompleted < 180 -> CollectibleRarity.RARE
-        levelsCompleted < 400 -> CollectibleRarity.EPIC
-        levelsCompleted < 700 -> CollectibleRarity.LEGENDARY
+        levelsCompleted < 300 -> CollectibleRarity.UNCOMMON
+        levelsCompleted < 900 -> CollectibleRarity.RARE
+        levelsCompleted < 2000 -> CollectibleRarity.EPIC
+        levelsCompleted < 3500 -> CollectibleRarity.LEGENDARY
         else -> CollectibleRarity.MYTHIC
     }
 
@@ -540,8 +540,8 @@ object StampSetBonusEngine {
         StampSetBonusDefinition(
             rarity = StampRarity.COMMON,
             badgeTitle = "Pond Naturalist",
-            badgeSubtitle = "Collected all Common pond frogs!",
-            bonusStars = 25,
+            badgeSubtitle = "Collected all Common pond amphibians!",
+            bonusStars = 125,
             exclusiveAccessoryId = "head_lily_crown",
             exclusiveAccessoryName = "Lotus Garland Crown",
             badgeAccentHex = 0xFF169859
@@ -549,8 +549,8 @@ object StampSetBonusEngine {
         StampSetBonusDefinition(
             rarity = StampRarity.RARE,
             badgeTitle = "Rainforest Explorer",
-            badgeSubtitle = "Collected all Rare exotic frogs!",
-            bonusStars = 50,
+            badgeSubtitle = "Collected all Rare exotic amphibians!",
+            bonusStars = 250,
             exclusiveAccessoryId = "neck_explorer_compass",
             exclusiveAccessoryName = "Golden Pond Compass",
             badgeAccentHex = 0xFF168AAD
@@ -558,8 +558,8 @@ object StampSetBonusEngine {
         StampSetBonusDefinition(
             rarity = StampRarity.EPIC,
             badgeTitle = "Canopy Champion",
-            badgeSubtitle = "Collected all Epic frogs of the world!",
-            bonusStars = 80,
+            badgeSubtitle = "Collected all Epic amphibians of the world!",
+            bonusStars = 400,
             exclusiveAccessoryId = "back_biolum_wings",
             exclusiveAccessoryName = "Firefly Glow Wings",
             badgeAccentHex = 0xFF7B61FF
@@ -567,8 +567,8 @@ object StampSetBonusEngine {
         StampSetBonusDefinition(
             rarity = StampRarity.MYTHIC,
             badgeTitle = "Mythic Pond Sovereign",
-            badgeSubtitle = "Collected every Legendary Mythic frog!",
-            bonusStars = 120,
+            badgeSubtitle = "Collected every Legendary Mythic amphibian!",
+            bonusStars = 600,
             exclusiveAccessoryId = "held_starlight_lantern",
             exclusiveAccessoryName = "Starlight Lotus Lantern",
             badgeAccentHex = 0xFFFFB703
@@ -581,14 +581,16 @@ object StampSetBonusEngine {
         byRarityMap.getValue(rarity)
 
     fun setProgress(rarity: StampRarity, ownedStampIds: Set<String>): Pair<Int, Int> {
+        val canonicalOwned = ownedStampIds.map(FrogStampCatalog::canonicalId).toSet()
         val setStamps = FrogStampCatalog.byRarity(rarity)
-        val owned = setStamps.count { it.id in ownedStampIds }
+        val owned = setStamps.count { it.id in canonicalOwned }
         return owned to setStamps.size
     }
 
     fun isSetComplete(rarity: StampRarity, ownedStampIds: Set<String>): Boolean {
+        val canonicalOwned = ownedStampIds.map(FrogStampCatalog::canonicalId).toSet()
         val setStamps = FrogStampCatalog.byRarity(rarity)
-        return setStamps.isNotEmpty() && setStamps.all { it.id in ownedStampIds }
+        return setStamps.isNotEmpty() && setStamps.all { it.id in canonicalOwned }
     }
 
     /**

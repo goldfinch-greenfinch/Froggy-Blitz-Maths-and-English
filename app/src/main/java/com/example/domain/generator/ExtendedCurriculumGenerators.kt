@@ -1124,39 +1124,70 @@ object ExtendedCurriculumGenerators {
                 )
             }
             3 -> {
-                val moveRight = rng.nextBoolean()
-                val moveUp = rng.nextBoolean()
-                val x = if (moveRight) rng.nextInt(1, 4) else rng.nextInt(3, 6)
-                val y = if (moveUp) rng.nextInt(1, 4) else rng.nextInt(3, 6)
-                val dxMag = rng.nextInt(1, 3)
-                val dyMag = rng.nextInt(1, 3)
-                val dx = if (moveRight) dxMag else -dxMag
-                val dy = if (moveUp) dyMag else -dyMag
-                val nx = x + dx
-                val ny = y + dy
-                val correct = "($nx, $ny)"
-                val hDir = if (moveRight) "right" else "left"
-                val vDir = if (moveUp) "up" else "down"
-                val choices = linkedSetOf(
-                    "($ny, $nx)",
-                    "(${x + dx}, $y)",
-                    "($x, ${y + dy})",
-                    "(${x - dx}, ${y - dy})",
-                    "(${(nx + 1).coerceAtMost(6)}, $ny)",
-                    "($nx, ${(ny - 1).coerceAtLeast(0)})"
-                ).filter { it != correct }.take(3)
-                MathQuestion(
-                    id = id,
-                    categoryId = "coordinates_grids",
-                    level = 3,
-                    relativeScale = if (moveRight && moveUp) 0.65 else 0.80,
-                    prompt = "Translate the star $dxMag $hDir and $dyMag $vDir. Where does it land?",
-                    visual = QuestionVisual.CoordinateGridDiagram(minCoord = 0, maxCoord = 6, pointX = x, pointY = y),
-                    inputMode = InputMode.MULTIPLE_CHOICE,
-                    correctAnswer = correct,
-                    choices = (choices + correct).shuffled(rng),
-                    explanation = "Moving $dxMag $hDir and $dyMag $vDir from ($x, $y) lands on $correct."
-                )
+                if (rng.nextFloat() < 0.36f) {
+                    // UK Y4/Y5 missing 4th vertex of a rectangle in the 1st quadrant
+                    val x1 = rng.nextInt(1, 4)
+                    val x2 = x1 + rng.nextInt(2, 4)
+                    val y1 = rng.nextInt(1, 4)
+                    val y2 = y1 + rng.nextInt(2, 4)
+                    val corners = listOf(x1 to y1, x2 to y1, x2 to y2, x1 to y2)
+                    val missingIdx = rng.nextInt(4)
+                    val (mx, my) = corners[missingIdx]
+                    val shown = corners.filterIndexed { i, _ -> i != missingIdx }
+                    val correct = "($mx, $my)"
+                    val distractors = linkedSetOf(
+                        "($my, $mx)",
+                        "(${mx + 1}, $my)",
+                        "(${(mx - 1).coerceAtLeast(0)}, $my)",
+                        "($mx, ${my + 1})",
+                        "($mx, ${(my - 1).coerceAtLeast(0)})"
+                    ).filter { it != correct && it !in shown.map { (sx, sy) -> "($sx, $sy)" } }.take(3)
+                    MathQuestion(
+                        id = id,
+                        categoryId = "coordinates_grids",
+                        level = 3,
+                        relativeScale = 0.78,
+                        prompt = "Three corners of a rectangle are ${shown.joinToString(", ") { "(${it.first}, ${it.second})" }}. What is the missing 4th corner?",
+                        inputMode = InputMode.MULTIPLE_CHOICE,
+                        correctAnswer = correct,
+                        choices = (distractors + correct).shuffled(rng),
+                        explanation = "Match the x-coordinates ($x1 and $x2) and y-coordinates ($y1 and $y2): the missing corner is $correct."
+                    )
+                } else {
+                    val moveRight = rng.nextBoolean()
+                    val moveUp = rng.nextBoolean()
+                    val x = if (moveRight) rng.nextInt(1, 4) else rng.nextInt(3, 6)
+                    val y = if (moveUp) rng.nextInt(1, 4) else rng.nextInt(3, 6)
+                    val dxMag = rng.nextInt(1, 3)
+                    val dyMag = rng.nextInt(1, 3)
+                    val dx = if (moveRight) dxMag else -dxMag
+                    val dy = if (moveUp) dyMag else -dyMag
+                    val nx = x + dx
+                    val ny = y + dy
+                    val correct = "($nx, $ny)"
+                    val hDir = if (moveRight) "right" else "left"
+                    val vDir = if (moveUp) "up" else "down"
+                    val choices = linkedSetOf(
+                        "($ny, $nx)",
+                        "(${x + dx}, $y)",
+                        "($x, ${y + dy})",
+                        "(${x - dx}, ${y - dy})",
+                        "(${(nx + 1).coerceAtMost(6)}, $ny)",
+                        "($nx, ${(ny - 1).coerceAtLeast(0)})"
+                    ).filter { it != correct }.take(3)
+                    MathQuestion(
+                        id = id,
+                        categoryId = "coordinates_grids",
+                        level = 3,
+                        relativeScale = if (moveRight && moveUp) 0.65 else 0.80,
+                        prompt = "Translate the star $dxMag $hDir and $dyMag $vDir. Where does it land?",
+                        visual = QuestionVisual.CoordinateGridDiagram(minCoord = 0, maxCoord = 6, pointX = x, pointY = y),
+                        inputMode = InputMode.MULTIPLE_CHOICE,
+                        correctAnswer = correct,
+                        choices = (choices + correct).shuffled(rng),
+                        explanation = "Moving $dxMag $hDir and $dyMag $vDir from ($x, $y) lands on $correct."
+                    )
+                }
             }
             4 -> {
                 val coords = listOf(-3, -2, -1, 1, 2, 3)
@@ -1183,32 +1214,65 @@ object ExtendedCurriculumGenerators {
                 )
             }
             else -> {
-                val coords = listOf(-3, -2, -1, 1, 2, 3)
-                val x = coords[rng.nextInt(coords.size)]
-                val y = coords[rng.nextInt(coords.size)]
-                val reflectYAxis = rng.nextBoolean()
-                val rx = if (reflectYAxis) -x else x
-                val ry = if (reflectYAxis) y else -y
-                val correct = "($rx, $ry)"
-                val choices = linkedSetOf(
-                    "(${-rx}, ${-ry})",
-                    "(${-x}, ${-y})",
-                    "($x, $y)",
-                    "($ry, $rx)",
-                    "($y, $x)"
-                ).filter { it != correct }.take(3)
-                MathQuestion(
-                    id = id,
-                    categoryId = "coordinates_grids",
-                    level = 5,
-                    relativeScale = 0.90,
-                    prompt = "Reflect the star across the ${if (reflectYAxis) "y-axis (vertical)" else "x-axis (horizontal)"}. Where is the new point?",
-                    visual = QuestionVisual.CoordinateGridDiagram(minCoord = -4, maxCoord = 4, pointX = x, pointY = y),
-                    inputMode = InputMode.MULTIPLE_CHOICE,
-                    correctAnswer = correct,
-                    choices = (choices + correct).shuffled(rng),
-                    explanation = "Reflecting ($x, $y) across the ${if (reflectYAxis) "y-axis flips x" else "x-axis flips y"}, giving $correct."
-                )
+                if (rng.nextFloat() < 0.36f) {
+                    // UK Y6 missing 4th rectangle vertex across 4 quadrants
+                    val x1 = rng.nextInt(-3, 0)
+                    val x2 = rng.nextInt(1, 4)
+                    val y1 = rng.nextInt(-3, 0)
+                    val y2 = rng.nextInt(1, 4)
+                    val corners = listOf(x1 to y1, x2 to y1, x2 to y2, x1 to y2)
+                    val missingIdx = rng.nextInt(4)
+                    val (mx, my) = corners[missingIdx]
+                    val shown = corners.filterIndexed { i, _ -> i != missingIdx }
+                    val shownStrs = shown.map { "(${it.first}, ${it.second})" }.toSet()
+                    val correct = "($mx, $my)"
+                    val distractors = linkedSetOf(
+                        "(${-mx}, $my)",
+                        "($mx, ${-my})",
+                        "(${-mx}, ${-my})",
+                        "($my, $mx)",
+                        "(${mx + 1}, $my)",
+                        "($mx, ${my - 1})"
+                    ).filter { it != correct && it !in shownStrs }.take(3)
+                    MathQuestion(
+                        id = id,
+                        categoryId = "coordinates_grids",
+                        level = 5,
+                        relativeScale = 0.92,
+                        prompt = "Three corners of a rectangle on a 4-quadrant grid are ${shown.joinToString(", ") { "(${it.first}, ${it.second})" }}. Find the missing 4th corner!",
+                        inputMode = InputMode.MULTIPLE_CHOICE,
+                        correctAnswer = correct,
+                        choices = (distractors + correct).shuffled(rng),
+                        explanation = "The rectangle uses x = $x1, $x2 and y = $y1, $y2, so the missing corner is $correct."
+                    )
+                } else {
+                    val coords = listOf(-3, -2, -1, 1, 2, 3)
+                    val x = coords[rng.nextInt(coords.size)]
+                    val y = coords[rng.nextInt(coords.size)]
+                    val reflectYAxis = rng.nextBoolean()
+                    val rx = if (reflectYAxis) -x else x
+                    val ry = if (reflectYAxis) y else -y
+                    val correct = "($rx, $ry)"
+                    val choices = linkedSetOf(
+                        "(${-rx}, ${-ry})",
+                        "(${-x}, ${-y})",
+                        "($x, $y)",
+                        "($ry, $rx)",
+                        "($y, $x)"
+                    ).filter { it != correct }.take(3)
+                    MathQuestion(
+                        id = id,
+                        categoryId = "coordinates_grids",
+                        level = 5,
+                        relativeScale = 0.90,
+                        prompt = "Reflect the star across the ${if (reflectYAxis) "y-axis (vertical)" else "x-axis (horizontal)"}. Where is the new point?",
+                        visual = QuestionVisual.CoordinateGridDiagram(minCoord = -4, maxCoord = 4, pointX = x, pointY = y),
+                        inputMode = InputMode.MULTIPLE_CHOICE,
+                        correctAnswer = correct,
+                        choices = (choices + correct).shuffled(rng),
+                        explanation = "Reflecting ($x, $y) across the ${if (reflectYAxis) "y-axis flips x" else "x-axis flips y"}, giving $correct."
+                    )
+                }
             }
         }
     }

@@ -145,3 +145,16 @@ interface PondCollectibleDao {
     suspend fun insertClaimedSetBonus(entity: ClaimedStampSetBonusEntity)
 }
 
+@Dao
+interface PetCareDao {
+    @Query("SELECT * FROM pet_care_states WHERE profileId = :profileId")
+    fun observePetCareForProfile(profileId: Long): Flow<List<PetCareEntity>>
+
+    @Query("SELECT * FROM pet_care_states WHERE profileId = :profileId AND critterId = :critterId LIMIT 1")
+    suspend fun getPetCare(profileId: Long, critterId: String): PetCareEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPetCare(entity: PetCareEntity)
+}
+
+

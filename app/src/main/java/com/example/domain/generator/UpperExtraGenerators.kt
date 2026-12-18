@@ -635,35 +635,75 @@ object UpperExtraGenerators {
         val id = UUID.randomUUID().toString()
         return when (level) {
             1 -> {
-                val giveRadius = rng.nextBoolean()
-                val r = rng.nextInt(2, 26)
-                val d = r * 2
-                if (giveRadius) {
+                if (rng.nextFloat() < 0.28f) {
+                    // UK Y6 Circle parts vocabulary (circumference, diameter, radius, centre)
+                    val vocab = listOf(
+                        Triple(
+                            "What is the name for the distance all the way around the outside edge of a circle?",
+                            "Circumference",
+                            "The circumference is the perimeter (outside edge) of a circle."
+                        ),
+                        Triple(
+                            "What do we call a straight line passing through the centre from one edge of a circle to the opposite edge?",
+                            "Diameter",
+                            "The diameter goes right across a circle through its centre."
+                        ),
+                        Triple(
+                            "What do we call a straight line from the exact centre of a circle to its outer edge?",
+                            "Radius",
+                            "The radius goes from the centre to the edge — half of the diameter."
+                        ),
+                        Triple(
+                            "What is the exact middle point inside a circle called?",
+                            "Centre",
+                            "Every point on the circle is the same distance from the centre."
+                        )
+                    )
+                    val (prompt, correct, exp) = vocab[rng.nextInt(vocab.size)]
+                    val r = rng.nextInt(4, 12)
                     MathQuestion(
                         id = id,
                         categoryId = "angles_triangles_circles",
                         level = 1,
-                        relativeScale = if (r <= 12) 0.34 else 0.48,
-                        prompt = "The radius of this circle is $r cm. What is its diameter?",
-                        visual = QuestionVisual.CircleMeasureDiagram(showDiameter = false, valueCm = r),
-                        inputMode = InputMode.NUMBER_PAD,
-                        correctAnswer = d.toString(),
-                        unitSuffix = "cm",
-                        explanation = "Diameter is double the radius: $r × 2 = $d cm."
+                        relativeScale = 0.36,
+                        prompt = prompt,
+                        visual = QuestionVisual.CircleMeasureDiagram(showDiameter = correct == "Diameter", valueCm = r),
+                        inputMode = InputMode.MULTIPLE_CHOICE,
+                        correctAnswer = correct,
+                        choices = listOf("Radius", "Diameter", "Circumference", "Centre").shuffled(rng),
+                        explanation = exp
                     )
                 } else {
-                    MathQuestion(
-                        id = id,
-                        categoryId = "angles_triangles_circles",
-                        level = 1,
-                        relativeScale = if (r <= 12) 0.40 else 0.54,
-                        prompt = "The diameter of this circle is $d cm. What is its radius?",
-                        visual = QuestionVisual.CircleMeasureDiagram(showDiameter = true, valueCm = d),
-                        inputMode = InputMode.NUMBER_PAD,
-                        correctAnswer = r.toString(),
-                        unitSuffix = "cm",
-                        explanation = "Radius is half the diameter: $d ÷ 2 = $r cm."
-                    )
+                    val giveRadius = rng.nextBoolean()
+                    val r = rng.nextInt(2, 26)
+                    val d = r * 2
+                    if (giveRadius) {
+                        MathQuestion(
+                            id = id,
+                            categoryId = "angles_triangles_circles",
+                            level = 1,
+                            relativeScale = if (r <= 12) 0.34 else 0.48,
+                            prompt = "The radius of this circle is $r cm. What is its diameter?",
+                            visual = QuestionVisual.CircleMeasureDiagram(showDiameter = false, valueCm = r),
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = d.toString(),
+                            unitSuffix = "cm",
+                            explanation = "Diameter is double the radius: $r × 2 = $d cm."
+                        )
+                    } else {
+                        MathQuestion(
+                            id = id,
+                            categoryId = "angles_triangles_circles",
+                            level = 1,
+                            relativeScale = if (r <= 12) 0.40 else 0.54,
+                            prompt = "The diameter of this circle is $d cm. What is its radius?",
+                            visual = QuestionVisual.CircleMeasureDiagram(showDiameter = true, valueCm = d),
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = r.toString(),
+                            unitSuffix = "cm",
+                            explanation = "Radius is half the diameter: $d ÷ 2 = $r cm."
+                        )
+                    }
                 }
             }
             2 -> {
@@ -687,45 +727,74 @@ object UpperExtraGenerators {
                 )
             }
             3 -> {
-                val threeKnown = targetScale >= 0.58 && rng.nextBoolean()
-                if (!threeKnown) {
-                    val a = rng.nextInt(12, 32) * 5 // 60..155
-                    val b = rng.nextInt(12, 30) * 5 // 60..145
-                    val missing = 360 - a - b
-                    MathQuestion(
-                        id = id,
-                        categoryId = "angles_triangles_circles",
-                        level = 3,
-                        relativeScale = 0.64,
-                        prompt = "Angles around a full point add up to 360°. Two angles are ${a}° and ${b}°. Find the 3rd angle!",
-                        expression = "${a}° + ${b}° + ? = 360°",
-                        inputMode = InputMode.NUMBER_PAD,
-                        correctAnswer = missing.toString(),
-                        unitSuffix = "°",
-                        explanation = "${a}° + ${b}° = ${a + b}°, and 360° − ${a + b}° = ${missing}°."
-                    )
-                } else {
-                    val a = rng.nextInt(6, 12) * 10 // 60..110
-                    val b = rng.nextInt(6, 11) * 10 // 60..100
-                    val c = rng.nextInt(5, 10) * 10 // 50..90
-                    val missing = 360 - a - b - c
-                    MathQuestion(
-                        id = id,
-                        categoryId = "angles_triangles_circles",
-                        level = 3,
-                        relativeScale = 0.76,
-                        prompt = "Angles around a point add up to 360°. Three angles are ${a}°, ${b}°, and ${c}°. Find the 4th angle!",
-                        expression = "${a}° + ${b}° + ${c}° + ? = 360°",
-                        inputMode = InputMode.NUMBER_PAD,
-                        correctAnswer = missing.toString(),
-                        unitSuffix = "°",
-                        explanation = "${a}° + ${b}° + ${c}° = ${a + b + c}°, and 360° − ${a + b + c}° = ${missing}°."
-                    )
+                val roll = rng.nextInt(10)
+                when {
+                    roll < 4 -> {
+                        // UK Y6 Vertically opposite angles!
+                        val known = rng.nextInt(6, 30) * 5 // 30..145
+                        val askOpposite = rng.nextBoolean()
+                        val ans = if (askOpposite) known else 180 - known
+                        MathQuestion(
+                            id = id,
+                            categoryId = "angles_triangles_circles",
+                            level = 3,
+                            relativeScale = if (askOpposite) 0.56 else 0.70,
+                            prompt = if (askOpposite) {
+                                "Two straight lines cross like an X. One angle is ${known}°. What is the vertically opposite angle?"
+                            } else {
+                                "Two straight lines cross like an X. One angle is ${known}°. What is the neighbouring angle on the straight line?"
+                            },
+                            expression = if (askOpposite) "Opposite of ${known}° = ?" else "180° − ${known}° = ?",
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = ans.toString(),
+                            unitSuffix = "°",
+                            explanation = if (askOpposite) {
+                                "Vertically opposite angles are always equal, so it is ${known}°."
+                            } else {
+                                "Neighbouring angles on a straight line add up to 180°: 180° − ${known}° = ${ans}°."
+                            }
+                        )
+                    }
+                    roll < 7 || targetScale < 0.58 -> {
+                        val a = rng.nextInt(12, 32) * 5 // 60..155
+                        val b = rng.nextInt(12, 30) * 5 // 60..145
+                        val missing = 360 - a - b
+                        MathQuestion(
+                            id = id,
+                            categoryId = "angles_triangles_circles",
+                            level = 3,
+                            relativeScale = 0.64,
+                            prompt = "Angles around a full point add up to 360°. Two angles are ${a}° and ${b}°. Find the 3rd angle!",
+                            expression = "${a}° + ${b}° + ? = 360°",
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = missing.toString(),
+                            unitSuffix = "°",
+                            explanation = "${a}° + ${b}° = ${a + b}°, and 360° − ${a + b}° = ${missing}°."
+                        )
+                    }
+                    else -> {
+                        val a = rng.nextInt(6, 12) * 10 // 60..110
+                        val b = rng.nextInt(6, 11) * 10 // 60..100
+                        val c = rng.nextInt(5, 10) * 10 // 50..90
+                        val missing = 360 - a - b - c
+                        MathQuestion(
+                            id = id,
+                            categoryId = "angles_triangles_circles",
+                            level = 3,
+                            relativeScale = 0.76,
+                            prompt = "Angles around a point add up to 360°. Three angles are ${a}°, ${b}°, and ${c}°. Find the 4th angle!",
+                            expression = "${a}° + ${b}° + ${c}° + ? = 360°",
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = missing.toString(),
+                            unitSuffix = "°",
+                            explanation = "${a}° + ${b}° + ${c}° = ${a + b + c}°, and 360° − ${a + b + c}° = ${missing}°."
+                        )
+                    }
                 }
             }
             4 -> {
                 when (rng.nextInt(10)) {
-                    in 0..5 -> {
+                    in 0..4 -> {
                         val a = rng.nextInt(6, 18) * 5 // 30..85
                         val b = rng.nextInt(6, 15) * 5 // 30..70
                         val c = 180 - a - b
@@ -742,7 +811,7 @@ object UpperExtraGenerators {
                             explanation = "${a}° + ${b}° = ${a + b}°, so 180° − ${a + b}° = ${c}°."
                         )
                     }
-                    in 6..7 -> {
+                    in 5..6 -> {
                         val b = rng.nextInt(4, 15) * 5 // 20..70
                         val c = 90 - b
                         MathQuestion(
@@ -758,7 +827,7 @@ object UpperExtraGenerators {
                             explanation = "90° + ${b}° = ${90 + b}°, so 180° − ${90 + b}° = ${c}°."
                         )
                     }
-                    else -> {
+                    in 7..8 -> {
                         val base = rng.nextInt(7, 17) * 5 // 35..80
                         val top = 180 - 2 * base
                         MathQuestion(
@@ -772,6 +841,23 @@ object UpperExtraGenerators {
                             correctAnswer = top.toString(),
                             unitSuffix = "°",
                             explanation = "${base}° + ${base}° = ${2 * base}°, so 180° − ${2 * base}° = ${top}°."
+                        )
+                    }
+                    else -> {
+                        // Isosceles triangle: given top angle, find each equal base angle
+                        val top = rng.nextInt(2, 13) * 10 // 20..120 even so (180-top)/2 is exact
+                        val base = (180 - top) / 2
+                        MathQuestion(
+                            id = id,
+                            categoryId = "angles_triangles_circles",
+                            level = 4,
+                            relativeScale = 0.86,
+                            prompt = "An isosceles triangle has a top angle of ${top}°. The two base angles are equal. What is EACH base angle?",
+                            expression = "(180° − ${top}°) ÷ 2 = ?",
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = base.toString(),
+                            unitSuffix = "°",
+                            explanation = "180° − ${top}° = ${180 - top}°, split equally into 2 gives ${base}° each."
                         )
                     }
                 }
@@ -977,9 +1063,9 @@ object UpperExtraGenerators {
                 )
                 val (title, groupNoun, allLabels) = pieThemes[rng.nextInt(pieThemes.size)]
                 val mode = when {
-                    targetScale < 0.45 -> 0
-                    targetScale < 0.72 -> if (rng.nextBoolean()) 1 else 2
-                    else -> 2
+                    targetScale < 0.42 -> 0
+                    targetScale < 0.68 -> if (rng.nextBoolean()) 1 else 3
+                    else -> if (rng.nextBoolean()) 2 else 3
                 }
                 when (mode) {
                     0 -> {
@@ -1037,7 +1123,7 @@ object UpperExtraGenerators {
                             )
                         }
                     }
-                    else -> {
+                    2 -> {
                         val pctPatterns = listOf(
                             listOf(50, 25, 15, 10),
                             listOf(40, 30, 20, 10),
@@ -1060,6 +1146,33 @@ object UpperExtraGenerators {
                             inputMode = InputMode.NUMBER_PAD,
                             correctAnswer = ans.toString(),
                             explanation = "$pct% of $total = $ans $groupNoun."
+                        )
+                    }
+                    else -> {
+                        // UK Y6 pie chart angles (360° circle)
+                        val angleTasks = listOf(
+                            Triple("1/2 (50%)", 180, listOf(180, 90, 90)),
+                            Triple("1/4 (25%)", 90, listOf(90, 180, 90)),
+                            Triple("1/3", 120, listOf(120, 120, 120)),
+                            Triple("3/4 (75%)", 270, listOf(270, 90)),
+                            Triple("1/5 (20%)", 72, listOf(72, 144, 144)),
+                            Triple("1/6", 60, listOf(60, 150, 150)),
+                            Triple("1/10 (10%)", 36, listOf(36, 162, 162)),
+                            Triple("1/8 (12.5%)", 45, listOf(45, 135, 180))
+                        )
+                        val (desc, deg, degSlices) = angleTasks[rng.nextInt(angleTasks.size)]
+                        val labels = allLabels.take(degSlices.size)
+                        MathQuestion(
+                            id = id,
+                            categoryId = "timetables_graphs",
+                            level = 5,
+                            relativeScale = 0.84,
+                            prompt = "A full pie chart is 360°. How many degrees is the ${labels[0]} slice if it shows $desc of the chart?",
+                            visual = QuestionVisual.PieChartDiagram("$title (360°)", labels, degSlices, showPercentLabels = false),
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = deg.toString(),
+                            unitSuffix = "°",
+                            explanation = "$desc of 360° = ${deg}°."
                         )
                     }
                 }

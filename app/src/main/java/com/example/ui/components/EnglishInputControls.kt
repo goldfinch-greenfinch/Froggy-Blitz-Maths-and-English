@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.domain.generator.english.EnglishGenHelpers
 import com.example.ui.theme.BerryPlum
 import com.example.ui.theme.BerryPlumOnSoft
 import com.example.ui.theme.BerryPlumSoft
@@ -119,6 +121,7 @@ fun LetterTileScramblePad(
                     color = bgColor,
                     border = BorderStroke(2.dp, borderColor),
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .size(width = slotWidth, height = slotHeight)
                         .testTag("letter_slot_$slotPos")
                 ) {
@@ -337,7 +340,7 @@ fun SentenceOrderBuilderPad(
                                 shape = RoundedCornerShape(14.dp),
                                 color = BerryPlum,
                                 modifier = Modifier
-                                    .heightIn(min = 44.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("sentence_slot_$slotPos")
                             ) {
                                 Row(
@@ -541,8 +544,7 @@ fun TapWordSentencePad(
                 .testTag("tap_word_sentence_pad")
         ) {
             sentenceTokens.forEachIndexed { idx, rawToken ->
-                val cleaned = rawToken.trim().trimEnd('.', ',', '?', '!', ';', ':', '"', '\'', '’')
-                    .trimStart('"', '\'', '‘')
+                val cleaned = EnglishGenHelpers.cleanToken(rawToken)
                 val isSelected = selectedWord.isNotBlank() && cleaned.equals(selectedWord, ignoreCase = true)
                 val bg = when {
                     isSelected && feedback is AnswerFeedback.Correct -> SproutEmeraldSoft

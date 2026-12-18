@@ -19,9 +19,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AnsweredQuestionEntity::class,
         CollectedStampEntity::class,
         UnlockedPondCollectibleEntity::class,
-        ClaimedStampSetBonusEntity::class
+        ClaimedStampSetBonusEntity::class,
+        PetCareEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -30,6 +31,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun sessionDao(): SessionDao
     abstract fun stampDao(): StampDao
     abstract fun pondCollectibleDao(): PondCollectibleDao
+    abstract fun petCareDao(): PetCareDao
 
     companion object {
         @Volatile
@@ -142,6 +144,33 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `pet_care_states` (
+                        `profileId` INTEGER NOT NULL,
+                        `critterId` TEXT NOT NULL,
+                        `customName` TEXT NOT NULL,
+                        `fullness` INTEGER NOT NULL,
+                        `happiness` INTEGER NOT NULL,
+                        `cleanliness` INTEGER NOT NULL,
+                        `bondXp` INTEGER NOT NULL,
+                        `timesFed` INTEGER NOT NULL,
+                        `timesPetted` INTEGER NOT NULL,
+                        `timesCleaned` INTEGER NOT NULL,
+                        `lastUpdatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`profileId`, `critterId`),
+                        FOREIGN KEY(`profileId`) REFERENCES `child_profiles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_pet_care_states_profileId` ON `pet_care_states` (`profileId`)"
+                )
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -154,7 +183,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_2_3,
                         MIGRATION_3_4,
                         MIGRATION_4_5,
-                        MIGRATION_5_6
+                        MIGRATION_5_6,
+                        MIGRATION_6_7
                     )
                     .build()
                     .also { INSTANCE = it }

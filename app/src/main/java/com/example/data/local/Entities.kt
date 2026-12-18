@@ -264,3 +264,60 @@ data class ClaimedStampSetBonusEntity(
     val claimedAt: Long = System.currentTimeMillis()
 )
 
+@Entity(
+    tableName = "pet_care_states",
+    primaryKeys = ["profileId", "critterId"],
+    foreignKeys = [
+        ForeignKey(
+            entity = ChildProfileEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["profileId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index(value = ["profileId"])]
+)
+data class PetCareEntity(
+    val profileId: Long,
+    val critterId: String,
+    val customName: String = "",
+    val fullness: Int = com.example.domain.gamification.PetCareEngine.DEFAULT_STAT,
+    val happiness: Int = com.example.domain.gamification.PetCareEngine.DEFAULT_STAT,
+    val cleanliness: Int = com.example.domain.gamification.PetCareEngine.DEFAULT_STAT,
+    val bondXp: Int = 0,
+    val timesFed: Int = 0,
+    val timesPetted: Int = 0,
+    val timesCleaned: Int = 0,
+    val lastUpdatedAt: Long = System.currentTimeMillis()
+)
+
+fun PetCareEntity.toSnapshot(): com.example.domain.gamification.PetCareSnapshot =
+    com.example.domain.gamification.PetCareSnapshot(
+        critterId = critterId,
+        customName = customName,
+        fullness = fullness,
+        happiness = happiness,
+        cleanliness = cleanliness,
+        bondXp = bondXp,
+        timesFed = timesFed,
+        timesPetted = timesPetted,
+        timesCleaned = timesCleaned,
+        lastUpdatedAt = lastUpdatedAt
+    )
+
+fun com.example.domain.gamification.PetCareSnapshot.toEntity(profileId: Long): PetCareEntity =
+    PetCareEntity(
+        profileId = profileId,
+        critterId = critterId,
+        customName = customName,
+        fullness = fullness,
+        happiness = happiness,
+        cleanliness = cleanliness,
+        bondXp = bondXp,
+        timesFed = timesFed,
+        timesPetted = timesPetted,
+        timesCleaned = timesCleaned,
+        lastUpdatedAt = lastUpdatedAt
+    )
+
+

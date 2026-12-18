@@ -4,8 +4,8 @@ import com.example.domain.model.MathQuestion
 import kotlin.random.Random
 
 /**
- * Dispatcher across all 34 UK Primary English curriculum categories (EYFS, KS1 & KS2)
- * and 5 difficulty levels per category (170 progressive English tiers).
+ * Dispatcher across all 40 UK Primary English curriculum categories (EYFS, KS1 & KS2)
+ * and 5 difficulty levels per category (200 progressive English tiers).
  */
 object EnglishQuestionGenerator {
 
@@ -25,13 +25,16 @@ object EnglishQuestionGenerator {
             "eng_syllables_compounds" -> EnglishPhonicsGenerators.generateSyllablesCompounds(clampedLevel, clampedScale, rng)
             "eng_common_exceptions" -> EnglishPhonicsGenerators.generateCommonExceptions(clampedLevel, clampedScale, rng)
             "eng_alphabet_order" -> EnglishPhonicsGenerators.generateAlphabetOrder(clampedLevel, clampedScale, rng)
+            "eng_phonics_screening" -> EnglishExtendedPhonicsSpellingGenerators.generatePhonicsScreening(clampedLevel, clampedScale, rng)
 
             // Strand 2: Spelling Rules & Statutory Word Lists
             "eng_plurals_inflections" -> EnglishSpellingGenerators.generatePluralsInflections(clampedLevel, clampedScale, rng)
+            "eng_ks1_spelling_patterns" -> EnglishExtendedPhonicsSpellingGenerators.generateKs1SpellingPatterns(clampedLevel, clampedScale, rng)
             "eng_prefixes" -> EnglishSpellingGenerators.generatePrefixes(clampedLevel, clampedScale, rng)
             "eng_suffixes" -> EnglishSpellingGenerators.generateSuffixes(clampedLevel, clampedScale, rng)
             "eng_homophones" -> EnglishSpellingGenerators.generateHomophones(clampedLevel, clampedScale, rng)
             "eng_silent_letters" -> EnglishSpellingGenerators.generateSilentLetters(clampedLevel, clampedScale, rng)
+            "eng_ks2_spelling_patterns" -> EnglishExtendedPhonicsSpellingGenerators.generateKs2SpellingPatterns(clampedLevel, clampedScale, rng)
             "eng_statutory_y34" -> EnglishSpellingGenerators.generateStatutoryY34(clampedLevel, clampedScale, rng)
             "eng_statutory_y56" -> EnglishSpellingGenerators.generateStatutoryY56(clampedLevel, clampedScale, rng)
 
@@ -47,7 +50,9 @@ object EnglishQuestionGenerator {
             // Strand 4: Grammar & Sentence Structure
             "eng_sentence_types" -> EnglishGrammarGenerators.generateSentenceTypes(clampedLevel, clampedScale, rng)
             "eng_tenses" -> EnglishGrammarGenerators.generateTenses(clampedLevel, clampedScale, rng)
+            "eng_noun_phrases" -> EnglishExtendedGrammarReadingGenerators.generateNounPhrases(clampedLevel, clampedScale, rng)
             "eng_conjunctions" -> EnglishGrammarGenerators.generateConjunctions(clampedLevel, clampedScale, rng)
+            "eng_cohesion_paragraphs" -> EnglishExtendedGrammarReadingGenerators.generateCohesionParagraphs(clampedLevel, clampedScale, rng)
             "eng_modal_verbs" -> EnglishGrammarGenerators.generateModalVerbs(clampedLevel, clampedScale, rng)
             "eng_subject_object" -> EnglishGrammarGenerators.generateSubjectObject(clampedLevel, clampedScale, rng)
             "eng_active_passive" -> EnglishGrammarGenerators.generateActivePassive(clampedLevel, clampedScale, rng)
@@ -62,6 +67,7 @@ object EnglishQuestionGenerator {
             // Strand 6: Reading Comprehension
             "eng_reading_retrieval" -> EnglishReadingGenerators.generateReadingRetrieval(clampedLevel, clampedScale, rng)
             "eng_reading_vocab" -> EnglishReadingGenerators.generateReadingVocab(clampedLevel, clampedScale, rng)
+            "eng_poetry_drama" -> EnglishExtendedGrammarReadingGenerators.generatePoetryDrama(clampedLevel, clampedScale, rng)
             "eng_reading_inference" -> EnglishReadingGenerators.generateReadingInference(clampedLevel, clampedScale, rng)
             "eng_reading_summary" -> EnglishReadingGenerators.generateReadingSummary(clampedLevel, clampedScale, rng)
 

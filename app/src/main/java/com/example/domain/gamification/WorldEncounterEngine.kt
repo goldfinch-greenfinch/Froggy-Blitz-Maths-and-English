@@ -179,7 +179,8 @@ data class TadpoleWheelOutcome(
 sealed interface WorldEncounter {
     data class SlotMachine(
         val hasSpun: Boolean = false,
-        val outcome: SlotOutcome? = null
+        val outcome: SlotOutcome? = null,
+        val isRevealComplete: Boolean = false
     ) : WorldEncounter
 
     data class TreasureChest(
@@ -205,7 +206,8 @@ sealed interface WorldEncounter {
     data class TadpoleWheel(
         val streakMilestone: Int,
         val hasSpun: Boolean = false,
-        val outcome: TadpoleWheelOutcome? = null
+        val outcome: TadpoleWheelOutcome? = null,
+        val isRevealComplete: Boolean = false
     ) : WorldEncounter
 }
 
@@ -578,7 +580,7 @@ object WorldEncounterEngine {
                         tempOwnedCollectibles.add(maybeCollectible.id)
                         results.add(ChestLootItem.Collectible(maybeCollectible))
                     } else {
-                        val acc = pickChestAccessory(tier, tempOwnedAcc, rng)
+                        val acc = pickChestAccessory(tier, tempOwnedAcc, levelsCompleted, rng)
                         if (acc != null) {
                             tempOwnedAcc.add(acc.id)
                             results.add(ChestLootItem.Accessory(acc))
@@ -627,6 +629,7 @@ object WorldEncounterEngine {
     private fun pickChestAccessory(
         tier: ChestTier,
         ownedIds: Set<String>,
+        levelsCompleted: Int,
         rng: Random
     ): FrogAccessory? {
         val unowned = AccessoryCatalog.all.filter { it.id !in ownedIds && !it.isSetBonusExclusive }
@@ -650,20 +653,35 @@ object WorldEncounterEngine {
             )
         }
 
-        val primaryPool = unowned.filter { it.rarity in tierWeights }
+        val maxLevelTier = AccessoryCatalog.maxShopRarityForLevels(levelsCompleted).tier
+        val levelGatedWeights = tierWeights.filterKeys { it.tier <= maxLevelTier }
+
+        val primaryPool = if (levelGatedWeights.isNotEmpty()) {
+            unowned.filter { it.rarity in levelGatedWeights }
+        } else {
+            emptyList()
+        }
         if (primaryPool.isNotEmpty()) {
-            val totalWeight = primaryPool.sumOf { tierWeights.getValue(it.rarity) }
+            val totalWeight = primaryPool.sumOf { levelGatedWeights.getValue(it.rarity) }
             var roll = rng.nextInt(totalWeight)
             for (item in primaryPool) {
-                val w = tierWeights.getValue(item.rarity)
+                val w = levelGatedWeights.getValue(item.rarity)
                 if (roll < w) return item
                 roll -= w
             }
             return primaryPool.last()
         }
 
-        // Only if the chest's own rarity band is 100% owned, step to the closest remaining tier
-        // (lowest upward for Wooden/Emerald so Wooden never jumps straight to Mythic).
+        // If the chest's own level-gated band has no unowned items (e.g. Royal chest opened early),
+        // pick from the player's highest unlocked unowned tier before stepping above their level cap.
+        val unlockedUnowned = unowned.filter { it.rarity.tier <= maxLevelTier }
+        if (unlockedUnowned.isNotEmpty()) {
+            val bestUnlockedTier = unlockedUnowned.maxOf { it.rarity.tier }
+            val bestPool = unlockedUnowned.filter { it.rarity.tier == bestUnlockedTier }
+            return bestPool[rng.nextInt(bestPool.size)]
+        }
+
+        // Only if all unlocked tiers are 100% owned, step to the closest remaining tier.
         val sortedFallback = when (tier) {
             ChestTier.WOODEN, ChestTier.EMERALD -> unowned.sortedBy { it.rarity.tier }
             ChestTier.ROYAL -> unowned.sortedByDescending { it.rarity.tier }

@@ -7,6 +7,7 @@ import com.example.domain.frog.FrogAccessory
 import com.example.domain.gamification.StampSetBonusDefinition
 import com.example.domain.gamification.WorldEncounter
 import com.example.domain.model.MathQuestion
+import com.example.ui.components.PendingPetReveal
 import com.example.ui.components.PendingStampReveal
 
 sealed interface AnswerFeedback {
@@ -48,6 +49,7 @@ data class PracticeUiState(
     val pendingShopOfferMilestone: Int? = null,
     val pendingEncounter: WorldEncounter? = null,
     val pendingStampReveal: PendingStampReveal? = null,
+    val pendingPetReveal: PendingPetReveal? = null,
     val pendingSetBonus: StampSetBonusDefinition? = null,
     val newlyUnlockedTopicNotice: String? = null
 )

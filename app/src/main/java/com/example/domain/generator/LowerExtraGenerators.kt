@@ -526,7 +526,7 @@ object LowerExtraGenerators {
                             inputMode = InputMode.NUMBER_PAD,
                             correctAnswer = litres.toString(),
                             unitSuffix = "l",
-                            explanation = "Divide by 1,000: $ml ml = $litres litres."
+                            explanation = "Divide by 1,000: $ml ml = $litres ${if (litres == 1) "litre" else "litres"}."
                         )
                     } else {
                         val decPairs = listOf(
@@ -1162,36 +1162,69 @@ object LowerExtraGenerators {
                 val primePool = if (targetScale < 0.45) easyPrimes else easyPrimes + hardPrimes
                 val compPool = if (targetScale < 0.45) easyComposites else easyComposites + hardComposites
 
-                val askNotPrime = targetScale >= 0.62 && rng.nextFloat() < 0.35f
-                if (askNotPrime) {
-                    val correct = compPool[rng.nextInt(compPool.size)]
-                    val distractors = primePool.shuffled(rng).take(3)
-                    val factor = (2..correct / 2).first { correct % it == 0 }
-                    MathQuestion(
-                        id = id,
-                        categoryId = "factors_primes",
-                        level = 5,
-                        relativeScale = 0.86,
-                        prompt = "Which of these is NOT a prime number?",
-                        inputMode = InputMode.MULTIPLE_CHOICE,
-                        correctAnswer = correct.toString(),
-                        choices = (distractors + correct).shuffled(rng).map { it.toString() },
-                        explanation = "$correct is composite because $factor × ${correct / factor} = $correct."
-                    )
-                } else {
-                    val correct = primePool[rng.nextInt(primePool.size)]
-                    val distractors = compPool.shuffled(rng).take(3)
-                    MathQuestion(
-                        id = id,
-                        categoryId = "factors_primes",
-                        level = 5,
-                        relativeScale = if (correct > 30) 0.88 else 0.68,
-                        prompt = "Which of these is a PRIME number?",
-                        inputMode = InputMode.MULTIPLE_CHOICE,
-                        correctAnswer = correct.toString(),
-                        choices = (distractors + correct).shuffled(rng).map { it.toString() },
-                        explanation = "$correct only has two factors: 1 and itself."
-                    )
+                val roll = rng.nextInt(10)
+                when {
+                    roll < 4 -> {
+                        // UK Y5 Prime Factors!
+                        val factorComposites = listOf(
+                            14 to listOf(2, 7), 15 to listOf(3, 5), 18 to listOf(2, 3),
+                            21 to listOf(3, 7), 22 to listOf(2, 11), 26 to listOf(2, 13),
+                            28 to listOf(2, 7), 30 to listOf(2, 3, 5), 33 to listOf(3, 11),
+                            34 to listOf(2, 17), 35 to listOf(5, 7), 39 to listOf(3, 13),
+                            42 to listOf(2, 3, 7), 44 to listOf(2, 11), 45 to listOf(3, 5),
+                            50 to listOf(2, 5), 55 to listOf(5, 11), 60 to listOf(2, 3, 5),
+                            66 to listOf(2, 3, 11), 70 to listOf(2, 5, 7)
+                        )
+                        val (targetN, primeFactors) = factorComposites[rng.nextInt(factorComposites.size)]
+                        val correct = primeFactors[rng.nextInt(primeFactors.size)]
+                        val allCandidateDistractors = (listOf(4, 6, 8, 9, 10, 12, 14, 15) + easyPrimes)
+                            .filter { it !in primeFactors && it < targetN }
+                            .distinct()
+                            .shuffled(rng)
+                            .take(3)
+                        MathQuestion(
+                            id = id,
+                            categoryId = "factors_primes",
+                            level = 5,
+                            relativeScale = 0.84,
+                            prompt = "Which of these is a PRIME FACTOR of $targetN?",
+                            inputMode = InputMode.MULTIPLE_CHOICE,
+                            correctAnswer = correct.toString(),
+                            choices = (allCandidateDistractors + correct).shuffled(rng).map { it.toString() },
+                            explanation = "$correct is both a prime number and divides $targetN evenly ($correct × ${targetN / correct} = $targetN)."
+                        )
+                    }
+                    roll < 7 -> {
+                        val correct = primePool[rng.nextInt(primePool.size)]
+                        val distractors = compPool.shuffled(rng).take(3)
+                        MathQuestion(
+                            id = id,
+                            categoryId = "factors_primes",
+                            level = 5,
+                            relativeScale = if (correct > 30) 0.88 else 0.68,
+                            prompt = "Which of these is a PRIME number?",
+                            inputMode = InputMode.MULTIPLE_CHOICE,
+                            correctAnswer = correct.toString(),
+                            choices = (distractors + correct).shuffled(rng).map { it.toString() },
+                            explanation = "$correct only has two factors: 1 and itself."
+                        )
+                    }
+                    else -> {
+                        val correct = compPool[rng.nextInt(compPool.size)]
+                        val distractors = primePool.shuffled(rng).take(3)
+                        val factor = (2..correct / 2).first { correct % it == 0 }
+                        MathQuestion(
+                            id = id,
+                            categoryId = "factors_primes",
+                            level = 5,
+                            relativeScale = 0.86,
+                            prompt = "Which of these is NOT a prime number?",
+                            inputMode = InputMode.MULTIPLE_CHOICE,
+                            correctAnswer = correct.toString(),
+                            choices = (distractors + correct).shuffled(rng).map { it.toString() },
+                            explanation = "$correct is composite because $factor × ${correct / factor} = $correct."
+                        )
+                    }
                 }
             }
         }
@@ -1265,42 +1298,65 @@ object LowerExtraGenerators {
                 }
             }
             4 -> {
-                val by100 = targetScale > 0.5
-                if (!by100) {
-                    val tenths = rng.nextInt(12, 98).let { if (it % 10 == 0) it + 3 else it }
-                    val decStr = "${tenths / 10}.${tenths % 10}"
-                    MathQuestion(
-                        id = id,
-                        categoryId = "powers_of_ten",
-                        level = 4,
-                        relativeScale = 0.66,
-                        prompt = "Multiply the decimal by 10",
-                        expression = "$decStr × 10 = ?",
-                        inputMode = InputMode.NUMBER_PAD,
-                        correctAnswer = tenths.toString(),
-                        explanation = "Shifting $decStr one place left gives $tenths."
-                    )
-                } else {
-                    val hundredths = rng.nextInt(15, 485).let { if (it % 10 == 0) it + 5 else it }
-                    val decStr = "${hundredths / 100}.${(hundredths % 100).toString().padStart(2, '0')}"
-                    MathQuestion(
-                        id = id,
-                        categoryId = "powers_of_ten",
-                        level = 4,
-                        relativeScale = 0.78,
-                        prompt = "Multiply the decimal by 100",
-                        expression = "$decStr × 100 = ?",
-                        inputMode = InputMode.NUMBER_PAD,
-                        correctAnswer = hundredths.toString(),
-                        explanation = "Shifting $decStr two places left gives $hundredths."
-                    )
+                val mode = when {
+                    targetScale < 0.38 -> 0
+                    targetScale < 0.68 -> 1
+                    else -> 2
+                }
+                when (mode) {
+                    0 -> {
+                        val tenths = rng.nextInt(12, 98).let { if (it % 10 == 0) it + 3 else it }
+                        val decStr = "${tenths / 10}.${tenths % 10}"
+                        MathQuestion(
+                            id = id,
+                            categoryId = "powers_of_ten",
+                            level = 4,
+                            relativeScale = 0.66,
+                            prompt = "Multiply the decimal by 10",
+                            expression = "$decStr × 10 = ?",
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = tenths.toString(),
+                            explanation = "Shifting $decStr one place left gives $tenths."
+                        )
+                    }
+                    1 -> {
+                        val hundredths = rng.nextInt(15, 485).let { if (it % 10 == 0) it + 5 else it }
+                        val decStr = "${hundredths / 100}.${(hundredths % 100).toString().padStart(2, '0')}"
+                        MathQuestion(
+                            id = id,
+                            categoryId = "powers_of_ten",
+                            level = 4,
+                            relativeScale = 0.78,
+                            prompt = "Multiply the decimal by 100",
+                            expression = "$decStr × 100 = ?",
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = hundredths.toString(),
+                            explanation = "Shifting $decStr two places left gives $hundredths."
+                        )
+                    }
+                    else -> {
+                        // UK Y5/Y6 decimals × 1,000
+                        val thousandths = rng.nextInt(115, 3495).let { if (it % 10 == 0) it + 5 else it }
+                        val decStr = "${thousandths / 1000}.${(thousandths % 1000).toString().padStart(3, '0').trimEnd('0')}"
+                        MathQuestion(
+                            id = id,
+                            categoryId = "powers_of_ten",
+                            level = 4,
+                            relativeScale = 0.88,
+                            prompt = "Multiply the decimal by 1,000",
+                            expression = "$decStr × 1000 = ?",
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = thousandths.toString(),
+                            explanation = "Shifting $decStr three places left gives $thousandths."
+                        )
+                    }
                 }
             }
             else -> {
                 val mode = when {
-                    targetScale < 0.45 -> 0
-                    targetScale < 0.72 -> if (rng.nextBoolean()) 0 else 1
-                    else -> rng.nextInt(1, 4)
+                    targetScale < 0.35 -> 0
+                    targetScale < 0.62 -> if (rng.nextBoolean()) 0 else 1
+                    else -> rng.nextInt(1, 5)
                 }
                 when (mode) {
                     0 -> {
@@ -1351,7 +1407,7 @@ object LowerExtraGenerators {
                             explanation = "$n ÷ 100 shifts digits 2 places right to make $ans."
                         )
                     }
-                    else -> {
+                    3 -> {
                         val tenths = rng.nextInt(12, 98).let { if (it % 10 == 0) it + 6 else it }
                         val decStr = "${tenths / 10}.${tenths % 10}"
                         val ans = "0.$tenths"
@@ -1359,13 +1415,31 @@ object LowerExtraGenerators {
                             id = id,
                             categoryId = "powers_of_ten",
                             level = 5,
-                            relativeScale = 0.92,
+                            relativeScale = 0.90,
                             prompt = "Divide the decimal by 10",
                             expression = "$decStr ÷ 10 = ?",
                             inputMode = InputMode.NUMBER_PAD,
                             correctAnswer = ans,
                             allowDecimal = true,
                             explanation = "Shifting $decStr one place right gives $ans."
+                        )
+                    }
+                    else -> {
+                        // UK Y5/Y6 divide by 1,000 giving clean decimals
+                        val n = rng.nextInt(12, 985).let { if (it % 10 == 0) it + 5 else it }
+                        val fracStr = n.toString().padStart(3, '0').trimEnd('0')
+                        val ans = "0.$fracStr"
+                        MathQuestion(
+                            id = id,
+                            categoryId = "powers_of_ten",
+                            level = 5,
+                            relativeScale = 0.94,
+                            prompt = "Divide by 1,000 (use a decimal point)",
+                            expression = "$n ÷ 1000 = ?",
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = ans,
+                            allowDecimal = true,
+                            explanation = "$n ÷ 1,000 shifts digits 3 places right to make $ans."
                         )
                     }
                 }

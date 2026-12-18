@@ -122,7 +122,7 @@ fun SlotMachineEncounterOverlay(
     val currentOnRevealComplete by rememberUpdatedState(onRevealComplete)
 
     val infinite = rememberInfiniteTransition(label = "slot_ambient")
-    val marqueePhase by infinite.animateFloat(
+    val marqueePhaseState = infinite.animateFloat(
         initialValue = 0f,
         targetValue = 7f,
         animationSpec = infiniteRepeatable(tween(1150, easing = LinearEasing), RepeatMode.Restart),
@@ -134,7 +134,7 @@ fun SlotMachineEncounterOverlay(
         animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "lever_bob"
     )
-    val glowPulse by infinite.animateFloat(
+    val glowPulseState = infinite.animateFloat(
         initialValue = 0.45f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(420, easing = FastOutSlowInEasing), RepeatMode.Reverse),
@@ -312,12 +312,13 @@ fun SlotMachineEncounterOverlay(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (isWinReveal && winBurst.value < 0.99f) {
+                    if (isWinReveal) {
                         Canvas(
                             modifier = Modifier
                                 .matchParentSize()
                         ) {
                             val p = winBurst.value
+                            if (p >= 0.99f) return@Canvas
                             val alpha = (1f - p).coerceIn(0f, 1f)
                             val cx = size.width * 0.46f
                             val cy = size.height * 0.5f
@@ -355,24 +356,26 @@ fun SlotMachineEncounterOverlay(
                                 modifier = Modifier.padding(12.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                // Chasing top marquee lights
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceEvenly
+                                // Chasing top marquee lights drawn in Canvas so phase ticks never recompose the card
+                                Canvas(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(10.dp)
                                 ) {
-                                    val phaseIdx = if (spinning) spinTick else marqueePhase.toInt()
-                                    repeat(7) { idx ->
+                                    val phaseIdx = if (spinning) spinTick else marqueePhaseState.value.toInt()
+                                    val glowPulse = glowPulseState.value
+                                    val count = 7
+                                    val step = size.width / (count + 1)
+                                    val cy = size.height * 0.5f
+                                    for (idx in 0 until count) {
                                         val lit = when {
                                             isWinReveal -> glowPulse > 0.65f || idx % 2 == 0
                                             else -> (idx + phaseIdx) % 2 == 0
                                         }
-                                        Box(
-                                            modifier = Modifier
-                                                .size(if (lit) 9.dp else 7.5.dp)
-                                                .background(
-                                                    if (lit) Color(0xFFFFE57F) else FrogGold.copy(alpha = 0.28f),
-                                                    CircleShape
-                                                )
+                                        drawCircle(
+                                            color = if (lit) Color(0xFFFFE57F) else FrogGold.copy(alpha = 0.28f),
+                                            radius = (if (lit) 4.5f else 3.75f).dp.toPx(),
+                                            center = Offset(step * (idx + 1), cy)
                                         )
                                     }
                                 }
@@ -384,17 +387,33 @@ fun SlotMachineEncounterOverlay(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    listOf(reel0, reel1, reel2).forEachIndexed { idx, sym ->
-                                        SlotReelWindow(
-                                            symbol = sym,
-                                            scale = reelScales[idx].value,
-                                            slideOffsetY = reelSlideY[idx].value,
-                                            highlightWin = isWinReveal,
-                                            anticipationGlow = nearMissAnticipation && idx == 2,
-                                            glowPulse = glowPulse,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
+                                    SlotReelWindow(
+                                        symbol = reel0,
+                                        scaleProvider = { reelScales[0].value },
+                                        slideOffsetYProvider = { reelSlideY[0].value },
+                                        highlightWin = isWinReveal,
+                                        anticipationGlow = false,
+                                        glowPulseProvider = { glowPulseState.value },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    SlotReelWindow(
+                                        symbol = reel1,
+                                        scaleProvider = { reelScales[1].value },
+                                        slideOffsetYProvider = { reelSlideY[1].value },
+                                        highlightWin = isWinReveal,
+                                        anticipationGlow = false,
+                                        glowPulseProvider = { glowPulseState.value },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    SlotReelWindow(
+                                        symbol = reel2,
+                                        scaleProvider = { reelScales[2].value },
+                                        slideOffsetYProvider = { reelSlideY[2].value },
+                                        highlightWin = isWinReveal,
+                                        anticipationGlow = nearMissAnticipation,
+                                        glowPulseProvider = { glowPulseState.value },
+                                        modifier = Modifier.weight(1f)
+                                    )
                                 }
                             }
                         }
@@ -549,11 +568,11 @@ fun SlotMachineEncounterOverlay(
 @Composable
 private fun SlotReelWindow(
     symbol: SlotSymbol,
-    scale: Float,
-    slideOffsetY: Float,
+    scaleProvider: () -> Float,
+    slideOffsetYProvider: () -> Float,
     highlightWin: Boolean,
     anticipationGlow: Boolean,
-    glowPulse: Float,
+    glowPulseProvider: () -> Float,
     modifier: Modifier = Modifier
 ) {
     val (labelColor, bgTop, bgMid, bgBot) = when (symbol) {
@@ -563,18 +582,18 @@ private fun SlotReelWindow(
         SlotSymbol.SPLASH -> Quad(Color(0xFF33594C), Color(0xFFE1EFEA), Color(0xFFF7FBF9), Color(0xFFD6E8E1))
     }
 
-    val borderColor = when {
-        highlightWin -> FrogGold
-        anticipationGlow -> FrogGold.copy(alpha = glowPulse)
-        else -> Color(0xFFD0DDD5)
-    }
+    val borderColor = if (highlightWin || anticipationGlow) FrogGold else Color(0xFFD0DDD5)
 
     Surface(
         modifier = modifier
             .height(98.dp)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                val sc = scaleProvider()
+                scaleX = sc
+                scaleY = sc
+                if (anticipationGlow) {
+                    alpha = 0.85f + 0.15f * glowPulseProvider()
+                }
             },
         shape = RoundedCornerShape(16.dp),
         color = bgMid,
@@ -598,7 +617,7 @@ private fun SlotReelWindow(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        translationY = slideOffsetY
+                        translationY = slideOffsetYProvider()
                     }
                     .padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.Center,

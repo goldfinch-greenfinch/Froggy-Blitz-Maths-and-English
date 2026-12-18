@@ -160,6 +160,7 @@ object VisualCurriculumGenerators {
                 val rem = n % roundTo
                 val ans = if (rem >= roundTo / 2) n + (roundTo - rem) else n - rem
                 val trickyBoundary = rem == roundTo / 2
+                val roundToLabel = if (roundTo == 1000) "1,000" else roundTo.toString()
                 MathQuestion(
                     id = id,
                     categoryId = "place_value",
@@ -170,11 +171,11 @@ object VisualCurriculumGenerators {
                         roundTo == 100 -> 0.66
                         else -> 0.48
                     },
-                    prompt = "Round $n to the nearest $roundTo",
+                    prompt = "Round $n to the nearest $roundToLabel",
                     expression = "$n → ?",
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = ans.toString(),
-                    explanation = "$n rounds to $ans to the nearest $roundTo."
+                    explanation = "$n rounds to $ans to the nearest $roundToLabel."
                 )
             }
         }
@@ -346,12 +347,13 @@ object VisualCurriculumGenerators {
                         val poly = listOf(ShapeType.TRIANGLE, ShapeType.PENTAGON, ShapeType.HEXAGON)[rng.nextInt(3)]
                         val s = rng.nextInt(3, 12)
                         val perimeter = s * poly.sides
+                        val polyLabel = if (poly == ShapeType.TRIANGLE) "equilateral triangle" else "regular ${poly.displayName.lowercase()}"
                         MathQuestion(
                             id = id,
                             categoryId = "shapes_geometry",
                             level = 4,
                             relativeScale = (0.50 + poly.sides * 0.05).coerceAtMost(0.90),
-                            prompt = "Every side of this regular ${poly.displayName.lowercase()} is $s cm. What is its perimeter?",
+                            prompt = "Every side of this $polyLabel is $s cm. What is its perimeter?",
                             visual = QuestionVisual.ShapeDiagram(
                                 shapeType = poly,
                                 widthLabel = "$s cm"
@@ -775,26 +777,47 @@ object VisualCurriculumGenerators {
                 )
             }
             4 -> {
-                val min = rng.nextInt(1, 59).let { if (it % 5 == 0) it + 1 else it }
-                val correct = formatDigital(hour, min)
-                val w1 = formatDigital(hour, (min + 2) % 60)
-                val w2 = formatDigital(hour, (min + 58) % 60)
-                val w3 = formatDigital(hour, (min + 5) % 60)
-                MathQuestion(
-                    id = id,
-                    categoryId = "time_clocks",
-                    level = 4,
-                    relativeScale = 0.85,
-                    prompt = "Read the exact time to the minute!",
-                    visual = QuestionVisual.AnalogueClock(hour = hour, minute = min),
-                    inputMode = InputMode.MULTIPLE_CHOICE,
-                    correctAnswer = correct,
-                    choices = linkedSetOf(correct, w1, w2, w3).shuffled(rng),
-                    explanation = "Counting each minute tick gives $correct."
-                )
+                val useRomanClock = rng.nextFloat() < 0.42f
+                if (useRomanClock) {
+                    val min = rng.nextInt(0, 12) * 5
+                    val correct = formatDigital(hour, min)
+                    val w1 = formatDigital(hour, (min + 5) % 60)
+                    val w2 = formatDigital(hour, (min + 55) % 60)
+                    val w3 = formatDigital((hour % 12) + 1, min)
+                    MathQuestion(
+                        id = id,
+                        categoryId = "time_clocks",
+                        level = 4,
+                        relativeScale = 0.78,
+                        prompt = "Read the time on this Roman numeral clock!",
+                        visual = QuestionVisual.AnalogueClock(hour = hour, minute = min, useRomanNumerals = true),
+                        inputMode = InputMode.MULTIPLE_CHOICE,
+                        correctAnswer = correct,
+                        choices = linkedSetOf(correct, w1, w2, w3).shuffled(rng),
+                        explanation = "Reading the Roman numerals (I to XII) shows $correct."
+                    )
+                } else {
+                    val min = rng.nextInt(1, 59).let { if (it % 5 == 0) it + 1 else it }
+                    val correct = formatDigital(hour, min)
+                    val w1 = formatDigital(hour, (min + 2) % 60)
+                    val w2 = formatDigital(hour, (min + 58) % 60)
+                    val w3 = formatDigital(hour, (min + 5) % 60)
+                    MathQuestion(
+                        id = id,
+                        categoryId = "time_clocks",
+                        level = 4,
+                        relativeScale = 0.85,
+                        prompt = "Read the exact time to the minute!",
+                        visual = QuestionVisual.AnalogueClock(hour = hour, minute = min),
+                        inputMode = InputMode.MULTIPLE_CHOICE,
+                        correctAnswer = correct,
+                        choices = linkedSetOf(correct, w1, w2, w3).shuffled(rng),
+                        explanation = "Counting each minute tick gives $correct."
+                    )
+                }
             }
             else -> {
-                when (rng.nextInt(3)) {
+                when (rng.nextInt(4)) {
                     0 -> {
                         // 12h pm -> 24h
                         val pmHour = rng.nextInt(1, 12)
@@ -849,7 +872,7 @@ object VisualCurriculumGenerators {
                             explanation = "Subtract 12 from $h24: $h24 − 12 = $pmHour, so $time24 is $correct."
                         )
                     }
-                    else -> {
+                    2 -> {
                         // Duration problem (minutes elapsed, crossing hour boundary at higher scale)
                         val startH = rng.nextInt(1, 11)
                         val startM = listOf(10, 15, 20, 25, 30, 35, 40, 45, 50)[rng.nextInt(9)]
@@ -870,6 +893,77 @@ object VisualCurriculumGenerators {
                             unitSuffix = "mins",
                             explanation = "From ${formatDigital(startH, startM)} to ${formatDigital(endH, endM)} is $duration minutes."
                         )
+                    }
+                    else -> {
+                        // UK Y4 statutory time unit conversions (secs <-> mins, mins <-> hours, hours <-> days)
+                        when (rng.nextInt(4)) {
+                            0 -> {
+                                val mins = rng.nextInt(2, 9)
+                                val secs = mins * 60
+                                MathQuestion(
+                                    id = id,
+                                    categoryId = "time_clocks",
+                                    level = 5,
+                                    relativeScale = 0.68,
+                                    prompt = "Convert minutes to seconds (1 minute = 60 seconds)",
+                                    expression = "$mins mins = ? secs",
+                                    inputMode = InputMode.NUMBER_PAD,
+                                    correctAnswer = secs.toString(),
+                                    unitSuffix = "secs",
+                                    explanation = "$mins × 60 = $secs seconds."
+                                )
+                            }
+                            1 -> {
+                                val mins = rng.nextInt(2, 10)
+                                val secs = mins * 60
+                                MathQuestion(
+                                    id = id,
+                                    categoryId = "time_clocks",
+                                    level = 5,
+                                    relativeScale = 0.72,
+                                    prompt = "Convert seconds to minutes",
+                                    expression = "$secs secs = ? mins",
+                                    inputMode = InputMode.NUMBER_PAD,
+                                    correctAnswer = mins.toString(),
+                                    unitSuffix = "mins",
+                                    explanation = "$secs ÷ 60 = $mins minutes."
+                                )
+                            }
+                            2 -> {
+                                val hrs = rng.nextInt(1, 5)
+                                val extraMins = listOf(10, 15, 20, 25, 30, 40, 45)[rng.nextInt(7)]
+                                val totalMins = hrs * 60 + extraMins
+                                val hrWord = if (hrs == 1) "hour" else "hours"
+                                MathQuestion(
+                                    id = id,
+                                    categoryId = "time_clocks",
+                                    level = 5,
+                                    relativeScale = 0.80,
+                                    prompt = "How many minutes altogether in $hrs $hrWord and $extraMins minutes?",
+                                    expression = "$hrs hr $extraMins min = ? mins",
+                                    inputMode = InputMode.NUMBER_PAD,
+                                    correctAnswer = totalMins.toString(),
+                                    unitSuffix = "mins",
+                                    explanation = "$hrs × 60 = ${hrs * 60} mins, plus $extraMins = $totalMins mins."
+                                )
+                            }
+                            else -> {
+                                val days = rng.nextInt(2, 6)
+                                val hours = days * 24
+                                MathQuestion(
+                                    id = id,
+                                    categoryId = "time_clocks",
+                                    level = 5,
+                                    relativeScale = 0.78,
+                                    prompt = "How many hours are there in $days full days? (1 day = 24 hours)",
+                                    expression = "$days days = ? hours",
+                                    inputMode = InputMode.NUMBER_PAD,
+                                    correctAnswer = hours.toString(),
+                                    unitSuffix = "hrs",
+                                    explanation = "$days × 24 = $hours hours."
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -927,35 +1021,70 @@ object VisualCurriculumGenerators {
                 )
             }
             3 -> {
-                val poundCoins = when (rng.nextInt(3)) {
-                    0 -> listOf(100)
-                    1 -> listOf(200)
-                    else -> listOf(200, 100)
+                val useBanknotes = rng.nextFloat() < 0.42f
+                if (useBanknotes) {
+                    val noteChoices = listOf(
+                        listOf(5) to "a £5 note",
+                        listOf(10) to "a £10 note",
+                        listOf(20) to "a £20 note",
+                        listOf(10, 5) to "a £10 note and a £5 note",
+                        listOf(20, 5) to "a £20 note and a £5 note",
+                        listOf(20, 10) to "a £20 note and a £10 note"
+                    )
+                    val (notes, noteDesc) = noteChoices[rng.nextInt(noteChoices.size)]
+                    val extraCoins = List(rng.nextInt(2, 4)) { listOf(10, 20, 50, 100)[rng.nextInt(4)] }.sortedDescending()
+                    val totalPence = notes.sum() * 100 + extraCoins.sum()
+                    val correct = formatPounds(totalPence)
+                    val distractors = linkedSetOf(
+                        formatPounds(totalPence + 100),
+                        formatPounds((totalPence - 100).coerceAtLeast(100)),
+                        formatPounds(totalPence + 50),
+                        formatPounds(totalPence + 20),
+                        formatPounds((totalPence - 50).coerceAtLeast(100))
+                    ).filter { it != correct }.take(3)
+                    MathQuestion(
+                        id = id,
+                        categoryId = "uk_money",
+                        level = 3,
+                        relativeScale = 0.74,
+                        prompt = "You have $noteDesc plus these coins. How much money altogether?",
+                        visual = QuestionVisual.UkCoinsDiagram(extraCoins),
+                        inputMode = InputMode.MULTIPLE_CHOICE,
+                        correctAnswer = correct,
+                        choices = (distractors + correct).shuffled(rng),
+                        explanation = "Notes = £${notes.sum()}.00 plus ${formatPounds(extraCoins.sum())} in coins = $correct."
+                    )
+                } else {
+                    val poundCoins = when (rng.nextInt(3)) {
+                        0 -> listOf(100)
+                        1 -> listOf(200)
+                        else -> listOf(200, 100)
+                    }
+                    val extraCount = if (poundCoins.size == 2) rng.nextInt(1, 3) else rng.nextInt(2, 4)
+                    val extra = List(extraCount) { listOf(5, 10, 20, 50)[rng.nextInt(4)] }
+                    val coins = (poundCoins + extra).sortedDescending()
+                    val totalPence = coins.sum()
+                    val correct = formatPounds(totalPence)
+                    val distractors = linkedSetOf(
+                        formatPounds(totalPence + 10),
+                        formatPounds((totalPence - 10).coerceAtLeast(10)),
+                        formatPounds(totalPence + 50),
+                        formatPounds(totalPence + 20),
+                        formatPounds((totalPence - 20).coerceAtLeast(10))
+                    ).filter { it != correct }.take(3)
+                    MathQuestion(
+                        id = id,
+                        categoryId = "uk_money",
+                        level = 3,
+                        relativeScale = 0.68,
+                        prompt = "What is the total amount of money?",
+                        visual = QuestionVisual.UkCoinsDiagram(coins),
+                        inputMode = InputMode.MULTIPLE_CHOICE,
+                        correctAnswer = correct,
+                        choices = (distractors + correct).shuffled(rng),
+                        explanation = "All the coins together make $correct."
+                    )
                 }
-                val extraCount = if (poundCoins.size == 2) rng.nextInt(1, 3) else rng.nextInt(2, 4)
-                val extra = List(extraCount) { listOf(5, 10, 20, 50)[rng.nextInt(4)] }
-                val coins = (poundCoins + extra).sortedDescending()
-                val totalPence = coins.sum()
-                val correct = formatPounds(totalPence)
-                val distractors = linkedSetOf(
-                    formatPounds(totalPence + 10),
-                    formatPounds((totalPence - 10).coerceAtLeast(10)),
-                    formatPounds(totalPence + 50),
-                    formatPounds(totalPence + 20),
-                    formatPounds((totalPence - 20).coerceAtLeast(10))
-                ).filter { it != correct }.take(3)
-                MathQuestion(
-                    id = id,
-                    categoryId = "uk_money",
-                    level = 3,
-                    relativeScale = 0.68,
-                    prompt = "What is the total amount of money?",
-                    visual = QuestionVisual.UkCoinsDiagram(coins),
-                    inputMode = InputMode.MULTIPLE_CHOICE,
-                    correctAnswer = correct,
-                    choices = (distractors + correct).shuffled(rng),
-                    explanation = "All the coins together make $correct."
-                )
             }
             4 -> {
                 val items = listOf("sticker", "apple", "pencil", "badge", "notebook", "rubber", "bookmark", "lollipop")
@@ -980,34 +1109,75 @@ object VisualCurriculumGenerators {
                 )
             }
             else -> {
-                val items = listOf("book", "board game", "football", "water bottle", "puzzle", "art set", "racket")
-                val item = items[rng.nextInt(items.size)]
-                val paidPounds = if (targetScale < 0.50) 5 else 10
-                val costPence = if (targetScale < 0.65) {
-                    rng.nextInt(25, paidPounds * 20 - 8) * 5
+                val items = listOf("book", "board game", "football", "water bottle", "puzzle", "art set", "racket", "backpack")
+                val multiItem = rng.nextFloat() < 0.42f
+                if (multiItem) {
+                    val picked = items.shuffled(rng).take(2)
+                    val p1 = rng.nextInt(30, 140) * 5 // £1.50 .. £6.95
+                    val p2 = rng.nextInt(25, 130) * 5 // £1.25 .. £6.45
+                    val total = p1 + p2
+                    val askChangeFrom20 = targetScale >= 0.62 && rng.nextBoolean()
+                    val ansPence = if (askChangeFrom20) 2000 - total else total
+                    val correct = formatPounds(ansPence)
+                    val distractors = linkedSetOf(
+                        formatPounds(ansPence + 100),
+                        formatPounds((ansPence - 100).coerceAtLeast(10)),
+                        formatPounds(ansPence + 50),
+                        formatPounds((ansPence - 50).coerceAtLeast(10)),
+                        formatPounds(ansPence + 20)
+                    ).filter { it != correct }.take(3)
+                    MathQuestion(
+                        id = id,
+                        categoryId = "uk_money",
+                        level = 5,
+                        relativeScale = if (askChangeFrom20) 0.92 else 0.80,
+                        prompt = if (askChangeFrom20) {
+                            "You buy a ${picked[0]} (${formatPounds(p1)}) and a ${picked[1]} (${formatPounds(p2)}) and pay with £20. What is your change?"
+                        } else {
+                            "You buy a ${picked[0]} (${formatPounds(p1)}) and a ${picked[1]} (${formatPounds(p2)}). What is the total cost?"
+                        },
+                        inputMode = InputMode.MULTIPLE_CHOICE,
+                        correctAnswer = correct,
+                        choices = (distractors + correct).shuffled(rng),
+                        explanation = if (askChangeFrom20) {
+                            "Total is ${formatPounds(p1)} + ${formatPounds(p2)} = ${formatPounds(total)}. £20.00 − ${formatPounds(total)} = $correct."
+                        } else {
+                            "${formatPounds(p1)} + ${formatPounds(p2)} = $correct."
+                        }
+                    )
                 } else {
-                    rng.nextInt(125, paidPounds * 100 - 45)
+                    val item = items[rng.nextInt(items.size)]
+                    val paidPounds = when {
+                        targetScale < 0.45 -> 5
+                        targetScale < 0.78 -> 10
+                        else -> 20
+                    }
+                    val costPence = if (targetScale < 0.65) {
+                        rng.nextInt(25, paidPounds * 20 - 8) * 5
+                    } else {
+                        rng.nextInt(125, paidPounds * 100 - 45)
+                    }
+                    val changePence = paidPounds * 100 - costPence
+                    val correct = formatPounds(changePence)
+                    val distractors = linkedSetOf(
+                        formatPounds(changePence + 10),
+                        formatPounds((changePence - 10).coerceAtLeast(5)),
+                        formatPounds(changePence + 100),
+                        formatPounds(changePence + 50),
+                        formatPounds((changePence - 50).coerceAtLeast(5))
+                    ).filter { it != correct }.take(3)
+                    MathQuestion(
+                        id = id,
+                        categoryId = "uk_money",
+                        level = 5,
+                        relativeScale = if (costPence % 50 == 0) 0.55 else 0.88,
+                        prompt = "A $item costs ${formatPounds(costPence)}. You pay with £$paidPounds. What is your change?",
+                        inputMode = InputMode.MULTIPLE_CHOICE,
+                        correctAnswer = correct,
+                        choices = (distractors + correct).shuffled(rng),
+                        explanation = "£$paidPounds.00 − ${formatPounds(costPence)} = $correct."
+                    )
                 }
-                val changePence = paidPounds * 100 - costPence
-                val correct = formatPounds(changePence)
-                val distractors = linkedSetOf(
-                    formatPounds(changePence + 10),
-                    formatPounds((changePence - 10).coerceAtLeast(5)),
-                    formatPounds(changePence + 100),
-                    formatPounds(changePence + 50),
-                    formatPounds((changePence - 50).coerceAtLeast(5))
-                ).filter { it != correct }.take(3)
-                MathQuestion(
-                    id = id,
-                    categoryId = "uk_money",
-                    level = 5,
-                    relativeScale = if (costPence % 50 == 0) 0.55 else 0.88,
-                    prompt = "A $item costs ${formatPounds(costPence)}. You pay with £$paidPounds. What is your change?",
-                    inputMode = InputMode.MULTIPLE_CHOICE,
-                    correctAnswer = correct,
-                    choices = (distractors + correct).shuffled(rng),
-                    explanation = "£$paidPounds.00 − ${formatPounds(costPence)} = $correct."
-                )
             }
         }
     }

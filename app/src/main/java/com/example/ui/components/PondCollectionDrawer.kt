@@ -47,8 +47,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.minimumInteractiveComponentSize
 import com.example.domain.frog.EquippedAccessories
 import com.example.domain.frog.FrogAppearance
+import com.example.domain.gamification.PetCareEngine
+import com.example.domain.gamification.PetCareSnapshot
 import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.ui.theme.BerryPlum
 import com.example.ui.theme.FrogGold
@@ -68,6 +71,8 @@ fun PondCollectionDrawer(
     baseFrogAppearance: FrogAppearance,
     equippedAccessories: EquippedAccessories,
     levelsCompleted: Int,
+    petCareById: Map<String, PetCareSnapshot> = emptyMap(),
+    onOpenPetDetail: ((String) -> Unit)? = null,
     onToggleCritter: (String) -> Unit,
     onSelectBiome: (String) -> Unit,
     onSelectSkin: (String?) -> Unit,
@@ -183,43 +188,84 @@ fun PondCollectionDrawer(
                                     .fillMaxWidth()
                                     .testTag("pond_pets_progress_banner")
                             ) {
-                                Row(
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
-                                    Text(
-                                        text = "Unlocked $unlockedPetCount / ${PondCollectibleCatalog.critters.size} Pets",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = SproutEmerald
-                                    )
-                                    Text(
-                                        text = "Level $levelsCompleted / ${PondCollectibleCatalog.MAX_PET_UNLOCK_LEVEL}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Unlocked $unlockedPetCount / ${PondCollectibleCatalog.critters.size} Pets",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = SproutEmerald
+                                        )
+                                        Text(
+                                            text = "Lvl ${levelsCompleted + 1} • $levelsCompleted / ${PondCollectibleCatalog.MAX_PET_UNLOCK_LEVEL}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (unlockedPetCount > 0 && onOpenPetDetail != null) {
+                                        Text(
+                                            text = "Tap any unlocked pet to name, feed, pet & clean it!",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                         }
                         items(PondCollectibleCatalog.critters, key = { it.id }) { critter ->
                             val isOwned = critter.id in unlockedCollectibleIds
                             val isEquipped = critter.id in equippedCritterIds
+                            val care = remember(petCareById, critter.id) {
+                                val raw = petCareById[critter.id] ?: PetCareEngine.defaultSnapshot(critter.id)
+                                PetCareEngine.withTimeDrift(raw)
+                            }
+                            val displayTitle = if (isOwned) care.displayName(critter) else critter.name
+                            val careSubtitle = if (isOwned) {
+                                val speciesPrefix = if (care.customName.isNotBlank()) "${critter.name} • " else ""
+                                val careTag = if (care.needsCare) " • Needs care!" else ""
+                                "${speciesPrefix}Bond Lvl ${care.bondLevel} • ${care.overallMood.label}$careTag"
+                            } else {
+                                critter.unlockHint
+                            }
                             PondCollectibleRowCard(
-                                title = critter.name,
-                                subtitle = if (isOwned) critter.description else critter.unlockHint,
+                                title = displayTitle,
+                                subtitle = careSubtitle,
                                 rarityLabel = critter.rarity.label,
                                 rarityBg = Color(critter.rarity.badgeBgHex),
                                 rarityText = Color(critter.rarity.badgeTextHex),
                                 isOwned = isOwned,
                                 isEquipped = isEquipped,
-                                onClick = { if (isOwned) onToggleCritter(critter.id) },
+                                onClick = {
+                                    if (isOwned) {
+                                        if (onOpenPetDetail != null) {
+                                            onOpenPetDetail(critter.id)
+                                        } else {
+                                            onToggleCritter(critter.id)
+                                        }
+                                    }
+                                },
+                                onTrailingActionClick = if (isOwned && onOpenPetDetail != null) {
+                                    { onToggleCritter(critter.id) }
+                                } else null,
+                                trailingActionLabel = if (isEquipped) "Pond" else "Add",
+                                trailingActionTestTag = "pond_toggle_equip_${critter.id}",
                                 modifier = Modifier.testTag("pond_item_${critter.id}")
                             ) {
-                                PondCritterPreviewIcon(critter = critter, size = 48.dp)
+                                PondCritterPreviewIcon(
+                                    critter = critter,
+                                    size = 48.dp,
+                                    animate = isOwned
+                                )
                             }
                         }
                     }
@@ -345,6 +391,9 @@ private fun PondCollectibleRowCard(
     isEquipped: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onTrailingActionClick: (() -> Unit)? = null,
+    trailingActionLabel: String = "Equip",
+    trailingActionTestTag: String? = null,
     leadingIcon: @Composable () -> Unit
 ) {
     Surface(
@@ -439,7 +488,45 @@ private fun PondCollectibleRowCard(
                 )
             }
 
-            if (isEquipped) {
+            if (onTrailingActionClick != null && isOwned) {
+                Surface(
+                    onClick = onTrailingActionClick,
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isEquipped) SproutEmerald.copy(alpha = 0.16f) else Color(0xFFFFF3CC),
+                    border = BorderStroke(
+                        width = 1.2.dp,
+                        color = if (isEquipped) SproutEmerald else FrogGold
+                    ),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .then(
+                            if (trailingActionTestTag != null) {
+                                Modifier.testTag(trailingActionTestTag)
+                            } else Modifier
+                        )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (isEquipped) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = "In Pond",
+                                tint = SproutEmerald,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        Text(
+                            text = trailingActionLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isEquipped) SproutEmerald else Color(0xFF6B3E00)
+                        )
+                    }
+                }
+            } else if (isEquipped) {
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
                     contentDescription = "Equipped",

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.example.domain.frog.EquippedAccessories
 import com.example.domain.frog.FrogAppearance
 import com.example.ui.theme.FrogGold
+import com.example.ui.theme.SproutEmerald
 import com.example.ui.theme.SunnyAmber
 import com.example.ui.viewmodel.StarBurstEvent
 import kotlinx.coroutines.delay
@@ -55,8 +56,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Always-visible top-right Current Frog Icon + Star Counter Pill + Flying Star Collection Overlay.
- * Sits at root level so your custom frog stays visible in a free corner and stars arc into the pill.
+ * Always-visible top-right Current Level + Star Counter + Key Counter + Optional Frog Icon HUD
+ * with Flying Star Collection Overlay.
  */
 @Composable
 fun PersistentStarHudOverlay(
@@ -65,6 +66,7 @@ fun PersistentStarHudOverlay(
     starBurstEvent: StarBurstEvent?,
     onBurstConsumed: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    currentLevel: Int? = null,
     keyCount: Int = 0,
     frogAppearance: FrogAppearance? = null,
     equippedAccessories: EquippedAccessories = EquippedAccessories.EMPTY
@@ -72,6 +74,7 @@ fun PersistentStarHudOverlay(
     val currentOnBurstConsumed by rememberUpdatedState(onBurstConsumed)
 
     val pillScale = remember { Animatable(1f) }
+    val levelPillScale = remember { Animatable(1f) }
     val keyPillScale = remember { Animatable(1f) }
     val glowAlpha = remember { Animatable(0f) }
 
@@ -144,6 +147,24 @@ fun PersistentStarHudOverlay(
             )
         }
         prevKeyCount = keyCount
+    }
+
+    val safeLevel = currentLevel?.coerceAtLeast(1)
+    val animatedLevel by animateIntAsState(
+        targetValue = safeLevel ?: 1,
+        animationSpec = tween(durationMillis = 280),
+        label = "level_count_tick"
+    )
+    var prevLevel by remember { mutableStateOf(safeLevel) }
+    LaunchedEffect(safeLevel) {
+        if (safeLevel != null && prevLevel != null && safeLevel > prevLevel!!) {
+            levelPillScale.snapTo(1.24f)
+            levelPillScale.animateTo(
+                1f,
+                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+            )
+        }
+        prevLevel = safeLevel
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -241,13 +262,13 @@ fun PersistentStarHudOverlay(
             }
         }
 
-        // Always-Visible Top-Right Current Frog Badge + Star Counter Pill
+        // Always-Visible Top-Right Optional Frog Badge + Level Pill + Star Counter Pill + Key Pill
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
                 .padding(top = 10.dp, end = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (frogAppearance != null) {
@@ -267,12 +288,47 @@ fun PersistentStarHudOverlay(
                 ) {
                     ProfileAvatar(
                         appearance = frogAppearance,
-                        size = 40.dp,
+                        size = 34.dp,
                         equippedAccessories = equippedAccessories,
                         borderColor = FrogGold,
-                        borderWidth = 2.dp,
+                        borderWidth = 1.8.dp,
                         animateIdle = false
                     )
+                }
+            }
+
+            if (safeLevel != null) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    border = BorderStroke(1.8.dp, SproutEmerald),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier
+                        .graphicsLayer {
+                            scaleX = levelPillScale.value
+                            scaleY = levelPillScale.value
+                        }
+                        .semantics { contentDescription = "Current level $animatedLevel" }
+                        .testTag("top_right_level_counter")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        LilyPadEmblemIcon(
+                            size = 14.dp,
+                            tint = SproutEmerald
+                        )
+                        Text(
+                            text = "Lvl $animatedLevel",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            modifier = Modifier.testTag("level_count_value")
+                        )
+                    }
                 }
             }
 
@@ -287,26 +343,30 @@ fun PersistentStarHudOverlay(
                         scaleY = pillScale.value
                     }
                     .onGloballyPositioned { coords ->
-                        targetCenter = coords.boundsInRoot().center
+                        val nextCenter = coords.boundsInRoot().center
+                        if (nextCenter != targetCenter) {
+                            targetCenter = nextCenter
+                        }
                     }
                     .testTag("top_right_star_counter")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Star,
                         contentDescription = "Stars collected",
                         tint = SunnyAmber,
-                        modifier = Modifier.size(21.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "$animatedStars",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
                         modifier = Modifier.testTag("star_count_value")
                     )
                 }
@@ -327,16 +387,17 @@ fun PersistentStarHudOverlay(
                         .testTag("top_right_key_counter")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        OrnatePondKeyEmblem(size = 20.dp)
+                        OrnatePondKeyEmblem(size = 17.dp)
                         Text(
                             text = "$keyCount",
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
                             modifier = Modifier.testTag("key_count_value")
                         )
                     }

@@ -16,6 +16,7 @@ import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.random.Random
 
 /**
  * Lightweight, zero-asset synthesized sound effects player using Android AudioTrack.
@@ -29,6 +30,7 @@ class SoundEffectsPlayer {
     private val activeTracks = Collections.newSetFromMap(ConcurrentHashMap<AudioTrack, Boolean>())
     private val toneCache = ConcurrentHashMap<List<ToneNote>, ShortArray>()
     private val croakCache = ConcurrentHashMap<String, ShortArray>()
+    private val foleyCache = ConcurrentHashMap<String, ShortArray>()
 
     @Volatile
     var isEnabled: Boolean = true
@@ -46,6 +48,7 @@ class SoundEffectsPlayer {
         }
         toneCache.clear()
         croakCache.clear()
+        foleyCache.clear()
     }
 
     fun playTap() {
@@ -186,6 +189,36 @@ class SoundEffectsPlayer {
         playSequence(SET_BONUS_FANFARE_NOTES)
     }
 
+    fun playPetFeed() {
+        if (!isEnabled) return
+        playFoley(FOLEY_PET_CRUNCH) { synthesizePetCrunchPcm() }
+    }
+
+    fun playPetCuddle() {
+        if (!isEnabled) return
+        playFoley(FOLEY_PET_CUDDLE) { synthesizePetCuddlePcm() }
+    }
+
+    fun playPetClean() {
+        if (!isEnabled) return
+        playFoley(FOLEY_PET_CLEAN) { synthesizePetBubbleCleanPcm() }
+    }
+
+    fun playPetUnlocked(rarityOrdinal: Int = 0) {
+        if (!isEnabled) return
+        val lift = rarityOrdinal.coerceIn(0, 5) * 32.0
+        playSequence(
+            listOf(
+                ToneNote(440.0 + lift, 65, 0.22),
+                ToneNote(554.37 + lift, 65, 0.24),
+                ToneNote(659.25 + lift, 75, 0.26),
+                ToneNote(880.0 + lift, 95, 0.28),
+                ToneNote(1108.73 + lift, 110, 0.29),
+                ToneNote(1318.51 + lift, 240, 0.30)
+            )
+        )
+    }
+
     private data class ToneNote(
         val freqHz: Double,
         val durationMs: Int,
@@ -228,6 +261,188 @@ class SoundEffectsPlayer {
             toneCache.putIfAbsent(notes, pcm)
         }
         return pcm
+    }
+
+    private fun playFoley(cacheKey: String, synthesize: () -> ShortArray) {
+        scope.launch {
+            runCatching {
+                val pcm = foleyCache.getOrPut(cacheKey, synthesize)
+                if (pcm.isEmpty()) return@runCatching
+                playPcmBlocking(pcm, SAMPLE_RATE, dropIfBusy = false)
+            }
+        }
+    }
+
+    /**
+     * Synthesizes a playful cartoon "CRUNCH - CRUNCH - MUNCH + happy gulp" sound
+     * using crisp noise crackles, resonant bite thumps, and a cute rising swallow pop.
+     */
+    private fun synthesizePetCrunchPcm(): ShortArray {
+        val durationSec = 0.54
+        val totalSamples = (SAMPLE_RATE * durationSec).toInt()
+        val buf = DoubleArray(totalSamples)
+        val rng = Random(4207)
+
+        // Three crisp crunchy bites
+        val biteStarts = doubleArrayOf(0.00, 0.135, 0.27)
+        val biteDurations = doubleArrayOf(0.095, 0.095, 0.105)
+        val biteResonanceHz = doubleArrayOf(640.0, 720.0, 580.0)
+
+        for (b in biteStarts.indices) {
+            val startIdx = (biteStarts[b] * SAMPLE_RATE).toInt()
+            val count = (biteDurations[b] * SAMPLE_RATE).toInt()
+            var lpNoise = 0.0
+            var prevLp = 0.0
+            var phase = 0.0
+            for (i in 0 until count) {
+                val idx = startIdx + i
+                if (idx >= totalSamples) break
+                val t = i.toDouble() / SAMPLE_RATE
+                val progress = i.toDouble() / count
+
+                // Fast snappy envelope with micro-crackle pulses inside each crunch
+                val attack = (i.toDouble() / (SAMPLE_RATE * 0.004)).coerceAtMost(1.0)
+                val decay = exp(-5.8 * progress)
+                val microCrackle = 0.55 + 0.45 * sin(2.0 * PI * (38.0 + b * 9.0) * t)
+                val env = attack * decay * microCrackle.coerceAtLeast(0.15)
+
+                // Band-shaped crispy noise (high-passed - low-passed) for real crunch snap
+                val white = rng.nextDouble(-1.0, 1.0)
+                lpNoise += 0.48 * (white - lpNoise)
+                val crispNoise = lpNoise - prevLp * 0.65
+                prevLp = lpNoise
+
+                // Occasional tiny crisp snap impulse (simulates snapping leaf / shell / pellet)
+                val snapSpike = if (rng.nextDouble() < 0.045) rng.nextDouble(-1.0, 1.0) * 0.75 else 0.0
+
+                // Woody mid-frequency jaw chomp sweeping down quickly
+                val freq = biteResonanceHz[b] * (1.0 - 0.58 * progress)
+                phase += 2.0 * PI * freq / SAMPLE_RATE
+                val body = sin(phase) * exp(-10.0 * progress)
+
+                buf[idx] += (crispNoise * 0.62 + snapSpike * 0.35 + body * 0.38) * env * 0.85
+            }
+        }
+
+        // Cute happy rising "gulp / yum!" pop at the end
+        val gulpStart = (0.39 * SAMPLE_RATE).toInt()
+        val gulpCount = (0.12 * SAMPLE_RATE).toInt()
+        var gulpPhase = 0.0
+        for (i in 0 until gulpCount) {
+            val idx = gulpStart + i
+            if (idx >= totalSamples) break
+            val progress = i.toDouble() / gulpCount
+            val freq = 340.0 + 440.0 * progress * progress
+            gulpPhase += 2.0 * PI * freq / SAMPLE_RATE
+            val env = sin(PI * progress) * exp(-1.8 * progress)
+            val wave = 0.78 * sin(gulpPhase) + 0.22 * sin(gulpPhase * 2.0)
+            buf[idx] += wave * env * 0.36
+        }
+
+        return buf.toClampedPcm16()
+    }
+
+    /**
+     * Synthesizes a warm affectionate pet purr/coo trill topped with two soft heart chimes.
+     */
+    private fun synthesizePetCuddlePcm(): ShortArray {
+        val durationSec = 0.46
+        val totalSamples = (SAMPLE_RATE * durationSec).toInt()
+        val buf = DoubleArray(totalSamples)
+
+        // Gentle purring/cooing upward glide
+        val cooCount = (0.34 * SAMPLE_RATE).toInt()
+        var phase = 0.0
+        for (i in 0 until cooCount) {
+            val t = i.toDouble() / SAMPLE_RATE
+            val p = i.toDouble() / cooCount
+            val freq = 300.0 + 145.0 * sin(p * PI * 0.65)
+            phase += 2.0 * PI * freq / SAMPLE_RATE
+            val purrMod = 0.68 + 0.32 * sin(2.0 * PI * 24.0 * t)
+            val env = sin(PI * p) * purrMod
+            val wave = 0.75 * sin(phase) + 0.25 * sin(phase * 2.0)
+            buf[i] += wave * env * 0.26
+        }
+
+        // Two warm sparkling heart chimes
+        val chimes = listOf(Triple(0.18, 783.99, 0.14), Triple(0.27, 1046.50, 0.17))
+        for ((startSec, freqHz, durSec) in chimes) {
+            val startIdx = (startSec * SAMPLE_RATE).toInt()
+            val count = (durSec * SAMPLE_RATE).toInt()
+            for (i in 0 until count) {
+                val idx = startIdx + i
+                if (idx >= totalSamples) break
+                val t = i.toDouble() / SAMPLE_RATE
+                val p = i.toDouble() / count
+                val attack = (i.toDouble() / (SAMPLE_RATE * 0.008)).coerceAtMost(1.0)
+                val env = attack * exp(-5.2 * p)
+                buf[idx] += (0.82 * sin(2.0 * PI * freqHz * t) + 0.18 * sin(4.0 * PI * freqHz * t)) * env * 0.24
+            }
+        }
+
+        return buf.toClampedPcm16()
+    }
+
+    /**
+     * Synthesizes a soapy scrub-swish followed by 4 playful ascending popping soap bubbles!
+     */
+    private fun synthesizePetBubbleCleanPcm(): ShortArray {
+        val durationSec = 0.50
+        val totalSamples = (SAMPLE_RATE * durationSec).toInt()
+        val buf = DoubleArray(totalSamples)
+        val rng = Random(9012)
+
+        // Two soft fizzy scrub-swish strokes
+        val swishStarts = doubleArrayOf(0.0, 0.10)
+        for (startSec in swishStarts) {
+            val startIdx = (startSec * SAMPLE_RATE).toInt()
+            val count = (0.095 * SAMPLE_RATE).toInt()
+            var lp = 0.0
+            for (i in 0 until count) {
+                val idx = startIdx + i
+                if (idx >= totalSamples) break
+                val p = i.toDouble() / count
+                val white = rng.nextDouble(-1.0, 1.0)
+                lp += 0.28 * (white - lp)
+                val band = white - lp
+                val env = sin(PI * p)
+                buf[idx] += band * env * 0.16
+            }
+        }
+
+        // 4 ascending liquid soap-bubble pops (fast pitch-up chirps)
+        val bubbles = listOf(
+            Triple(0.14, 420.0, 980.0),
+            Triple(0.22, 560.0, 1260.0),
+            Triple(0.30, 710.0, 1520.0),
+            Triple(0.38, 860.0, 1840.0)
+        )
+        for ((startSec, f0, f1) in bubbles) {
+            val startIdx = (startSec * SAMPLE_RATE).toInt()
+            val count = (0.055 * SAMPLE_RATE).toInt()
+            var phase = 0.0
+            for (i in 0 until count) {
+                val idx = startIdx + i
+                if (idx >= totalSamples) break
+                val p = i.toDouble() / count
+                val freq = f0 + (f1 - f0) * p * p
+                phase += 2.0 * PI * freq / SAMPLE_RATE
+                val env = sin(PI * p) * exp(-2.2 * p)
+                buf[idx] += sin(phase) * env * 0.34
+            }
+        }
+
+        return buf.toClampedPcm16()
+    }
+
+    private fun DoubleArray.toClampedPcm16(): ShortArray {
+        val out = ShortArray(size)
+        for (i in indices) {
+            val clamped = (this[i] * Short.MAX_VALUE).roundToInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+            out[i] = clamped.toShort()
+        }
+        return out
     }
 
     private suspend fun playPcmBlocking(pcm: ShortArray, sampleRate: Int, dropIfBusy: Boolean) {
@@ -373,6 +588,9 @@ class SoundEffectsPlayer {
             ToneNote(1318.51, 120, 0.30),
             ToneNote(1567.98, 280, 0.32)
         )
+        const val FOLEY_PET_CRUNCH = "foley_pet_crunch"
+        const val FOLEY_PET_CUDDLE = "foley_pet_cuddle"
+        const val FOLEY_PET_CLEAN = "foley_pet_clean"
     }
 }
 

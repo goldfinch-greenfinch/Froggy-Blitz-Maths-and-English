@@ -152,7 +152,7 @@ object UpperCurriculumGenerators {
                     0 -> {
                         val den = listOf(5, 6, 7, 8, 9, 10, 12)[rng.nextInt(7)]
                         val a = rng.nextInt(1, den - 1)
-                        val b = rng.nextInt(1, den - a + 1).coerceAtMost(den - a)
+                        val b = rng.nextInt(1, den - a)
                         val sum = a + b
                         val correct = "$sum/$den"
                         val candidates = linkedSetOf(
@@ -512,14 +512,18 @@ object UpperCurriculumGenerators {
                     Triple("2/5", "40%", "0.4"),
                     Triple("3/5", "60%", "0.6"),
                     Triple("4/5", "80%", "0.8"),
+                    Triple("1/8", "12.5%", "0.125"),
+                    Triple("3/8", "37.5%", "0.375"),
                     Triple("1/10", "10%", "0.1"),
                     Triple("3/10", "30%", "0.3"),
                     Triple("7/10", "70%", "0.7"),
-                    Triple("9/10", "90%", "0.9")
+                    Triple("9/10", "90%", "0.9"),
+                    Triple("1/20", "5%", "0.05"),
+                    Triple("1/100", "1%", "0.01")
                 )
                 val pick = triples[rng.nextInt(triples.size)]
                 val mode = rng.nextInt(4)
-                val scale = if (pick.first in listOf("1/2", "1/4", "1/10")) 0.46 else 0.76
+                val scale = if (pick.first in listOf("1/2", "1/4", "1/10")) 0.46 else 0.78
                 when (mode) {
                     0 -> {
                         val distractors = triples.filter { it != pick }.shuffled(rng).take(3).map { it.second }
@@ -584,30 +588,84 @@ object UpperCurriculumGenerators {
                 }
             }
             else -> {
-                val pctPool = if (targetScale < 0.50) {
-                    listOf(20, 30, 40, 60, 75, 80)
-                } else {
-                    listOf(5, 15, 20, 30, 35, 40, 60, 75, 80, 90)
+                val roll = rng.nextInt(10)
+                when {
+                    roll < 5 -> {
+                        val pctPool = if (targetScale < 0.50) {
+                            listOf(20, 30, 40, 60, 75, 80)
+                        } else {
+                            listOf(5, 15, 20, 30, 35, 40, 60, 75, 80, 90)
+                        }
+                        val pct = pctPool[rng.nextInt(pctPool.size)]
+                        val base = when (pct) {
+                            75 -> rng.nextInt(2, 21) * 4
+                            5, 15, 35 -> rng.nextInt(2, 13) * 20
+                            20, 40, 60, 80 -> rng.nextInt(2, 21) * 5
+                            else -> rng.nextInt(2, 21) * 10
+                        }
+                        val ans = (base * pct) / 100
+                        MathQuestion(
+                            id = id,
+                            categoryId = "decimals_percent",
+                            level = 5,
+                            relativeScale = if (pct in listOf(5, 15, 35)) 0.90 else 0.78,
+                            prompt = "Work out the percentage",
+                            expression = "$pct% of $base = ?",
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = ans.toString(),
+                            explanation = "$pct% of $base = $ans."
+                        )
+                    }
+                    roll < 8 -> {
+                        // UK Y6 percentage increase / discount problems
+                        val pct = listOf(10, 20, 25, 50)[rng.nextInt(4)]
+                        val base = when (pct) {
+                            25 -> rng.nextInt(4, 21) * 4
+                            20 -> rng.nextInt(4, 21) * 5
+                            10 -> rng.nextInt(3, 16) * 10
+                            else -> rng.nextInt(5, 31) * 2
+                        }
+                        val delta = (base * pct) / 100
+                        val isDiscount = rng.nextBoolean()
+                        val ans = if (isDiscount) base - delta else base + delta
+                        val items = listOf("coat", "scooter", "bike helmet", "backpack", "trainers", "jacket")
+                        val item = items[rng.nextInt(items.size)]
+                        MathQuestion(
+                            id = id,
+                            categoryId = "decimals_percent",
+                            level = 5,
+                            relativeScale = 0.88,
+                            prompt = if (isDiscount) {
+                                "A $item costs £$base and has $pct% off in a sale. What is the new price in pounds?"
+                            } else {
+                                "Increase $base by $pct%."
+                            },
+                            expression = if (isDiscount) "£$base − $pct% = ?" else "$base + $pct% = ?",
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = ans.toString(),
+                            unitSuffix = if (isDiscount) "pounds" else null,
+                            explanation = "$pct% of $base = $delta. ${if (isDiscount) "$base − $delta" else "$base + $delta"} = $ans."
+                        )
+                    }
+                    else -> {
+                        // UK Y6 reverse percentage ("25% of a number is 18. What is the whole number?")
+                        val pct = listOf(10, 20, 25, 50)[rng.nextInt(4)]
+                        val mult = 100 / pct
+                        val part = rng.nextInt(4, 24)
+                        val whole = part * mult
+                        MathQuestion(
+                            id = id,
+                            categoryId = "decimals_percent",
+                            level = 5,
+                            relativeScale = 0.92,
+                            prompt = "$pct% of a mystery number is $part. What is the whole number?",
+                            expression = "$pct% of ? = $part",
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = whole.toString(),
+                            explanation = "$pct% is 1/$mult of the number, so multiply by $mult: $part × $mult = $whole."
+                        )
+                    }
                 }
-                val pct = pctPool[rng.nextInt(pctPool.size)]
-                val base = when (pct) {
-                    75 -> rng.nextInt(2, 21) * 4
-                    5, 15, 35 -> rng.nextInt(2, 13) * 20
-                    20, 40, 60, 80 -> rng.nextInt(2, 21) * 5
-                    else -> rng.nextInt(2, 21) * 10
-                }
-                val ans = (base * pct) / 100
-                MathQuestion(
-                    id = id,
-                    categoryId = "decimals_percent",
-                    level = 5,
-                    relativeScale = if (pct in listOf(5, 15, 35)) 0.90 else 0.78,
-                    prompt = "Work out the percentage",
-                    expression = "$pct% of $base = ?",
-                    inputMode = InputMode.NUMBER_PAD,
-                    correctAnswer = ans.toString(),
-                    explanation = "$pct% of $base = $ans."
-                )
             }
         }
     }
@@ -617,7 +675,7 @@ object UpperCurriculumGenerators {
         val letters = listOf("n", "x", "a", "y")
         return when (level) {
             1 -> {
-                val mode = if (targetScale < 0.45) rng.nextInt(2) else rng.nextInt(4)
+                val mode = if (targetScale < 0.42) rng.nextInt(3) else rng.nextInt(6)
                 when (mode) {
                     0 -> {
                         val missing = rng.nextInt(3, 18)
@@ -652,6 +710,42 @@ object UpperCurriculumGenerators {
                         )
                     }
                     2 -> {
+                        // UK Y6 Function machine (forward)
+                        val input = rng.nextInt(2, 13)
+                        val mult = rng.nextInt(2, 6)
+                        val add = rng.nextInt(2, 12)
+                        val output = input * mult + add
+                        MathQuestion(
+                            id = id,
+                            categoryId = "algebra_ratio",
+                            level = 1,
+                            relativeScale = 0.48,
+                            prompt = "Follow the function machine! What is the output?",
+                            expression = "$input → × $mult → + $add → ?",
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = output.toString(),
+                            explanation = "$input × $mult = ${input * mult}, then + $add = $output."
+                        )
+                    }
+                    3 -> {
+                        // UK Y6 Function machine (reverse)
+                        val input = rng.nextInt(2, 12)
+                        val mult = rng.nextInt(2, 6)
+                        val add = rng.nextInt(2, 10)
+                        val output = input * mult + add
+                        MathQuestion(
+                            id = id,
+                            categoryId = "algebra_ratio",
+                            level = 1,
+                            relativeScale = 0.68,
+                            prompt = "Work backwards through the function machine! What was the input?",
+                            expression = "? → × $mult → + $add → $output",
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = input.toString(),
+                            explanation = "Undo + $add (${output - add}), then undo × $mult: ${output - add} ÷ $mult = $input."
+                        )
+                    }
+                    4 -> {
                         val sub = rng.nextInt(3, 15)
                         val res = rng.nextInt(4, 18)
                         val missing = sub + res
@@ -687,7 +781,7 @@ object UpperCurriculumGenerators {
             }
             2 -> {
                 val v = letters[rng.nextInt(letters.size)]
-                when (rng.nextInt(4)) {
+                when (rng.nextInt(5)) {
                     0 -> {
                         val k = rng.nextInt(3, 10)
                         val n = rng.nextInt(2, 13)
@@ -736,7 +830,7 @@ object UpperCurriculumGenerators {
                             explanation = "Add $c to both sides: $v = $rhs + $c = $n."
                         )
                     }
-                    else -> {
+                    3 -> {
                         val k = rng.nextInt(2, 9)
                         val res = rng.nextInt(3, 11)
                         val n = k * res
@@ -750,6 +844,36 @@ object UpperCurriculumGenerators {
                             inputMode = InputMode.NUMBER_PAD,
                             correctAnswer = n.toString(),
                             explanation = "Multiply both sides by $k: $v = $res × $k = $n."
+                        )
+                    }
+                    else -> {
+                        // UK Y6 writing algebraic expressions from words
+                        val k = rng.nextInt(2, 7)
+                        val c = rng.nextInt(2, 12)
+                        val plus = rng.nextBoolean()
+                        val phrase = if (plus) {
+                            "$c more than $k times $v"
+                        } else {
+                            "$c less than $k times $v"
+                        }
+                        val correct = if (plus) "${k}$v + $c" else "${k}$v − $c"
+                        val distractors = linkedSetOf(
+                            if (plus) "${k}$v − $c" else "${k}$v + $c",
+                            if (plus) "${c}$v + $k" else "${c}$v − $k",
+                            "${k}($v + $c)",
+                            "$v + ${k + c}",
+                            if (plus) "$c − ${k}$v" else "$c + ${k}$v"
+                        ).filter { it != correct }.take(3)
+                        MathQuestion(
+                            id = id,
+                            categoryId = "algebra_ratio",
+                            level = 2,
+                            relativeScale = 0.68,
+                            prompt = "Which algebraic expression matches \"$phrase\"?",
+                            inputMode = InputMode.MULTIPLE_CHOICE,
+                            correctAnswer = correct,
+                            choices = (distractors + correct).shuffled(rng),
+                            explanation = "\"$k times $v\" is ${k}$v, and ${if (plus) "adding" else "subtracting"} $c gives $correct."
                         )
                     }
                 }
@@ -791,55 +915,52 @@ object UpperCurriculumGenerators {
                 }
             }
             4 -> {
-                val coprimeRatios = listOf(
-                    1 to 2, 1 to 3, 2 to 3, 1 to 4, 3 to 4,
-                    1 to 5, 2 to 5, 3 to 5, 4 to 5, 2 to 7, 3 to 7
-                )
-                val contexts = listOf(
-                    Triple("Blue", "yellow", "beads"),
-                    Triple("Red", "green", "apples"),
-                    Triple("Orange", "purple", "counters"),
-                    Triple("Gold", "silver", "stickers"),
-                    Triple("Oak", "birch", "trees")
-                )
-                val (r1, r2) = coprimeRatios[rng.nextInt(coprimeRatios.size)]
-                val (firstLabel, secondLabel, noun) = contexts[rng.nextInt(contexts.size)]
-                val scaleMult = rng.nextInt(2, 9)
-                val askSecond = rng.nextBoolean()
-                if (askSecond) {
-                    val given = r1 * scaleMult
-                    val ans = r2 * scaleMult
-                    MathQuestion(
-                        id = id,
-                        categoryId = "algebra_ratio",
-                        level = 4,
-                        relativeScale = (0.54 + scaleMult * 0.04).coerceAtMost(0.88),
-                        prompt = "$firstLabel to $secondLabel $noun are in the ratio $r1 : $r2. If there are $given ${firstLabel.lowercase()}, how many $secondLabel?",
-                        expression = "$r1 : $r2  =  $given : ?",
-                        inputMode = InputMode.NUMBER_PAD,
-                        correctAnswer = ans.toString(),
-                        explanation = "$given is $r1 × $scaleMult, so multiply $r2 × $scaleMult = $ans."
-                    )
-                } else {
-                    val given = r2 * scaleMult
-                    val ans = r1 * scaleMult
-                    MathQuestion(
-                        id = id,
-                        categoryId = "algebra_ratio",
-                        level = 4,
-                        relativeScale = (0.58 + scaleMult * 0.04).coerceAtMost(0.90),
-                        prompt = "$firstLabel to $secondLabel $noun are in the ratio $r1 : $r2. If there are $given $secondLabel, how many ${firstLabel.lowercase()}?",
-                        expression = "$r1 : $r2  =  ? : $given",
-                        inputMode = InputMode.NUMBER_PAD,
-                        correctAnswer = ans.toString(),
-                        explanation = "$given is $r2 × $scaleMult, so multiply $r1 × $scaleMult = $ans."
-                    )
-                }
-            }
-            else -> {
-                // True SATs Algebra & Ratio (substitution, sharing in a ratio, and bracket equations)
-                when (rng.nextInt(3)) {
+                // UK Y6 Simple Formulae & Substitution (Ratio now has its own dedicated strand!)
+                when (rng.nextInt(4)) {
                     0 -> {
+                        // Perimeter formula P = 2l + 2w
+                        val l = rng.nextInt(4, 16)
+                        val w = rng.nextInt(2, l)
+                        val p = 2 * l + 2 * w
+                        MathQuestion(
+                            id = id,
+                            categoryId = "algebra_ratio",
+                            level = 4,
+                            relativeScale = 0.62,
+                            prompt = "Use the rectangle perimeter formula P = 2l + 2w. Find P when l = $l and w = $w.",
+                            expression = "P = 2l + 2w  (l = $l, w = $w)",
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = p.toString(),
+                            explanation = "P = (2 × $l) + (2 × $w) = ${2 * l} + ${2 * w} = $p."
+                        )
+                    }
+                    1 -> {
+                        // Taxi / hiring cost formula C = k*m + b
+                        val rate = rng.nextInt(2, 7)
+                        val fixed = rng.nextInt(3, 15)
+                        val units = rng.nextInt(3, 12)
+                        val cost = rate * units + fixed
+                        val contexts = listOf(
+                            Triple("A taxi charges C = ${rate}m + $fixed pounds for m miles.", "m", "pounds"),
+                            Triple("Bike hire costs C = ${rate}h + $fixed pounds for h hours.", "h", "pounds"),
+                            Triple("Printing costs C = ${rate}n + $fixed pence for n pages.", "n", "p")
+                        )
+                        val (story, vName, unit) = contexts[rng.nextInt(contexts.size)]
+                        MathQuestion(
+                            id = id,
+                            categoryId = "algebra_ratio",
+                            level = 4,
+                            relativeScale = 0.72,
+                            prompt = "$story Find C when $vName = $units.",
+                            expression = "C = ${rate}$vName + $fixed  ($vName = $units)",
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = cost.toString(),
+                            unitSuffix = unit,
+                            explanation = "C = $rate × $units + $fixed = ${rate * units} + $fixed = $cost $unit."
+                        )
+                    }
+                    2 -> {
+                        // Single-variable expression substitution
                         val v = letters[rng.nextInt(letters.size)]
                         val valN = rng.nextInt(3, 12)
                         val k = rng.nextInt(2, 8)
@@ -850,13 +971,13 @@ object UpperCurriculumGenerators {
                             MathQuestion(
                                 id = id,
                                 categoryId = "algebra_ratio",
-                                level = 5,
-                                relativeScale = 0.78,
+                                level = 4,
+                                relativeScale = 0.68,
                                 prompt = "Substitute $v = $valN to find the value of the expression",
                                 expression = "If $v = $valN,  ${k}$v + $c = ?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = ans.toString(),
-                                explanation = "${k} × $valN = ${k * valN}, then ${k * valN} + $c = $ans."
+                                explanation = "$k × $valN = ${k * valN}, then ${k * valN} + $c = $ans."
                             )
                         } else {
                             val c = rng.nextInt(2, (k * valN - 1).coerceAtMost(18).coerceAtLeast(3))
@@ -864,41 +985,96 @@ object UpperCurriculumGenerators {
                             MathQuestion(
                                 id = id,
                                 categoryId = "algebra_ratio",
-                                level = 5,
-                                relativeScale = 0.82,
+                                level = 4,
+                                relativeScale = 0.74,
                                 prompt = "Substitute $v = $valN to find the value of the expression",
                                 expression = "If $v = $valN,  ${k}$v − $c = ?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = ans.toString(),
-                                explanation = "${k} × $valN = ${k * valN}, then ${k * valN} − $c = $ans."
+                                explanation = "$k × $valN = ${k * valN}, then ${k * valN} − $c = $ans."
                             )
                         }
                     }
-                    1 -> {
-                        val coprimeRatios = listOf(1 to 2, 1 to 3, 2 to 3, 1 to 4, 3 to 4, 2 to 5, 3 to 5, 4 to 5)
-                        val (r1, r2) = coprimeRatios[rng.nextInt(coprimeRatios.size)]
-                        val part = rng.nextInt(3, 13)
-                        val total = (r1 + r2) * part
-                        val names = listOf("Mia" to "Leo", "Sam" to "Zoe", "Amir" to "Ruby", "Noah" to "Freya")
-                        val (p1, p2) = names[rng.nextInt(names.size)]
-                        val items = listOf("stickers", "marbles", "cards", "tokens")
-                        val item = items[rng.nextInt(items.size)]
-                        val askFirst = rng.nextBoolean()
-                        val targetName = if (askFirst) p1 else p2
-                        val targetParts = if (askFirst) r1 else r2
-                        val ans = targetParts * part
+                    else -> {
+                        // Cooking / roast time formula T = 40w + 20 (classic UK SATs formula!)
+                        val minsPerKg = listOf(20, 30, 40, 45)[rng.nextInt(4)]
+                        val extra = listOf(15, 20, 25, 30)[rng.nextInt(4)]
+                        val w = rng.nextInt(2, 7)
+                        val total = minsPerKg * w + extra
+                        MathQuestion(
+                            id = id,
+                            categoryId = "algebra_ratio",
+                            level = 4,
+                            relativeScale = 0.78,
+                            prompt = "Cooking time in minutes is T = ${minsPerKg}w + $extra for weight w kg. Find T when w = $w.",
+                            expression = "T = ${minsPerKg}w + $extra  (w = $w)",
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = total.toString(),
+                            unitSuffix = "mins",
+                            explanation = "T = $minsPerKg × $w + $extra = ${minsPerKg * w} + $extra = $total mins."
+                        )
+                    }
+                }
+            }
+            else -> {
+                // UK Y6 SATs Algebra: bracket equations, 2-variable substitution, & two-unknown equations
+                when (rng.nextInt(3)) {
+                    0 -> {
+                        // Two-variable substitution: ka + mb
+                        val a = rng.nextInt(2, 10)
+                        val b = rng.nextInt(2, 10)
+                        val k = rng.nextInt(2, 6)
+                        val m = rng.nextInt(2, 6)
+                        val ans = k * a + m * b
                         MathQuestion(
                             id = id,
                             categoryId = "algebra_ratio",
                             level = 5,
-                            relativeScale = 0.88,
-                            prompt = "Share $total $item between $p1 and $p2 in the ratio $r1 : $r2. How many does $targetName get?",
-                            expression = "$total shared in $r1 : $r2",
+                            relativeScale = 0.82,
+                            prompt = "If a = $a and b = $b, what is the value of ${k}a + ${m}b?",
+                            expression = "${k}a + ${m}b = ?",
                             inputMode = InputMode.NUMBER_PAD,
                             correctAnswer = ans.toString(),
-                            unitSuffix = item,
-                            explanation = "$r1 + $r2 = ${r1 + r2} parts. 1 part = $total ÷ ${r1 + r2} = $part, so $targetName gets $targetParts × $part = $ans $item."
+                            explanation = "${k}a = ${k * a} and ${m}b = ${m * b}. ${k * a} + ${m * b} = $ans."
                         )
+                    }
+                    1 -> {
+                        // UK Y6 Equations with two unknowns
+                        if (rng.nextBoolean()) {
+                            // a + b = sum and a - b = diff -> find a (or b)
+                            val bVal = rng.nextInt(2, 12)
+                            val diff = rng.nextInt(2, 10)
+                            val aVal = bVal + diff
+                            val sum = aVal + bVal
+                            MathQuestion(
+                                id = id,
+                                categoryId = "algebra_ratio",
+                                level = 5,
+                                relativeScale = 0.90,
+                                prompt = "Two whole numbers satisfy a + b = $sum and a − b = $diff. What is a?",
+                                expression = "a + b = $sum,  a − b = $diff",
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = aVal.toString(),
+                                explanation = "Add the two clues: 2a = ${sum + diff}, so a = $aVal (and b = $bVal)."
+                            )
+                        } else {
+                            // 2a + b = rhs1 and a + b = rhs2 -> find a
+                            val aVal = rng.nextInt(3, 13)
+                            val bVal = rng.nextInt(2, 12)
+                            val rhs1 = 2 * aVal + bVal
+                            val rhs2 = aVal + bVal
+                            MathQuestion(
+                                id = id,
+                                categoryId = "algebra_ratio",
+                                level = 5,
+                                relativeScale = 0.92,
+                                prompt = "Find the value of a when 2a + b = $rhs1 and a + b = $rhs2.",
+                                expression = "2a + b = $rhs1,  a + b = $rhs2",
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = aVal.toString(),
+                                explanation = "The difference between 2a + b and a + b is just a: $rhs1 − $rhs2 = $aVal."
+                            )
+                        }
                     }
                     else -> {
                         val v = letters[rng.nextInt(letters.size)]

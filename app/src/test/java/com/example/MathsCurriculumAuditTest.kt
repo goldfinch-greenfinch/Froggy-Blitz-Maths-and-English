@@ -12,21 +12,21 @@ import org.junit.Test
 import kotlin.random.Random
 
 /**
- * Exhaustive automated audit of all 34 UK Primary Maths categories × 5 levels (170 levels):
- * - Curriculum ordering & prerequisite DAG integrity
- * - Mathematical, grammatical, and visual diagram invariants across 20,000+ generated questions
+ * Exhaustive automated audit of all 42 UK Primary Maths categories × 5 levels (210 levels):
+ * - Curriculum ordering, startYearGroup monotonicity & prerequisite DAG integrity
+ * - Mathematical, grammatical, and visual diagram invariants across 25,000+ generated questions
  * - Regression guards for previously broken/duplicate/ambiguous levels
- * - Question pool variability across all 170 levels to prevent repeats
+ * - Question pool variability across all 210 levels to prevent repeats
  */
 class MathsCurriculumAuditTest {
 
     @Test
     fun `maths curriculum ordering aligns strictly with difficulty rank and prerequisites`() {
         val cats = CurriculumRegistry.categories
-        assertEquals("Expected 34 Maths categories", 34, cats.size)
+        assertEquals("Expected 42 Maths categories", 42, cats.size)
 
         val orders = cats.map { it.curriculumOrder }
-        assertEquals("curriculumOrder must be strictly 1..34 in sequence", (1..34).toList(), orders)
+        assertEquals("curriculumOrder must be strictly 1..42 in sequence", (1..42).toList(), orders)
 
         val byId = cats.associateBy { it.id }
         for (i in 1 until cats.size) {
@@ -55,12 +55,16 @@ class MathsCurriculumAuditTest {
                     "Prerequisite ${parent!!.id} (order ${parent.curriculumOrder}) must precede ${cat.id} (order ${cat.curriculumOrder})",
                     parent.curriculumOrder < cat.curriculumOrder
                 )
+                assertTrue(
+                    "Prerequisite ${parent.id} (Y${parent.startYearGroup}) must not start later than ${cat.id} (Y${cat.startYearGroup})",
+                    parent.startYearGroup <= cat.startYearGroup
+                )
             }
         }
     }
 
     @Test
-    fun `all 170 maths levels satisfy math visual and input invariants with no broken questions`() {
+    fun `all 210 maths levels satisfy math visual and input invariants with no broken questions`() {
         val rng = Random(20261216)
         val fracRegex = Regex("""^\d+/\d+$""")
 
@@ -161,6 +165,29 @@ class MathsCurriculumAuditTest {
                         is QuestionVisual.CoordinateGridDiagram -> {
                             assertTrue("Coordinate point out of range in $tag", v.pointX in v.minCoord..v.maxCoord && v.pointY in v.minCoord..v.maxCoord)
                         }
+                        is QuestionVisual.TallyChartDiagram -> {
+                            assertEquals("Tally labels/counts mismatch in $tag", v.labels.size, v.counts.size)
+                            assertTrue("Tally counts must be positive in $tag", v.counts.all { it > 0 })
+                        }
+                        is QuestionVisual.PictogramDiagram -> {
+                            assertEquals("Pictogram labels/values mismatch in $tag", v.labels.size, v.values.size)
+                            assertTrue("Pictogram keyUnit must be positive in $tag", v.keyUnit > 0)
+                            assertTrue("Pictogram values must be positive in $tag", v.values.all { it > 0 })
+                        }
+                        is QuestionVisual.VennDiagram -> {
+                            assertTrue("Venn labels must be non-blank in $tag", v.leftLabel.isNotBlank() && v.rightLabel.isNotBlank())
+                            assertTrue("Venn diagram must contain at least one item in $tag", (v.leftOnly + v.both + v.rightOnly + v.outside).isNotEmpty())
+                        }
+                        is QuestionVisual.RectilinearLShapeDiagram -> {
+                            assertTrue("L-shape outer must exceed notch in $tag", v.totalWidth > v.cutWidth && v.totalHeight > v.cutHeight)
+                            assertTrue("L-shape notch must be positive in $tag", v.cutWidth > 0 && v.cutHeight > 0)
+                        }
+                        is QuestionVisual.TriangleAreaDiagram -> {
+                            assertTrue("Triangle dimensions must be positive in $tag", v.base > 0 && v.height > 0)
+                        }
+                        is QuestionVisual.ParallelogramAreaDiagram -> {
+                            assertTrue("Parallelogram dimensions must be positive in $tag", v.base > 0 && v.height > 0)
+                        }
                         else -> Unit
                     }
 
@@ -234,13 +261,62 @@ class MathsCurriculumAuditTest {
         assertTrue("volume_cuboids L4 should include cubes", volL4Prompts.any { it.contains("cube", ignoreCase = true) && !it.contains("cuboid", ignoreCase = true) })
         assertTrue("volume_cuboids L4 should include cuboids", volL4Prompts.any { it.contains("cuboid", ignoreCase = true) })
 
-        // timetables_graphs L5 ("Pie Charts") should include percentage-labelled pie charts at high scale
-        val pieL5Visuals = (1..40).mapNotNull { QuestionGenerator.generate("timetables_graphs", 5, 0.85, rng).visual as? QuestionVisual.PieChartDiagram }
+        // timetables_graphs L5 ("Pie Charts") should include percentage-labelled pie charts and 360° pie angles
+        val pieL5Questions = (1..80).map { QuestionGenerator.generate("timetables_graphs", 5, 0.85, rng) }
+        val pieL5Visuals = pieL5Questions.mapNotNull { it.visual as? QuestionVisual.PieChartDiagram }
         assertTrue("timetables_graphs L5 should include percentage pie charts", pieL5Visuals.any { it.showPercentLabels })
+        assertTrue("timetables_graphs L5 should include 360° pie angle questions", pieL5Questions.any { it.unitSuffix == "°" })
+
+        // time_clocks L4 must include Roman numeral clocks; L5 must include unit conversions
+        val romanClocks = (1..80).mapNotNull { QuestionGenerator.generate("time_clocks", 4, 0.5, rng).visual as? QuestionVisual.AnalogueClock }
+        assertTrue("time_clocks L4 should include Roman numeral clocks", romanClocks.any { it.useRomanNumerals })
+        val timeL5Units = (1..80).mapNotNull { QuestionGenerator.generate("time_clocks", 5, 0.5, rng).unitSuffix }
+        assertTrue("time_clocks L5 should include seconds/hours conversions", timeL5Units.any { it == "secs" || it == "hrs" })
+
+        // uk_money L3 must include UK banknotes
+        val moneyL3Prompts = (1..60).map { QuestionGenerator.generate("uk_money", 3, 0.5, rng).prompt }
+        assertTrue("uk_money L3 should include banknotes", moneyL3Prompts.any { it.contains("note", ignoreCase = true) })
+
+        // factors_primes L5 must include prime factors
+        val fpL5Prompts = (1..60).map { QuestionGenerator.generate("factors_primes", 5, 0.6, rng).prompt }
+        assertTrue("factors_primes L5 should include prime factor questions", fpL5Prompts.any { it.contains("PRIME FACTOR", ignoreCase = true) })
+
+        // powers_of_ten L4 & L5 must include decimals ×/÷ 1000
+        val p10L4Exprs = (1..40).map { QuestionGenerator.generate("powers_of_ten", 4, 0.85, rng).expression.orEmpty() }
+        val p10L5Exprs = (1..60).map { QuestionGenerator.generate("powers_of_ten", 5, 0.85, rng).expression.orEmpty() }
+        assertTrue("powers_of_ten L4 should include decimals × 1000", p10L4Exprs.any { it.contains("× 1000") })
+        assertTrue("powers_of_ten L5 should include ÷ 1000", p10L5Exprs.any { it.contains("÷ 1000") })
+
+        // angles_triangles_circles L3 must include vertically opposite angles
+        val angleL3Prompts = (1..60).map { QuestionGenerator.generate("angles_triangles_circles", 3, 0.5, rng).prompt }
+        assertTrue("angles_triangles_circles L3 should include vertically opposite angles", angleL3Prompts.any { it.contains("cross", ignoreCase = true) })
+
+        // algebra_ratio L1 function machines, L4 formulae, L5 two unknowns
+        val algL1Prompts = (1..60).map { QuestionGenerator.generate("algebra_ratio", 1, 0.7, rng).prompt }
+        val algL4Prompts = (1..60).map { QuestionGenerator.generate("algebra_ratio", 4, 0.6, rng).prompt }
+        val algL5Exprs = (1..60).map { QuestionGenerator.generate("algebra_ratio", 5, 0.7, rng).expression.orEmpty() }
+        assertTrue("algebra_ratio L1 should include function machines", algL1Prompts.any { it.contains("function machine", ignoreCase = true) })
+        assertTrue("algebra_ratio L4 should include formulae", algL4Prompts.any { it.contains("formula", ignoreCase = true) || it.contains("T =") || it.contains("C =") })
+        assertTrue("algebra_ratio L5 should include two-unknown equations", algL5Exprs.any { it.contains("a + b") })
+
+        // All 8 new UK KS1/KS2 statutory gap categories must exist and produce rich visuals/content
+        val newGapIds = listOf(
+            "odd_even_ordering",
+            "pictograms_tallies",
+            "lines_polygons",
+            "large_numbers_rounding",
+            "decimal_mastery",
+            "fraction_operations",
+            "area_perimeter_plus",
+            "ratio_proportion"
+        )
+        for (newId in newGapIds) {
+            assertTrue("New category $newId should be registered", CurriculumRegistry.categories.any { it.id == newId })
+        }
     }
 
     @Test
-    fun `every single maths level across all 34 categories has strong question variability`() {
+    fun `every single maths level across all 42 categories has strong question variability`() {
         val rng = Random(98765)
         val lowVarietyFailures = mutableListOf<String>()
 

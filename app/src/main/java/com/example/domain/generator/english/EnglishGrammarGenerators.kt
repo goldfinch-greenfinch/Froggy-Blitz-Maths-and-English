@@ -55,7 +55,9 @@ object EnglishGrammarGenerators {
         Triple("When does the next train arrive?", "Question", "It asks for information and ends with '?'."),
         Triple("The lighthouse shines across the bay.", "Statement", "It states a fact and ends with a full stop."),
         Triple("Have you packed your swimming kit?", "Question", "It asks a question and ends with '?'."),
-        Triple("Autumn leaves floated across the pond.", "Statement", "It tells us what happened and ends with a full stop.")
+        Triple("Autumn leaves floated across the pond.", "Statement", "It tells us what happened and ends with a full stop."),
+        Triple("Who left this bright yellow umbrella here?", "Question", "It asks a question starting with 'Who' and ends with '?'."),
+        Triple("Twelve frogs rested on the warm stones.", "Statement", "It gives information and ends with a full stop.")
     )
     private val cmdVsExclaim = listOf(
         Triple("Put your coat on the peg.", "Command", "Starts with an imperative ('bossy') verb telling you to do something!"),
@@ -65,7 +67,9 @@ object EnglishGrammarGenerators {
         Triple("Close the garden gate behind you.", "Command", "Starts with the imperative verb 'Close' to give an instruction."),
         Triple("What a noisy storm we had!", "Exclamation", "Starts with 'What', includes a verb ('had'), and ends with '!'."),
         Triple("Fold the green paper neatly in half.", "Command", "Starts with the imperative verb 'Fold' — it is a command."),
-        Triple("How swiftly the fox leaped the wall!", "Exclamation", "Starts with 'How', includes a verb ('leaped'), and ends with '!'.")
+        Triple("How swiftly the fox leaped the wall!", "Exclamation", "Starts with 'How', includes a verb ('leaped'), and ends with '!'."),
+        Triple("Pass the watering can to Grandad.", "Command", "Starts with the imperative verb 'Pass' — it gives an instruction."),
+        Triple("What a dazzling sunset painted the bay!", "Exclamation", "Starts with 'What', includes a verb ('painted'), and ends with '!'.")
     )
     private val allFourTypes = listOf(
         Triple("Please close the classroom window.", "Command", "Gives an instruction using the imperative verb 'close'."),
@@ -75,7 +79,9 @@ object EnglishGrammarGenerators {
         Triple("How sparkling the pond looks today!", "Exclamation", "Starts with 'How', has a verb ('looks'), and ends with '!'."),
         Triple("Turn left at the red postbox.", "Command", "Gives a clear direction with the bossy verb 'Turn'."),
         Triple("Why do hedgehogs hibernate in winter?", "Question", "Asks a question and ends with '?'."),
-        Triple("The baker arranged warm loaves on the tray.", "Statement", "Tells us a fact and ends with a full stop.")
+        Triple("The baker arranged warm loaves on the tray.", "Statement", "Tells us a fact and ends with a full stop."),
+        Triple("Check your compass before setting off.", "Command", "Gives an instruction starting with the imperative verb 'Check'."),
+        Triple("What a peaceful meadow we discovered!", "Exclamation", "Starts with 'What', contains a verb ('discovered'), and ends with '!'.")
     )
     private val transformSentences = listOf(
         Triple("Turn this STATEMENT into a QUESTION:\n'You are coming to the park.'", "Are you coming to the park?", listOf("Come to the park now.", "What a nice park it is!", "You came to the park.")),
@@ -85,7 +91,9 @@ object EnglishGrammarGenerators {
         Triple("Turn this QUESTION into a STATEMENT:\n'Is the library open today?'", "The library is open today.", listOf("Open the library now.", "How open the library is!", "Was the library open?")),
         Triple("Which sentence is a COMMAND?", "Wash your muddy boots outside.", listOf("How muddy your boots are!", "Are your boots muddy?", "Your boots are very muddy.")),
         Triple("Turn this STATEMENT into a QUESTION:\n'She can swim twenty lengths.'", "Can she swim twenty lengths?", listOf("Swim twenty lengths now.", "How far she can swim!", "She swam twenty lengths.")),
-        Triple("Which is a true UK SATs EXCLAMATION sentence?", "What a giant pumpkin you grew!", listOf("Stop running near the pond!", "Did you grow that pumpkin?", "You grew a giant pumpkin."))
+        Triple("Which is a true UK SATs EXCLAMATION sentence?", "What a giant pumpkin you grew!", listOf("Stop running near the pond!", "Did you grow that pumpkin?", "You grew a giant pumpkin.")),
+        Triple("Turn this STATEMENT into a QUESTION:\n'They have visited York Minster.'", "Have they visited York Minster?", listOf("Visit York Minster soon.", "What a huge minster it is!", "They visited York Minster.")),
+        Triple("Turn this QUESTION into a COMMAND:\n'Could you lock the shed door?'", "Lock the shed door, please.", listOf("You locked the shed door.", "How sturdy the shed door is!", "Did you lock the door?"))
     )
 
     fun generateSentenceTypes(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
@@ -160,7 +168,9 @@ object EnglishGrammarGenerators {
         Triple("Last Saturday, we", "sandcastles on the beach.", "built" to listOf("builds", "building", "build")),
         Triple("Every winter, robins", "our bird feeder.", "visit" to listOf("visited", "visiting", "visits")),
         Triple("Earlier today, Leo", "a tall tower of blocks.", "stacked" to listOf("stacks", "stacking", "stack")),
-        Triple("Usually, the school bell", "at nine o'clock.", "rings" to listOf("rang", "ringing", "ring"))
+        Triple("Usually, the school bell", "at nine o'clock.", "rings" to listOf("rang", "ringing", "ring")),
+        Triple("Last autumn, geese", "south over our village.", "flew" to listOf("fly", "flying", "flies")),
+        Triple("Every Friday, our class", "for twenty minutes.", "swims" to listOf("swam", "swimming", "swum"))
     )
     private val irregularPast = listOf(
         Triple("catch (past tense)", "caught", listOf("catched", "catcht", "cought")),
@@ -170,7 +180,10 @@ object EnglishGrammarGenerators {
         Triple("write (past tense)", "wrote", listOf("writed", "wroted", "written")),
         Triple("bring (past tense)", "brought", listOf("bringed", "brang", "bought")),
         Triple("fly (past tense)", "flew", listOf("flied", "flowed", "flown")),
-        Triple("draw (past tense)", "drew", listOf("drawed", "drawn", "drowed"))
+        Triple("draw (past tense)", "drew", listOf("drawed", "drawn", "drowed")),
+        Triple("choose (past tense)", "chose", listOf("choosed", "chosen", "chosed")),
+        Triple("speak (past tense)", "spoke", listOf("speaked", "spoken", "spake")),
+        Triple("sing (past tense)", "sang", listOf("singed", "sung", "song"))
     )
     private val progressiveItems = listOf(
         Triple("The frogs were leaping across the lily pads.", "Past progressive", "'were + -ing' shows an ongoing action in the past."),
@@ -180,7 +193,9 @@ object EnglishGrammarGenerators {
         Triple("The puppies are chasing yellow leaves.", "Present progressive", "'are + -ing' is happening right now — present progressive!"),
         Triple("Grandad was mending the wooden bench.", "Past progressive", "'was + -ing' shows an ongoing past action."),
         Triple("I am learning a new song on the recorder.", "Present progressive", "'am + -ing' is the present progressive tense."),
-        Triple("Snowflakes were drifting onto the window sill.", "Past progressive", "'were + -ing' is the past progressive tense.")
+        Triple("Snowflakes were drifting onto the window sill.", "Past progressive", "'were + -ing' is the past progressive tense."),
+        Triple("The baker is dusting the loaves with flour.", "Present progressive", "'is + -ing' shows an action happening right now."),
+        Triple("Two otters were diving beneath the wooden pier.", "Past progressive", "'were + -ing' shows an ongoing past action.")
     )
     private val presentPerfect = listOf(
         Triple("She", "finished all three chapters already.", "has" to listOf("is", "was", "did")),
@@ -190,7 +205,9 @@ object EnglishGrammarGenerators {
         Triple("The robins", "built a cosy nest in the ivy.", "have" to listOf("has", "are", "were")),
         Triple("Maya has", "two gold stars this morning.", "won" to listOf("win", "winning", "winned")),
         Triple("I", "never visited Snowdonia before.", "have" to listOf("has", "am", "was")),
-        Triple("Dad has", "a delicious loaf of soda bread.", "baked" to listOf("bake", "baking", "bakes"))
+        Triple("Dad has", "a delicious loaf of soda bread.", "baked" to listOf("bake", "baking", "bakes")),
+        Triple("Our sunflowers have", "taller than the fence!", "grown" to listOf("grew", "grow", "growing")),
+        Triple("Has Leo", "his thank-you letter yet?", "written" to listOf("wrote", "write", "writing"))
     )
     private val pastPerfectMix = listOf(
         Triple("By the time we arrived, the train had departed.", "Past perfect", "'had + past participle' shows an earlier past action."),
@@ -200,7 +217,9 @@ object EnglishGrammarGenerators {
         Triple("We have learned ten new spellings this week.", "Present perfect", "'have + learned' is the present perfect tense."),
         Triple("The fox crept quietly across the lane.", "Simple past", "'crept' alone is the simple past tense."),
         Triple("Before the rain began, we had packed our tent.", "Past perfect", "'had + packed' shows an action finished before another past event."),
-        Triple("The kettle was whistling in the kitchen.", "Past progressive", "'was + -ing' is the past progressive tense.")
+        Triple("The kettle was whistling in the kitchen.", "Past progressive", "'was + -ing' is the past progressive tense."),
+        Triple("By dusk, the lighthouse keeper had lit the great lamp.", "Past perfect", "'had + lit' shows an action completed before dusk."),
+        Triple("She has broken the school high-jump record!", "Present perfect", "'has + broken' connects a past achievement to now.")
     )
 
     fun generateTenses(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
@@ -258,7 +277,9 @@ object EnglishGrammarGenerators {
         Triple("Sam ran very fast,", "he still missed the bus.", "but" to listOf("and", "or", "so")),
         Triple("Do you want an apple", "a banana for your snack?", "or" to listOf("but", "so", "and")),
         Triple("The sun was shining,", "we walked to the park.", "so" to listOf("but", "or", "yet")),
-        Triple("Maya opened her book", "began to read quietly.", "and" to listOf("but", "or", "so"))
+        Triple("Maya opened her book", "began to read quietly.", "and" to listOf("but", "or", "so")),
+        Triple("The cake looked plain,", "it tasted absolutely delicious.", "but" to listOf("and", "or", "so")),
+        Triple("Shall we hike up the hill", "stroll beside the canal?", "or" to listOf("but", "so", "and"))
     )
     private val ks1SubConj = listOf(
         Triple("We cheered loudly", "our team scored a goal.", "when" to listOf("if", "unless", "or")),
@@ -268,7 +289,9 @@ object EnglishGrammarGenerators {
         Triple("The frogs hid in the reeds", "a heron landed nearby.", "when" to listOf("if", "or", "but")),
         Triple("We stayed inside at break", "hailstones started falling.", "because" to listOf("if", "or", "but")),
         Triple("Take a raincoat", "the sky turns dark later.", "if" to listOf("because", "or", "but")),
-        Triple("Everyone smiled", "the puppy wagged its tail.", "when" to listOf("if", "unless", "or"))
+        Triple("Everyone smiled", "the puppy wagged its tail.", "when" to listOf("if", "unless", "or")),
+        Triple("The robin sang louder", "the sun peeked through.", "when" to listOf("if", "or", "but")),
+        Triple("We brought extra blankets", "the barn was chilly.", "because" to listOf("if", "or", "but"))
     )
     private val ks2SubConj = listOf(
         Triple("We continued our coastal walk", "the wind was howling.", "although" to listOf("unless", "until", "so")),
@@ -278,7 +301,9 @@ object EnglishGrammarGenerators {
         Triple("Wash the paintbrushes", "the paint dries hard.", "before" to listOf("although", "unless", "since")),
         Triple("We have walked to school", "our new footpath opened.", "since" to listOf("unless", "until", "although")),
         Triple("He finished the puzzle", "it had five hundred pieces.", "even though" to listOf("unless", "until", "while")),
-        Triple("We waited under the shelter", "the thunder stopped.", "until" to listOf("although", "unless", "because"))
+        Triple("We waited under the shelter", "the thunder stopped.", "until" to listOf("although", "unless", "because")),
+        Triple("The squirrels hide acorns", "the winter frost arrives.", "before" to listOf("although", "unless", "since")),
+        Triple("We cheered our rivals", "we had lost the final.", "although" to listOf("until", "unless", "while"))
     )
     private val mainVsSubClause = listOf(
         Triple("Although it was foggy, the ferry reached the pier.", "Although it was foggy", "Subordinate clause"),
@@ -288,7 +313,9 @@ object EnglishGrammarGenerators {
         Triple("Until the kettle boils, set out the mugs.", "Until the kettle boils", "Subordinate clause"),
         Triple("The stars gleamed brightly after the clouds cleared.", "The stars gleamed brightly", "Main clause"),
         Triple("Since you finished early, you may read quietly.", "Since you finished early", "Subordinate clause"),
-        Triple("Oliver packed his torch before darkness fell.", "Oliver packed his torch", "Main clause")
+        Triple("Oliver packed his torch before darkness fell.", "Oliver packed his torch", "Main clause"),
+        Triple("While the orchestra tuned up, the audience settled down.", "While the orchestra tuned up", "Subordinate clause"),
+        Triple("The lantern glowed warmly unless the breeze blew in.", "The lantern glowed warmly", "Main clause")
     )
     private data class RelativeClauseItem(
         val sentence: String,
@@ -304,7 +331,11 @@ object EnglishGrammarGenerators {
         RelativeClauseItem("We crossed the bridge that spans the narrow gorge.", "that spans the narrow gorge", listOf("We crossed", "the bridge", "We crossed the bridge"), "'that spans the narrow gorge' describes the bridge."),
         RelativeClauseItem("Our coach, who played for Wales, taught us passing.", "who played for Wales", listOf("Our coach", "taught us passing", "us passing"), "'who played for Wales' adds extra information about the coach."),
         RelativeClauseItem("The lantern, which glowed amber, lit the path.", "which glowed amber", listOf("The lantern", "lit the path", "The lantern lit"), "'which glowed amber' is an embedded relative clause."),
-        RelativeClauseItem("I found the book that you recommended yesterday.", "that you recommended yesterday", listOf("I found", "the book", "I found the book"), "'that you recommended yesterday' is the relative clause.")
+        RelativeClauseItem("I found the book that you recommended yesterday.", "that you recommended yesterday", listOf("I found", "the book", "I found the book"), "'that you recommended yesterday' is the relative clause."),
+        // Year 5 DfE Appendix 2: relative clauses with where/when & omitted relative pronouns!
+        RelativeClauseItem("We visited the village where Grandad grew up.", "where Grandad grew up", listOf("We visited", "the village", "We visited the village"), "'where Grandad grew up' is a relative clause introduced by 'where'."),
+        RelativeClauseItem("The book I borrowed yesterday was thrilling.", "I borrowed yesterday", listOf("The book", "was thrilling", "The book was"), "Year 5 statutory skill: an omitted relative pronoun — 'The book (that) I borrowed yesterday'!"),
+        RelativeClauseItem("The folk song we rehearsed all week won first prize.", "we rehearsed all week", listOf("The folk song", "won first prize", "The folk song won"), "Omitted relative pronoun: 'The folk song (that) we rehearsed all week'!")
     )
 
     fun generateConjunctions(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
@@ -363,7 +394,11 @@ object EnglishGrammarGenerators {
         Triple("Which sentence shows the speaker is 100% certain?", "The train will arrive at 10:15.", listOf("The train might arrive at 10:15.", "The train could arrive at 10:15.", "The train may arrive at 10:15.")),
         Triple("Which sentence shows the LEAST certainty?", "It might snow on the moors tonight.", listOf("It will snow on the moors tonight.", "It must be snowing right now.", "It shall snow before dawn.")),
         Triple("Which modal verb shows strong obligation or certainty?", "must", listOf("might", "could", "may")),
-        Triple("Which sentence is CERTAIN to happen?", "The Sun will rise in the east tomorrow.", listOf("The Sun might rise in the east.", "The Sun could rise in the east.", "The Sun may rise in the east."))
+        Triple("Which sentence is CERTAIN to happen?", "The Sun will rise in the east tomorrow.", listOf("The Sun might rise in the east.", "The Sun could rise in the east.", "The Sun may rise in the east.")),
+        Triple("Which sentence shows POSSIBILITY rather than certainty?", "A red squirrel could appear in the pines.", listOf("A red squirrel will appear at noon.", "A red squirrel must be in that pine.", "A red squirrel shall appear soon.")),
+        Triple("Which modal verb is strongest for a firm promise?", "shall", listOf("might", "could", "may")),
+        Triple("Which sentence shows the HIGHEST certainty?", "The library will definitely open at nine.", listOf("The library might open at nine.", "The library could open at nine.", "The library may open at nine.")),
+        Triple("Which modal verb shows lower certainty than 'will'?", "may", listOf("must", "shall", "won't"))
     )
     private val obligationItems = listOf(
         Triple("Drivers", "stop when the traffic light turns red.", "must" to listOf("might", "could", "may")),
@@ -371,7 +406,11 @@ object EnglishGrammarGenerators {
         Triple("Excuse me,", "I borrow your pencil sharpener?", "may" to listOf("must", "will", "shall")),
         Triple("Swimmers", "never run on the wet poolside tiles.", "must" to listOf("might", "may", "would")),
         Triple("You", "check your spelling before handing work in.", "should" to listOf("might", "may", "would")),
-        Triple("Every passenger", "wear a seatbelt during the journey.", "must" to listOf("might", "could", "may"))
+        Triple("Every passenger", "wear a seatbelt during the journey.", "must" to listOf("might", "could", "may")),
+        Triple("You", "rest your sprained ankle for a couple of days.", "ought to" to listOf("might", "will", "shall")),
+        Triple("Excuse me,", "we open the hall window slightly?", "could" to listOf("must", "shall", "ought")),
+        Triple("Cyclists", "use lights after dusk by law.", "must" to listOf("might", "may", "would")),
+        Triple("We", "always thank volunteers who run our sports club.", "should" to listOf("might", "may", "would"))
     )
     private val possibilityAdverbs = listOf(
         Triple("Perhaps we will spot a red squirrel today.", "Perhaps", "'Perhaps' is an adverb of possibility."),
@@ -381,7 +420,9 @@ object EnglishGrammarGenerators {
         Triple("Maybe the ferry will sail earlier today.", "Maybe", "'Maybe' is an adverb of possibility."),
         Triple("Certainly our team trained hard for the cup.", "Certainly", "'Certainly' is an adverb showing strong certainty."),
         Triple("Probably the bakery has sold out of scones.", "Probably", "'Probably' is an adverb showing likelihood."),
-        Triple("Undoubtedly the castle view is magnificent.", "Undoubtedly", "'Undoubtedly' is an adverb showing complete certainty.")
+        Triple("Undoubtedly the castle view is magnificent.", "Undoubtedly", "'Undoubtedly' is an adverb showing complete certainty."),
+        Triple("Clearly the badger dug that burrow last night.", "Clearly", "'Clearly' is an adverb showing strong certainty."),
+        Triple("Likely the coach will arrive ten minutes early.", "Likely", "'Likely' is an adverb of possibility.")
     )
     private data class ModalDeductionItem(
         val prompt: String,
@@ -445,7 +486,9 @@ object EnglishGrammarGenerators {
         Triple("That little hedgehog", "for slugs after dusk.", "hunts" to listOf("hunt", "hunting", "are hunting")),
         Triple("Fresh strawberries", "sweet in July.", "taste" to listOf("tastes", "tasting", "is tasting")),
         Triple("The steam train", "slowly out of York station.", "glides" to listOf("glide", "gliding", "are gliding")),
-        Triple("Two playful otters", "along the riverbank.", "splash" to listOf("splashes", "splashing", "is splashing"))
+        Triple("Two playful otters", "along the riverbank.", "splash" to listOf("splashes", "splashing", "is splashing")),
+        Triple("Every runner in the relay", "the baton cleanly.", "passes" to listOf("pass", "passing", "were passing")),
+        Triple("Golden daffodils", "beside the churchyard wall.", "bloom" to listOf("blooms", "blooming", "is blooming"))
     )
     private val compoundSubjectItems = listOf(
         Triple("Maya and Sam", "building a bug hotel.", "are" to listOf("is", "was", "am")),
@@ -455,7 +498,9 @@ object EnglishGrammarGenerators {
         Triple("Wind and rain", "rattling the conservatory roof.", "were" to listOf("was", "is", "be")),
         Triple("Neither Leo nor Priya", "forgotten their map.", "has" to listOf("have", "are", "were")),
         Triple("Apples and pears", "well in this orchard.", "grow" to listOf("grows", "growing", "is growing")),
-        Triple("Either the blue pen or the red pen", "missing.", "is" to listOf("are", "were", "be"))
+        Triple("Either the blue pen or the red pen", "missing.", "is" to listOf("are", "were", "be")),
+        Triple("Both the library and the museum", "free entry on Sundays.", "offer" to listOf("offers", "offering", "is offering")),
+        Triple("Neither the wind nor the mist", "stopped the ferry.", "has" to listOf("have", "are", "were"))
     )
     private val spotSubject = listOf(
         Triple("The nimble frog caught a buzzing fly.", "frog", "Who did the catching? The 'frog' is the subject!"),
@@ -465,7 +510,9 @@ object EnglishGrammarGenerators {
         Triple("Clever Oliver solved the tricky riddle.", "Oliver", "'Oliver' performed the action 'solved' — the subject!"),
         Triple("The hungry robin pecked the breadcrumbs.", "robin", "'robin' is doing the pecking — it is the subject!"),
         Triple("A heavy parcel arrived this morning.", "parcel", "'parcel' is what arrived — it is the subject!"),
-        Triple("Our cheerful choir sang three folk songs.", "choir", "'choir' performed the singing — it is the subject!")
+        Triple("Our cheerful choir sang three folk songs.", "choir", "'choir' performed the singing — it is the subject!"),
+        Triple("The eager scout lit a warm campfire.", "scout", "'scout' performed the action 'lit' — it is the subject!"),
+        Triple("A bright dragonfly skimmed the calm pond.", "dragonfly", "'dragonfly' did the skimming — it is the subject!")
     )
     private val spotObject = listOf(
         Triple("The baker iced the sponge cake.", "cake", "What received the action of 'iced'? The 'cake' is the object!"),
@@ -475,7 +522,9 @@ object EnglishGrammarGenerators {
         Triple("Maya painted a dazzling rainbow.", "rainbow", "'rainbow' received the action 'painted' — the object!"),
         Triple("The lifeguard rescued the drifting kayak.", "kayak", "'kayak' received the action 'rescued' — the object!"),
         Triple("Grandad mended the wooden gate.", "gate", "'gate' received the action 'mended' — the object!"),
-        Triple("The cheerful postman delivered a parcel.", "parcel", "'parcel' is the object of the verb 'delivered'!")
+        Triple("The cheerful postman delivered a parcel.", "parcel", "'parcel' is the object of the verb 'delivered'!"),
+        Triple("The violinist tuned her polished violin.", "violin", "'violin' received the action 'tuned' — it is the object!"),
+        Triple("Two badgers dug a deep tunnel.", "tunnel", "'tunnel' received the action 'dug' — it is the object!")
     )
     private val complexAgreement = listOf(
         Triple("The box of shiny marbles", "on the top shelf.", "is" to listOf("are", "were", "be")),
@@ -485,7 +534,9 @@ object EnglishGrammarGenerators {
         Triple("Everyone in Year 6", "forward to camp.", "looks" to listOf("look", "are looking", "were looking")),
         Triple("The pages of this ancient atlas", "very fragile.", "are" to listOf("is", "was", "be")),
         Triple("One of the library books", "a torn cover.", "has" to listOf("have", "are having", "were having")),
-        Triple("The puppies in the cosy kennel", "softly.", "sleep" to listOf("sleeps", "is sleeping", "was sleeping"))
+        Triple("The puppies in the cosy kennel", "softly.", "sleep" to listOf("sleeps", "is sleeping", "was sleeping")),
+        Triple("A flock of migrating swallows", "above the reed beds.", "wheels" to listOf("wheel", "are wheeling", "were wheeling")),
+        Triple("The keys to the wooden shed", "hanging by the door.", "are" to listOf("is", "was", "be"))
     )
 
     fun generateSubjectObject(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
@@ -548,7 +599,11 @@ object EnglishGrammarGenerators {
         Triple("Rewrite in PASSIVE voice:\n'The wind blew down the fence.'", "The fence was blown down by the wind.", listOf("The wind was blowing the fence.", "The fence blew down the wind.", "The wind blows down the fence.")),
         Triple("Rewrite in PASSIVE voice:\n'Leo designed the wooden bridge.'", "The wooden bridge was designed by Leo.", listOf("Leo was designing the wooden bridge.", "The wooden bridge designed Leo.", "Leo had designed the wooden bridge.")),
         Triple("Rewrite in PASSIVE voice:\n'The choir sang the anthem.'", "The anthem was sung by the choir.", listOf("The choir was singing the anthem.", "The anthem sang the choir.", "The choir sings the anthem.")),
-        Triple("Rewrite in PASSIVE voice:\n'The gardener watered the roses.'", "The roses were watered by the gardener.", listOf("The gardener was watering the roses.", "The roses watered the gardener.", "The gardener has watered the roses."))
+        Triple("Rewrite in PASSIVE voice:\n'The gardener watered the roses.'", "The roses were watered by the gardener.", listOf("The gardener was watering the roses.", "The roses watered the gardener.", "The gardener has watered the roses.")),
+        Triple("Rewrite in PASSIVE voice:\n'The pupils built a bug hotel.'", "A bug hotel was built by the pupils.", listOf("The pupils were building a bug hotel.", "A bug hotel built the pupils.", "The pupils have built a bug hotel.")),
+        Triple("Rewrite in PASSIVE voice:\n'The mechanic fixed both bicycles.'", "Both bicycles were fixed by the mechanic.", listOf("The mechanic was fixing both bicycles.", "Both bicycles fixed the mechanic.", "The mechanic fixes both bicycles.")),
+        Triple("Rewrite in PASSIVE voice:\n'The author signed sixty books.'", "Sixty books were signed by the author.", listOf("The author was signing sixty books.", "Sixty books signed the author.", "The author has signed sixty books.")),
+        Triple("Rewrite in PASSIVE voice:\n'The lifeguard spotted the kayaker.'", "The kayaker was spotted by the lifeguard.", listOf("The lifeguard was spotting the kayaker.", "The kayaker spotted the lifeguard.", "The lifeguard spots the kayaker."))
     )
     private val passiveToActive = listOf(
         Triple("Rewrite in ACTIVE voice:\n'The goal was scored by Zara.'", "Zara scored the goal.", listOf("The goal scored Zara.", "Zara was scored by the goal.", "The goal was scoring Zara.")),
@@ -556,7 +611,11 @@ object EnglishGrammarGenerators {
         Triple("Which sentence is an AGENTLESS passive (doer not named)?", "The classroom window was shattered overnight.", listOf("Sam accidentally broke the window.", "The window was broken by a stray football.", "Someone threw a ball at the window.")),
         Triple("Rewrite in ACTIVE voice:\n'The cake was iced by Mum.'", "Mum iced the cake.", listOf("The cake iced Mum.", "Mum was iced by the cake.", "The cake was icing Mum.")),
         Triple("Rewrite in ACTIVE voice:\n'The parcel was delivered by Ali.'", "Ali delivered the parcel.", listOf("The parcel delivered Ali.", "Ali was delivered by the parcel.", "The parcel was delivering Ali.")),
-        Triple("Which sentence is an AGENTLESS passive (doer not named)?", "Fifty oak trees were planted along the lane.", listOf("Volunteers planted fifty oak trees.", "Fifty oak trees were planted by pupils.", "Our mayor planted the first oak tree."))
+        Triple("Which sentence is an AGENTLESS passive (doer not named)?", "Fifty oak trees were planted along the lane.", listOf("Volunteers planted fifty oak trees.", "Fifty oak trees were planted by pupils.", "Our mayor planted the first oak tree.")),
+        Triple("Rewrite in ACTIVE voice:\n'The mural was painted by Year 6.'", "Year 6 painted the mural.", listOf("The mural painted Year 6.", "Year 6 was painted by the mural.", "The mural was painting Year 6.")),
+        Triple("Rewrite in ACTIVE voice:\n'The lighthouse was built by engineers.'", "Engineers built the lighthouse.", listOf("The lighthouse built engineers.", "Engineers were built by the lighthouse.", "The lighthouse was building engineers.")),
+        Triple("Which sentence is an AGENTLESS passive (doer not named)?", "The ancient coins were unearthed in a Yorkshire field.", listOf("A farmer unearthed the ancient coins.", "The coins were unearthed by a detectorist.", "Archaeologists carefully cleaned the coins.")),
+        Triple("Rewrite in ACTIVE voice:\n'The violin was played by Priya.'", "Priya played the violin.", listOf("The violin played Priya.", "Priya was played by the violin.", "The violin was playing Priya."))
     )
 
     fun generateActivePassive(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {

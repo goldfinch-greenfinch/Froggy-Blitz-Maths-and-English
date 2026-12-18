@@ -195,11 +195,11 @@ class ExpandedGamificationTest {
             StampSetBonusEngine.evaluateNewlyCompletedSets(partialCommon, emptySet()).isEmpty()
         )
 
-        // Full Common set unlocks exactly Pond Naturalist (+25 stars, head_lily_crown)
+        // Full Common set unlocks exactly Pond Naturalist (+125 stars, head_lily_crown)
         val completedCommon = StampSetBonusEngine.evaluateNewlyCompletedSets(commonStamps.toSet(), emptySet())
         assertEquals(1, completedCommon.size)
         assertEquals(StampRarity.COMMON, completedCommon.first().rarity)
-        assertEquals(25, completedCommon.first().bonusStars)
+        assertEquals(125, completedCommon.first().bonusStars)
         assertEquals("head_lily_crown", completedCommon.first().exclusiveAccessoryId)
 
         // Once claimed, Common set is never re-awarded
@@ -210,25 +210,26 @@ class ExpandedGamificationTest {
             ).isEmpty()
         )
 
-        // Completing all 20 stamps when Common already claimed awards Rare, Epic, Mythic
+        // Completing all stamps when Common already claimed awards Rare, Epic, Mythic
         val allStampIds = FrogStampCatalog.all.map { it.id }.toSet()
         val remaining = StampSetBonusEngine.evaluateNewlyCompletedSets(
             ownedStampIds = allStampIds,
             claimedRarityNames = setOf(StampRarity.COMMON.name)
         )
         assertEquals(listOf(StampRarity.RARE, StampRarity.EPIC, StampRarity.MYTHIC), remaining.map { it.rarity })
-        assertEquals(listOf(50, 80, 120), remaining.map { it.bonusStars })
+        assertEquals(listOf(250, 400, 600), remaining.map { it.bonusStars })
     }
 
     @Test
     fun pondCollectibleMilestonesCritterCapAndRareSkinsWorkCorrectly() {
-        // Level 5 unlocks Glowing Firefly
-        val atLevel5 = PondCollectibleCatalog.evaluateMilestoneUnlocks(levelsCompleted = 5, alreadyUnlockedIds = emptySet())
-        assertTrue(atLevel5.any { it.id == "critter_glowing_firefly" })
+        // Level 24 does not unlock Glowing Firefly yet; Level 25 unlocks it
+        assertTrue(PondCollectibleCatalog.evaluateMilestoneUnlocks(levelsCompleted = 24, alreadyUnlockedIds = emptySet()).isEmpty())
+        val atLevel25 = PondCollectibleCatalog.evaluateMilestoneUnlocks(levelsCompleted = 25, alreadyUnlockedIds = emptySet())
+        assertTrue(atLevel25.any { it.id == "critter_glowing_firefly" })
 
         // Already unlocked milestones are skipped
-        val alreadyOwned = atLevel5.map { it.id }.toSet()
-        assertTrue(PondCollectibleCatalog.evaluateMilestoneUnlocks(levelsCompleted = 5, alreadyUnlockedIds = alreadyOwned).isEmpty())
+        val alreadyOwned = atLevel25.map { it.id }.toSet()
+        assertTrue(PondCollectibleCatalog.evaluateMilestoneUnlocks(levelsCompleted = 25, alreadyUnlockedIds = alreadyOwned).isEmpty())
 
         // Equipping critters enforces max 3, deduplicates, and filters invalid IDs
         val raw = "critter_glowing_firefly,bad_id,critter_golden_dragonfly,critter_glowing_firefly,critter_pond_turtle,critter_axolotl"
@@ -316,6 +317,24 @@ class ExpandedGamificationTest {
         }
         assertTrue("Royal chests should drop Legendary/Mythic accessories", sawRoyalHighTierAcc)
         assertTrue("Royal chests should drop Epic collectibles", sawRoyalEpicCollectible)
+
+        // Early-level Royal chests respect the 5,000-level rarity cap for accessories
+        repeat(600) {
+            val earlyRoyalLoot = WorldEncounterEngine.rollChestLoot(
+                tier = ChestTier.ROYAL,
+                ownedAccessoryIds = emptySet(),
+                ownedStampIds = emptySet(),
+                rng = rng,
+                ownedCollectibleIds = emptySet(),
+                levelsCompleted = 50
+            )
+            earlyRoyalLoot.filterIsInstance<ChestLootItem.Accessory>().forEach { drop ->
+                assertTrue(
+                    "Early level 50 Royal chest should respect UNCOMMON accessory cap, got ${drop.accessory.rarity}",
+                    drop.accessory.rarity.tier <= AccessoryRarity.UNCOMMON.tier
+                )
+            }
+        }
     }
 
     @Test
@@ -328,13 +347,14 @@ class ExpandedGamificationTest {
         assertEquals(16, critterLevels.size)
         assertEquals(critterLevels.sorted(), critterLevels)
         assertEquals(critterLevels.distinct(), critterLevels)
-        assertEquals(1000, critterLevels.max())
+        assertEquals(5000, PondCollectibleCatalog.MAX_PET_UNLOCK_LEVEL)
+        assertEquals(5000, critterLevels.max())
         assertEquals(
             "critter_celestial_lotus_phoenix",
             critters.last().id
         )
         assertEquals(
-            1000,
+            5000,
             PondCollectibleCatalog.critterById("critter_celestial_lotus_phoenix")!!.milestoneLevelsRequired
         )
 
@@ -360,17 +380,17 @@ class ExpandedGamificationTest {
             )
         }
 
-        // Reaching level 999 unlocks 15 pets; reaching level 1000 unlocks the final Celestial Lotus Phoenix
-        val unlockedAt999 = PondCollectibleCatalog.evaluateMilestoneUnlocks(
-            levelsCompleted = 999,
+        // Reaching level 4999 unlocks 15 pets; reaching level 5000 unlocks the final Celestial Lotus Phoenix
+        val unlockedAt4999 = PondCollectibleCatalog.evaluateMilestoneUnlocks(
+            levelsCompleted = 4999,
             alreadyUnlockedIds = emptySet()
         ).map { it.id }.toSet()
-        assertFalse(unlockedAt999.contains("critter_celestial_lotus_phoenix"))
-        val unlockedAt1000 = PondCollectibleCatalog.evaluateMilestoneUnlocks(
-            levelsCompleted = 1000,
-            alreadyUnlockedIds = unlockedAt999
+        assertFalse(unlockedAt4999.contains("critter_celestial_lotus_phoenix"))
+        val unlockedAt5000 = PondCollectibleCatalog.evaluateMilestoneUnlocks(
+            levelsCompleted = 5000,
+            alreadyUnlockedIds = unlockedAt4999
         )
-        assertEquals(listOf("critter_celestial_lotus_phoenix"), unlockedAt1000.map { it.id })
+        assertEquals(listOf("critter_celestial_lotus_phoenix"), unlockedAt5000.map { it.id })
 
         val biomeLevels = PondCollectibleCatalog.biomes.mapNotNull { it.milestoneLevelsRequired }
         assertEquals(biomeLevels.sorted(), biomeLevels)

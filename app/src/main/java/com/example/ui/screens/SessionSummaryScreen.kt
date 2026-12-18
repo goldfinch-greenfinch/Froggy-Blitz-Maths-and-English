@@ -149,7 +149,7 @@ fun SessionSummaryScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 20.dp),
+                                .padding(top = 42.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             val frogAppearance = remember(profile.avatarKey, profile.equippedSkinId) {
@@ -184,6 +184,13 @@ fun SessionSummaryScreen(
                             text = stringResource(R.string.summary_title),
                             style = MaterialTheme.typography.displaySmall,
                             color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Level ${profile.levelsCompleted + 1} / ${com.example.domain.gamification.PondCollectibleCatalog.MAX_PET_UNLOCK_LEVEL}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         if (summary.starsEarnedInSession > 0) {

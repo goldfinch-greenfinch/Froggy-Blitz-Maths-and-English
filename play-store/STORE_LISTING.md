@@ -25,10 +25,10 @@ Use the ready-to-paste copy and checklist below when setting up or updating **Fr
   ```
   Froggy Blitz is a fast-paced, adaptive learning game built for UK primary-school children (Reception to Year 6, ages 4–11).
 
-  Hop into quick-fire Maths Blitz and English Blitz rounds that automatically adapt to each child's level! Covering 68 UK primary curriculum topics across Maths and English, Froggy Blitz builds lasting confidence through visual diagrams, interactive phonics and sentence builders, on-device UK read-aloud audio, and playful pond rewards.
+  Hop into quick-fire Maths Blitz and English Blitz rounds that automatically adapt to each child's level! Covering 74 UK primary curriculum topics across Maths and English, Froggy Blitz builds lasting confidence through visual diagrams, interactive phonics and sentence builders, on-device UK read-aloud audio, and playful pond rewards.
 
   KEY FEATURES
-  • Adaptive Maths & English: Questions dynamically adjust across 34 Maths topics and 34 English topics (phonics, spelling, grammar, punctuation, vocabulary, and reading) to grow each child's Maths Age and English Age.
+  • Adaptive Maths & English: Questions dynamically adjust across 34 Maths topics and 40 English topics (phonics, spelling, grammar, punctuation, vocabulary, and reading) to grow each child's Maths Age and English Age.
   • Visual & Hands-On Learning: Crisp diagrams, phonics sound buttons, letter-tile scrambles, sentence builders, and optional offline UK read-aloud support.
   • Custom Frogs & Pond World: Create your own frog, spend earned stars in the Mystery Pond Shop, dress up in the Frog Wardrobe, and unlock pond pets, biomes, and rare frog skins.
   • Frog Stamp Book & Bonus Mini-Games: Earn surprise pond encounters (Lily-Pad Spinner, Sunken Treasure Chests, Lucky Lily Pads, Risk-or-Keep Frog Hop, and the Hot-Streak Tadpole Wheel) to collect 36 real and mythic frog stamps with an interactive croak soundboard.

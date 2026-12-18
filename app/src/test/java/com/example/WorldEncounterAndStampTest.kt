@@ -16,12 +16,33 @@ class WorldEncounterAndStampTest {
 
     @Test
     fun stampCatalogHas36UniqueStampsAcrossAllFourRarities() {
-        assertEquals(36, FrogStampCatalog.all.size)
-        assertEquals(36, FrogStampCatalog.all.map { it.id }.toSet().size)
-        assertEquals((1..36).toList(), FrogStampCatalog.all.map { it.number })
+        val all = FrogStampCatalog.all
+        assertEquals(36, all.size)
+        assertEquals(36, all.map { it.id }.toSet().size)
+        assertEquals(36, all.map { it.name }.toSet().size)
+        assertEquals(36, all.map { it.scientificName }.toSet().size)
+        assertEquals(36, all.map { it.marking }.toSet().size)
+        assertEquals((1..36).toList(), all.map { it.number })
         StampRarity.entries.forEach { rarity ->
             assertTrue("Missing stamps for $rarity", FrogStampCatalog.byRarity(rarity).isNotEmpty())
         }
+
+        // Rarity must escalate cleanly from #1 to #36 (no Common stamps appearing after Mythic!)
+        val rarityOrdinals = all.map { it.rarity.ordinal }
+        assertEquals(rarityOrdinals.sorted(), rarityOrdinals)
+
+        // Later Mythic stamps (#30-#36) must strictly increase in prestigeLevel
+        val mythicPrestige = FrogStampCatalog.byRarity(StampRarity.MYTHIC).map { it.prestigeLevel }
+        assertEquals(7, mythicPrestige.size)
+        assertTrue(
+            "Mythic prestige levels must strictly escalate",
+            mythicPrestige.zipWithNext().all { (a, b) -> b > a }
+        )
+
+        // Diverse amphibian body plans beyond frogs/toads must be well represented
+        val bodyPlans = all.map { it.bodyPlan }.toSet()
+        assertTrue("Expected at least 10 distinct amphibian body plans, got ${bodyPlans.size}", bodyPlans.size >= 10)
+        assertTrue("Legacy IDs must resolve cleanly", FrogStampCatalog.byId("stamp_koi_lotus") != null)
     }
 
     @Test
