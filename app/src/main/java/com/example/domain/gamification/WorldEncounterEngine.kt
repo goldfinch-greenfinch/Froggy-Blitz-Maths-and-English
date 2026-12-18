@@ -97,6 +97,7 @@ sealed interface ChestLootItem {
     data class GoldStars(val amount: Int) : ChestLootItem
     data class Accessory(val accessory: FrogAccessory) : ChestLootItem
     data class Collectible(val item: PondCollectibleItem) : ChestLootItem
+    data class PetFood(val food: PetFoodItem) : ChestLootItem
     data class Stamp(
         val stamp: FrogStamp,
         val isDuplicate: Boolean,
@@ -108,6 +109,7 @@ sealed interface LilyPadPrize {
     data object Splash : LilyPadPrize
     data class GoldStars(val amount: Int) : LilyPadPrize
     data class Key(val count: Int = 1) : LilyPadPrize
+    data class PetFood(val food: PetFoodItem) : LilyPadPrize
     data class Stamp(
         val stamp: FrogStamp,
         val isDuplicate: Boolean,
@@ -270,13 +272,20 @@ object WorldEncounterEngine {
     fun rollWorldEncounter(
         currentKeys: Int,
         ownedStampIds: Set<String>,
-        rng: Random = Random.Default
+        rng: Random = Random.Default,
+        ownedFoodIds: Set<String> = emptySet(),
+        ownedCritterIds: Set<String> = emptySet()
     ): WorldEncounter {
         val r = rng.nextInt(100)
         return when {
             r < 30 -> WorldEncounter.SlotMachine()
             r < 58 -> WorldEncounter.LuckyLilyPads(
-                pads = generateLuckyLilyPads(ownedStampIds, rng)
+                pads = generateLuckyLilyPads(
+                    ownedStampIds = ownedStampIds,
+                    rng = rng,
+                    ownedFoodIds = ownedFoodIds,
+                    ownedCritterIds = ownedCritterIds
+                )
             )
             r < 80 -> WorldEncounter.RiskOrKeepHop()
             else -> {
@@ -529,24 +538,39 @@ object WorldEncounterEngine {
         ownedStampIds: Set<String>,
         rng: Random = Random.Default,
         ownedCollectibleIds: Set<String> = emptySet(),
-        levelsCompleted: Int = Int.MAX_VALUE
+        levelsCompleted: Int = Int.MAX_VALUE,
+        ownedFoodIds: Set<String> = emptySet(),
+        ownedCritterIds: Set<String> = emptySet()
     ): List<ChestLootItem> {
         val itemCount = rng.nextInt(tier.minItems, tier.maxItems + 1)
         val results = mutableListOf<ChestLootItem>()
         val tempOwnedAcc = ownedAccessoryIds.toMutableSet()
         val tempOwnedStamps = ownedStampIds.toMutableSet()
         val tempOwnedCollectibles = ownedCollectibleIds.toMutableSet()
+        val tempOwnedFoods = ownedFoodIds.toMutableSet()
 
         val (goldCutoff, gearCutoff) = when (tier) {
-            ChestTier.WOODEN -> 74 to 93   // 74% Gold, 19% Gear/Collectible, 7% Stamp
-            ChestTier.EMERALD -> 62 to 88  // 62% Gold, 26% Gear/Collectible, 12% Stamp
-            ChestTier.ROYAL -> 50 to 82    // 50% Gold, 32% Gear/Collectible, 18% Stamp
+            ChestTier.WOODEN -> 74 to 93   // 74% Gold, 19% Gear/Food/Collectible, 7% Stamp
+            ChestTier.EMERALD -> 62 to 88  // 62% Gold, 26% Gear/Food/Collectible, 12% Stamp
+            ChestTier.ROYAL -> 50 to 82    // 50% Gold, 32% Gear/Food/Collectible, 18% Stamp
+        }
+
+        val petFoodShare = when (tier) {
+            ChestTier.WOODEN -> 0.28f
+            ChestTier.EMERALD -> 0.28f
+            ChestTier.ROYAL -> 0.24f
+        }
+
+        val maxFoodRarity = when (tier) {
+            ChestTier.WOODEN -> CollectibleRarity.UNCOMMON
+            ChestTier.EMERALD -> CollectibleRarity.EPIC
+            ChestTier.ROYAL -> CollectibleRarity.LEGENDARY
         }
 
         val collectibleShare = when (tier) {
-            ChestTier.WOODEN -> 0.22f
-            ChestTier.EMERALD -> 0.32f
-            ChestTier.ROYAL -> 0.40f
+            ChestTier.WOODEN -> 0.24f
+            ChestTier.EMERALD -> 0.34f
+            ChestTier.ROYAL -> 0.42f
         }
 
         val maxCollectibleRarity = when (tier) {
@@ -567,40 +591,65 @@ object WorldEncounterEngine {
                     results.add(ChestLootItem.GoldStars(gold))
                 }
                 roll < gearCutoff -> {
-                    val maybeCollectible = if (rng.nextFloat() < collectibleShare) {
-                        PondCollectibleCatalog.rollUnownedCollectible(
-                            ownedIds = tempOwnedCollectibles,
-                            maxRarity = maxCollectibleRarity,
-                            levelsCompleted = levelsCompleted,
+                    val maybeFood = if (rng.nextFloat() < petFoodShare) {
+                        PetFoodCatalog.rollUnownedFood(
+                            ownedFoodIds = tempOwnedFoods,
+                            ownedCritterIds = ownedCritterIds,
+                            maxRarity = maxFoodRarity,
                             rng = rng
                         )
                     } else null
 
-                    if (maybeCollectible != null) {
-                        tempOwnedCollectibles.add(maybeCollectible.id)
-                        results.add(ChestLootItem.Collectible(maybeCollectible))
+                    if (maybeFood != null) {
+                        tempOwnedFoods.add(maybeFood.id)
+                        results.add(ChestLootItem.PetFood(maybeFood))
                     } else {
-                        val acc = pickChestAccessory(tier, tempOwnedAcc, levelsCompleted, rng)
-                        if (acc != null) {
-                            tempOwnedAcc.add(acc.id)
-                            results.add(ChestLootItem.Accessory(acc))
-                        } else {
-                            val fallbackCollectible = PondCollectibleCatalog.rollUnownedCollectible(
+                        val maybeCollectible = if (rng.nextFloat() < collectibleShare) {
+                            PondCollectibleCatalog.rollUnownedCollectible(
                                 ownedIds = tempOwnedCollectibles,
                                 maxRarity = maxCollectibleRarity,
                                 levelsCompleted = levelsCompleted,
                                 rng = rng
                             )
-                            if (fallbackCollectible != null) {
-                                tempOwnedCollectibles.add(fallbackCollectible.id)
-                                results.add(ChestLootItem.Collectible(fallbackCollectible))
+                        } else null
+
+                        if (maybeCollectible != null) {
+                            tempOwnedCollectibles.add(maybeCollectible.id)
+                            results.add(ChestLootItem.Collectible(maybeCollectible))
+                        } else {
+                            val acc = pickChestAccessory(tier, tempOwnedAcc, levelsCompleted, rng)
+                            if (acc != null) {
+                                tempOwnedAcc.add(acc.id)
+                                results.add(ChestLootItem.Accessory(acc))
                             } else {
-                                val bonus = when (tier) {
-                                    ChestTier.WOODEN -> 7
-                                    ChestTier.EMERALD -> 12
-                                    ChestTier.ROYAL -> 18
+                                val fallbackFood = PetFoodCatalog.rollUnownedFood(
+                                    ownedFoodIds = tempOwnedFoods,
+                                    ownedCritterIds = ownedCritterIds,
+                                    maxRarity = maxFoodRarity,
+                                    rng = rng
+                                )
+                                if (fallbackFood != null) {
+                                    tempOwnedFoods.add(fallbackFood.id)
+                                    results.add(ChestLootItem.PetFood(fallbackFood))
+                                } else {
+                                    val fallbackCollectible = PondCollectibleCatalog.rollUnownedCollectible(
+                                        ownedIds = tempOwnedCollectibles,
+                                        maxRarity = maxCollectibleRarity,
+                                        levelsCompleted = levelsCompleted,
+                                        rng = rng
+                                    )
+                                    if (fallbackCollectible != null) {
+                                        tempOwnedCollectibles.add(fallbackCollectible.id)
+                                        results.add(ChestLootItem.Collectible(fallbackCollectible))
+                                    } else {
+                                        val bonus = when (tier) {
+                                            ChestTier.WOODEN -> 7
+                                            ChestTier.EMERALD -> 12
+                                            ChestTier.ROYAL -> 18
+                                        }
+                                        results.add(ChestLootItem.GoldStars(bonus))
+                                    }
                                 }
-                                results.add(ChestLootItem.GoldStars(bonus))
                             }
                         }
                     }
@@ -700,16 +749,47 @@ object WorldEncounterEngine {
      */
     fun generateLuckyLilyPads(
         ownedStampIds: Set<String>,
-        rng: Random = Random.Default
+        rng: Random = Random.Default,
+        ownedFoodIds: Set<String> = emptySet(),
+        ownedCritterIds: Set<String> = emptySet()
     ): List<LilyPadPrize> {
-        val prizeA: LilyPadPrize = if (rng.nextFloat() < 0.78f) {
-            LilyPadPrize.Splash
-        } else {
-            LilyPadPrize.GoldStars(rng.nextInt(2, 5))
+        val tempOwnedFoods = ownedFoodIds.toMutableSet()
+        val rollA = rng.nextInt(100)
+        val prizeA: LilyPadPrize = when {
+            rollA < 72 -> LilyPadPrize.Splash
+            rollA < 86 -> {
+                val food = PetFoodCatalog.rollUnownedFood(
+                    ownedFoodIds = tempOwnedFoods,
+                    ownedCritterIds = ownedCritterIds,
+                    maxRarity = CollectibleRarity.UNCOMMON,
+                    rng = rng
+                )
+                if (food != null) {
+                    tempOwnedFoods.add(food.id)
+                    LilyPadPrize.PetFood(food)
+                } else {
+                    LilyPadPrize.GoldStars(rng.nextInt(2, 5))
+                }
+            }
+            else -> LilyPadPrize.GoldStars(rng.nextInt(2, 5))
         }
         val prizeB: LilyPadPrize = when (rng.nextInt(100)) {
-            in 0..65 -> LilyPadPrize.GoldStars(rollWeightedGold(min = 3, max = 14, rng = rng))
-            in 66..87 -> LilyPadPrize.Key(1)
+            in 0..47 -> LilyPadPrize.GoldStars(rollWeightedGold(min = 3, max = 14, rng = rng))
+            in 48..66 -> LilyPadPrize.Key(1)
+            in 67..87 -> {
+                val food = PetFoodCatalog.rollUnownedFood(
+                    ownedFoodIds = tempOwnedFoods,
+                    ownedCritterIds = ownedCritterIds,
+                    maxRarity = CollectibleRarity.EPIC,
+                    rng = rng
+                )
+                if (food != null) {
+                    tempOwnedFoods.add(food.id)
+                    LilyPadPrize.PetFood(food)
+                } else {
+                    LilyPadPrize.GoldStars(rollWeightedGold(min = 4, max = 14, rng = rng))
+                }
+            }
             else -> {
                 val stamp = FrogStampCatalog.rollStamp(ownedStampIds = ownedStampIds, boostedRarity = false, rng = rng)
                 val isDup = stamp.id in ownedStampIds

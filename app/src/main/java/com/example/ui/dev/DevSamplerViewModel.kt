@@ -12,7 +12,10 @@ import com.example.domain.curriculum.Subject
 import com.example.domain.gamification.ChestLootItem
 import com.example.domain.gamification.FrogHopBonusPrize
 import com.example.domain.gamification.FrogHopStepOutcome
+import com.example.domain.gamification.FrogSkin
 import com.example.domain.gamification.LilyPadPrize
+import com.example.domain.gamification.PondBiome
+import com.example.domain.gamification.PondCritter
 import com.example.domain.gamification.SlotOutcome
 import com.example.domain.gamification.TadpoleWheelOutcome
 import com.example.domain.gamification.TadpoleWheelPrize
@@ -21,6 +24,9 @@ import com.example.domain.gamification.WorldEncounterEngine
 import com.example.domain.generator.QuestionGenerator
 import com.example.domain.model.InputMode
 import com.example.domain.model.MathQuestion
+import com.example.ui.components.PendingFoodUnlockReveal
+import com.example.ui.components.PendingFrogRewardReveal
+import com.example.ui.components.PendingPetReveal
 import com.example.ui.components.PendingStampReveal
 import com.example.ui.viewmodel.AnswerFeedback
 import kotlinx.coroutines.Job
@@ -99,6 +105,10 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
     val visualState: StateFlow<DevVisualUiState> = _visualState.asStateFlow()
 
     private var autoAdvanceJob: Job? = null
+    private val qaPendingStampQueue = ArrayDeque<PendingStampReveal>()
+    private val qaPendingPetQueue = ArrayDeque<PendingPetReveal>()
+    private val qaPendingFoodQueue = ArrayDeque<PendingFoodUnlockReveal>()
+    private val qaPendingFrogRewardQueue = ArrayDeque<PendingFrogRewardReveal>()
 
     init {
         startQueue(DevSubjectFilter.ALL, selectedLevel = null)
@@ -114,16 +124,27 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
 
     // --- Pure in-memory Spontaneous Encounters QA Cycler ---
 
+    private fun clearQaRewardQueues() {
+        qaPendingStampQueue.clear()
+        qaPendingPetQueue.clear()
+        qaPendingFoodQueue.clear()
+        qaPendingFrogRewardQueue.clear()
+    }
+
     fun selectEncounterIndex(index: Int) {
         val presets = DevEncounterPreset.entries
         val safeIdx = ((index % presets.size) + presets.size) % presets.size
         soundPlayer.playTap()
+        clearQaRewardQueues()
         _encounterState.update { current ->
             current.copy(
                 currentIndex = safeIdx,
                 instanceId = current.instanceId + 1,
                 encounter = presets[safeIdx].createFreshEncounter(),
-                pendingStampReveal = null
+                pendingStampReveal = null,
+                pendingPetReveal = null,
+                pendingFoodUnlock = null,
+                pendingFrogReward = null
             )
         }
     }
@@ -137,13 +158,16 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun resetCurrentEncounter() {
-        val current = _encounterState.value
         soundPlayer.playTap()
+        clearQaRewardQueues()
         _encounterState.update {
             it.copy(
                 instanceId = it.instanceId + 1,
                 encounter = it.currentPreset.createFreshEncounter(),
-                pendingStampReveal = null
+                pendingStampReveal = null,
+                pendingPetReveal = null,
+                pendingFoodUnlock = null,
+                pendingFrogReward = null
             )
         }
     }
@@ -209,6 +233,7 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
             LilyPadPrize.Splash -> soundPlayer.playSlotMiss()
             is LilyPadPrize.GoldStars -> soundPlayer.playSlotWin(isBig = prize.amount >= 15)
             is LilyPadPrize.Key -> soundPlayer.playKeyCollect()
+            is LilyPadPrize.PetFood -> soundPlayer.playFoodUnlocked(prize.food.rarity.ordinal)
             is LilyPadPrize.Stamp -> soundPlayer.playSlotWin(isBig = true)
         }
         _encounterState.update { st ->
@@ -308,37 +333,151 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
         soundPlayer.playStampPress(rarityOrdinal)
     }
 
+    fun qaPetUnlockedSound(rarityOrdinal: Int) {
+        soundPlayer.playPetUnlocked(rarityOrdinal)
+    }
+
+    fun qaFoodUnlockedSound(rarityOrdinal: Int) {
+        soundPlayer.playFoodUnlocked(rarityOrdinal)
+    }
+
+    fun qaFrogRewardUnlockedSound(rarityOrdinal: Int) {
+        soundPlayer.playFrogRewardUnlocked(rarityOrdinal)
+    }
+
     fun qaContinueFromEncounter() {
         val enc = _encounterState.value.encounter
-        val stampReveal: PendingStampReveal? = when (enc) {
-            is WorldEncounter.SlotMachine -> (enc.outcome as? SlotOutcome.Stamp)?.let {
-                PendingStampReveal(it.stamp, it.isDuplicate, 1, it.duplicateBonusStars)
+        clearQaRewardQueues()
+        when (enc) {
+            is WorldEncounter.SlotMachine -> {
+                (enc.outcome as? SlotOutcome.Stamp)?.let {
+                    qaPendingStampQueue.addLast(PendingStampReveal(it.stamp, it.isDuplicate, 1, it.duplicateBonusStars))
+                }
             }
-            is WorldEncounter.TreasureChest -> enc.loot.filterIsInstance<ChestLootItem.Stamp>().firstOrNull()?.let {
-                PendingStampReveal(it.stamp, it.isDuplicate, 1, it.duplicateBonusStars)
+            is WorldEncounter.TreasureChest -> {
+                enc.loot.forEach { lootItem ->
+                    when (lootItem) {
+                        is ChestLootItem.Stamp -> qaPendingStampQueue.addLast(
+                            PendingStampReveal(lootItem.stamp, lootItem.isDuplicate, 1, lootItem.duplicateBonusStars)
+                        )
+                        is ChestLootItem.PetFood -> qaPendingFoodQueue.addLast(
+                            PendingFoodUnlockReveal(lootItem.food, enc.tier.title)
+                        )
+                        is ChestLootItem.Accessory -> qaPendingFrogRewardQueue.addLast(
+                            PendingFrogRewardReveal.Accessory(lootItem.accessory, enc.tier.title)
+                        )
+                        is ChestLootItem.Collectible -> when (val item = lootItem.item) {
+                            is PondCritter -> qaPendingPetQueue.addLast(
+                                PendingPetReveal(item, "${enc.tier.title} Treasure!")
+                            )
+                            is FrogSkin -> qaPendingFrogRewardQueue.addLast(
+                                PendingFrogRewardReveal.Skin(item, enc.tier.title)
+                            )
+                            is PondBiome -> qaPendingFrogRewardQueue.addLast(
+                                PendingFrogRewardReveal.Biome(item, enc.tier.title)
+                            )
+                        }
+                        is ChestLootItem.GoldStars -> Unit
+                    }
+                }
             }
-            is WorldEncounter.LuckyLilyPads -> (enc.pickedIndex?.let { enc.pads.getOrNull(it) } as? LilyPadPrize.Stamp)?.let {
-                PendingStampReveal(it.stamp, it.isDuplicate, 1, it.duplicateBonusStars)
+            is WorldEncounter.LuckyLilyPads -> {
+                when (val picked = enc.pickedIndex?.let { enc.pads.getOrNull(it) }) {
+                    is LilyPadPrize.Stamp -> qaPendingStampQueue.addLast(
+                        PendingStampReveal(picked.stamp, picked.isDuplicate, 1, picked.duplicateBonusStars)
+                    )
+                    is LilyPadPrize.PetFood -> qaPendingFoodQueue.addLast(
+                        PendingFoodUnlockReveal(picked.food, "Lucky Lily Pads")
+                    )
+                    else -> Unit
+                }
             }
             is WorldEncounter.RiskOrKeepHop -> if (!enc.hasSplashed) {
-                (enc.bonusPrize as? FrogHopBonusPrize.Stamp)?.let {
-                    PendingStampReveal(it.stamp, it.isDuplicate, 1, it.duplicateBonusStars)
+                when (val bonus = enc.bonusPrize) {
+                    is FrogHopBonusPrize.Stamp -> qaPendingStampQueue.addLast(
+                        PendingStampReveal(bonus.stamp, bonus.isDuplicate, 1, bonus.duplicateBonusStars)
+                    )
+                    is FrogHopBonusPrize.Collectible -> when (val item = bonus.item) {
+                        is PondCritter -> qaPendingPetQueue.addLast(PendingPetReveal(item, "Triple Frog Hop Bonus!"))
+                        is FrogSkin -> qaPendingFrogRewardQueue.addLast(PendingFrogRewardReveal.Skin(item, "Triple Frog Hop"))
+                        is PondBiome -> qaPendingFrogRewardQueue.addLast(PendingFrogRewardReveal.Biome(item, "Triple Frog Hop"))
+                    }
+                    else -> Unit
                 }
-            } else null
-            is WorldEncounter.TadpoleWheel -> (enc.outcome?.prize as? TadpoleWheelPrize.Stamp)?.let {
-                PendingStampReveal(it.stamp, it.isDuplicate, 1, it.duplicateBonusStars)
+            }
+            is WorldEncounter.TadpoleWheel -> {
+                when (val prize = enc.outcome?.prize) {
+                    is TadpoleWheelPrize.Stamp -> qaPendingStampQueue.addLast(
+                        PendingStampReveal(prize.stamp, prize.isDuplicate, 1, prize.duplicateBonusStars)
+                    )
+                    is TadpoleWheelPrize.Collectible -> when (val item = prize.item) {
+                        is PondCritter -> qaPendingPetQueue.addLast(PendingPetReveal(item, "Tadpole Wheel Prize!"))
+                        is FrogSkin -> qaPendingFrogRewardQueue.addLast(PendingFrogRewardReveal.Skin(item, "Tadpole Wheel"))
+                        is PondBiome -> qaPendingFrogRewardQueue.addLast(PendingFrogRewardReveal.Biome(item, "Tadpole Wheel"))
+                    }
+                    else -> Unit
+                }
             }
         }
-        if (stampReveal != null) {
-            soundPlayer.playTap()
-            _encounterState.update { it.copy(pendingStampReveal = stampReveal) }
-        } else {
-            nextEncounter()
-        }
+        advanceNextQaEncounterRevealOrNext()
     }
 
     fun qaDismissStampReveal() {
-        nextEncounter()
+        advanceNextQaEncounterRevealOrNext()
+    }
+
+    private fun advanceNextQaEncounterRevealOrNext() {
+        when {
+            qaPendingStampQueue.isNotEmpty() -> {
+                soundPlayer.playTap()
+                val next = qaPendingStampQueue.removeFirst()
+                _encounterState.update {
+                    it.copy(
+                        pendingStampReveal = next,
+                        pendingPetReveal = null,
+                        pendingFoodUnlock = null,
+                        pendingFrogReward = null
+                    )
+                }
+            }
+            qaPendingPetQueue.isNotEmpty() -> {
+                soundPlayer.playTap()
+                val next = qaPendingPetQueue.removeFirst()
+                _encounterState.update {
+                    it.copy(
+                        pendingStampReveal = null,
+                        pendingPetReveal = next,
+                        pendingFoodUnlock = null,
+                        pendingFrogReward = null
+                    )
+                }
+            }
+            qaPendingFoodQueue.isNotEmpty() -> {
+                soundPlayer.playTap()
+                val next = qaPendingFoodQueue.removeFirst()
+                _encounterState.update {
+                    it.copy(
+                        pendingStampReveal = null,
+                        pendingPetReveal = null,
+                        pendingFoodUnlock = next,
+                        pendingFrogReward = null
+                    )
+                }
+            }
+            qaPendingFrogRewardQueue.isNotEmpty() -> {
+                soundPlayer.playTap()
+                val next = qaPendingFrogRewardQueue.removeFirst()
+                _encounterState.update {
+                    it.copy(
+                        pendingStampReveal = null,
+                        pendingPetReveal = null,
+                        pendingFoodUnlock = null,
+                        pendingFrogReward = next
+                    )
+                }
+            }
+            else -> nextEncounter()
+        }
     }
 
     // --- Pure in-memory Visuals & Stamp Book QA Cycler ---

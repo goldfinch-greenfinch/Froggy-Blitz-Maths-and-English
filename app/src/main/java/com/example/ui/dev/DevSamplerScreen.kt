@@ -539,7 +539,11 @@ fun DevSamplerScreen(
                         onTadpoleWheelRevealComplete = { samplerViewModel.qaTadpoleWheelRevealComplete(it) },
                         onEncounterContinue = { samplerViewModel.qaContinueFromEncounter() },
                         onStampSlamSound = { samplerViewModel.qaStampSlamSound(it) },
+                        onPetUnlockedSound = { samplerViewModel.qaPetUnlockedSound(it) },
+                        onFoodUnlockedSound = { samplerViewModel.qaFoodUnlockedSound(it) },
+                        onFrogRewardUnlockedSound = { samplerViewModel.qaFrogRewardUnlockedSound(it) },
                         onDismissStampReveal = { samplerViewModel.qaDismissStampReveal() },
+                        onDismissRewardReveal = { samplerViewModel.qaDismissStampReveal() },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
@@ -561,6 +565,9 @@ fun DevSamplerScreen(
                         state = visualState,
                         onPlayStampCroak = { samplerViewModel.qaPlayStampCroak(it) },
                         onStampSlamSound = { samplerViewModel.qaStampSlamSound(it) },
+                        onFoodUnlockedSound = { samplerViewModel.qaFoodUnlockedSound(it) },
+                        onPetUnlockedSound = { samplerViewModel.qaPetUnlockedSound(it) },
+                        onFrogRewardUnlockedSound = { samplerViewModel.qaFrogRewardUnlockedSound(it) },
                         onAdvanceNext = { samplerViewModel.nextVisual() },
                         modifier = Modifier
                             .weight(1f)

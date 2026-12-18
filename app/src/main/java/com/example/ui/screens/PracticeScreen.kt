@@ -107,8 +107,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import com.example.ui.components.FrogRewardUnlockedOverlay
 import com.example.ui.components.LilyPadEmblemIcon
 import com.example.ui.components.LuckyLilyPadEncounterOverlay
+import com.example.ui.components.PetFoodUnlockedOverlay
 import com.example.ui.components.PetUnlockedAnimationOverlay
 import com.example.ui.components.PondBiomeBackdrop
 import com.example.ui.components.RiskOrKeepHopEncounterOverlay
@@ -168,6 +170,10 @@ fun PracticeScreen(
     onDismissStampReveal: () -> Unit = {},
     onPetUnlockedSound: (Int) -> Unit = {},
     onDismissPetReveal: (Boolean) -> Unit = {},
+    onFoodUnlockedSound: (Int) -> Unit = {},
+    onDismissFoodUnlock: () -> Unit = {},
+    onFrogRewardUnlockedSound: (Int) -> Unit = {},
+    onDismissFrogReward: (Boolean) -> Unit = {},
     onDismissSetBonus: () -> Unit = {},
     onToggleSound: () -> Unit,
     onFinishSession: () -> Unit
@@ -195,6 +201,8 @@ fun PracticeScreen(
     }
     BackHandler(enabled = state.pendingStampReveal != null, onBack = onDismissStampReveal)
     BackHandler(enabled = state.pendingPetReveal != null) { onDismissPetReveal(false) }
+    BackHandler(enabled = state.pendingFoodUnlock != null, onBack = onDismissFoodUnlock)
+    BackHandler(enabled = state.pendingFrogReward != null) { onDismissFrogReward(false) }
     BackHandler(enabled = state.pendingSetBonus != null, onBack = onDismissSetBonus)
 
     PondBiomeBackdrop(
@@ -584,6 +592,8 @@ fun PracticeScreen(
                 visible = state.pendingEncounter != null &&
                     state.pendingStampReveal == null &&
                     state.pendingPetReveal == null &&
+                    state.pendingFoodUnlock == null &&
+                    state.pendingFrogReward == null &&
                     state.pendingSetBonus == null,
                 enter = fadeIn(tween(220)) + scaleIn(spring(dampingRatio = 0.72f, stiffness = 320f)),
                 exit = fadeOut(tween(160))
@@ -662,6 +672,38 @@ fun PracticeScreen(
                         reveal = reveal,
                         onHatchSound = { onPetUnlockedSound(reveal.critter.rarity.ordinal) },
                         onContinue = onDismissPetReveal
+                    )
+                }
+            }
+
+            // Celebratory Pet Food Unlocked Achievement Pop-Up!
+            AnimatedVisibility(
+                visible = state.pendingFoodUnlock != null,
+                enter = fadeIn(tween(200)) + scaleIn(spring(dampingRatio = 0.72f, stiffness = 300f)),
+                exit = fadeOut(tween(160))
+            ) {
+                state.pendingFoodUnlock?.let { reveal ->
+                    PetFoodUnlockedOverlay(
+                        reveal = reveal,
+                        onUnlockSound = { onFoodUnlockedSound(reveal.food.rarity.ordinal) },
+                        onDismiss = onDismissFoodUnlock
+                    )
+                }
+            }
+
+            // Celebratory Frog Accessory / Skin / Biome / Look Trait Unlocked Achievement Pop-Up!
+            AnimatedVisibility(
+                visible = state.pendingFrogReward != null,
+                enter = fadeIn(tween(200)) + scaleIn(spring(dampingRatio = 0.72f, stiffness = 300f)),
+                exit = fadeOut(tween(160))
+            ) {
+                state.pendingFrogReward?.let { reveal ->
+                    FrogRewardUnlockedOverlay(
+                        reveal = reveal,
+                        frogAppearance = frogAppearance,
+                        equippedAccessories = equippedAccessories,
+                        onUnlockSound = onFrogRewardUnlockedSound,
+                        onDismiss = onDismissFrogReward
                     )
                 }
             }

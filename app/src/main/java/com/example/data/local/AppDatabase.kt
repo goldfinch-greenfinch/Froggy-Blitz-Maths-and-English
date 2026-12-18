@@ -20,9 +20,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CollectedStampEntity::class,
         UnlockedPondCollectibleEntity::class,
         ClaimedStampSetBonusEntity::class,
-        PetCareEntity::class
+        PetCareEntity::class,
+        UnlockedPetFoodEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -32,6 +33,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun stampDao(): StampDao
     abstract fun pondCollectibleDao(): PondCollectibleDao
     abstract fun petCareDao(): PetCareDao
+    abstract fun petFoodDao(): PetFoodDao
 
     companion object {
         @Volatile
@@ -171,6 +173,29 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE pet_care_states ADD COLUMN selectedFoodId TEXT NOT NULL DEFAULT ''"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `unlocked_pet_foods` (
+                        `profileId` INTEGER NOT NULL,
+                        `foodId` TEXT NOT NULL,
+                        `sourceLabel` TEXT NOT NULL,
+                        `unlockedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`profileId`, `foodId`),
+                        FOREIGN KEY(`profileId`) REFERENCES `child_profiles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_unlocked_pet_foods_profileId` ON `unlocked_pet_foods` (`profileId`)"
+                )
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -184,7 +209,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_3_4,
                         MIGRATION_4_5,
                         MIGRATION_5_6,
-                        MIGRATION_6_7
+                        MIGRATION_6_7,
+                        MIGRATION_7_8
                     )
                     .build()
                     .also { INSTANCE = it }

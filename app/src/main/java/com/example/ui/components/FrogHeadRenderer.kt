@@ -282,29 +282,7 @@ internal fun DrawScope.drawDetailedHead(
             }
         }
 
-        FrogHeadStyle.ROUND_RAIN -> {
-            // Plump desert rain frog cheek creases + adorable chubby double-chin fold
-            listOf(-1f, 1f).forEach { dir ->
-                drawArc(
-                    color = skinDark.copy(alpha = 0.34f),
-                    startAngle = if (dir < 0) 115f else 15f,
-                    sweepAngle = 55f,
-                    useCenter = false,
-                    topLeft = Offset(cx + dir * 0.138f * s - 0.045f * s, oy + 0.436f * s),
-                    size = Size(0.090f * s, 0.072f * s),
-                    style = Stroke(s * 0.010f, cap = StrokeCap.Round)
-                )
-            }
-            drawArc(
-                color = skinDark.copy(alpha = 0.30f),
-                startAngle = 20f,
-                sweepAngle = 140f,
-                useCenter = false,
-                topLeft = Offset(cx - 0.078f * s, oy + 0.506f * s),
-                size = Size(0.156f * s, 0.036f * s),
-                style = Stroke(s * 0.009f, cap = StrokeCap.Round)
-            )
-        }
+        FrogHeadStyle.ROUND_RAIN -> Unit
 
         FrogHeadStyle.BIG_EYED_TREE -> {
             // Sleek concave tree-frog cheek contours emphasizing the huge perched eye stalks
@@ -1503,16 +1481,6 @@ private fun DrawScope.drawExpressiveMouth(
                 topLeft = Offset(cx - 0.094f * s, oy + 0.444f * s),
                 size = Size(0.188f * s, 0.082f * s),
                 style = Stroke(s * 0.023f, cap = StrokeCap.Round)
-            )
-            // Adorable sculpted lower-lip pout crease underneath the frown
-            drawArc(
-                color = ink.copy(alpha = 0.45f),
-                startAngle = 215f,
-                sweepAngle = 110f,
-                useCenter = false,
-                topLeft = Offset(cx - 0.044f * s, oy + 0.482f * s),
-                size = Size(0.088f * s, 0.032f * s),
-                style = Stroke(s * 0.011f, cap = StrokeCap.Round)
             )
             drawCircle(ink.copy(alpha = 0.55f), 0.008f * s, Offset(cx - 0.090f * s, oy + 0.474f * s))
             drawCircle(ink.copy(alpha = 0.55f), 0.008f * s, Offset(cx + 0.090f * s, oy + 0.474f * s))

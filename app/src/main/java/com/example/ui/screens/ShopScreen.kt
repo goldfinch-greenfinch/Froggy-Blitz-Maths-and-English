@@ -2,6 +2,11 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -72,6 +77,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import com.example.ui.components.AccessoryIconPreview
 import com.example.ui.components.AmphibianPondBackdrop
+import com.example.ui.components.FrogRewardUnlockedOverlay
 import com.example.ui.components.ModularFrogCanvas
 import com.example.ui.components.MysteryPondShopBadge
 import com.example.ui.components.lilyPadCornerWatermark
@@ -94,9 +100,12 @@ fun ShopScreen(
     onBuyAndEquipItem: (FrogAccessory) -> Unit,
     onToggleEquipItem: (FrogAccessory) -> Unit,
     onOpenWardrobe: () -> Unit,
-    onContinueNextLevel: () -> Unit
+    onContinueNextLevel: () -> Unit,
+    onFrogRewardSound: (Int) -> Unit = {},
+    onDismissRewardReveal: (Boolean) -> Unit = {}
 ) {
     BackHandler(onBack = onContinueNextLevel)
+    BackHandler(enabled = shopState.pendingRewardReveal != null) { onDismissRewardReveal(false) }
 
     val appearance = remember(profile.avatarKey, profile.equippedSkinId) { profile.resolvedFrogAppearance() }
     val ownedIds = remember(profile.ownedAccessoryIds) { profile.parsedOwnedAccessories() }
@@ -121,6 +130,7 @@ fun ShopScreen(
     }
     val nextLevelNum = profile.levelsCompleted + 1
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = Color.Transparent,
         bottomBar = {
@@ -478,6 +488,23 @@ fun ShopScreen(
             }
         }
         }
+    }
+
+    AnimatedVisibility(
+        visible = shopState.pendingRewardReveal != null,
+        enter = fadeIn(tween(200)) + scaleIn(spring(dampingRatio = 0.72f, stiffness = 300f)),
+        exit = fadeOut(tween(160))
+    ) {
+        shopState.pendingRewardReveal?.let { reveal ->
+            FrogRewardUnlockedOverlay(
+                reveal = reveal,
+                frogAppearance = appearance,
+                equippedAccessories = baseEquipped,
+                onUnlockSound = onFrogRewardSound,
+                onDismiss = onDismissRewardReveal
+            )
+        }
+    }
     }
 }
 

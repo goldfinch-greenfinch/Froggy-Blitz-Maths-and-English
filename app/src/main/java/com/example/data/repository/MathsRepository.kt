@@ -12,6 +12,7 @@ import com.example.data.local.PetCareEntity
 import com.example.data.local.SessionCategoryDiffEntity
 import com.example.data.local.SessionRecordEntity
 import com.example.data.local.UnlockedAchievementEntity
+import com.example.data.local.UnlockedPetFoodEntity
 import com.example.data.local.UnlockedPondCollectibleEntity
 import com.example.data.local.toEntity
 import com.example.data.local.toSnapshot
@@ -21,11 +22,14 @@ import com.example.domain.engine.AdaptiveEngine
 import com.example.domain.frog.AccessoryCatalog
 import com.example.domain.gamification.ChestLootItem
 import com.example.domain.gamification.ChestTier
+import com.example.domain.gamification.CollectibleRarity
 import com.example.domain.gamification.FrogHopBonusPrize
 import com.example.domain.gamification.LilyPadPrize
 import com.example.domain.gamification.PetCareAction
 import com.example.domain.gamification.PetCareEngine
 import com.example.domain.gamification.PetCareSnapshot
+import com.example.domain.gamification.PetFoodCatalog
+import com.example.domain.gamification.PetFoodItem
 import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.domain.gamification.PondCollectibleItem
 import com.example.domain.gamification.SlotOutcome
@@ -38,7 +42,8 @@ import kotlinx.coroutines.flow.Flow
 data class RewardApplyResult(
     val profile: ChildProfileEntity,
     val newlyCompletedSets: List<StampSetBonusDefinition> = emptyList(),
-    val newlyUnlockedCollectibles: List<PondCollectibleItem> = emptyList()
+    val newlyUnlockedCollectibles: List<PondCollectibleItem> = emptyList(),
+    val newlyUnlockedFoods: List<PetFoodItem> = emptyList()
 )
 
 class MathsRepository(private val db: AppDatabase) {
@@ -49,6 +54,7 @@ class MathsRepository(private val db: AppDatabase) {
     private val stampDao = db.stampDao()
     private val pondCollectibleDao = db.pondCollectibleDao()
     private val petCareDao = db.petCareDao()
+    private val petFoodDao = db.petFoodDao()
 
     fun observeAllProfiles(): Flow<List<ChildProfileEntity>> = profileDao.observeAllProfiles()
 
@@ -80,6 +86,12 @@ class MathsRepository(private val db: AppDatabase) {
 
     fun observePetCareStates(profileId: Long): Flow<List<PetCareEntity>> =
         petCareDao.observePetCareForProfile(profileId)
+
+    fun observeUnlockedPetFoods(profileId: Long): Flow<List<UnlockedPetFoodEntity>> =
+        petFoodDao.observeUnlockedFoods(profileId)
+
+    suspend fun getUnlockedPetFoods(profileId: Long): List<UnlockedPetFoodEntity> =
+        petFoodDao.getUnlockedFoods(profileId)
 
     suspend fun getUnlockedCollectibles(profileId: Long): List<UnlockedPondCollectibleEntity> =
         pondCollectibleDao.getUnlockedCollectibles(profileId)
@@ -309,6 +321,36 @@ class MathsRepository(private val db: AppDatabase) {
         updated
     }
 
+    suspend fun equipOwnedAccessory(
+        profileId: Long,
+        accessory: com.example.domain.frog.FrogAccessory
+    ): ChildProfileEntity? = db.withTransaction {
+        val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
+        val owned = com.example.domain.frog.AccessoryCatalog.parseOwnedIds(profile.ownedAccessoryIds)
+        if (accessory.id !in owned) return@withTransaction null
+        val currentEquipped = com.example.domain.frog.EquippedAccessories.deserialize(profile.equippedAccessories)
+        val updated = profile.copy(
+            equippedAccessories = currentEquipped.withEquipped(accessory).serialize()
+        )
+        profileDao.updateProfile(updated)
+        updated
+    }
+
+    suspend fun applyFrogTraitAppearance(
+        profileId: Long,
+        transform: (com.example.domain.frog.FrogAppearance) -> com.example.domain.frog.FrogAppearance
+    ): ChildProfileEntity? = db.withTransaction {
+        val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
+        val current = com.example.domain.frog.FrogAppearance.fromKey(profile.avatarKey)
+        val updated = profile.copy(
+            avatarKey = transform(current).toKey(),
+            // Clear rare skin override if the player equips a custom colour/texture/pattern directly
+            equippedSkinId = ""
+        )
+        profileDao.updateProfile(updated)
+        updated
+    }
+
     private suspend fun upsertCollectedStamp(profileId: Long, stampId: String, now: Long) {
         val existing = stampDao.getStamp(profileId, stampId)
         val entity = if (existing == null) {
@@ -338,6 +380,52 @@ class MathsRepository(private val db: AppDatabase) {
                 unlockedAt = now
             )
         )
+    }
+
+    /**
+     * Inserts a newly unlocked pet food for this profile if not already owned.
+     * Returns true when the food is brand new so callers can trigger the achievement pop-up.
+     */
+    private suspend fun insertUnlockedPetFoodIfNew(
+        profileId: Long,
+        food: PetFoodItem,
+        sourceLabel: String,
+        now: Long
+    ): Boolean {
+        if (food.isStarter) return false
+        val rowId = petFoodDao.insertUnlockedFood(
+            UnlockedPetFoodEntity(
+                profileId = profileId,
+                foodId = food.id,
+                sourceLabel = sourceLabel,
+                unlockedAt = now
+            )
+        )
+        return rowId != -1L
+    }
+
+    /**
+     * Rolls an optional bonus pet food discovery inside an encounter transaction.
+     */
+    private suspend fun maybeUnlockBonusEncounterFood(
+        profileId: Long,
+        chance: Float,
+        sourceLabel: String,
+        maxRarity: CollectibleRarity,
+        now: Long
+    ): PetFoodItem? {
+        val ownedFoods = petFoodDao.getUnlockedFoods(profileId).map { it.foodId }.toSet()
+        val ownedCritters = pondCollectibleDao.getUnlockedCollectibles(profileId)
+            .map { it.collectibleId }
+            .filter { PondCollectibleCatalog.critterById(it) != null }
+            .toSet()
+        val rolled = PetFoodCatalog.rollEncounterBonusFood(
+            encounterSourceChance = chance,
+            ownedFoodIds = ownedFoods,
+            ownedCritterIds = ownedCritters,
+            maxRarity = maxRarity
+        ) ?: return null
+        return if (insertUnlockedPetFoodIfNew(profileId, rolled, sourceLabel, now)) rolled else null
     }
 
     /**
@@ -384,6 +472,7 @@ class MathsRepository(private val db: AppDatabase) {
         val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
         val now = System.currentTimeMillis()
         var grantedStamp = false
+        val unlockedFoods = mutableListOf<PetFoodItem>()
         val baseUpdated = when (outcome) {
             is SlotOutcome.Nothing -> profile
             is SlotOutcome.GoldStars -> profile.copy(stars = profile.stars + outcome.amount)
@@ -394,13 +483,28 @@ class MathsRepository(private val db: AppDatabase) {
                 profile.copy(stars = profile.stars + outcome.duplicateBonusStars)
             }
         }
+        // Winning a Pond Slot Machine spin can also pop out a surprise unlockable pet treat!
+        if (outcome !is SlotOutcome.Nothing) {
+            val bonusFood = maybeUnlockBonusEncounterFood(
+                profileId = profileId,
+                chance = 0.42f,
+                sourceLabel = "Pond Slot Machine",
+                maxRarity = CollectibleRarity.EPIC,
+                now = now
+            )
+            if (bonusFood != null) unlockedFoods.add(bonusFood)
+        }
         val (finalProfile, completedSets) = if (grantedStamp) {
             evaluateAndApplyStampSetBonuses(baseUpdated, now)
         } else {
             baseUpdated to emptyList()
         }
         profileDao.updateProfile(finalProfile)
-        RewardApplyResult(profile = finalProfile, newlyCompletedSets = completedSets)
+        RewardApplyResult(
+            profile = finalProfile,
+            newlyCompletedSets = completedSets,
+            newlyUnlockedFoods = unlockedFoods
+        )
     }
 
     suspend fun unlockChestAndApplyLoot(
@@ -415,6 +519,7 @@ class MathsRepository(private val db: AppDatabase) {
         var addedStars = 0
         var grantedStamp = false
         val unlockedCollectibles = mutableListOf<PondCollectibleItem>()
+        val unlockedFoods = mutableListOf<PetFoodItem>()
         val ownedAcc = AccessoryCatalog.parseOwnedIds(profile.ownedAccessoryIds).toMutableSet()
 
         for (item in loot) {
@@ -429,6 +534,11 @@ class MathsRepository(private val db: AppDatabase) {
                 is ChestLootItem.Collectible -> {
                     insertUnlockedCollectible(profileId, item.item, now)
                     unlockedCollectibles.add(item.item)
+                }
+                is ChestLootItem.PetFood -> {
+                    if (insertUnlockedPetFoodIfNew(profileId, item.food, tier.title, now)) {
+                        unlockedFoods.add(item.food)
+                    }
                 }
             }
         }
@@ -447,7 +557,8 @@ class MathsRepository(private val db: AppDatabase) {
         RewardApplyResult(
             profile = finalProfile,
             newlyCompletedSets = completedSets,
-            newlyUnlockedCollectibles = unlockedCollectibles
+            newlyUnlockedCollectibles = unlockedCollectibles,
+            newlyUnlockedFoods = unlockedFoods
         )
     }
 
@@ -458,10 +569,17 @@ class MathsRepository(private val db: AppDatabase) {
         val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
         val now = System.currentTimeMillis()
         var grantedStamp = false
+        val unlockedFoods = mutableListOf<PetFoodItem>()
         val baseUpdated = when (prize) {
             LilyPadPrize.Splash -> profile
             is LilyPadPrize.GoldStars -> profile.copy(stars = profile.stars + prize.amount)
             is LilyPadPrize.Key -> profile.copy(keys = profile.keys + prize.count)
+            is LilyPadPrize.PetFood -> {
+                if (insertUnlockedPetFoodIfNew(profileId, prize.food, "Lucky Lily Pads", now)) {
+                    unlockedFoods.add(prize.food)
+                }
+                profile
+            }
             is LilyPadPrize.Stamp -> {
                 grantedStamp = true
                 upsertCollectedStamp(profileId, prize.stamp.id, now)
@@ -474,7 +592,11 @@ class MathsRepository(private val db: AppDatabase) {
             baseUpdated to emptyList()
         }
         profileDao.updateProfile(finalProfile)
-        RewardApplyResult(profile = finalProfile, newlyCompletedSets = completedSets)
+        RewardApplyResult(
+            profile = finalProfile,
+            newlyCompletedSets = completedSets,
+            newlyUnlockedFoods = unlockedFoods
+        )
     }
 
     suspend fun applyFrogHopBankOutcome(
@@ -488,6 +610,7 @@ class MathsRepository(private val db: AppDatabase) {
         var addedKeys = 0
         var grantedStamp = false
         val unlockedCollectibles = mutableListOf<PondCollectibleItem>()
+        val unlockedFoods = mutableListOf<PetFoodItem>()
 
         when (bonusPrize) {
             null -> Unit
@@ -504,6 +627,22 @@ class MathsRepository(private val db: AppDatabase) {
             is FrogHopBonusPrize.ExtraGold -> addedStars += bonusPrize.amount
         }
 
+        // Bold Frog Hop runs (Pad 2+ or Pad 3 conquer) can forage a new pet treat!
+        val forageChance = when {
+            bonusPrize != null -> 0.72f
+            potStars >= 6 -> 0.45f
+            potStars > 0 -> 0.22f
+            else -> 0f
+        }
+        val bonusFood = maybeUnlockBonusEncounterFood(
+            profileId = profileId,
+            chance = forageChance,
+            sourceLabel = "Risk-or-Keep Frog Hop",
+            maxRarity = if (bonusPrize != null) CollectibleRarity.LEGENDARY else CollectibleRarity.RARE,
+            now = now
+        )
+        if (bonusFood != null) unlockedFoods.add(bonusFood)
+
         val baseUpdated = profile.copy(
             stars = profile.stars + addedStars,
             keys = profile.keys + addedKeys
@@ -517,7 +656,8 @@ class MathsRepository(private val db: AppDatabase) {
         RewardApplyResult(
             profile = finalProfile,
             newlyCompletedSets = completedSets,
-            newlyUnlockedCollectibles = unlockedCollectibles
+            newlyUnlockedCollectibles = unlockedCollectibles,
+            newlyUnlockedFoods = unlockedFoods
         )
     }
 
@@ -529,6 +669,7 @@ class MathsRepository(private val db: AppDatabase) {
         val now = System.currentTimeMillis()
         var grantedStamp = false
         val unlockedCollectibles = mutableListOf<PondCollectibleItem>()
+        val unlockedFoods = mutableListOf<PetFoodItem>()
 
         val baseUpdated = when (val prize = outcome.prize) {
             is TadpoleWheelPrize.GoldStars -> profile.copy(stars = profile.stars + prize.amount)
@@ -544,6 +685,16 @@ class MathsRepository(private val db: AppDatabase) {
                 profile
             }
         }
+        // Big 15-streak Tadpole Wheel celebration grants a high chance at a special gourmet pet food!
+        val bonusFood = maybeUnlockBonusEncounterFood(
+            profileId = profileId,
+            chance = 0.85f,
+            sourceLabel = "Tadpole Wheel of Fortune",
+            maxRarity = CollectibleRarity.LEGENDARY,
+            now = now
+        )
+        if (bonusFood != null) unlockedFoods.add(bonusFood)
+
         val (finalProfile, completedSets) = if (grantedStamp) {
             evaluateAndApplyStampSetBonuses(baseUpdated, now)
         } else {
@@ -553,7 +704,8 @@ class MathsRepository(private val db: AppDatabase) {
         RewardApplyResult(
             profile = finalProfile,
             newlyCompletedSets = completedSets,
-            newlyUnlockedCollectibles = unlockedCollectibles
+            newlyUnlockedCollectibles = unlockedCollectibles,
+            newlyUnlockedFoods = unlockedFoods
         )
     }
 
@@ -683,10 +835,34 @@ class MathsRepository(private val db: AppDatabase) {
         updated
     }
 
+    suspend fun setSelectedPetFood(
+        profileId: Long,
+        critterId: String,
+        foodId: String
+    ): PetCareSnapshot? = db.withTransaction {
+        if (PondCollectibleCatalog.critterById(critterId) == null) return@withTransaction null
+        val ownedIds = pondCollectibleDao.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
+        if (critterId !in ownedIds) return@withTransaction null
+
+        val unlockedFoodIds = petFoodDao.getUnlockedFoods(profileId).map { it.foodId }.toSet()
+        val resolvedFood = PetFoodCatalog.resolveSelectedFood(
+            critterId = critterId,
+            selectedFoodId = foodId,
+            unlockedFoodIds = unlockedFoodIds
+        )
+        val now = System.currentTimeMillis()
+        val existing = petCareDao.getPetCare(profileId, critterId)?.toSnapshot()
+            ?: PetCareEngine.defaultSnapshot(critterId, now)
+        val updated = existing.copy(selectedFoodId = resolvedFood.id)
+        petCareDao.upsertPetCare(updated.toEntity(profileId))
+        updated
+    }
+
     suspend fun performPetCareAction(
         profileId: Long,
         critterId: String,
-        action: PetCareAction
+        action: PetCareAction,
+        foodId: String? = null
     ): PetCareSnapshot? = db.withTransaction {
         if (PondCollectibleCatalog.critterById(critterId) == null) return@withTransaction null
         val ownedIds = pondCollectibleDao.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
@@ -695,7 +871,22 @@ class MathsRepository(private val db: AppDatabase) {
         val now = System.currentTimeMillis()
         val existing = petCareDao.getPetCare(profileId, critterId)?.toSnapshot()
             ?: PetCareEngine.defaultSnapshot(critterId, now)
-        val updated = PetCareEngine.applyAction(existing, action, now)
+        val selectedFood = if (action == PetCareAction.FEED) {
+            val unlockedFoodIds = petFoodDao.getUnlockedFoods(profileId).map { it.foodId }.toSet()
+            PetFoodCatalog.resolveSelectedFood(
+                critterId = critterId,
+                selectedFoodId = foodId?.takeIf { it.isNotBlank() } ?: existing.selectedFoodId,
+                unlockedFoodIds = unlockedFoodIds
+            )
+        } else {
+            null
+        }
+        val baseUpdated = PetCareEngine.applyAction(existing, action, now, food = selectedFood)
+        val updated = if (selectedFood != null) {
+            baseUpdated.copy(selectedFoodId = selectedFood.id)
+        } else {
+            baseUpdated
+        }
         petCareDao.upsertPetCare(updated.toEntity(profileId))
         updated
     }

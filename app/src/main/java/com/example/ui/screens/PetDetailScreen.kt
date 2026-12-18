@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.WaterDrop
@@ -57,16 +58,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.domain.gamification.PetCareAction
 import com.example.domain.gamification.PetCareEngine
 import com.example.domain.gamification.PetCareSnapshot
+import com.example.domain.gamification.PetFoodCatalog
+import com.example.domain.gamification.PetFoodItem
 import com.example.domain.gamification.PondBiome
 import com.example.domain.gamification.PondCritter
 import com.example.ui.components.PetSanctuaryStage
@@ -98,9 +104,11 @@ fun PetDetailScreen(
     isEquippedInPond: Boolean,
     unlockedCritters: List<PondCritter>,
     petCareById: Map<String, PetCareSnapshot>,
+    unlockedFoodIds: Set<String> = emptySet(),
     onSelectOtherPet: (String) -> Unit,
     onRenamePet: (String) -> Unit,
-    onFeedPet: () -> Unit,
+    onSelectFood: (String) -> Unit = {},
+    onFeedPet: (String) -> Unit,
     onPetCuddle: () -> Unit,
     onCleanPet: () -> Unit,
     onToggleEquipInPond: () -> Unit,
@@ -112,7 +120,11 @@ fun PetDetailScreen(
         PetCareEngine.withTimeDrift(careSnapshot)
     }
     val displayName = effectiveCare.displayName(critter)
-    val treat = remember(critter.id) { PetCareEngine.treatFor(critter.id) }
+    val foodMenu = remember(critter.id) { PetFoodCatalog.menuForCritter(critter.id) }
+    val selectedFood = remember(critter.id, effectiveCare.selectedFoodId, unlockedFoodIds) {
+        PetFoodCatalog.resolveSelectedFood(critter.id, effectiveCare.selectedFoodId, unlockedFoodIds)
+    }
+    val selectedTreat = remember(selectedFood.id) { selectedFood.toTreatInfo() }
     val rarityColor = Color(critter.rarity.borderHex)
     val rarityBg = Color(critter.rarity.badgeBgHex)
     val rarityText = Color(critter.rarity.badgeTextHex)
@@ -121,6 +133,7 @@ fun PetDetailScreen(
     val headerSubColor = if (biome.isDarkBackdrop) Color(0xFFB7E4DC) else InkMuted
 
     var showRenameDialog by remember { mutableStateOf(false) }
+    var lockedFoodHint by remember(critter.id) { mutableStateOf<String?>(null) }
     var effectCounter by remember { mutableLongStateOf(0L) }
     var activeEffect by remember(critter.id) { mutableStateOf<PetStageEffectEvent?>(null) }
 
@@ -136,8 +149,8 @@ fun PetDetailScreen(
         effectCounter += 1L
         val reaction = when (action) {
             PetCareAction.FEED -> {
-                onFeedPet()
-                treat.yumMessage
+                onFeedPet(selectedFood.id)
+                selectedFood.yumMessage
             }
             PetCareAction.PET -> {
                 onPetCuddle()
@@ -151,7 +164,8 @@ fun PetDetailScreen(
         activeEffect = PetStageEffectEvent(
             id = effectCounter,
             action = action,
-            reactionText = reaction
+            reactionText = reaction,
+            treat = if (action == PetCareAction.FEED) selectedTreat else null
         )
     }
 
@@ -329,20 +343,20 @@ fun PetDetailScreen(
                     ) {
                         PetActionTile(
                             label = "Feed",
-                            sublabel = treat.shortLabel,
+                            sublabel = selectedFood.shortLabel,
                             icon = Icons.Filled.Restaurant,
-                            accent = Color(treat.primaryHex),
+                            accent = Color(selectedFood.primaryHex),
                             containerBg = Color(0xFFFFF7E0),
                             onClick = { triggerAction(PetCareAction.FEED) },
                             customBadgeContent = {
                                 Surface(
                                     shape = CircleShape,
                                     color = Color.White,
-                                    border = BorderStroke(1.5.dp, Color(treat.primaryHex).copy(alpha = 0.65f)),
+                                    border = BorderStroke(1.5.dp, Color(selectedFood.primaryHex).copy(alpha = 0.65f)),
                                     modifier = Modifier.size(40.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        PetTreatIcon(treat = treat, size = 30.dp)
+                                        PetTreatIcon(treat = selectedTreat, size = 30.dp)
                                     }
                                 }
                             },
@@ -373,6 +387,24 @@ fun PetDetailScreen(
                                 .testTag("pet_action_clean_button")
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Pet Food Menu / Pantry Selector Card
+                    PetFoodMenuCard(
+                        critterId = critter.id,
+                        foodMenu = foodMenu,
+                        selectedFood = selectedFood,
+                        unlockedFoodIds = unlockedFoodIds,
+                        lockedFoodHint = lockedFoodHint,
+                        onSelectFood = { food ->
+                            lockedFoodHint = null
+                            onSelectFood(food.id)
+                        },
+                        onTapLockedFood = { food ->
+                            lockedFoodHint = "${food.rarity.label} treat! Play Treasure Chests, Lily Pads & Pond Encounters to unlock ${food.name}."
+                        }
+                    )
 
                     Spacer(modifier = Modifier.height(14.dp))
 
@@ -460,9 +492,9 @@ fun PetDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                PetTreatIcon(treat = treat, size = 24.dp)
+                                PetTreatIcon(treat = selectedTreat, size = 24.dp)
                                 Text(
-                                    text = "Favourite food: ${treat.treatName} • ${critter.description}",
+                                    text = "Serving: ${selectedFood.name} (+${selectedFood.fullnessGain}% Tummy, +${selectedFood.happinessGain}% Happy, +${selectedFood.bondXpGain} Bond) • ${critter.description}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.weight(1f)
@@ -547,6 +579,284 @@ fun PetDetailScreen(
                 showRenameDialog = false
             }
         )
+    }
+}
+
+@Composable
+private fun PetFoodMenuCard(
+    critterId: String,
+    foodMenu: List<PetFoodItem>,
+    selectedFood: PetFoodItem,
+    unlockedFoodIds: Set<String>,
+    lockedFoodHint: String?,
+    onSelectFood: (PetFoodItem) -> Unit,
+    onTapLockedFood: (PetFoodItem) -> Unit
+) {
+    val unlockedCount = remember(foodMenu, critterId, unlockedFoodIds) {
+        foodMenu.count { PetFoodCatalog.isFoodUnlockedForCritter(it, critterId, unlockedFoodIds) }
+    }
+
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+        ),
+        border = BorderStroke(1.3.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("pet_food_pantry_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Restaurant,
+                        contentDescription = null,
+                        tint = SunnyAmber,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.pet_food_pantry_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+                ) {
+                    Text(
+                        text = stringResource(R.string.pet_food_pantry_unlocked_count, unlockedCount, foodMenu.size),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.pet_food_pantry_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                foodMenu.forEach { food ->
+                    val isUnlocked = PetFoodCatalog.isFoodUnlockedForCritter(food, critterId, unlockedFoodIds)
+                    val isSelected = isUnlocked && selectedFood.id == food.id
+                    PetFoodOptionCard(
+                        food = food,
+                        isUnlocked = isUnlocked,
+                        isSelected = isSelected,
+                        onClick = {
+                            if (isUnlocked) onSelectFood(food) else onTapLockedFood(food)
+                        }
+                    )
+                }
+            }
+
+            if (lockedFoodHint != null) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFFFFF8E1),
+                    border = BorderStroke(1.dp, FrogGold.copy(alpha = 0.7f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("pet_food_locked_hint_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Lock,
+                            contentDescription = null,
+                            tint = SunnyAmber,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = lockedFoodHint,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = InkCharcoal,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PetFoodOptionCard(
+    food: PetFoodItem,
+    isUnlocked: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    val treatInfo = remember(food.id) { food.toTreatInfo() }
+    val primaryColor = Color(food.primaryHex)
+    val rarityColor = Color(food.rarity.borderHex)
+    val rarityBg = Color(food.rarity.badgeBgHex)
+    val rarityText = Color(food.rarity.badgeTextHex)
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        color = when {
+            isSelected -> Color(0xFFECFDF3)
+            isUnlocked -> Color(food.accentHex).copy(alpha = 0.45f)
+            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+        },
+        border = BorderStroke(
+            width = if (isSelected) 2.4.dp else 1.2.dp,
+            color = when {
+                isSelected -> SproutEmerald
+                isUnlocked -> primaryColor.copy(alpha = 0.60f)
+                else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+            }
+        ),
+        shadowElevation = if (isSelected) 4.dp else 1.dp,
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .width(120.dp)
+            .testTag(if (isUnlocked) "pet_food_option_${food.id}" else "pet_food_locked_${food.id}")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            // Top badge: Selected check, Classic, or Rarity pill
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = when {
+                    isSelected -> SproutEmerald
+                    food.isStarter -> Color(0xFFE0F2FE)
+                    else -> rarityBg
+                },
+                border = if (isSelected) null else BorderStroke(0.8.dp, if (food.isStarter) SkyCerulean else rarityColor)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(11.dp)
+                        )
+                    }
+                    Text(
+                        text = when {
+                            isSelected -> stringResource(R.string.pet_food_selected_badge)
+                            food.isStarter -> stringResource(R.string.pet_food_starter_badge)
+                            else -> food.rarity.label
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = when {
+                            isSelected -> Color.White
+                            food.isStarter -> Color(0xFF0369A1)
+                            else -> rarityText
+                        },
+                        maxLines = 1
+                    )
+                }
+            }
+
+            // Treat icon medallion (dimmed + lock badge if locked)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(46.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = if (isUnlocked) Color.White else Color.White.copy(alpha = 0.55f),
+                    border = BorderStroke(
+                        1.4.dp,
+                        if (isUnlocked) primaryColor.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                    ),
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        PetTreatIcon(
+                            treat = treatInfo,
+                            size = 32.dp,
+                            modifier = Modifier.alpha(if (isUnlocked) 1f else 0.30f)
+                        )
+                    }
+                }
+                if (!isUnlocked) {
+                    Surface(
+                        shape = CircleShape,
+                        color = InkCharcoal.copy(alpha = 0.80f),
+                        modifier = Modifier.size(22.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = stringResource(R.string.pet_food_locked_label),
+                                tint = Color.White,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = if (isUnlocked) food.shortLabel else stringResource(R.string.pet_food_locked_label),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (isUnlocked) InkCharcoal else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+
+            Text(
+                text = if (isUnlocked) {
+                    "+${food.fullnessGain}% • +${food.bondXpGain} XP"
+                } else {
+                    "Pond Encounter"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (isUnlocked) InkMuted else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 

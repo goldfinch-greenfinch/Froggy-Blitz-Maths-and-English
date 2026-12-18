@@ -157,4 +157,17 @@ interface PetCareDao {
     suspend fun upsertPetCare(entity: PetCareEntity)
 }
 
+@Dao
+interface PetFoodDao {
+    @Query("SELECT * FROM unlocked_pet_foods WHERE profileId = :profileId ORDER BY unlockedAt DESC")
+    fun observeUnlockedFoods(profileId: Long): Flow<List<UnlockedPetFoodEntity>>
+
+    @Query("SELECT * FROM unlocked_pet_foods WHERE profileId = :profileId")
+    suspend fun getUnlockedFoods(profileId: Long): List<UnlockedPetFoodEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertUnlockedFood(entity: UnlockedPetFoodEntity): Long
+}
+
+
 

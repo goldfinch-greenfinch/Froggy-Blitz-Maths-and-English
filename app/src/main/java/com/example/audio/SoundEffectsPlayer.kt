@@ -219,6 +219,34 @@ class SoundEffectsPlayer {
         )
     }
 
+    fun playFoodUnlocked(rarityOrdinal: Int = 0) {
+        if (!isEnabled) return
+        val lift = rarityOrdinal.coerceIn(0, 5) * 28.0
+        playSequence(
+            listOf(
+                ToneNote(523.25 + lift, 65, 0.24),
+                ToneNote(659.25 + lift, 65, 0.25),
+                ToneNote(783.99 + lift, 75, 0.27),
+                ToneNote(1046.50 + lift, 90, 0.29),
+                ToneNote(1318.51 + lift, 220, 0.30)
+            )
+        )
+    }
+
+    fun playFrogRewardUnlocked(rarityOrdinal: Int = 0) {
+        if (!isEnabled) return
+        val lift = rarityOrdinal.coerceIn(0, 5) * 30.0
+        playSequence(
+            listOf(
+                ToneNote(493.88 + lift, 65, 0.24),
+                ToneNote(659.25 + lift, 65, 0.25),
+                ToneNote(783.99 + lift, 75, 0.27),
+                ToneNote(987.77 + lift, 85, 0.28),
+                ToneNote(1318.51 + lift, 230, 0.30)
+            )
+        )
+    }
+
     private data class ToneNote(
         val freqHz: Double,
         val durationMs: Int,

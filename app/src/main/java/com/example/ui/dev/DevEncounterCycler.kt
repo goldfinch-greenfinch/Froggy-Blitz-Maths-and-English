@@ -47,8 +47,14 @@ import com.example.domain.gamification.SlotOutcome
 import com.example.domain.gamification.TadpoleWheelOutcome
 import com.example.domain.gamification.WorldEncounter
 import com.example.domain.gamification.WorldEncounterEngine
+import com.example.ui.components.FrogRewardUnlockedOverlay
 import com.example.ui.components.LuckyLilyPadEncounterOverlay
+import com.example.ui.components.PendingFoodUnlockReveal
+import com.example.ui.components.PendingFrogRewardReveal
+import com.example.ui.components.PendingPetReveal
 import com.example.ui.components.PendingStampReveal
+import com.example.ui.components.PetFoodUnlockedOverlay
+import com.example.ui.components.PetUnlockedAnimationOverlay
 import com.example.ui.components.RiskOrKeepHopEncounterOverlay
 import com.example.ui.components.SlotMachineEncounterOverlay
 import com.example.ui.components.StampBookAddAnimationOverlay
@@ -132,7 +138,10 @@ data class DevEncounterUiState(
     val instanceId: Int = 0,
     val encounter: WorldEncounter = DevEncounterPreset.entries.first().createFreshEncounter(),
     val simulatedKeys: Int = 0,
-    val pendingStampReveal: PendingStampReveal? = null
+    val pendingStampReveal: PendingStampReveal? = null,
+    val pendingPetReveal: PendingPetReveal? = null,
+    val pendingFoodUnlock: PendingFoodUnlockReveal? = null,
+    val pendingFrogReward: PendingFrogRewardReveal? = null
 ) {
     val presets: List<DevEncounterPreset>
         get() = DevEncounterPreset.entries
@@ -160,7 +169,11 @@ fun DevEncounterCyclerHost(
     onTadpoleWheelRevealComplete: (TadpoleWheelOutcome) -> Unit,
     onEncounterContinue: () -> Unit,
     onStampSlamSound: (Int) -> Unit,
+    onPetUnlockedSound: (Int) -> Unit = {},
+    onFoodUnlockedSound: (Int) -> Unit = {},
+    onFrogRewardUnlockedSound: (Int) -> Unit = {},
     onDismissStampReveal: () -> Unit,
+    onDismissRewardReveal: () -> Unit = onDismissStampReveal,
     modifier: Modifier = Modifier
 ) {
     val preset = state.currentPreset
@@ -303,15 +316,49 @@ fun DevEncounterCyclerHost(
                 .testTag("dev_encounter_viewport")
         ) {
             val stampReveal = state.pendingStampReveal
-            if (stampReveal != null) {
-                key("stamp_${state.instanceId}_${stampReveal.stamp.id}") {
-                    StampBookAddAnimationOverlay(
-                        reveal = stampReveal,
-                        onStampSlamSound = { onStampSlamSound(stampReveal.stamp.rarity.ordinal) },
-                        onContinue = onDismissStampReveal
-                    )
+            val petReveal = state.pendingPetReveal
+            val foodReveal = state.pendingFoodUnlock
+            val frogRewardReveal = state.pendingFrogReward
+            when {
+                stampReveal != null -> {
+                    key("stamp_${state.instanceId}_${stampReveal.stamp.id}") {
+                        StampBookAddAnimationOverlay(
+                            reveal = stampReveal,
+                            onStampSlamSound = { onStampSlamSound(stampReveal.stamp.rarity.ordinal) },
+                            onContinue = onDismissStampReveal
+                        )
+                    }
                 }
-            } else {
+                petReveal != null -> {
+                    key("pet_${state.instanceId}_${petReveal.critter.id}") {
+                        PetUnlockedAnimationOverlay(
+                            reveal = petReveal,
+                            onHatchSound = { onPetUnlockedSound(petReveal.critter.rarity.ordinal) },
+                            onContinue = { onDismissRewardReveal() }
+                        )
+                    }
+                }
+                foodReveal != null -> {
+                    key("food_${state.instanceId}_${foodReveal.food.id}") {
+                        PetFoodUnlockedOverlay(
+                            reveal = foodReveal,
+                            onUnlockSound = { onFoodUnlockedSound(foodReveal.food.rarity.ordinal) },
+                            onDismiss = onDismissRewardReveal
+                        )
+                    }
+                }
+                frogRewardReveal != null -> {
+                    key("reward_${state.instanceId}_${frogRewardReveal.hashCode()}") {
+                        FrogRewardUnlockedOverlay(
+                            reveal = frogRewardReveal,
+                            frogAppearance = FrogAppearance.starterPresets.first().second,
+                            equippedAccessories = EquippedAccessories.EMPTY,
+                            onUnlockSound = onFrogRewardUnlockedSound,
+                            onDismiss = { onDismissRewardReveal() }
+                        )
+                    }
+                }
+                else -> {
                 key(state.instanceId) {
                     when (val enc = state.encounter) {
                         is WorldEncounter.SlotMachine -> {
@@ -359,6 +406,7 @@ fun DevEncounterCyclerHost(
                         }
                     }
                 }
+            }
             }
         }
     }

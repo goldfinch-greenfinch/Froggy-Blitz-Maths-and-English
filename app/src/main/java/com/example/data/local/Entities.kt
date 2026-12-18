@@ -288,7 +288,8 @@ data class PetCareEntity(
     val timesFed: Int = 0,
     val timesPetted: Int = 0,
     val timesCleaned: Int = 0,
-    val lastUpdatedAt: Long = System.currentTimeMillis()
+    val lastUpdatedAt: Long = System.currentTimeMillis(),
+    val selectedFoodId: String = ""
 )
 
 fun PetCareEntity.toSnapshot(): com.example.domain.gamification.PetCareSnapshot =
@@ -302,7 +303,8 @@ fun PetCareEntity.toSnapshot(): com.example.domain.gamification.PetCareSnapshot 
         timesFed = timesFed,
         timesPetted = timesPetted,
         timesCleaned = timesCleaned,
-        lastUpdatedAt = lastUpdatedAt
+        lastUpdatedAt = lastUpdatedAt,
+        selectedFoodId = selectedFoodId
     )
 
 fun com.example.domain.gamification.PetCareSnapshot.toEntity(profileId: Long): PetCareEntity =
@@ -317,7 +319,29 @@ fun com.example.domain.gamification.PetCareSnapshot.toEntity(profileId: Long): P
         timesFed = timesFed,
         timesPetted = timesPetted,
         timesCleaned = timesCleaned,
-        lastUpdatedAt = lastUpdatedAt
+        lastUpdatedAt = lastUpdatedAt,
+        selectedFoodId = selectedFoodId
     )
+
+@Entity(
+    tableName = "unlocked_pet_foods",
+    primaryKeys = ["profileId", "foodId"],
+    foreignKeys = [
+        ForeignKey(
+            entity = ChildProfileEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["profileId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index(value = ["profileId"])]
+)
+data class UnlockedPetFoodEntity(
+    val profileId: Long,
+    val foodId: String,
+    val sourceLabel: String = "",
+    val unlockedAt: Long = System.currentTimeMillis()
+)
+
 
 

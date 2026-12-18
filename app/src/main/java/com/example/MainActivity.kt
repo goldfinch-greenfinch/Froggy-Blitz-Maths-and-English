@@ -311,8 +311,12 @@ fun NumberSproutApp(
                 val initialCritterId = entry.arguments?.getString("critterId").orEmpty()
                 val activeUnlockedCollectibles by viewModel.activeUnlockedCollectibles.collectAsStateWithLifecycle()
                 val activePetCareStates by viewModel.activePetCareStates.collectAsStateWithLifecycle()
+                val activeUnlockedPetFoods by viewModel.activeUnlockedPetFoods.collectAsStateWithLifecycle()
                 val unlockedIds = remember(activeUnlockedCollectibles) {
                     activeUnlockedCollectibles.map { it.collectibleId }.toSet()
+                }
+                val unlockedFoodIds = remember(activeUnlockedPetFoods) {
+                    activeUnlockedPetFoods.map { it.foodId }.toSet()
                 }
                 val unlockedCritters = remember(unlockedIds) {
                     PondCollectibleCatalog.critters.filter { it.id in unlockedIds }
@@ -341,9 +345,11 @@ fun NumberSproutApp(
                         isEquippedInPond = activeCritter.id in equippedIds,
                         unlockedCritters = unlockedCritters,
                         petCareById = petCareById,
+                        unlockedFoodIds = unlockedFoodIds,
                         onSelectOtherPet = { otherId -> selectedCritterId = otherId },
                         onRenamePet = { newName -> viewModel.renamePet(activeCritter.id, newName) },
-                        onFeedPet = { viewModel.feedPet(activeCritter.id) },
+                        onSelectFood = { foodId -> viewModel.selectPetFood(activeCritter.id, foodId) },
+                        onFeedPet = { foodId -> viewModel.feedPet(activeCritter.id, foodId) },
                         onPetCuddle = { viewModel.cuddlePet(activeCritter.id) },
                         onCleanPet = { viewModel.cleanPet(activeCritter.id) },
                         onToggleEquipInPond = { viewModel.toggleEquipCritter(activeCritter.id) },
@@ -438,6 +444,10 @@ fun NumberSproutApp(
                     onDismissStampReveal = { viewModel.dismissPracticeStampReveal() },
                     onPetUnlockedSound = { viewModel.playPetUnlockedSound(it) },
                     onDismissPetReveal = { equipInPond -> viewModel.dismissPetReveal(equipInPond) },
+                    onFoodUnlockedSound = { viewModel.playFoodUnlockedSound(it) },
+                    onDismissFoodUnlock = { viewModel.dismissFoodUnlockReveal() },
+                    onFrogRewardUnlockedSound = { viewModel.playFrogRewardUnlockedSound(it) },
+                    onDismissFrogReward = { equipNow -> viewModel.dismissFrogRewardReveal(equipNow) },
                     onDismissSetBonus = { viewModel.dismissSetBonusCelebration() },
                     onToggleSound = { viewModel.toggleSound() },
                     onFinishSession = {
@@ -473,7 +483,9 @@ fun NumberSproutApp(
                             viewModel.leaveShopAndContinuePractice {
                                 navController.popBackStack(ROUTE_PRACTICE, inclusive = false)
                             }
-                        }
+                        },
+                        onFrogRewardSound = { viewModel.playFrogRewardUnlockedSound(it) },
+                        onDismissRewardReveal = { equipNow -> viewModel.dismissShopRewardReveal(equipNow) }
                     )
                 }
             }

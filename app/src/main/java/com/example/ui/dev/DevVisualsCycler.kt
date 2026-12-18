@@ -61,6 +61,7 @@ import com.example.domain.gamification.FrogStampCatalog
 import com.example.domain.gamification.PetCareAction
 import com.example.domain.gamification.PetCareEngine
 import com.example.domain.gamification.PetCareSnapshot
+import com.example.domain.gamification.PetFoodCatalog
 import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.domain.gamification.StampRarity
 import com.example.domain.gamification.StampSetBonusEngine
@@ -102,20 +103,46 @@ enum class DevVisualPreset(
     val subtitle: String,
     val badgeTag: String
 ) {
-    STAMP_BOOK_FULL(
-        title = "Stamp Book (Complete 20/20)",
-        subtitle = "All 20 stamps, Shiny Foils, Set Bonuses & Croak Soundboard",
-        badgeTag = "ALBUM"
+    // --- Unlock Achievement Pop-Ups ---
+    UNLOCK_PET_FOOD_OVERLAY(
+        title = "Unlock: Pet Food Achievement",
+        subtitle = "Cycle all 18 unlockable treats + confetti & compatible pets",
+        badgeTag = "UNLOCK"
     ),
-    STAMP_BOOK_PARTIAL(
-        title = "Stamp Book (Partial 7/20)",
-        subtitle = "Mixed collected stamps & undiscovered mystery silhouettes",
-        badgeTag = "ALBUM"
+    UNLOCK_FROG_ACCESSORY_OVERLAY(
+        title = "Unlock: Frog Accessory",
+        subtitle = "Cycle all 6 rarities wearing gear live + medallion badge",
+        badgeTag = "UNLOCK"
     ),
-    ALL_STAMPS_GALLERY(
-        title = "All 20 Frog Stamps Gallery",
-        subtitle = "Toggle Normal / Foil / Locked & tap any stamp to hear croak",
-        badgeTag = "STAMPS"
+    UNLOCK_FROG_SKIN_OVERLAY(
+        title = "Unlock: Rare Frog Skin",
+        subtitle = "Cycle all 4 shimmering rare frog skins with Wear Now CTA",
+        badgeTag = "UNLOCK"
+    ),
+    UNLOCK_POND_BIOME_OVERLAY(
+        title = "Unlock: Pond Biome",
+        subtitle = "Cycle all 4 unlockable biomes in live mini-pond stage",
+        badgeTag = "UNLOCK"
+    ),
+    UNLOCK_FROG_LOOK_TRAIT_OVERLAY(
+        title = "Unlock: Frog Look Trait",
+        subtitle = "Cycle Head, Eyes, Mouth, Body, Legs, Colour, Texture & Pattern",
+        badgeTag = "UNLOCK"
+    ),
+    UNLOCK_PET_HATCH_OVERLAY(
+        title = "Unlock: Pet Hatch Animation",
+        subtitle = "Cycle all 16 pond pets hatching & splashing onto lily pad",
+        badgeTag = "UNLOCK"
+    ),
+    FROG_TROPHY_OVERLAY(
+        title = "Frog Trophy Achievement",
+        subtitle = "Practice trophy unlocked modal + firefly confetti",
+        badgeTag = "TROPHY"
+    ),
+    SHOP_MILESTONE_OVERLAY(
+        title = "Mystery Pond Shop Milestone",
+        subtitle = "Every-10-levels shop invite overlay",
+        badgeTag = "SHOP"
     ),
     STAMP_REVEAL_COMMON(
         title = "Stamp Press (Common)",
@@ -147,25 +174,92 @@ enum class DevVisualPreset(
         subtitle = "Grand Mythic set completion + exclusive Frog Gear",
         badgeTag = "BONUS"
     ),
-    FROG_TROPHY_OVERLAY(
-        title = "Frog Trophy Achievement",
-        subtitle = "Practice trophy unlocked modal + firefly confetti",
-        badgeTag = "TROPHY"
+    // --- Full Visual Galleries & Collectibles ---
+    PET_FOODS_AND_TREATS_GALLERY(
+        title = "All 34 Pet Foods & Treats",
+        subtitle = "All 18 specialty foods + 16 starter treats (tap for pop-up)",
+        badgeTag = "FOOD"
     ),
-    SHOP_MILESTONE_OVERLAY(
-        title = "Mystery Pond Shop Milestone",
-        subtitle = "Every-10-levels shop invite overlay",
-        badgeTag = "SHOP"
+    FROG_SPECIES_AND_TRAITS_GALLERY(
+        title = "All 20 Species & 88 Frog Traits",
+        subtitle = "Inspect every Head, Eye, Mouth, Body, Leg, Colour, Texture & Pattern",
+        badgeTag = "FROG"
     ),
     POND_BIOMES_AND_CRITTERS(
-        title = "Pond: All 16 Pets Unlocked",
+        title = "Pond: All 16 Pets & 5 Biomes",
         subtitle = "Live pond with all 16 pets unlocked, 5 biomes & Pets drawer",
         badgeTag = "PETS"
     ),
     ACCESSORIES_AND_SKINS(
-        title = "Rare Frog Skins & Accessories",
+        title = "Rare Frog Skins & All Gear",
         subtitle = "Inspect all 4 rare skins & tap any gear to dress the frog",
         badgeTag = "GEAR"
+    ),
+    ALL_STAMPS_GALLERY(
+        title = "All 20 Frog Stamps Gallery",
+        subtitle = "Toggle Normal / Foil / Locked & tap any stamp to hear croak",
+        badgeTag = "STAMPS"
+    ),
+    STAMP_BOOK_FULL(
+        title = "Stamp Book (Complete 20/20)",
+        subtitle = "All 20 stamps, Shiny Foils, Set Bonuses & Croak Soundboard",
+        badgeTag = "ALBUM"
+    ),
+    STAMP_BOOK_PARTIAL(
+        title = "Stamp Book (Partial 7/20)",
+        subtitle = "Mixed collected stamps & undiscovered mystery silhouettes",
+        badgeTag = "ALBUM"
+    ),
+    EMBLEMS_HUD_AND_ART_GALLERY(
+        title = "Prize Emblems, Star HUD & Art",
+        subtitle = "Vector emblems, set medallions, live Star Burst HUD & all banners",
+        badgeTag = "ART"
+    ),
+    // --- Core App Screens ---
+    SCREEN_LOADING(
+        title = "Screen: Animated Splash",
+        subtitle = "Loading screen with hopping frog emblem & water ripples",
+        badgeTag = "SCREEN"
+    ),
+    SCREEN_PROFILES(
+        title = "Screen: Profiles & Empty State",
+        subtitle = "Toggle populated frog cards & first-launch empty state",
+        badgeTag = "SCREEN"
+    ),
+    SCREEN_HOME(
+        title = "Screen: Home Pond Dashboard",
+        subtitle = "Full Home screen with pets, biome, badges & Maths/English CTAs",
+        badgeTag = "SCREEN"
+    ),
+    SCREEN_FROG_CREATOR(
+        title = "Screen: Frog Customiser (Lvl 5000)",
+        subtitle = "Interactive Frog Creator with every single trait unlocked",
+        badgeTag = "SCREEN"
+    ),
+    SCREEN_MYSTERY_SHOP(
+        title = "Screen: Mystery Pond Shop",
+        subtitle = "Live shop with 999 ★ — buy any item to test unlock pop-up!",
+        badgeTag = "SCREEN"
+    ),
+    SCREEN_WARDROBE(
+        title = "Screen: Frog Wardrobe",
+        subtitle = "Live Wardrobe with all accessories owned across all 5 slots",
+        badgeTag = "SCREEN"
+    ),
+    SCREEN_PET_DETAIL(
+        title = "Screen: Pet Care & Food Pantry",
+        subtitle = "Feed, cuddle & clean all 16 pets with all 18 specialty foods",
+        badgeTag = "SCREEN"
+    ),
+    SCREEN_SESSION_SUMMARY(
+        title = "Screen: Session Summary",
+        subtitle = "Toggle Maths & English summaries with age growth & trophies",
+        badgeTag = "SCREEN"
+    ),
+    SCREEN_STATS(
+        title = "Screen: My Frog Pond Stats",
+        subtitle = "Full stats screen with mastery bars, trophies & sessions",
+        badgeTag = "SCREEN"
     )
 }
 
@@ -188,6 +282,9 @@ fun DevVisualsCyclerHost(
     state: DevVisualUiState,
     onPlayStampCroak: (String) -> Unit,
     onStampSlamSound: (Int) -> Unit,
+    onFoodUnlockedSound: (Int) -> Unit = {},
+    onPetUnlockedSound: (Int) -> Unit = {},
+    onFrogRewardUnlockedSound: (Int) -> Unit = {},
     onAdvanceNext: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -409,6 +506,81 @@ fun DevVisualsCyclerHost(
                     DevVisualPreset.ACCESSORIES_AND_SKINS -> {
                         DevAccessoriesAndSkinsShowcase()
                     }
+
+                    DevVisualPreset.UNLOCK_PET_FOOD_OVERLAY -> {
+                        DevPetFoodUnlockOverlayPreview(
+                            onFoodUnlockedSound = onFoodUnlockedSound,
+                            onAdvanceNext = onAdvanceNext
+                        )
+                    }
+
+                    DevVisualPreset.UNLOCK_FROG_ACCESSORY_OVERLAY -> {
+                        DevFrogAccessoryUnlockPreview(onFrogRewardSound = onFrogRewardUnlockedSound)
+                    }
+
+                    DevVisualPreset.UNLOCK_FROG_SKIN_OVERLAY -> {
+                        DevFrogSkinUnlockPreview(onFrogRewardSound = onFrogRewardUnlockedSound)
+                    }
+
+                    DevVisualPreset.UNLOCK_POND_BIOME_OVERLAY -> {
+                        DevPondBiomeUnlockPreview(onFrogRewardSound = onFrogRewardUnlockedSound)
+                    }
+
+                    DevVisualPreset.UNLOCK_FROG_LOOK_TRAIT_OVERLAY -> {
+                        DevFrogLookTraitUnlockPreview(onFrogRewardSound = onFrogRewardUnlockedSound)
+                    }
+
+                    DevVisualPreset.UNLOCK_PET_HATCH_OVERLAY -> {
+                        DevPetHatchOverlayPreview(onPetUnlockedSound = onPetUnlockedSound)
+                    }
+
+                    DevVisualPreset.PET_FOODS_AND_TREATS_GALLERY -> {
+                        DevAllPetFoodsGallery(onFoodUnlockedSound = onFoodUnlockedSound)
+                    }
+
+                    DevVisualPreset.FROG_SPECIES_AND_TRAITS_GALLERY -> {
+                        DevAllFrogSpeciesAndTraitsGallery()
+                    }
+
+                    DevVisualPreset.EMBLEMS_HUD_AND_ART_GALLERY -> {
+                        DevEmblemsHudAndArtGallery()
+                    }
+
+                    DevVisualPreset.SCREEN_LOADING -> {
+                        DevLoadingScreenPreview()
+                    }
+
+                    DevVisualPreset.SCREEN_PROFILES -> {
+                        DevProfilesScreenPreview()
+                    }
+
+                    DevVisualPreset.SCREEN_HOME -> {
+                        DevHomeScreenPreview()
+                    }
+
+                    DevVisualPreset.SCREEN_FROG_CREATOR -> {
+                        DevFrogCreatorScreenPreview()
+                    }
+
+                    DevVisualPreset.SCREEN_MYSTERY_SHOP -> {
+                        DevShopScreenPreview(onFrogRewardSound = onFrogRewardUnlockedSound)
+                    }
+
+                    DevVisualPreset.SCREEN_WARDROBE -> {
+                        DevWardrobeScreenPreview()
+                    }
+
+                    DevVisualPreset.SCREEN_PET_DETAIL -> {
+                        DevPetDetailScreenPreview()
+                    }
+
+                    DevVisualPreset.SCREEN_SESSION_SUMMARY -> {
+                        DevSessionSummaryScreenPreview()
+                    }
+
+                    DevVisualPreset.SCREEN_STATS -> {
+                        DevStatsScreenPreview()
+                    }
                 }
             }
         }
@@ -572,6 +744,9 @@ private fun DevBiomesAndCrittersShowcase() {
         onDispose { devSoundPlayer.shutdown() }
     }
 
+    val devUnlockedFoodIds = remember {
+        PetFoodCatalog.unlockableFoods.map { it.id }.toSet()
+    }
     val inspectedCritter = inspectedPetId?.let { PondCollectibleCatalog.critterById(it) }
     if (inspectedCritter != null) {
         PetDetailScreen(
@@ -582,6 +757,7 @@ private fun DevBiomesAndCrittersShowcase() {
             isEquippedInPond = inspectedCritter.id in equippedCritterIds,
             unlockedCritters = allCritters,
             petCareById = devPetCareById,
+            unlockedFoodIds = devUnlockedFoodIds,
             onSelectOtherPet = { inspectedPetId = it },
             onRenamePet = { newName ->
                 val current = devPetCareById[inspectedCritter.id]
@@ -590,12 +766,25 @@ private fun DevBiomesAndCrittersShowcase() {
                     inspectedCritter.id to current.copy(customName = PetCareEngine.sanitizePetName(newName))
                 )
             },
-            onFeedPet = {
-                devSoundPlayer.playPetFeed()
+            onSelectFood = { foodId ->
+                devSoundPlayer.playTap()
                 val current = devPetCareById[inspectedCritter.id]
                     ?: PetCareEngine.defaultSnapshot(inspectedCritter.id)
                 devPetCareById = devPetCareById + (
-                    inspectedCritter.id to PetCareEngine.applyAction(current, PetCareAction.FEED)
+                    inspectedCritter.id to current.copy(selectedFoodId = foodId)
+                )
+            },
+            onFeedPet = { foodId ->
+                devSoundPlayer.playPetFeed()
+                val current = devPetCareById[inspectedCritter.id]
+                    ?: PetCareEngine.defaultSnapshot(inspectedCritter.id)
+                val food = PetFoodCatalog.resolveSelectedFood(
+                    critterId = inspectedCritter.id,
+                    selectedFoodId = foodId,
+                    unlockedFoodIds = devUnlockedFoodIds
+                )
+                devPetCareById = devPetCareById + (
+                    inspectedCritter.id to PetCareEngine.applyAction(current, PetCareAction.FEED, food = food)
                 )
             },
             onPetCuddle = {
@@ -1044,7 +1233,7 @@ fun DevVisualJumpDialog(
                     modifier = Modifier.size(22.dp)
                 )
                 Text(
-                    text = stringResource(R.string.dev_visual_jump_title, presets.size),
+                    text = stringResource(R.string.dev_visual_all_screens_title, presets.size),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -1060,9 +1249,9 @@ fun DevVisualJumpDialog(
                 itemsIndexed(presets, key = { _, p -> p.name }) { idx, preset ->
                     val isCurrent = idx == currentIndex
                     val (chipBg, chipFg) = when (preset.badgeTag) {
-                        "ALBUM", "STAMPS" -> SproutEmeraldSoft to SproutEmeraldOnSoft
-                        "REVEAL", "FOIL", "MYTHIC" -> BerryPlumSoft to BerryPlumOnSoft
-                        "BONUS", "TROPHY", "SHOP" -> SunnyAmberSoft to SunnyAmberOnSoft
+                        "UNLOCK", "BONUS", "TROPHY", "SHOP" -> SunnyAmberSoft to SunnyAmberOnSoft
+                        "ALBUM", "STAMPS", "FOOD", "FROG" -> SproutEmeraldSoft to SproutEmeraldOnSoft
+                        "REVEAL", "FOIL", "MYTHIC", "ART" -> BerryPlumSoft to BerryPlumOnSoft
                         else -> SkyCeruleanSoft to SkyCeruleanOnSoft
                     }
 

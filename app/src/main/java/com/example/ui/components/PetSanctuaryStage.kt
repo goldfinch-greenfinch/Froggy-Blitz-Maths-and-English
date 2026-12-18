@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.example.domain.gamification.CritterMotion
 import com.example.domain.gamification.PetCareAction
 import com.example.domain.gamification.PetCareEngine
+import com.example.domain.gamification.PetTreatInfo
 import com.example.domain.gamification.PondBiome
 import com.example.domain.gamification.PondCritter
 import kotlinx.coroutines.launch
@@ -60,7 +61,8 @@ import kotlin.math.sin
 data class PetStageEffectEvent(
     val id: Long,
     val action: PetCareAction,
-    val reactionText: String
+    val reactionText: String,
+    val treat: PetTreatInfo? = null
 )
 
 /**
@@ -77,7 +79,8 @@ fun PetSanctuaryStage(
     onTapPet: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val treat = remember(critter.id) { PetCareEngine.treatFor(critter.id) }
+    val defaultTreat = remember(critter.id) { PetCareEngine.treatFor(critter.id) }
+    val treat = effectEvent?.treat ?: defaultTreat
     val infinite = rememberInfiniteTransition(label = "sanctuary_pet_idle")
     val idlePhaseState = infinite.animateFloat(
         initialValue = 0f,

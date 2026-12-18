@@ -379,10 +379,13 @@ enum class FrogCustomizationTab(val label: String) {
 }
 
 data class FrogTraitUnlockEvent(
+    val tab: FrogCustomizationTab,
     val tabLabel: String,
     val traitName: String,
+    val subtitle: String,
     val requiredLevels: Int,
-    val tier: FrogTraitTier
+    val tier: FrogTraitTier,
+    val applyTo: (FrogAppearance) -> FrogAppearance
 )
 
 object FrogAppearanceUnlocks {
@@ -464,29 +467,93 @@ object FrogAppearanceUnlocks {
     fun newlyUnlockedAtLevel(newLevelsCompleted: Int): List<FrogTraitUnlockEvent> {
         if (newLevelsCompleted <= 0) return emptyList()
         val events = mutableListOf<FrogTraitUnlockEvent>()
-        FrogHeadStyle.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach {
-            events += FrogTraitUnlockEvent("Head", it.label, it.unlockLevels, it.tier)
+        FrogHeadStyle.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach { style ->
+            events += FrogTraitUnlockEvent(
+                tab = FrogCustomizationTab.HEAD,
+                tabLabel = FrogCustomizationTab.HEAD.label,
+                traitName = style.label,
+                subtitle = style.subtitle,
+                requiredLevels = style.unlockLevels,
+                tier = style.tier,
+                applyTo = { it.copy(head = style) }
+            )
         }
-        FrogEyeStyle.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach {
-            events += FrogTraitUnlockEvent("Eyes", it.label, it.unlockLevels, it.tier)
+        FrogEyeStyle.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach { style ->
+            events += FrogTraitUnlockEvent(
+                tab = FrogCustomizationTab.EYES,
+                tabLabel = FrogCustomizationTab.EYES.label,
+                traitName = style.label,
+                subtitle = style.subtitle,
+                requiredLevels = style.unlockLevels,
+                tier = style.tier,
+                applyTo = { it.copy(eyes = style) }
+            )
         }
-        FrogMouthStyle.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach {
-            events += FrogTraitUnlockEvent("Mouth", it.label, it.unlockLevels, it.tier)
+        FrogMouthStyle.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach { style ->
+            events += FrogTraitUnlockEvent(
+                tab = FrogCustomizationTab.MOUTH,
+                tabLabel = FrogCustomizationTab.MOUTH.label,
+                traitName = style.label,
+                subtitle = style.subtitle,
+                requiredLevels = style.unlockLevels,
+                tier = style.tier,
+                applyTo = { it.copy(mouth = style) }
+            )
         }
-        FrogBodyStyle.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach {
-            events += FrogTraitUnlockEvent("Body", it.label, it.unlockLevels, it.tier)
+        FrogBodyStyle.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach { style ->
+            events += FrogTraitUnlockEvent(
+                tab = FrogCustomizationTab.BODY,
+                tabLabel = FrogCustomizationTab.BODY.label,
+                traitName = style.label,
+                subtitle = style.subtitle,
+                requiredLevels = style.unlockLevels,
+                tier = style.tier,
+                applyTo = { it.copy(body = style) }
+            )
         }
-        FrogLegStyle.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach {
-            events += FrogTraitUnlockEvent("Legs", it.label, it.unlockLevels, it.tier)
+        FrogLegStyle.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach { style ->
+            events += FrogTraitUnlockEvent(
+                tab = FrogCustomizationTab.LEGS,
+                tabLabel = FrogCustomizationTab.LEGS.label,
+                traitName = style.label,
+                subtitle = style.subtitle,
+                requiredLevels = style.unlockLevels,
+                tier = style.tier,
+                applyTo = { it.copy(legs = style) }
+            )
         }
-        FrogColorPalette.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach {
-            events += FrogTraitUnlockEvent("Colour", it.label, it.unlockLevels, it.tier)
+        FrogColorPalette.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach { palette ->
+            events += FrogTraitUnlockEvent(
+                tab = FrogCustomizationTab.COLOR,
+                tabLabel = FrogCustomizationTab.COLOR.label,
+                traitName = palette.label,
+                subtitle = "Vibrant new frog colour palette!",
+                requiredLevels = palette.unlockLevels,
+                tier = palette.tier,
+                applyTo = { it.copy(color = palette) }
+            )
         }
-        FrogTexture.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach {
-            events += FrogTraitUnlockEvent("Texture", it.label, it.unlockLevels, it.tier)
+        FrogTexture.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach { tex ->
+            events += FrogTraitUnlockEvent(
+                tab = FrogCustomizationTab.TEXTURE,
+                tabLabel = FrogCustomizationTab.TEXTURE.label,
+                traitName = tex.label,
+                subtitle = tex.subtitle,
+                requiredLevels = tex.unlockLevels,
+                tier = tex.tier,
+                applyTo = { it.copy(texture = tex) }
+            )
         }
-        FrogPattern.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach {
-            events += FrogTraitUnlockEvent("Pattern", it.label, it.unlockLevels, it.tier)
+        FrogPattern.entries.filter { it.unlockLevels == newLevelsCompleted }.forEach { pat ->
+            events += FrogTraitUnlockEvent(
+                tab = FrogCustomizationTab.PATTERN,
+                tabLabel = FrogCustomizationTab.PATTERN.label,
+                traitName = pat.label,
+                subtitle = pat.subtitle,
+                requiredLevels = pat.unlockLevels,
+                tier = pat.tier,
+                applyTo = { it.copy(pattern = pat) }
+            )
         }
         return events
     }

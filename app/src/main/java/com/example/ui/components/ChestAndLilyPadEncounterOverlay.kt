@@ -632,6 +632,37 @@ private fun ChestLootCard(item: ChestLootItem) {
                 }
             }
         }
+        is ChestLootItem.PetFood -> {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color(item.food.rarity.badgeBgHex),
+                border = BorderStroke(1.8.dp, Color(item.food.rarity.borderHex)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    PetTreatIcon(treat = item.food.toTreatInfo(), size = 48.dp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = item.food.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(item.food.rarity.badgeTextHex),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${item.food.rarity.label} Pet Food • ${item.food.dietGroupLabel}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = InkMuted
+                        )
+                    }
+                }
+            }
+        }
         is ChestLootItem.Stamp -> {
             Surface(
                 shape = RoundedCornerShape(18.dp),
@@ -1061,6 +1092,7 @@ fun LuckyLilyPadEncounterOverlay(
                                 LilyPadPrize.Splash -> "Splish! Just pond water this time!"
                                 is LilyPadPrize.GoldStars -> "Yay! You found +${pickedPrize.amount} Gold Stars!"
                                 is LilyPadPrize.Key -> "Awesome! You found a gleaming Pond Key!"
+                                is LilyPadPrize.PetFood -> "Yum! You uncovered ${pickedPrize.food.name} for your pets!"
                                 is LilyPadPrize.Stamp -> "JACKPOT! You uncovered ${pickedPrize.stamp.name}!"
                             }
                             Text(
@@ -1074,11 +1106,16 @@ fun LuckyLilyPadEncounterOverlay(
                             Spacer(modifier = Modifier.height(14.dp))
 
                             val isStamp = pickedPrize is LilyPadPrize.Stamp
+                            val isPetFood = pickedPrize is LilyPadPrize.PetFood
                             Button(
                                 onClick = onContinue,
                                 shape = RoundedCornerShape(20.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isStamp) BerryPlum else SproutEmerald
+                                    containerColor = when {
+                                        isStamp -> BerryPlum
+                                        isPetFood -> SunnyAmber
+                                        else -> SproutEmerald
+                                    }
                                 ),
                                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
                                 modifier = Modifier
@@ -1087,10 +1124,14 @@ fun LuckyLilyPadEncounterOverlay(
                                     .testTag("lily_pad_continue_button")
                             ) {
                                 Text(
-                                    text = if (isStamp) "Press Into Stamp Book!" else "Keep Hopping",
+                                    text = when {
+                                        isStamp -> "Press Into Stamp Book!"
+                                        isPetFood -> "Claim New Pet Food!"
+                                        else -> "Keep Hopping"
+                                    },
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
+                                    color = if (isPetFood) SunnyAmberOnSoft else Color.White,
                                     textAlign = TextAlign.Center
                                 )
                             }
@@ -1173,6 +1214,7 @@ private fun LilyPadPickCard(
                 !showingBack -> Color(0xFFD6F7E2)
                 prize is LilyPadPrize.GoldStars -> Color(0xFFFFF4D1)
                 prize is LilyPadPrize.Key -> Color(0xFFDDF4FC)
+                prize is LilyPadPrize.PetFood -> Color(prize.food.rarity.badgeBgHex)
                 prize is LilyPadPrize.Stamp -> Color(prize.stamp.rarity.badgeBgHex)
                 else -> Color(0xFFEEF4F1)
             },
@@ -1284,6 +1326,19 @@ private fun LilyPadPickCard(
                                 fontWeight = FontWeight.ExtraBold,
                                 color = SkyCeruleanOnSoft,
                                 textAlign = TextAlign.Center
+                            )
+                        }
+                        is LilyPadPrize.PetFood -> {
+                            PetTreatIcon(treat = prize.food.toTreatInfo(), size = 48.dp)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = prize.food.shortLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(prize.food.rarity.badgeTextHex),
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         is LilyPadPrize.Stamp -> {

@@ -12,7 +12,8 @@ data class PetCareSnapshot(
     val timesFed: Int,
     val timesPetted: Int,
     val timesCleaned: Int,
-    val lastUpdatedAt: Long
+    val lastUpdatedAt: Long,
+    val selectedFoodId: String = ""
 ) {
     val bondLevel: Int
         get() = PetCareEngine.bondLevelForXp(bondXp)
@@ -64,7 +65,26 @@ enum class PetTreatVisual {
     STAR_CANDY,
     NEBULA_ORBS,
     LOTUS_FRUIT,
-    SUN_PEACH
+    SUN_PEACH,
+    // Unlockable specialty pet foods
+    POLLEN_PUFFS,
+    NECTAR_CUPCAKE,
+    GLOWBERRY_JELLY,
+    SUNBURST_TART,
+    MINT_ROLLS,
+    ACORN_PIE,
+    BERRY_SALAD,
+    GOLDEN_MELON,
+    KELP_CRACKERS,
+    RIVER_SUSHI,
+    PEARL_SHELL_BITES,
+    CORAL_PLATTER,
+    PRISM_DROPS,
+    MOON_MOCHI,
+    AURORA_SORBET,
+    CRYSTAL_DRAGONFRUIT,
+    RAINBOW_CAKE,
+    STARLIGHT_BANQUET
 }
 
 data class PetTreatInfo(
@@ -129,15 +149,19 @@ object PetCareEngine {
     fun applyAction(
         current: PetCareSnapshot,
         action: PetCareAction,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        food: PetFoodItem? = null
     ): PetCareSnapshot {
         val drifted = withTimeDrift(current, nowMs)
         return when (action) {
             PetCareAction.FEED -> {
-                val xpGain = if (drifted.fullness < MAX_STAT) 12 else 4
+                val fullnessBoost = food?.fullnessGain ?: 26
+                val happinessBoost = food?.happinessGain ?: 6
+                val baseXp = food?.bondXpGain ?: 12
+                val xpGain = if (drifted.fullness < MAX_STAT) baseXp else (baseXp / 3).coerceAtLeast(4)
                 drifted.copy(
-                    fullness = (drifted.fullness + 26).coerceAtMost(MAX_STAT),
-                    happiness = (drifted.happiness + 6).coerceAtMost(MAX_STAT),
+                    fullness = (drifted.fullness + fullnessBoost).coerceAtMost(MAX_STAT),
+                    happiness = (drifted.happiness + happinessBoost).coerceAtMost(MAX_STAT),
                     cleanliness = (drifted.cleanliness - 4).coerceAtLeast(MIN_DRIFT_STAT),
                     bondXp = (drifted.bondXp + xpGain).coerceAtMost(MAX_BOND_LEVEL * XP_PER_LEVEL),
                     timesFed = drifted.timesFed + 1,
