@@ -19,11 +19,11 @@ on:
       status:
         description: "Release status ('draft' to review in Play Console, 'completed' to roll out immediately)"
         required: true
-        default: "draft"
+        default: "completed"
         type: choice
         options:
-          - draft
           - completed
+          - draft
       upload_to_play:
         description: "Upload signed AAB directly to Google Play Console (disable to only build the AAB artifact)"
         required: true
@@ -123,7 +123,7 @@ jobs:
           packageName: com.froggyblitz.app.jxdyyp
           releaseFiles: app/build/outputs/bundle/release/app-release.aab
           track: ${{ github.event_name == 'workflow_dispatch' && inputs.track || 'internal' }}
-          status: ${{ github.event_name == 'workflow_dispatch' && inputs.status || 'draft' }}
+          status: ${{ github.event_name == 'workflow_dispatch' && inputs.status || 'completed' }}
 
       - name: Clean up keystore
         if: always()
