@@ -247,6 +247,48 @@ class SoundEffectsPlayer {
         )
     }
 
+    fun playPondSplash() {
+        if (!isEnabled) return
+        playFoley(FOLEY_POND_SPLASH) { synthesizePondSplashPcm() }
+    }
+
+    fun playFrogHop() {
+        if (!isEnabled) return
+        playFoley(FOLEY_FROG_HOP) { synthesizeFrogHopBoingPcm() }
+    }
+
+    fun playTabSwitch() {
+        if (!isEnabled) return
+        playSequence(TAB_SWITCH_NOTES, dropIfBusy = true)
+    }
+
+    fun playBackNav() {
+        if (!isEnabled) return
+        playSequence(BACK_NAV_NOTES, dropIfBusy = true)
+    }
+
+    fun playLockedBump() {
+        if (!isEnabled) return
+        playSequence(LOCKED_BUMP_NOTES, dropIfBusy = true)
+    }
+
+    fun playDailyBonusClaim(dayNumber: Int = 1) {
+        if (!isEnabled) return
+        if (dayNumber >= 7) {
+            playSequence(DAILY_BONUS_GRAND_NOTES)
+        } else {
+            val lift = (dayNumber.coerceIn(1, 6) - 1) * 26.0
+            playSequence(
+                listOf(
+                    ToneNote(523.25 + lift, 65, 0.24),
+                    ToneNote(659.25 + lift, 65, 0.25),
+                    ToneNote(783.99 + lift, 80, 0.27),
+                    ToneNote(1046.50 + lift, 190, 0.30)
+                )
+            )
+        }
+    }
+
     private data class ToneNote(
         val freqHz: Double,
         val durationMs: Int,
@@ -463,6 +505,78 @@ class SoundEffectsPlayer {
         return buf.toClampedPcm16()
     }
 
+    /**
+     * Synthesizes a warm, cheerful water plop + sparkling pond ripple for tapping the lily pad / entering the pond.
+     */
+    private fun synthesizePondSplashPcm(): ShortArray {
+        val durationSec = 0.36
+        val totalSamples = (SAMPLE_RATE * durationSec).toInt()
+        val buf = DoubleArray(totalSamples)
+        val rng = Random(3141)
+
+        // Liquid upward bubble-plop
+        val plopCount = (0.12 * SAMPLE_RATE).toInt()
+        var phase = 0.0
+        for (i in 0 until plopCount) {
+            val p = i.toDouble() / plopCount
+            val freq = 260.0 + 540.0 * p * p
+            phase += 2.0 * PI * freq / SAMPLE_RATE
+            val env = sin(PI * p) * exp(-2.2 * p)
+            buf[i] += sin(phase) * env * 0.36
+        }
+
+        // Gentle water spray shimmer
+        var lp = 0.0
+        val sprayStart = (0.04 * SAMPLE_RATE).toInt()
+        val sprayCount = (0.16 * SAMPLE_RATE).toInt()
+        for (i in 0 until sprayCount) {
+            val idx = sprayStart + i
+            if (idx >= totalSamples) break
+            val p = i.toDouble() / sprayCount
+            val white = rng.nextDouble(-1.0, 1.0)
+            lp += 0.24 * (white - lp)
+            val env = sin(PI * p) * exp(-2.8 * p)
+            buf[idx] += (white - lp) * env * 0.14
+        }
+
+        // Two bright pond-chime sparkles
+        val chimes = listOf(0.11 to 783.99, 0.18 to 1046.50)
+        for ((startSec, freqHz) in chimes) {
+            val startIdx = (startSec * SAMPLE_RATE).toInt()
+            val count = (0.14 * SAMPLE_RATE).toInt()
+            for (i in 0 until count) {
+                val idx = startIdx + i
+                if (idx >= totalSamples) break
+                val t = i.toDouble() / SAMPLE_RATE
+                val p = i.toDouble() / count
+                val attack = (i.toDouble() / (SAMPLE_RATE * 0.006)).coerceAtMost(1.0)
+                val env = attack * exp(-5.0 * p)
+                buf[idx] += (0.80 * sin(2.0 * PI * freqHz * t) + 0.20 * sin(4.0 * PI * freqHz * t)) * env * 0.22
+            }
+        }
+        return buf.toClampedPcm16()
+    }
+
+    /**
+     * Synthesizes a playful elastic cartoon frog boing-hop!
+     */
+    private fun synthesizeFrogHopBoingPcm(): ShortArray {
+        val durationSec = 0.20
+        val totalSamples = (SAMPLE_RATE * durationSec).toInt()
+        val buf = DoubleArray(totalSamples)
+        var phase = 0.0
+        for (i in 0 until totalSamples) {
+            val p = i.toDouble() / totalSamples
+            val freq = 240.0 + 420.0 * sin(p * PI * 0.62)
+            phase += 2.0 * PI * freq / SAMPLE_RATE
+            val attack = (i.toDouble() / (SAMPLE_RATE * 0.006)).coerceAtMost(1.0)
+            val env = attack * exp(-3.4 * p)
+            val wave = 0.78 * sin(phase) + 0.22 * sin(phase * 2.0)
+            buf[i] = wave * env * 0.28
+        }
+        return buf.toClampedPcm16()
+    }
+
     private fun DoubleArray.toClampedPcm16(): ShortArray {
         val out = ShortArray(size)
         for (i in indices) {
@@ -616,9 +730,28 @@ class SoundEffectsPlayer {
             ToneNote(1318.51, 120, 0.30),
             ToneNote(1567.98, 280, 0.32)
         )
+        val TAB_SWITCH_NOTES = listOf(ToneNote(620.0, 32, 0.13))
+        val BACK_NAV_NOTES = listOf(
+            ToneNote(523.25, 38, 0.13),
+            ToneNote(415.30, 55, 0.12)
+        )
+        val LOCKED_BUMP_NOTES = listOf(
+            ToneNote(210.0, 55, 0.17),
+            ToneNote(175.0, 65, 0.14)
+        )
+        val DAILY_BONUS_GRAND_NOTES = listOf(
+            ToneNote(523.25, 70, 0.25),
+            ToneNote(659.25, 70, 0.26),
+            ToneNote(783.99, 75, 0.28),
+            ToneNote(1046.50, 90, 0.29),
+            ToneNote(1318.51, 100, 0.30),
+            ToneNote(1567.98, 250, 0.32)
+        )
         const val FOLEY_PET_CRUNCH = "foley_pet_crunch"
         const val FOLEY_PET_CUDDLE = "foley_pet_cuddle"
         const val FOLEY_PET_CLEAN = "foley_pet_clean"
+        const val FOLEY_POND_SPLASH = "foley_pond_splash"
+        const val FOLEY_FROG_HOP = "foley_frog_hop"
     }
 }
 

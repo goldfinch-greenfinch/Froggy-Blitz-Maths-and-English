@@ -120,6 +120,11 @@ fun FrogCreatorScreen(
     isInitialCreation: Boolean = false,
     levelsCompleted: Int = 0,
     preservedAppearance: FrogAppearance? = null,
+    onTapSound: () -> Unit = {},
+    onTabSwitchSound: () -> Unit = {},
+    onEquipSound: () -> Unit = {},
+    onFrogHopSound: () -> Unit = {},
+    onLockedBumpSound: () -> Unit = {},
     onBack: () -> Unit,
     onConfirm: (name: String, appearance: FrogAppearance) -> Unit
 ) {
@@ -158,7 +163,17 @@ fun FrogCreatorScreen(
 
     val presetsToShow = FrogAppearance.allPresetsByProgression
 
+    val selectAppearance: (FrogAppearance) -> Unit = { next ->
+        if (next != appearance) {
+            appearance = next
+            onEquipSound()
+        } else {
+            onTapSound()
+        }
+    }
+
     val showLockedNotice: (String, Int) -> Unit = { traitName, requiredLevels ->
+        onLockedBumpSound()
         val remaining = (requiredLevels - levelsCompleted).coerceAtLeast(1)
         val message = if (levelsCompleted == 0) {
             "Complete $requiredLevels Maths & English levels to unlock $traitName!"
@@ -179,6 +194,7 @@ fun FrogCreatorScreen(
         if (isNameValid) {
             onConfirm(trimmedName, appearance)
         } else {
+            onLockedBumpSound()
             showMissingNameInfo = true
             hasEditedName = true
             snackbarIsError = true
@@ -431,7 +447,10 @@ fun FrogCreatorScreen(
                                     modifier = Modifier
                                         .size(162.dp)
                                         .clip(CircleShape)
-                                        .clickable { tapHopCount++ }
+                                        .clickable {
+                                            tapHopCount++
+                                            onFrogHopSound()
+                                        }
                                         .testTag("creator_frog_preview"),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -448,7 +467,10 @@ fun FrogCreatorScreen(
                                 // Show Gear visibility toggle only when player actually wears gear (no high-tier spoilers!)
                                 if (!isInitialCreation && equippedAccessories.slots.isNotEmpty()) {
                                     Surface(
-                                        onClick = { showEquippedGear = !showEquippedGear },
+                                        onClick = {
+                                            showEquippedGear = !showEquippedGear
+                                            onTabSwitchSound()
+                                        },
                                         shape = RoundedCornerShape(50),
                                         color = if (showEquippedGear) {
                                             MaterialTheme.colorScheme.secondaryContainer
@@ -549,6 +571,8 @@ fun FrogCreatorScreen(
                                             levelsCompleted = levelsCompleted,
                                             preserved = preservedAppearance
                                         )
+                                        tapHopCount++
+                                        onFrogHopSound()
                                     },
                                     shape = RoundedCornerShape(50),
                                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
@@ -710,7 +734,7 @@ fun FrogCreatorScreen(
                         Surface(
                             onClick = {
                                 if (isPresetUnlocked) {
-                                    appearance = preset
+                                    selectAppearance(preset)
                                 } else {
                                     showLockedNotice(presetName, requiredLevels)
                                 }
@@ -818,7 +842,10 @@ fun FrogCreatorScreen(
                         val selected = selectedTab == tab
                         val (unlockedInTab, totalInTab) = tabUnlockProgress(tab, levelsCompleted, preservedAppearance)
                         Surface(
-                            onClick = { selectedTab = tab },
+                            onClick = {
+                                if (selectedTab != tab) onTabSwitchSound()
+                                selectedTab = tab
+                            },
                             shape = RoundedCornerShape(16.dp),
                             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier
@@ -879,7 +906,7 @@ fun FrogCreatorScreen(
                                     previewOffsetYFraction = 0.08f,
                                     onClick = {
                                         if (isUnlocked) {
-                                            appearance = appearance.copy(head = head)
+                                            selectAppearance(appearance.copy(head = head))
                                         } else {
                                             showLockedNotice(head.label, head.unlockLevels)
                                         }
@@ -914,7 +941,7 @@ fun FrogCreatorScreen(
                                     previewOffsetYFraction = 0.22f,
                                     onClick = {
                                         if (isUnlocked) {
-                                            appearance = appearance.copy(eyes = eyeStyle)
+                                            selectAppearance(appearance.copy(eyes = eyeStyle))
                                         } else {
                                             showLockedNotice(eyeStyle.label, eyeStyle.unlockLevels)
                                         }
@@ -949,7 +976,7 @@ fun FrogCreatorScreen(
                                     previewOffsetYFraction = 0.14f,
                                     onClick = {
                                         if (isUnlocked) {
-                                            appearance = appearance.copy(mouth = mouthStyle)
+                                            selectAppearance(appearance.copy(mouth = mouthStyle))
                                         } else {
                                             showLockedNotice(mouthStyle.label, mouthStyle.unlockLevels)
                                         }
@@ -981,7 +1008,7 @@ fun FrogCreatorScreen(
                                     tileAnimDriver = highTierTileAnimDriver,
                                     onClick = {
                                         if (isUnlocked) {
-                                            appearance = appearance.copy(body = body)
+                                            selectAppearance(appearance.copy(body = body))
                                         } else {
                                             showLockedNotice(body.label, body.unlockLevels)
                                         }
@@ -1013,7 +1040,7 @@ fun FrogCreatorScreen(
                                     tileAnimDriver = highTierTileAnimDriver,
                                     onClick = {
                                         if (isUnlocked) {
-                                            appearance = appearance.copy(legs = legs)
+                                            selectAppearance(appearance.copy(legs = legs))
                                         } else {
                                             showLockedNotice(legs.label, legs.unlockLevels)
                                         }
@@ -1039,7 +1066,7 @@ fun FrogCreatorScreen(
                                     isUnlocked = isUnlocked,
                                     onClick = {
                                         if (isUnlocked) {
-                                            appearance = appearance.copy(color = palette)
+                                            selectAppearance(appearance.copy(color = palette))
                                         } else {
                                             showLockedNotice(palette.label, palette.unlockLevels)
                                         }
@@ -1072,7 +1099,7 @@ fun FrogCreatorScreen(
                                     previewSizeDp = 74,
                                     onClick = {
                                         if (isUnlocked) {
-                                            appearance = appearance.copy(texture = tex)
+                                            selectAppearance(appearance.copy(texture = tex))
                                         } else {
                                             showLockedNotice(tex.label, tex.unlockLevels)
                                         }
@@ -1104,7 +1131,7 @@ fun FrogCreatorScreen(
                                     tileAnimDriver = highTierTileAnimDriver,
                                     onClick = {
                                         if (isUnlocked) {
-                                            appearance = appearance.copy(pattern = pat)
+                                            selectAppearance(appearance.copy(pattern = pat))
                                         } else {
                                             showLockedNotice(pat.label, pat.unlockLevels)
                                         }

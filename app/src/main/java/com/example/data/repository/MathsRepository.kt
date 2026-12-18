@@ -24,12 +24,15 @@ import com.example.domain.gamification.ChestLootItem
 import com.example.domain.gamification.ChestTier
 import com.example.domain.gamification.CollectibleRarity
 import com.example.domain.gamification.FrogHopBonusPrize
+import com.example.domain.gamification.FrogStamp
+import com.example.domain.gamification.FrogStampCatalog
 import com.example.domain.gamification.LilyPadPrize
 import com.example.domain.gamification.PetCareAction
 import com.example.domain.gamification.PetCareEngine
 import com.example.domain.gamification.PetCareSnapshot
 import com.example.domain.gamification.PetFoodCatalog
 import com.example.domain.gamification.PetFoodItem
+import com.example.domain.gamification.PondBiome
 import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.domain.gamification.PondCollectibleItem
 import com.example.domain.gamification.SlotOutcome
@@ -761,13 +764,15 @@ class MathsRepository(private val db: AppDatabase) {
 
     suspend fun setEquippedBiome(
         profileId: Long,
-        biomeId: String
+        biomeId: String,
+        activeSeason: com.example.domain.gamification.SeasonalEvent =
+            com.example.domain.gamification.SeasonalCalendar.currentSeason()
     ): ChildProfileEntity? = db.withTransaction {
         val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
         val biome = PondCollectibleCatalog.biomes.firstOrNull { it.id == biomeId } ?: return@withTransaction null
-        if (!biome.isDefaultUnlocked) {
-            val ownedIds = pondCollectibleDao.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
-            if (biomeId !in ownedIds) return@withTransaction null
+        val ownedIds = pondCollectibleDao.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
+        if (!PondCollectibleCatalog.isBiomeAvailable(biome, ownedIds, activeSeason)) {
+            return@withTransaction null
         }
         val updated = profile.copy(equippedBiomeId = biome.id)
         profileDao.updateProfile(updated)
@@ -889,6 +894,205 @@ class MathsRepository(private val db: AppDatabase) {
         }
         petCareDao.upsertPetCare(updated.toEntity(profileId))
         updated
+    }
+
+    /**
+     * Atomically ticks off today's Daily Pond Bonus, advances the player's consecutive-day streak,
+     * and awards stars, keys, and milestone gifts (including UK seasonal accessories/biomes,
+     * frog stamps, and pet treats!). Returns null if already claimed today.
+     */
+    suspend fun claimDailyBonus(
+        profileId: Long,
+        todayKey: String = com.example.domain.gamification.SeasonalCalendar.dateKeyFor(),
+        yesterdayKey: String = com.example.domain.gamification.SeasonalCalendar.yesterdayDateKey(),
+        activeSeason: com.example.domain.gamification.SeasonalEvent =
+            com.example.domain.gamification.SeasonalCalendar.currentSeason()
+    ): com.example.domain.gamification.DailyBonusClaimOutcome? = db.withTransaction {
+        val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
+        val status = com.example.domain.gamification.DailyBonusEngine.evaluateStatus(
+            dailyBonusStreak = profile.dailyBonusStreak,
+            lastDailyBonusDate = profile.lastDailyBonusDate,
+            totalDailyBonusesClaimed = profile.totalDailyBonusesClaimed,
+            todayKey = todayKey,
+            yesterdayKey = yesterdayKey
+        )
+        if (!status.canClaimToday) return@withTransaction null
+
+        val def = com.example.domain.gamification.DailyBonusEngine.definitionForDay(status.todayCycleDay)
+        var starsToAdd = def.stars
+        val keysToAdd = def.keys
+        val ownedAcc = AccessoryCatalog.parseOwnedIds(profile.ownedAccessoryIds).toMutableSet()
+        var unlockedAcc: com.example.domain.frog.FrogAccessory? = null
+        var unlockedBiome: PondBiome? = null
+        var unlockedCollectible: PondCollectibleItem? = null
+        var unlockedStamp: FrogStamp? = null
+        var stampDup = false
+        var stampDupBonus = 0
+        var unlockedFood: PetFoodItem? = null
+        val now = System.currentTimeMillis()
+
+        val ownedCollectibleIds = pondCollectibleDao.getUnlockedCollectibles(profileId).map { it.collectibleId }.toMutableSet()
+
+        when (def.extraType) {
+            com.example.domain.gamification.DailyBonusExtraType.NONE -> Unit
+
+            com.example.domain.gamification.DailyBonusExtraType.SEASONAL_OR_STAMP -> {
+                val unownedSeasonal = AccessoryCatalog.seasonalAccessoriesFor(activeSeason)
+                    .filter { it.id !in ownedAcc }
+                if (unownedSeasonal.isNotEmpty()) {
+                    val picked = unownedSeasonal.first()
+                    ownedAcc.add(picked.id)
+                    unlockedAcc = picked
+                } else {
+                    val ownedStamps = stampDao.getStampsForProfile(profileId).map { it.stampId }.toSet()
+                    val stampRoll = FrogStampCatalog.rollStamp(
+                        ownedStampIds = ownedStamps,
+                        boostedRarity = false
+                    )
+                    val existing = stampDao.getStamp(profileId, stampRoll.id)
+                    if (existing == null) {
+                        stampDao.upsertStamp(CollectedStampEntity(profileId, stampRoll.id, 1, now, now))
+                    } else {
+                        stampDao.upsertStamp(existing.copy(count = existing.count + 1, lastCollectedAt = now))
+                        stampDup = true
+                        stampDupBonus = 10
+                        starsToAdd += stampDupBonus
+                    }
+                    unlockedStamp = stampRoll
+                }
+            }
+
+            com.example.domain.gamification.DailyBonusExtraType.PET_FOOD_TREAT -> {
+                val ownedFoods = petFoodDao.getUnlockedFoods(profileId).map { it.foodId }.toSet()
+                val unownedFoods = PetFoodCatalog.unlockableFoods.filter { it.id !in ownedFoods }
+                if (unownedFoods.isNotEmpty()) {
+                    val picked = unownedFoods.random()
+                    petFoodDao.insertUnlockedFood(
+                        UnlockedPetFoodEntity(
+                            profileId = profileId,
+                            foodId = picked.id,
+                            sourceLabel = "Day 5 Daily Bonus",
+                            unlockedAt = now
+                        )
+                    )
+                    unlockedFood = picked
+                } else {
+                    starsToAdd += 25
+                }
+            }
+
+            com.example.domain.gamification.DailyBonusExtraType.MYSTERY_STAMP -> {
+                val ownedStamps = stampDao.getStampsForProfile(profileId).map { it.stampId }.toSet()
+                val stampRoll = FrogStampCatalog.rollStamp(
+                    ownedStampIds = ownedStamps,
+                    boostedRarity = true
+                )
+                val existing = stampDao.getStamp(profileId, stampRoll.id)
+                if (existing == null) {
+                    stampDao.upsertStamp(CollectedStampEntity(profileId, stampRoll.id, 1, now, now))
+                } else {
+                    stampDao.upsertStamp(existing.copy(count = existing.count + 1, lastCollectedAt = now))
+                    stampDup = true
+                    stampDupBonus = 15
+                    starsToAdd += stampDupBonus
+                }
+                unlockedStamp = stampRoll
+            }
+
+            com.example.domain.gamification.DailyBonusExtraType.GRAND_STREAK_GIFT -> {
+                // Prioritize permanently unlocking the active UK seasonal biome, then an unowned seasonal accessory,
+                // then any unowned pond collectible, else a generous bonus star burst!
+                val seasonalBiome = PondCollectibleCatalog.seasonalBiomeFor(activeSeason)
+                if (seasonalBiome != null && seasonalBiome.id !in ownedCollectibleIds) {
+                    pondCollectibleDao.insertCollectible(
+                        UnlockedPondCollectibleEntity(
+                            profileId = profileId,
+                            collectibleId = seasonalBiome.id,
+                            collectibleType = seasonalBiome.type.id,
+                            unlockedAt = now
+                        )
+                    )
+                    ownedCollectibleIds.add(seasonalBiome.id)
+                    unlockedBiome = seasonalBiome
+                } else {
+                    val unownedSeasonalAcc = AccessoryCatalog.seasonalAccessoriesFor(activeSeason)
+                        .filter { it.id !in ownedAcc }
+                    if (unownedSeasonalAcc.isNotEmpty()) {
+                        val picked = unownedSeasonalAcc.first()
+                        ownedAcc.add(picked.id)
+                        unlockedAcc = picked
+                    } else {
+                        val rolledCollectible = PondCollectibleCatalog.rollUnownedCollectible(
+                            ownedIds = ownedCollectibleIds,
+                            maxRarity = CollectibleRarity.RARE,
+                            levelsCompleted = profile.levelsCompleted,
+                            activeSeason = activeSeason
+                        )
+                        if (rolledCollectible != null) {
+                            pondCollectibleDao.insertCollectible(
+                                UnlockedPondCollectibleEntity(
+                                    profileId = profileId,
+                                    collectibleId = rolledCollectible.id,
+                                    collectibleType = rolledCollectible.type.id,
+                                    unlockedAt = now
+                                )
+                            )
+                            unlockedCollectible = rolledCollectible
+                        } else {
+                            starsToAdd += 40
+                        }
+                    }
+                }
+            }
+        }
+
+        // Check stamp set completion bonuses if a stamp was granted
+        val newlyCompletedSets = mutableListOf<StampSetBonusDefinition>()
+        if (unlockedStamp != null) {
+            val allOwnedStamps = stampDao.getStampsForProfile(profileId).map { it.stampId }.toSet()
+            val claimedSets = pondCollectibleDao.getClaimedSetBonuses(profileId).map { it.rarityId }.toSet()
+            val completed = StampSetBonusEngine.evaluateNewlyCompletedSets(allOwnedStamps, claimedSets)
+            completed.forEach { setDef ->
+                pondCollectibleDao.insertClaimedSetBonus(
+                    ClaimedStampSetBonusEntity(profileId, setDef.rarity.name, now)
+                )
+                starsToAdd += setDef.bonusStars
+                ownedAcc.add(setDef.exclusiveAccessoryId)
+                newlyCompletedSets.add(setDef)
+            }
+        }
+
+        val updatedProfile = profile.copy(
+            stars = profile.stars + starsToAdd,
+            keys = profile.keys + keysToAdd,
+            ownedAccessoryIds = AccessoryCatalog.serializeOwnedIds(ownedAcc),
+            dailyBonusStreak = status.nextStreakOnClaim,
+            lastDailyBonusDate = todayKey,
+            totalDailyBonusesClaimed = profile.totalDailyBonusesClaimed + 1
+        )
+        profileDao.updateProfile(updatedProfile)
+
+        val headline = when {
+            status.todayCycleDay == 7 -> "7-Day Mega Streak Collected!"
+            status.nextStreakOnClaim >= 2 -> "${status.nextStreakOnClaim}-Day Streak Bonus!"
+            else -> "Daily Pond Bonus Collected!"
+        }
+
+        com.example.domain.gamification.DailyBonusClaimOutcome(
+            dayNumber = status.todayCycleDay,
+            newStreak = status.nextStreakOnClaim,
+            starsAwarded = starsToAdd,
+            keysAwarded = keysToAdd,
+            unlockedAccessory = unlockedAcc,
+            unlockedBiome = unlockedBiome,
+            unlockedCollectible = unlockedCollectible,
+            unlockedStamp = unlockedStamp,
+            stampWasDuplicate = stampDup,
+            stampDuplicateBonusStars = stampDupBonus,
+            unlockedFood = unlockedFood,
+            newlyCompletedSets = newlyCompletedSets,
+            headline = headline
+        )
     }
 }
 

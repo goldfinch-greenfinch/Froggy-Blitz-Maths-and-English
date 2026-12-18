@@ -1,5 +1,7 @@
 package com.example.domain.frog
 
+import com.example.domain.gamification.SeasonalCalendar
+import com.example.domain.gamification.SeasonalEvent
 import kotlin.random.Random
 
 enum class AccessoryCategory(val label: String) {
@@ -82,7 +84,8 @@ data class FrogAccessory(
     val price: Int,
     val rarity: AccessoryRarity,
     val description: String,
-    val isSetBonusExclusive: Boolean = false
+    val isSetBonusExclusive: Boolean = false,
+    val seasonalEvent: SeasonalEvent? = null
 )
 
 /**
@@ -611,6 +614,152 @@ object AccessoryCatalog {
             rarity = AccessoryRarity.MYTHIC,
             description = "Exclusive Mythic Stamp Set reward! Glowing celestial blossom lantern.",
             isSetBonusExclusive = true
+        ),
+
+        // ==================== UK SEASONAL ACCESSORIES (15: 3 per season) ====================
+        // --- Valentine's Day (Feb) ---
+        FrogAccessory(
+            id = "head_cupid_heart_crown",
+            name = "Cupid Heart Crown",
+            category = AccessoryCategory.HEADGEAR,
+            price = 45,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Valentine's special! Rosy gold headband topped with ruby hearts.",
+            seasonalEvent = SeasonalEvent.VALENTINES
+        ),
+        FrogAccessory(
+            id = "back_cupid_wings",
+            name = "Cupid Feather Wings",
+            category = AccessoryCategory.BACK,
+            price = 65,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Valentine's special! Fluffy blush-white angel wings.",
+            seasonalEvent = SeasonalEvent.VALENTINES
+        ),
+        FrogAccessory(
+            id = "held_rose_bouquet",
+            name = "Pond Rose Bouquet",
+            category = AccessoryCategory.HELD,
+            price = 40,
+            rarity = AccessoryRarity.COMMON,
+            description = "Valentine's special! Tied bunch of velvet red roses.",
+            seasonalEvent = SeasonalEvent.VALENTINES
+        ),
+
+        // --- Easter Spring (Mar–Apr) ---
+        FrogAccessory(
+            id = "head_easter_bunny_ears",
+            name = "Floppy Bunny Ears",
+            category = AccessoryCategory.HEADGEAR,
+            price = 40,
+            rarity = AccessoryRarity.COMMON,
+            description = "Easter special! Soft spring bunny ears with pink satin lining.",
+            seasonalEvent = SeasonalEvent.EASTER
+        ),
+        FrogAccessory(
+            id = "neck_spring_ribbon",
+            name = "Daffodil Bow Collar",
+            category = AccessoryCategory.NECKWEAR,
+            price = 45,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Easter special! Pastel meadow ribbon with a bright daffodil.",
+            seasonalEvent = SeasonalEvent.EASTER
+        ),
+        FrogAccessory(
+            id = "held_easter_egg_basket",
+            name = "Painted Egg Basket",
+            category = AccessoryCategory.HELD,
+            price = 55,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Easter special! Woven basket brimming with colourful Easter eggs.",
+            seasonalEvent = SeasonalEvent.EASTER
+        ),
+
+        // --- Heart-aversary (End of June) ---
+        FrogAccessory(
+            id = "head_heart_aversary_tiara",
+            name = "Heart-aversary Tiara",
+            category = AccessoryCategory.HEADGEAR,
+            price = 50,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "End-of-June Heart-aversary special! Radiant twin-heart golden tiara.",
+            seasonalEvent = SeasonalEvent.HEART_AVERSARY
+        ),
+        FrogAccessory(
+            id = "eye_heart_aversary_glitter",
+            name = "Twin-Heart Shades",
+            category = AccessoryCategory.EYEWEAR,
+            price = 55,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Heart-aversary special! Golden-rimmed coral heart shades with sparkle.",
+            seasonalEvent = SeasonalEvent.HEART_AVERSARY
+        ),
+        FrogAccessory(
+            id = "held_heart_balloon",
+            name = "Heart-aversary Balloon",
+            category = AccessoryCategory.HELD,
+            price = 40,
+            rarity = AccessoryRarity.COMMON,
+            description = "Heart-aversary special! Floating ruby-and-gold celebration heart balloon!",
+            seasonalEvent = SeasonalEvent.HEART_AVERSARY
+        ),
+
+        // --- Halloween (Oct) ---
+        FrogAccessory(
+            id = "head_pumpkin_witch_hat",
+            name = "Spooky Witch Hat",
+            category = AccessoryCategory.HEADGEAR,
+            price = 45,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Halloween special! Midnight witch hat with a bright pumpkin buckle.",
+            seasonalEvent = SeasonalEvent.HALLOWEEN
+        ),
+        FrogAccessory(
+            id = "back_spooky_bat_wings",
+            name = "Velvet Bat Wings",
+            category = AccessoryCategory.BACK,
+            price = 60,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Halloween special! Flappy twilight-purple bat wings!",
+            seasonalEvent = SeasonalEvent.HALLOWEEN
+        ),
+        FrogAccessory(
+            id = "held_jack_lantern",
+            name = "Glowing Pumpkin Bucket",
+            category = AccessoryCategory.HELD,
+            price = 40,
+            rarity = AccessoryRarity.COMMON,
+            description = "Halloween special! Friendly grinning jack-o'-lantern trick-or-treat pail.",
+            seasonalEvent = SeasonalEvent.HALLOWEEN
+        ),
+
+        // --- Christmas (Dec) ---
+        FrogAccessory(
+            id = "head_santa_frog_hat",
+            name = "Festive Santa Hat",
+            category = AccessoryCategory.HEADGEAR,
+            price = 40,
+            rarity = AccessoryRarity.COMMON,
+            description = "Christmas special! Cosy crimson velvet hat with a fluffy white bobble.",
+            seasonalEvent = SeasonalEvent.CHRISTMAS
+        ),
+        FrogAccessory(
+            id = "neck_holly_bell_scarf",
+            name = "Holly & Bell Scarf",
+            category = AccessoryCategory.NECKWEAR,
+            price = 50,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Christmas special! Evergreen scarf pinned with holly berries & a gold bell.",
+            seasonalEvent = SeasonalEvent.CHRISTMAS
+        ),
+        FrogAccessory(
+            id = "held_candy_cane",
+            name = "Peppermint Candy Cane",
+            category = AccessoryCategory.HELD,
+            price = 45,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Christmas special! Giant red-and-white striped festive candy cane!",
+            seasonalEvent = SeasonalEvent.CHRISTMAS
         )
     )
 
@@ -657,17 +806,25 @@ object AccessoryCatalog {
         AccessoryRarity.MYTHIC -> 2
     }
 
+    fun seasonalAccessoriesFor(season: SeasonalEvent): List<FrogAccessory> =
+        if (!season.isActiveHoliday) emptyList() else all.filter { it.seasonalEvent == season }
+
     /**
-     * Rolls up to [count] (default 4) unowned shop accessories using progressive level gating
-     * and rarity weights so cooler high-tier gear stays exciting, rare, and earned over time.
+     * Rolls up to [count] (default 4) unowned shop accessories using progressive level gating,
+     * rarity weights, and active UK seasonal highlights so festive gear shines in season!
      */
     fun rollShopItems(
         ownedIds: Set<String>,
         count: Int = SHOP_SLOT_COUNT,
         levelsCompleted: Int = Int.MAX_VALUE,
-        rng: Random = Random.Default
+        rng: Random = Random.Default,
+        activeSeason: SeasonalEvent = SeasonalCalendar.currentSeason()
     ): List<FrogAccessory> {
-        val allUnowned = all.filter { it.id !in ownedIds && !it.isSetBonusExclusive }
+        val allUnowned = all.filter { item ->
+            item.id !in ownedIds &&
+                !item.isSetBonusExclusive &&
+                (item.seasonalEvent == null || item.seasonalEvent == activeSeason)
+        }
         if (allUnowned.isEmpty() || count <= 0) return emptyList()
 
         val maxTier = maxShopRarityForLevels(levelsCompleted).tier
@@ -683,8 +840,18 @@ object AccessoryCatalog {
 
         val picked = mutableListOf<FrogAccessory>()
 
+        // During a UK seasonal event, guarantee 1 unowned in-season festive item if available!
+        if (activeSeason.isActiveHoliday) {
+            val seasonalPool = pool.filter { it.seasonalEvent == activeSeason }
+            if (seasonalPool.isNotEmpty()) {
+                val seasonalPick = seasonalPool[rng.nextInt(seasonalPool.size)]
+                picked.add(seasonalPick)
+                pool.remove(seasonalPick)
+            }
+        }
+
         // Guarantee at least one achievable starter item on early shop visits
-        if (levelsCompleted < 300) {
+        if (levelsCompleted < 300 && picked.size < count) {
             val starterCommons = pool.filter { it.rarity == AccessoryRarity.COMMON }
             if (starterCommons.isNotEmpty()) {
                 val starterPick = starterCommons[rng.nextInt(starterCommons.size)]
@@ -695,11 +862,15 @@ object AccessoryCatalog {
 
         // Weighted sampling without replacement so higher-tier items appear more rarely
         while (picked.size < count && pool.isNotEmpty()) {
-            val totalWeight = pool.sumOf { shopWeightForRarity(it.rarity) }
+            val totalWeight = pool.sumOf { item ->
+                val base = shopWeightForRarity(item.rarity)
+                if (item.seasonalEvent == activeSeason && activeSeason.isActiveHoliday) base * 3 else base
+            }
             var roll = rng.nextInt(totalWeight)
             var chosenIndex = pool.lastIndex
             for (i in pool.indices) {
-                val w = shopWeightForRarity(pool[i].rarity)
+                val base = shopWeightForRarity(pool[i].rarity)
+                val w = if (pool[i].seasonalEvent == activeSeason && activeSeason.isActiveHoliday) base * 3 else base
                 if (roll < w) {
                     chosenIndex = i
                     break

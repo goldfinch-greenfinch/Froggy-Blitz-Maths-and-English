@@ -30,10 +30,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
@@ -76,7 +79,7 @@ import com.example.data.local.ChildProfileEntity
 import com.example.data.local.parsedEquippedAccessories
 import com.example.data.local.parsedEquippedCritterIds
 import com.example.data.local.parsedOwnedAccessories
-import com.example.data.local.resolvedEquippedBiome
+import com.example.data.local.resolvedActiveBiome
 import com.example.data.local.resolvedFrogAppearance
 import com.example.domain.curriculum.CurriculumRegistry
 import com.example.domain.curriculum.Subject
@@ -84,9 +87,15 @@ import com.example.domain.engine.AdaptiveEngine
 import com.example.domain.frog.AccessoryCatalog
 import com.example.domain.frog.FrogAppearance
 import com.example.domain.frog.FrogAppearanceUnlocks
+import com.example.domain.gamification.DailyBonusClaimOutcome
+import com.example.domain.gamification.DailyBonusEngine
+import com.example.domain.gamification.DailyBonusStatus
 import com.example.domain.gamification.FrogStampCatalog
 import com.example.domain.gamification.PetCareSnapshot
 import com.example.domain.gamification.PondCollectibleCatalog
+import com.example.domain.gamification.SeasonalCalendar
+import com.example.domain.gamification.SeasonalEvent
+import com.example.ui.components.DailyBonusModal
 import com.example.ui.components.LilyPadStagePodium
 import com.example.ui.components.PondBiomeBackdrop
 import com.example.ui.components.PondCollectionDrawer
@@ -117,6 +126,15 @@ fun HomeScreen(
     stampCount: Int = 0,
     unlockedCollectibleIds: Set<String> = emptySet(),
     petCareById: Map<String, PetCareSnapshot> = emptyMap(),
+    activeSeason: SeasonalEvent = SeasonalCalendar.currentSeason(),
+    dailyBonusStatus: DailyBonusStatus = DailyBonusEngine.evaluateStatus(
+        dailyBonusStreak = profile.dailyBonusStreak,
+        lastDailyBonusDate = profile.lastDailyBonusDate,
+        totalDailyBonusesClaimed = profile.totalDailyBonusesClaimed
+    ),
+    dailyBonusClaimOutcome: DailyBonusClaimOutcome? = null,
+    onClaimDailyBonus: () -> Unit = {},
+    onDismissDailyBonusOutcome: () -> Unit = {},
     onStartMaths: () -> Unit,
     onStartEnglish: () -> Unit,
     onOpenStampBook: () -> Unit = {},
@@ -129,11 +147,22 @@ fun HomeScreen(
     onToggleCritter: (String) -> Unit = {},
     onSelectBiome: (String) -> Unit = {},
     onSelectSkin: (String?) -> Unit = {},
+    onPondSplashSound: () -> Unit = {},
+    onTapSound: () -> Unit = {},
+    onTabSwitchSound: () -> Unit = {},
+    onLockedBumpSound: () -> Unit = {},
+    onBackSound: () -> Unit = {},
     onOpenDevSampler: (() -> Unit)? = null
 ) {
     BackHandler(onBack = onSwitchProfile)
 
     var showPondCollectionDrawer by remember { mutableStateOf(false) }
+    var showDailyBonusModal by remember { mutableStateOf(false) }
+
+    val openPondDirectly: () -> Unit = {
+        onPondSplashSound()
+        showPondCollectionDrawer = true
+    }
 
     val mathsMasteredCount = remember(progressList) {
         progressList.count { it.isMastered && CurriculumRegistry.subjectOfCategory(it.categoryId) == Subject.MATHS }
@@ -145,7 +174,9 @@ fun HomeScreen(
     val appearance = remember(profile.avatarKey, profile.equippedSkinId) { profile.resolvedFrogAppearance() }
     val equipped = remember(profile.equippedAccessories) { profile.parsedEquippedAccessories() }
     val ownedCount = remember(profile.ownedAccessoryIds) { profile.parsedOwnedAccessories().size }
-    val equippedBiome = remember(profile.equippedBiomeId) { profile.resolvedEquippedBiome() }
+    val equippedBiome = remember(profile.equippedBiomeId, activeSeason) {
+        profile.resolvedActiveBiome(activeSeason)
+    }
     val equippedCritterIds = remember(profile.equippedCritterIds) { profile.parsedEquippedCritterIds() }
     val equippedCritters = remember(equippedCritterIds) {
         equippedCritterIds.mapNotNull { PondCollectibleCatalog.critterById(it) }
@@ -283,11 +314,11 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    // Zone 2: Calm Hero Frog Stage with free-roaming interactive Pond Pets
+                    // Zone 2: Calm Hero Frog Stage with free-roaming interactive Pond Pets & clickable Lily Pad -> Pond shortcut!
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(176.dp)
+                            .height(184.dp)
                             .testTag("home_pond_stage"),
                         contentAlignment = Alignment.Center
                     ) {
@@ -297,33 +328,106 @@ fun HomeScreen(
                             onPetClick = { critter -> onOpenPetDetail(critter.id) },
                             modifier = Modifier.fillMaxSize()
                         )
-                        LilyPadStagePodium(
+                        // Clicking the lily pad goes straight to the Pond!
+                        Box(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
-                                .width(176.dp)
-                                .height(46.dp),
-                            padColor = PondLilyBright,
-                            rippleColor = Color(equippedBiome.accentHex),
-                            animate = true
-                        )
+                                .minimumInteractiveComponentSize()
+                                .width(196.dp)
+                                .height(56.dp)
+                                .clip(RoundedCornerShape(50))
+                                .testTag("home_lily_pad_pond_button")
+                                .clickable(onClick = openPondDirectly),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            LilyPadStagePodium(
+                                modifier = Modifier
+                                    .width(184.dp)
+                                    .height(48.dp),
+                                padColor = PondLilyBright,
+                                rippleColor = Color(equippedBiome.accentHex),
+                                animate = true
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                                border = BorderStroke(1.dp, SproutEmerald.copy(alpha = 0.6f)),
+                                shadowElevation = 1.dp,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 2.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Pets,
+                                        contentDescription = stringResource(R.string.home_lily_pad_pond_cd),
+                                        tint = SproutEmerald,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.home_lily_pad_pond_hint),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
                         ProfileAvatar(
                             appearance = appearance,
                             equippedAccessories = equipped,
-                            size = 118.dp,
+                            size = 116.dp,
                             borderColor = if (equippedBiome.isDarkBackdrop) Color(0xFF72EFDD) else Color.White,
                             borderWidth = 4.5.dp,
                             animateIdle = true,
                             modifier = Modifier
-                                .padding(bottom = 14.dp)
+                                .padding(bottom = 22.dp)
                                 .clip(CircleShape)
                                 .testTag("home_frog_avatar")
                                 .clickable(onClick = onEditFrog)
                         )
                     }
 
+                    if (activeSeason.isActiveHoliday) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Surface(
+                            onClick = openPondDirectly,
+                            shape = RoundedCornerShape(50),
+                            color = Color(activeSeason.badgeBgHex),
+                            border = BorderStroke(1.2.dp, Color(activeSeason.badgeBorderHex)),
+                            shadowElevation = 2.dp,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("home_seasonal_badge")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = Color(activeSeason.badgeTextHex),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = activeSeason.greeting,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(activeSeason.badgeTextHex)
+                                )
+                            }
+                        }
+                    }
+
                     if (equippedCritters.isNotEmpty()) {
                         Text(
-                            text = "Tap a roaming pet to name, feed, pet & clean it!",
+                            text = "Tap a roaming pet to care for it, or tap the lily pad for the Pond!",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = headerSubtextColor,
@@ -357,38 +461,92 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Single clean action pill for customising the hero frog
-                    Surface(
-                        onClick = onEditFrog,
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                        border = BorderStroke(1.2.dp, SproutEmerald.copy(alpha = 0.55f)),
-                        shadowElevation = 2.dp,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("home_edit_frog_button")
+                    // Action Pills Row: Customise Frog + Daily Bonus Streak
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        Surface(
+                            onClick = onEditFrog,
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                            border = BorderStroke(1.2.dp, SproutEmerald.copy(alpha = 0.55f)),
+                            shadowElevation = 2.dp,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("home_edit_frog_button")
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Edit,
-                                contentDescription = "Customise frog",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "Customise Frog • $unlockedLooksCount/${FrogAppearanceUnlocks.totalTraitCount}",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Edit,
+                                    contentDescription = "Customise frog",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Customise Frog • $unlockedLooksCount/${FrogAppearanceUnlocks.totalTraitCount}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+
+                        Surface(
+                            onClick = {
+                                onTapSound()
+                                showDailyBonusModal = true
+                            },
+                            shape = RoundedCornerShape(50),
+                            color = if (dailyBonusStatus.canClaimToday) {
+                                Color(0xFFFFF3CC)
+                            } else {
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+                            },
+                            border = BorderStroke(
+                                width = if (dailyBonusStatus.canClaimToday) 1.8.dp else 1.2.dp,
+                                color = if (dailyBonusStatus.canClaimToday) FrogGold else SproutEmerald.copy(alpha = 0.55f)
+                            ),
+                            shadowElevation = if (dailyBonusStatus.canClaimToday) 4.dp else 2.dp,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("home_daily_bonus_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (dailyBonusStatus.canClaimToday) {
+                                        Icons.Filled.CardGiftcard
+                                    } else {
+                                        Icons.Filled.CheckCircle
+                                    },
+                                    contentDescription = stringResource(R.string.daily_bonus_title),
+                                    tint = if (dailyBonusStatus.canClaimToday) Color(0xFFB45309) else SproutEmerald,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                Text(
+                                    text = if (dailyBonusStatus.canClaimToday) {
+                                        "Daily Bonus • Day ${dailyBonusStatus.nextDayInCycle}!"
+                                    } else {
+                                        "Day ${dailyBonusStatus.currentStreak} Ticked ✓"
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (dailyBonusStatus.canClaimToday) Color(0xFF78350F) else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
                     // Zone 3: Primary Play Cards (Maths Blitz & English Blitz)
                     SubjectPlayCard(
@@ -441,7 +599,7 @@ fun HomeScreen(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .testTag("home_pond_pets_button"),
-                            onClick = { showPondCollectionDrawer = true }
+                            onClick = openPondDirectly
                         )
 
                         PondHubTile(
@@ -532,6 +690,7 @@ fun HomeScreen(
                 equippedAccessories = equipped,
                 levelsCompleted = profile.levelsCompleted,
                 petCareById = petCareById,
+                activeSeason = activeSeason,
                 onOpenPetDetail = { critterId ->
                     showPondCollectionDrawer = false
                     onOpenPetDetail(critterId)
@@ -539,7 +698,24 @@ fun HomeScreen(
                 onToggleCritter = onToggleCritter,
                 onSelectBiome = onSelectBiome,
                 onSelectSkin = onSelectSkin,
+                onTabSwitchSound = onTabSwitchSound,
+                onLockedBumpSound = onLockedBumpSound,
+                onBackSound = onBackSound,
                 onDismiss = { showPondCollectionDrawer = false }
+            )
+        }
+
+        if (showDailyBonusModal) {
+            DailyBonusModal(
+                status = dailyBonusStatus,
+                activeSeason = activeSeason,
+                claimOutcome = dailyBonusClaimOutcome,
+                onClaimToday = onClaimDailyBonus,
+                onDismiss = {
+                    onBackSound()
+                    onDismissDailyBonusOutcome()
+                    showDailyBonusModal = false
+                }
             )
         }
     }

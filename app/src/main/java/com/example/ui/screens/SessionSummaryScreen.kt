@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,6 +76,7 @@ import kotlin.math.roundToInt
 fun SessionSummaryScreen(
     profile: ChildProfileEntity,
     summary: SessionSummaryUiState,
+    onFrogHopSound: () -> Unit = {},
     onPlayAgain: () -> Unit,
     onBackHome: () -> Unit
 ) {
@@ -170,7 +172,11 @@ fun SessionSummaryScreen(
                                     rippleColor = SkyCerulean,
                                     animate = true
                                 )
-                                Box(modifier = Modifier.padding(bottom = 14.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(bottom = 14.dp)
+                                        .clickable(onClick = onFrogHopSound)
+                                ) {
                                     ProfileAvatar(
                                         appearance = frogAppearance,
                                         equippedAccessories = equippedAccessories,

@@ -93,4 +93,9 @@
     <string name="frog_reward_save_collection_cta">Save for Later</string>
     <string name="frog_reward_save_customiser_cta">Save to Frog Customiser</string>
     <string name="dev_visual_all_screens_title">All App Visuals &amp; Screens (%1$d)</string>
+    <string name="home_lily_pad_pond_hint">Pond</string>
+    <string name="home_lily_pad_pond_cd">Go straight to the Pond</string>
+    <string name="daily_bonus_title">Daily Pond Bonus</string>
+    <string name="daily_bonus_subtitle_ready">Tick off today to collect your reward and grow your streak!</string>
+    <string name="daily_bonus_subtitle_done">Today is ticked off! Hop back tomorrow for your next reward.</string>
 </resources>

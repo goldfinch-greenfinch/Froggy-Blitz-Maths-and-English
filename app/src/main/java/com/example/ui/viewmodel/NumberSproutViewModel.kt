@@ -31,6 +31,7 @@ import com.example.domain.frog.AccessoryCategory
 import com.example.domain.frog.FrogAccessory
 import com.example.domain.frog.FrogAppearanceUnlocks
 import com.example.domain.gamification.ChestLootItem
+import com.example.domain.gamification.DailyBonusClaimOutcome
 import com.example.domain.gamification.FrogHopBonusPrize
 import com.example.domain.gamification.FrogHopStepOutcome
 import com.example.domain.gamification.FrogSkin
@@ -39,6 +40,8 @@ import com.example.domain.gamification.PetCareAction
 import com.example.domain.gamification.PetFoodItem
 import com.example.domain.gamification.PondBiome
 import com.example.domain.gamification.PondCritter
+import com.example.domain.gamification.SeasonalCalendar
+import com.example.domain.gamification.SeasonalEvent
 import com.example.domain.gamification.SlotOutcome
 import com.example.domain.gamification.StampSetBonusDefinition
 import com.example.domain.gamification.TadpoleWheelOutcome
@@ -146,6 +149,14 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
     private val _shopState = MutableStateFlow(ShopUiState())
     val shopState: StateFlow<ShopUiState> = _shopState.asStateFlow()
 
+    private val _lastDailyBonusOutcome = MutableStateFlow<DailyBonusClaimOutcome?>(null)
+    val lastDailyBonusOutcome: StateFlow<DailyBonusClaimOutcome?> = _lastDailyBonusOutcome.asStateFlow()
+
+    val currentSeason: SeasonalEvent
+        get() = SeasonalCalendar.currentSeason()
+
+    private var isClaimingDailyBonus: Boolean = false
+
     // In-session mutable tracking state
     private var activeSubject: Subject = Subject.MATHS
     private var currentSessionId: Long = 0L
@@ -207,6 +218,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
             _drillDownCategoryId.value = null
             _lastSummary.value = null
             _shopState.value = ShopUiState()
+            _lastDailyBonusOutcome.value = null
         }
         _activeProfileSnapshot.value = profiles.value.firstOrNull { it.id == profileId }
         _activeProfileId.value = profileId
@@ -224,6 +236,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         _drillDownCategoryId.value = null
         _lastSummary.value = null
         _shopState.value = ShopUiState()
+        _lastDailyBonusOutcome.value = null
         pendingFoodUnlockQueue.clear()
         pendingFrogRewardQueue.clear()
         _practiceState.value = PracticeUiState()
@@ -255,6 +268,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun deleteProfile(profileId: Long) {
+        soundPlayer.playBackNav()
         viewModelScope.launch {
             if (_activeProfileId.value == profileId) {
                 autoAdvanceJob?.cancel()
@@ -264,6 +278,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 _drillDownCategoryId.value = null
                 _lastSummary.value = null
                 _shopState.value = ShopUiState()
+                _lastDailyBonusOutcome.value = null
                 _practiceState.value = PracticeUiState()
             }
             repository.deleteProfile(profileId)
@@ -1849,7 +1864,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         val profileId = _activeProfileId.value ?: return
         soundPlayer.playEquip()
         viewModelScope.launch {
-            repository.setEquippedBiome(profileId, biomeId)
+            repository.setEquippedBiome(profileId, biomeId, currentSeason)
         }
     }
 
@@ -1859,6 +1874,76 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         viewModelScope.launch {
             repository.setEquippedSkin(profileId, skinId)
         }
+    }
+
+    // === Daily Login / Play Streak Bonus ===
+
+    fun claimDailyBonus() {
+        if (isClaimingDailyBonus) return
+        val profileId = _activeProfileId.value ?: return
+        isClaimingDailyBonus = true
+        viewModelScope.launch {
+            try {
+                val season = currentSeason
+                val outcome = withContext(NonCancellable) {
+                    repository.claimDailyBonus(
+                        profileId = profileId,
+                        todayKey = SeasonalCalendar.dateKeyFor(),
+                        yesterdayKey = SeasonalCalendar.yesterdayDateKey(),
+                        activeSeason = season
+                    )
+                }
+                if (outcome != null) {
+                    _lastDailyBonusOutcome.value = outcome
+                    soundPlayer.playDailyBonusClaim(outcome.dayInCycle)
+                    if (outcome.starsAwarded > 0) {
+                        emitStarBurst(outcome.starsAwarded, "+${outcome.starsAwarded} ★ Day ${outcome.dayInCycle}!")
+                    }
+                } else {
+                    soundPlayer.playLockedBump()
+                }
+            } finally {
+                isClaimingDailyBonus = false
+            }
+        }
+    }
+
+    fun dismissDailyBonusOutcome() {
+        _lastDailyBonusOutcome.value = null
+    }
+
+    // === Whole-App UI Sound Helpers ===
+
+    fun playTapSound() {
+        soundPlayer.playTap()
+    }
+
+    fun playPondSplashSound() {
+        soundPlayer.playPondSplash()
+    }
+
+    fun playFrogHopSound() {
+        soundPlayer.playFrogHop()
+    }
+
+    fun playTabSwitchSound() {
+        soundPlayer.playTabSwitch()
+    }
+
+    fun playBackNavSound() {
+        soundPlayer.playBackNav()
+    }
+
+    fun playLockedBumpSound() {
+        soundPlayer.playLockedBump()
+    }
+
+    fun playEquipSound() {
+        soundPlayer.playEquip()
+    }
+
+    fun playAchievementSound() {
+        soundPlayer.playAchievement()
     }
 
     fun openShopFromMilestone(onReady: () -> Unit) {
@@ -1872,7 +1957,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 val owned = profile.parsedOwnedAccessories()
                 val rolled = AccessoryCatalog.rollShopItems(
                     ownedIds = owned,
-                    levelsCompleted = profile.levelsCompleted
+                    levelsCompleted = profile.levelsCompleted,
+                    activeSeason = currentSeason
                 )
                 _practiceState.update { it.copy(pendingShopOfferMilestone = null) }
                 _shopState.value = ShopUiState(

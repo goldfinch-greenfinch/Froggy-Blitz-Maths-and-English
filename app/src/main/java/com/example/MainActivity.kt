@@ -29,15 +29,17 @@ import androidx.navigation.navArgument
 import com.example.data.local.hasUnlockedWardrobe
 import com.example.data.local.parsedEquippedAccessories
 import com.example.data.local.parsedEquippedCritterIds
-import com.example.data.local.resolvedEquippedBiome
+import com.example.data.local.resolvedActiveBiome
 import com.example.data.local.resolvedFrogAppearance
 import com.example.data.local.toSnapshot
 import com.example.domain.curriculum.Subject
 import com.example.domain.frog.EquippedAccessories
 import com.example.domain.frog.FrogAppearance
+import com.example.domain.gamification.DailyBonusEngine
 import com.example.domain.gamification.PetCareEngine
 import com.example.domain.gamification.PetCareSnapshot
 import com.example.domain.gamification.PondCollectibleCatalog
+import com.example.domain.gamification.SeasonalCalendar
 import com.example.ui.components.PersistentStarHudOverlay
 import com.example.ui.dev.DevEnvironment
 import com.example.ui.dev.DevSamplerScreen
@@ -76,7 +78,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            NumberSproutTheme {
+            val activeSeason = remember { SeasonalCalendar.currentSeason() }
+            NumberSproutTheme(activeSeason = activeSeason) {
                 NumberSproutApp()
             }
         }
@@ -109,6 +112,8 @@ fun NumberSproutApp(
     val activeProfileSnapshot by viewModel.activeProfileSnapshot.collectAsStateWithLifecycle()
     val activeProfile = liveActiveProfile ?: activeProfileSnapshot
     val starBurstEvent by viewModel.starBurstEvent.collectAsStateWithLifecycle()
+    val lastDailyBonusOutcome by viewModel.lastDailyBonusOutcome.collectAsStateWithLifecycle()
+    val activeSeason = remember { SeasonalCalendar.currentSeason() }
 
     val hudFrogAppearance = remember(activeProfile?.avatarKey, activeProfile?.equippedSkinId) {
         activeProfile?.resolvedFrogAppearance()
@@ -188,6 +193,7 @@ fun NumberSproutApp(
                         }
                     },
                     onOpenCreateProfile = {
+                        viewModel.playTapSound()
                         navController.navigate(ROUTE_CREATE_FROG) {
                             launchSingleTop = true
                         }
@@ -201,8 +207,13 @@ fun NumberSproutApp(
                     onDeleteProfile = { profileId ->
                         viewModel.deleteProfile(profileId)
                     },
+                    onTapSound = { viewModel.playTapSound() },
+                    onBackSound = { viewModel.playBackNavSound() },
                     onOpenDevSampler = if (devToolsEnabled) {
-                        { navController.navigate(ROUTE_DEV_SAMPLER) { launchSingleTop = true } }
+                        {
+                            viewModel.playTapSound()
+                            navController.navigate(ROUTE_DEV_SAMPLER) { launchSingleTop = true }
+                        }
                     } else null
                 )
             }
@@ -217,8 +228,16 @@ fun NumberSproutApp(
                     equippedAccessories = EquippedAccessories.EMPTY,
                     isInitialCreation = true,
                     levelsCompleted = 0,
+                    onTapSound = { viewModel.playTapSound() },
+                    onTabSwitchSound = { viewModel.playTabSwitchSound() },
+                    onEquipSound = { viewModel.playEquipSound() },
+                    onFrogHopSound = { viewModel.playFrogHopSound() },
+                    onLockedBumpSound = { viewModel.playLockedBumpSound() },
                     onBack = {
-                        if (!isCreating) navController.popBackStack()
+                        if (!isCreating) {
+                            viewModel.playBackNavSound()
+                            navController.popBackStack()
+                        }
                     },
                     onConfirm = { name, appearance ->
                         val cleanName = name.trim()
@@ -248,6 +267,17 @@ fun NumberSproutApp(
                     activePetCareStates.associate { it.critterId to it.toSnapshot() }
                 }
                 if (profile != null) {
+                    val dailyBonusStatus = remember(
+                        profile.dailyBonusStreak,
+                        profile.lastDailyBonusDate,
+                        profile.totalDailyBonusesClaimed
+                    ) {
+                        DailyBonusEngine.evaluateStatus(
+                            dailyBonusStreak = profile.dailyBonusStreak,
+                            lastDailyBonusDate = profile.lastDailyBonusDate,
+                            totalDailyBonusesClaimed = profile.totalDailyBonusesClaimed
+                        )
+                    }
                     HomeScreen(
                         profile = profile,
                         progressList = activeProgress,
@@ -255,6 +285,11 @@ fun NumberSproutApp(
                         stampCount = activeCollectedStamps.size,
                         unlockedCollectibleIds = unlockedCollectibleIds,
                         petCareById = petCareById,
+                        activeSeason = activeSeason,
+                        dailyBonusStatus = dailyBonusStatus,
+                        dailyBonusClaimOutcome = lastDailyBonusOutcome,
+                        onClaimDailyBonus = { viewModel.claimDailyBonus() },
+                        onDismissDailyBonusOutcome = { viewModel.dismissDailyBonusOutcome() },
                         onStartMaths = {
                             viewModel.startPracticeSession(Subject.MATHS) {
                                 navController.navigate(ROUTE_PRACTICE) { launchSingleTop = true }
@@ -266,21 +301,27 @@ fun NumberSproutApp(
                             }
                         },
                         onOpenStampBook = {
+                            viewModel.playTapSound()
                             navController.navigate(ROUTE_STAMP_BOOK) { launchSingleTop = true }
                         },
                         onOpenStats = {
+                            viewModel.playTapSound()
                             navController.navigate(ROUTE_STATS) { launchSingleTop = true }
                         },
                         onOpenWardrobe = {
+                            viewModel.playTapSound()
                             navController.navigate(ROUTE_WARDROBE) { launchSingleTop = true }
                         },
                         onEditFrog = {
+                            viewModel.playFrogHopSound()
                             navController.navigate(ROUTE_EDIT_FROG) { launchSingleTop = true }
                         },
                         onOpenPetDetail = { critterId ->
+                            viewModel.playTapSound()
                             navController.navigate(petDetailRoute(critterId)) { launchSingleTop = true }
                         },
                         onSwitchProfile = {
+                            viewModel.playBackNavSound()
                             viewModel.clearActiveProfile()
                             navController.popBackStack(ROUTE_PROFILES, inclusive = false)
                         },
@@ -296,8 +337,16 @@ fun NumberSproutApp(
                         onSelectSkin = { skinId ->
                             viewModel.selectRareSkin(skinId)
                         },
+                        onPondSplashSound = { viewModel.playPondSplashSound() },
+                        onTapSound = { viewModel.playTapSound() },
+                        onTabSwitchSound = { viewModel.playTabSwitchSound() },
+                        onLockedBumpSound = { viewModel.playLockedBumpSound() },
+                        onBackSound = { viewModel.playBackNavSound() },
                         onOpenDevSampler = if (devToolsEnabled) {
-                            { navController.navigate(ROUTE_DEV_SAMPLER) { launchSingleTop = true } }
+                            {
+                                viewModel.playTapSound()
+                                navController.navigate(ROUTE_DEV_SAMPLER) { launchSingleTop = true }
+                            }
                         } else null
                     )
                 }
@@ -333,8 +382,8 @@ fun NumberSproutApp(
                 val equippedIds = remember(profile?.equippedCritterIds) {
                     profile?.parsedEquippedCritterIds().orEmpty()
                 }
-                val activeBiome = remember(profile?.equippedBiomeId) {
-                    profile?.resolvedEquippedBiome() ?: PondCollectibleCatalog.biomes.first()
+                val activeBiome = remember(profile?.equippedBiomeId, activeSeason) {
+                    profile?.resolvedActiveBiome(activeSeason) ?: PondCollectibleCatalog.biomes.first()
                 }
                 if (profile != null) {
                     PetDetailScreen(
@@ -353,7 +402,14 @@ fun NumberSproutApp(
                         onPetCuddle = { viewModel.cuddlePet(activeCritter.id) },
                         onCleanPet = { viewModel.cleanPet(activeCritter.id) },
                         onToggleEquipInPond = { viewModel.toggleEquipCritter(activeCritter.id) },
-                        onBack = { navController.popBackStack() }
+                        onTapSound = { viewModel.playTapSound() },
+                        onTabSwitchSound = { viewModel.playTabSwitchSound() },
+                        onLockedBumpSound = { viewModel.playLockedBumpSound() },
+                        onBackSound = { viewModel.playBackNavSound() },
+                        onBack = {
+                            viewModel.playBackNavSound()
+                            navController.popBackStack()
+                        }
                     )
                 }
             }
@@ -373,12 +429,21 @@ fun NumberSproutApp(
                         isInitialCreation = false,
                         levelsCompleted = profile.levelsCompleted,
                         preservedAppearance = initialAppearance,
+                        onTapSound = { viewModel.playTapSound() },
+                        onTabSwitchSound = { viewModel.playTabSwitchSound() },
+                        onEquipSound = { viewModel.playEquipSound() },
+                        onFrogHopSound = { viewModel.playFrogHopSound() },
+                        onLockedBumpSound = { viewModel.playLockedBumpSound() },
                         onOpenWardrobe = { draftName, draftAppearance ->
+                            viewModel.playTapSound()
                             val safeName = draftName.trim().ifEmpty { profile.name }
                             viewModel.updateProfileDetails(profile.id, safeName, draftAppearance.toKey())
                             navController.navigate(ROUTE_WARDROBE) { launchSingleTop = true }
                         },
-                        onBack = { navController.popBackStack() },
+                        onBack = {
+                            viewModel.playBackNavSound()
+                            navController.popBackStack()
+                        },
                         onConfirm = { newName, appearance ->
                             viewModel.updateProfileDetails(profile.id, newName, appearance.toKey())
                             navController.popBackStack()
@@ -390,8 +455,8 @@ fun NumberSproutApp(
             composable(ROUTE_PRACTICE) {
                 val practiceState by viewModel.practiceState.collectAsStateWithLifecycle()
                 val isSpeaking by viewModel.isSpeaking.collectAsStateWithLifecycle()
-                val activeBiome = remember(activeProfile?.equippedBiomeId) {
-                    activeProfile?.resolvedEquippedBiome() ?: PondCollectibleCatalog.biomes.first()
+                val activeBiome = remember(activeProfile?.equippedBiomeId, activeSeason) {
+                    activeProfile?.resolvedActiveBiome(activeSeason) ?: PondCollectibleCatalog.biomes.first()
                 }
                 PracticeScreen(
                     state = practiceState,
@@ -477,6 +542,7 @@ fun NumberSproutApp(
                         onBuyAndEquipItem = { viewModel.buyShopAccessory(it, equipImmediately = true) },
                         onToggleEquipItem = { viewModel.toggleEquipAccessory(it) },
                         onOpenWardrobe = {
+                            viewModel.playTapSound()
                             navController.navigate(ROUTE_WARDROBE) { launchSingleTop = true }
                         },
                         onContinueNextLevel = {
@@ -485,6 +551,7 @@ fun NumberSproutApp(
                             }
                         },
                         onFrogRewardSound = { viewModel.playFrogRewardUnlockedSound(it) },
+                        onFrogHopSound = { viewModel.playFrogHopSound() },
                         onDismissRewardReveal = { equipNow -> viewModel.dismissShopRewardReveal(equipNow) }
                     )
                 }
@@ -497,7 +564,13 @@ fun NumberSproutApp(
                         profile = profile,
                         onToggleEquip = { viewModel.toggleEquipAccessory(it) },
                         onUnequipCategory = { viewModel.unequipCategory(it) },
-                        onBack = { navController.popBackStack() }
+                        onTabSwitchSound = { viewModel.playTabSwitchSound() },
+                        onFrogHopSound = { viewModel.playFrogHopSound() },
+                        onLockedBumpSound = { viewModel.playLockedBumpSound() },
+                        onBack = {
+                            viewModel.playBackNavSound()
+                            navController.popBackStack()
+                        }
                     )
                 }
             }
@@ -515,7 +588,14 @@ fun NumberSproutApp(
                         collectedStamps = activeCollectedStamps,
                         claimedSetBonusRarities = claimedSetBonusRarities,
                         onPlayStampCroak = { viewModel.playStampCroak(it) },
-                        onBack = { navController.popBackStack() }
+                        onTapSound = { viewModel.playTapSound() },
+                        onTabSwitchSound = { viewModel.playTabSwitchSound() },
+                        onLockedBumpSound = { viewModel.playLockedBumpSound() },
+                        onBackSound = { viewModel.playBackNavSound() },
+                        onBack = {
+                            viewModel.playBackNavSound()
+                            navController.popBackStack()
+                        }
                     )
                 }
             }
@@ -532,6 +612,7 @@ fun NumberSproutApp(
                     SessionSummaryScreen(
                         profile = profile,
                         summary = summary!!,
+                        onFrogHopSound = { viewModel.playFrogHopSound() },
                         onPlayAgain = {
                             viewModel.startPracticeSession(summary!!.subject) {
                                 navController.navigate(ROUTE_PRACTICE) {
@@ -541,6 +622,7 @@ fun NumberSproutApp(
                             }
                         },
                         onBackHome = {
+                            viewModel.playBackNavSound()
                             navController.popBackStack(ROUTE_HOME, inclusive = false)
                         }
                     )
@@ -563,7 +645,13 @@ fun NumberSproutApp(
                         onSelectCategoryForDrillDown = { catId ->
                             viewModel.setDrillDownCategory(catId)
                         },
+                        onTapSound = { viewModel.playTapSound() },
+                        onTabSwitchSound = { viewModel.playTabSwitchSound() },
+                        onAchievementSound = { viewModel.playAchievementSound() },
+                        onLockedBumpSound = { viewModel.playLockedBumpSound() },
+                        onBackSound = { viewModel.playBackNavSound() },
                         onBack = {
+                            viewModel.playBackNavSound()
                             navController.popBackStack()
                         }
                     )

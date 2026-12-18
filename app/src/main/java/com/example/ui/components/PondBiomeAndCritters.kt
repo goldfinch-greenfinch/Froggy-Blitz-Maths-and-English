@@ -197,6 +197,138 @@ fun PondBiomeBackdrop(
                         )
                     }
                 }
+                "biome_seasonal_valentines" -> {
+                    // Warm rosy glow + gently rising hearts & rose petals
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0x55FF85A2).copy(alpha = 0.50f * alphaScale), Color.Transparent),
+                            center = Offset(w * 0.50f, h * 0.14f),
+                            radius = 150.dp.toPx()
+                        ),
+                        radius = 150.dp.toPx(),
+                        center = Offset(w * 0.50f, h * 0.14f)
+                    )
+                    for (i in 0 until 10) {
+                        val t = (phase + i * 0.11f) % 1f
+                        val hx = w * (0.08f + ((i * 0.19f) % 0.84f)) + sin((phase * 2f * PI + i).toDouble()).toFloat() * 14.dp.toPx()
+                        val hy = h * (0.90f - t * 0.78f)
+                        val a = sin(t * PI).toFloat() * 0.52f * alphaScale
+                        drawHeartShape(
+                            center = Offset(hx, hy),
+                            radius = (6f + (i % 3) * 2.5f).dp.toPx(),
+                            color = if (i % 2 == 0) Color(0xFFE11D48).copy(alpha = a) else Color(0xFFFF7AA2).copy(alpha = a)
+                        )
+                    }
+                }
+                "biome_seasonal_easter" -> {
+                    // Spring sunbeam + pastel painted eggs on meadow edge + drifting spring blossoms
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0x55FFE66D).copy(alpha = 0.58f * alphaScale), Color.Transparent),
+                            center = Offset(w * 0.82f, h * 0.10f),
+                            radius = 135.dp.toPx()
+                        ),
+                        radius = 135.dp.toPx(),
+                        center = Offset(w * 0.82f, h * 0.10f)
+                    )
+                    // Subtle pastel Easter eggs nestled along lower corners
+                    val eggColors = listOf(Color(0xFFFF99C8), Color(0xFFA9DEF9), Color(0xFFFCF6BD), Color(0xFFD0F4DE))
+                    listOf(0.08f, 0.15f, 0.85f, 0.92f).forEachIndexed { idx, ex ->
+                        drawOval(
+                            color = eggColors[idx].copy(alpha = 0.42f * alphaScale),
+                            topLeft = Offset(w * ex - 10.dp.toPx(), h * 0.88f - 14.dp.toPx()),
+                            size = Size(20.dp.toPx(), 26.dp.toPx())
+                        )
+                    }
+                    for (i in 0 until 8) {
+                        val t = (phase + i * 0.13f) % 1f
+                        val bx = w * ((0.12f + i * 0.13f + t * 0.16f) % 1f)
+                        val by = h * (t * 0.88f)
+                        val a = sin(t * PI).toFloat() * 0.58f * alphaScale
+                        drawCircle(eggColors[i % eggColors.size].copy(alpha = a), 5.dp.toPx(), Offset(bx, by))
+                        drawCircle(Color.White.copy(alpha = a * 0.8f), 2.dp.toPx(), Offset(bx, by))
+                    }
+                }
+                "biome_seasonal_heart_aversary" -> {
+                    // End-of-June radiant twin-heart sunlit aura + floating golden stars & ruby hearts
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0x55FFB703).copy(alpha = 0.52f * alphaScale), Color(0x33FF5C8A).copy(alpha = 0.35f * alphaScale), Color.Transparent),
+                            center = Offset(w * 0.50f, h * 0.16f),
+                            radius = 165.dp.toPx()
+                        ),
+                        radius = 165.dp.toPx(),
+                        center = Offset(w * 0.50f, h * 0.16f)
+                    )
+                    // Subtle celebratory twin hearts watermark in sky
+                    drawHeartShape(Offset(w * 0.16f, h * 0.16f), 14.dp.toPx(), Color(0xFFE63973).copy(alpha = 0.18f * alphaScale))
+                    drawHeartShape(Offset(w * 0.21f, h * 0.18f), 11.dp.toPx(), Color(0xFFFFB703).copy(alpha = 0.22f * alphaScale))
+                    for (i in 0 until 10) {
+                        val t = (phase + i * 0.10f) % 1f
+                        val cx = w * (0.08f + ((i * 0.17f) % 0.84f)) + sin((phase * 2f * PI + i).toDouble()).toFloat() * 12.dp.toPx()
+                        val cy = h * (0.88f - t * 0.78f)
+                        val a = sin(t * PI).toFloat() * 0.58f * alphaScale
+                        if (i % 2 == 0) {
+                            drawHeartShape(Offset(cx, cy), (5.5f + (i % 3) * 2f).dp.toPx(), Color(0xFFE63973).copy(alpha = a))
+                        } else {
+                            drawMiniStar(cx, cy, (5f + (i % 2) * 2f).dp.toPx(), Color(0xFFFFB703).copy(alpha = a))
+                        }
+                    }
+                }
+                "biome_seasonal_halloween" -> {
+                    // Harvest golden moon + fluttering friendly bats + glowing pumpkin lanterns
+                    val moonCenter = Offset(w * 0.80f, h * 0.13f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0x66FF9F1C).copy(alpha = 0.65f * alphaScale), Color.Transparent),
+                            center = moonCenter,
+                            radius = 66.dp.toPx()
+                        ),
+                        radius = 66.dp.toPx(),
+                        center = moonCenter
+                    )
+                    drawCircle(Color(0xFFFFE599).copy(alpha = 0.88f * alphaScale), 20.dp.toPx(), moonCenter)
+                    // Glowing pumpkin lantern orbs along bottom pond edge
+                    listOf(0.11f, 0.89f).forEach { px ->
+                        val c = Offset(w * px, h * 0.87f)
+                        drawCircle(Color(0x44FF7A00).copy(alpha = 0.48f * glowPulse * alphaScale), 26.dp.toPx(), c)
+                        drawOval(Color(0xFFFF7A00).copy(alpha = 0.42f * alphaScale), Offset(c.x - 14.dp.toPx(), c.y - 10.dp.toPx()), Size(28.dp.toPx(), 20.dp.toPx()))
+                    }
+                    // Floating spooky-cute golden firefly sparks & drifting bats
+                    for (i in 0 until 8) {
+                        val t = (phase + i * 0.125f) % 1f
+                        val x = w * ((0.06f + i * 0.14f + t * 0.18f) % 1f)
+                        val y = h * (0.18f + (i % 4) * 0.16f) + sin((phase * 4f * PI + i).toDouble()).toFloat() * 8.dp.toPx()
+                        val a = sin(t * PI).toFloat() * 0.68f * alphaScale
+                        if (i % 2 == 0) {
+                            drawCircle(Color(0xFFFFB703).copy(alpha = a), 3.dp.toPx(), Offset(x, y))
+                        } else {
+                            // Tiny bat silhouette
+                            drawArc(Color(0xFF0F071E).copy(alpha = a * 0.8f), 190f, 160f, false, Offset(x - 8.dp.toPx(), y - 3.dp.toPx()), Size(8.dp.toPx(), 6.dp.toPx()), style = Stroke(2.dp.toPx()))
+                            drawArc(Color(0xFF0F071E).copy(alpha = a * 0.8f), 190f, 160f, false, Offset(x, y - 3.dp.toPx()), Size(8.dp.toPx(), 6.dp.toPx()), style = Stroke(2.dp.toPx()))
+                        }
+                    }
+                }
+                "biome_seasonal_christmas" -> {
+                    // Twinkling festive fairy-light garlands + gently falling snowflakes
+                    val lightColors = listOf(Color(0xFFFF595E), Color(0xFFFFCA3A), Color(0xFF8AC926), Color(0xFF56CFE1))
+                    for (i in 0 until 7) {
+                        val lx = w * (0.08f + i * 0.14f)
+                        val ly = h * (0.055f + sin(i * 0.9f) * 0.015f)
+                        val bulbPulse = (0.55f + 0.45f * sin(phase * 2f * PI + i * 1.1f).toFloat()) * alphaScale
+                        val lc = lightColors[i % lightColors.size]
+                        drawCircle(lc.copy(alpha = 0.28f * bulbPulse), 13.dp.toPx(), Offset(lx, ly))
+                        drawCircle(lc.copy(alpha = 0.85f * bulbPulse), 4.dp.toPx(), Offset(lx, ly))
+                    }
+                    for (i in 0 until 14) {
+                        val t = (phase + i * 0.075f) % 1f
+                        val sx = w * ((0.05f + i * 0.09f) % 0.92f) + sin((phase * 2f * PI + i).toDouble()).toFloat() * 12.dp.toPx()
+                        val sy = h * (t * 0.94f)
+                        val a = sin(t * PI).toFloat() * 0.78f * alphaScale
+                        val r = (2.5f + (i % 3) * 1.3f).dp.toPx()
+                        drawCircle(Color.White.copy(alpha = a), r, Offset(sx, sy))
+                    }
+                }
                 else -> {
                     // Classic Sunny Lily Pond: warm sunbeam glow + gentle pond ripples + corner lily pads
                     drawCircle(
@@ -832,6 +964,56 @@ fun PondBiomePreviewSwatch(
                     drawOval(Color.White.copy(alpha = 0.55f), Offset(c.x - r * 0.8f, c.y + r * 0.28f), Size(r * 1.6f, r * 0.36f))
                     // Foreground dewdrop & emerald pad
                     drawOval(Color(0xFF169859), Offset(c.x - r * 0.65f, c.y + r * 0.44f), Size(r * 0.96f, r * 0.34f))
+                }
+                "biome_seasonal_valentines" -> {
+                    drawRect(
+                        brush = Brush.verticalGradient(listOf(Color(0xFFF9A8D4), Color(0xFFEC4899))),
+                        topLeft = Offset(c.x - r, c.y + r * 0.24f),
+                        size = Size(r * 2f, r * 0.80f)
+                    )
+                    drawHeartShape(Offset(c.x, c.y - r * 0.10f), r * 0.34f, Color(0xFFE11D48), Color.White, r * 0.05f)
+                    drawHeartShape(Offset(c.x - r * 0.44f, c.y - r * 0.32f), r * 0.14f, Color(0xFFFF7AA2))
+                    drawHeartShape(Offset(c.x + r * 0.46f, c.y - r * 0.28f), r * 0.14f, Color(0xFFFF7AA2))
+                }
+                "biome_seasonal_easter" -> {
+                    drawCircle(Color(0xFFFFE66D), r * 0.24f, Offset(c.x + r * 0.42f, c.y - r * 0.42f))
+                    drawOval(Color(0xFF86EFAC), Offset(c.x - r * 1.0f, c.y + r * 0.12f), Size(r * 2.0f, r * 0.90f))
+                    drawOval(Color(0xFFFF99C8), Offset(c.x - r * 0.48f, c.y - r * 0.08f), Size(r * 0.38f, r * 0.50f))
+                    drawOval(Color(0xFFA9DEF9), Offset(c.x + r * 0.10f, c.y - r * 0.06f), Size(r * 0.38f, r * 0.50f))
+                    drawOval(Color(0xFFFCF6BD), Offset(c.x - r * 0.19f, c.y - r * 0.20f), Size(r * 0.40f, r * 0.52f))
+                }
+                "biome_seasonal_heart_aversary" -> {
+                    drawCircle(Color(0xFFFFE599), r * 0.44f, Offset(c.x, c.y - r * 0.10f))
+                    drawRect(
+                        brush = Brush.verticalGradient(listOf(Color(0xFF5EEAD4), Color(0xFF0D9488))),
+                        topLeft = Offset(c.x - r, c.y + r * 0.26f),
+                        size = Size(r * 2f, r * 0.78f)
+                    )
+                    drawHeartShape(Offset(c.x - r * 0.18f, c.y - r * 0.10f), r * 0.28f, Color(0xFFE63973), Color.White, r * 0.04f)
+                    drawHeartShape(Offset(c.x + r * 0.18f, c.y - r * 0.10f), r * 0.28f, Color(0xFFFFB703), Color.White, r * 0.04f)
+                }
+                "biome_seasonal_halloween" -> {
+                    drawCircle(Color(0xFFFFE599), r * 0.26f, Offset(c.x + r * 0.36f, c.y - r * 0.36f))
+                    drawOval(Color(0xFFFF7A00), Offset(c.x - r * 0.46f, c.y - r * 0.06f), Size(r * 0.92f, r * 0.68f))
+                    drawCircle(Color(0xFFFFF3B0), r * 0.09f, Offset(c.x - r * 0.16f, c.y + r * 0.18f))
+                    drawCircle(Color(0xFFFFF3B0), r * 0.09f, Offset(c.x + r * 0.16f, c.y + r * 0.18f))
+                    drawRect(Color(0xFF15803D), Offset(c.x - r * 0.08f, c.y - r * 0.22f), Size(r * 0.16f, r * 0.18f))
+                }
+                "biome_seasonal_christmas" -> {
+                    // Snowy evergreen tree & snowflakes
+                    val tree = Path().apply {
+                        moveTo(c.x, c.y - r * 0.56f)
+                        lineTo(c.x - r * 0.48f, c.y + r * 0.42f)
+                        lineTo(c.x + r * 0.48f, c.y + r * 0.42f)
+                        close()
+                    }
+                    drawPath(tree, Color(0xFF15803D))
+                    drawCircle(Color(0xFFFFD166), r * 0.12f, Offset(c.x, c.y - r * 0.56f))
+                    drawCircle(Color(0xFFEF4444), r * 0.08f, Offset(c.x - r * 0.14f, c.y + r * 0.04f))
+                    drawCircle(Color(0xFFFFCA3A), r * 0.08f, Offset(c.x + r * 0.16f, c.y + r * 0.18f))
+                    listOf(Offset(-0.52f, -0.36f), Offset(0.48f, -0.28f), Offset(-0.44f, 0.22f)).forEach { pt ->
+                        drawCircle(Color.White, r * 0.07f, Offset(c.x + pt.x * r, c.y + pt.y * r))
+                    }
                 }
                 else -> {
                     // Classic Sunny Lily Pond: warm sunbeam, rolling green hills, bright water & lotus lily pad

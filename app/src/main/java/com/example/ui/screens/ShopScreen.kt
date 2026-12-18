@@ -102,6 +102,7 @@ fun ShopScreen(
     onOpenWardrobe: () -> Unit,
     onContinueNextLevel: () -> Unit,
     onFrogRewardSound: (Int) -> Unit = {},
+    onFrogHopSound: () -> Unit = {},
     onDismissRewardReveal: (Boolean) -> Unit = {}
 ) {
     BackHandler(onBack = onContinueNextLevel)
@@ -296,7 +297,10 @@ fun ShopScreen(
                                     Color(appearance.color.badgeBgHex),
                                     RoundedCornerShape(20.dp)
                                 )
-                                .clickable { tapHopCount++ },
+                                .clickable {
+                                    tapHopCount++
+                                    onFrogHopSound()
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             ModularFrogCanvas(
@@ -633,6 +637,24 @@ private fun ShopAccessoryCard(
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )
+
+            accessory.seasonalEvent?.let { season ->
+                Spacer(modifier = Modifier.height(3.dp))
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color(season.badgeBgHex),
+                    border = BorderStroke(1.dp, Color(season.badgeBorderHex))
+                ) {
+                    Text(
+                        text = season.displayName,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(season.badgeTextHex),
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(4.dp))
 

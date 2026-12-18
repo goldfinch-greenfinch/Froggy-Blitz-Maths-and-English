@@ -101,27 +101,169 @@ fun PetSanctuaryStage(
         label = "sanctuary_wander"
     )
 
-    val bounceAnim = remember { Animatable(0f) }
-    val wiggleAnim = remember { Animatable(0f) }
+    val petOffsetX = remember { Animatable(0f) }
+    val petOffsetY = remember { Animatable(0f) }
+    val petScaleX = remember { Animatable(1f) }
+    val petScaleY = remember { Animatable(1f) }
+    val petRotation = remember { Animatable(0f) }
     val effectProgress = remember { Animatable(1f) }
 
     LaunchedEffect(effectEvent?.id) {
         if (effectEvent == null) return@LaunchedEffect
         effectProgress.snapTo(0f)
-        launch {
-            effectProgress.animateTo(1f, tween(980, easing = FastOutSlowInEasing))
-        }
-        launch {
-            bounceAnim.snapTo(0f)
-            bounceAnim.animateTo(1f, tween(150))
-            bounceAnim.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = 420f))
-        }
-        launch {
-            wiggleAnim.snapTo(0f)
-            wiggleAnim.animateTo(1f, tween(110))
-            wiggleAnim.animateTo(-0.85f, tween(110))
-            wiggleAnim.animateTo(0.5f, tween(100))
-            wiggleAnim.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 450f))
+        petOffsetX.snapTo(0f)
+        petOffsetY.snapTo(0f)
+        petScaleX.snapTo(1f)
+        petScaleY.snapTo(1f)
+        petRotation.snapTo(0f)
+
+        when (effectEvent.action) {
+            PetCareAction.FEED -> {
+                // Distinct EATING choreography: anticipation crouch -> catch hop -> 3 rhythmic chomp/munch cycles -> happy full-belly puff!
+                launch { effectProgress.animateTo(1f, tween(1180, easing = FastOutSlowInEasing)) }
+                launch {
+                    // Anticipation crouch while treat arcs in, then catch hop, then chew settle
+                    petOffsetY.animateTo(5f, tween(150))
+                    petOffsetY.animateTo(-22f, tween(170, easing = FastOutSlowInEasing))
+                    petOffsetY.animateTo(3f, tween(130))
+                    // 3 bouncy munch nods
+                    repeat(3) {
+                        petOffsetY.animateTo(-5f, tween(75))
+                        petOffsetY.animateTo(3f, tween(85))
+                    }
+                    petOffsetY.animateTo(0f, spring(dampingRatio = 0.65f, stiffness = 420f))
+                }
+                launch {
+                    // Squash crouch -> vertical stretch catch -> 3 wide chewing chomps -> content belly puff
+                    petScaleX.animateTo(1.12f, tween(150))
+                    petScaleX.animateTo(0.88f, tween(170))
+                    petScaleX.animateTo(1.06f, tween(110))
+                    repeat(3) {
+                        petScaleX.animateTo(1.19f, tween(75))
+                        petScaleX.animateTo(0.92f, tween(85))
+                    }
+                    petScaleX.animateTo(1.08f, tween(120))
+                    petScaleX.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 360f))
+                }
+                launch {
+                    petScaleY.animateTo(0.86f, tween(150))
+                    petScaleY.animateTo(1.16f, tween(170))
+                    petScaleY.animateTo(0.94f, tween(110))
+                    repeat(3) {
+                        petScaleY.animateTo(0.83f, tween(75))
+                        petScaleY.animateTo(1.09f, tween(85))
+                    }
+                    petScaleY.animateTo(1.05f, tween(120))
+                    petScaleY.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 360f))
+                }
+                launch {
+                    // Head tilts forward to catch, then rhythmic munch nods
+                    petRotation.animateTo(-10f, tween(160))
+                    petRotation.animateTo(12f, tween(160))
+                    repeat(3) {
+                        petRotation.animateTo(-7f, tween(75))
+                        petRotation.animateTo(7f, tween(85))
+                    }
+                    petRotation.animateTo(0f, spring(dampingRatio = 0.65f, stiffness = 400f))
+                }
+            }
+
+            PetCareAction.PET -> {
+                // Distinct CUDDLE choreography: cozy melting nuzzle squash -> slow affectionate purr sway -> buoyant heart lift!
+                launch { effectProgress.animateTo(1f, tween(1150, easing = FastOutSlowInEasing)) }
+                launch {
+                    petOffsetY.animateTo(8f, tween(220, easing = FastOutSlowInEasing))
+                    petOffsetY.animateTo(5f, tween(240))
+                    petOffsetY.animateTo(-9f, tween(260, easing = FastOutSlowInEasing))
+                    petOffsetY.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 300f))
+                }
+                launch {
+                    petScaleX.animateTo(1.18f, tween(230, easing = FastOutSlowInEasing))
+                    petScaleX.animateTo(1.10f, tween(250))
+                    petScaleX.animateTo(0.96f, tween(240))
+                    petScaleX.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 320f))
+                }
+                launch {
+                    petScaleY.animateTo(0.82f, tween(230, easing = FastOutSlowInEasing))
+                    petScaleY.animateTo(0.90f, tween(250))
+                    petScaleY.animateTo(1.08f, tween(240))
+                    petScaleY.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 320f))
+                }
+                launch {
+                    // Slow affectionate nuzzle rock left & right
+                    petRotation.animateTo(14f, tween(220, easing = FastOutSlowInEasing))
+                    petRotation.animateTo(-14f, tween(260, easing = FastOutSlowInEasing))
+                    petRotation.animateTo(10f, tween(230, easing = FastOutSlowInEasing))
+                    petRotation.animateTo(-6f, tween(190, easing = FastOutSlowInEasing))
+                    petRotation.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 320f))
+                }
+                launch {
+                    // Gentle cozy side-to-side nuzzle sway
+                    petOffsetX.animateTo(7f, tween(220))
+                    petOffsetX.animateTo(-7f, tween(260))
+                    petOffsetX.animateTo(4f, tween(230))
+                    petOffsetX.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 340f))
+                }
+            }
+
+            PetCareAction.CLEAN -> {
+                // Distinct BUBBLE BATH choreography: soapy scrub wiggle -> joyful full 360° bubbly spin -> rapid wet-pet shake-off -> sparkling stretch!
+                launch { effectProgress.animateTo(1f, tween(1260, easing = FastOutSlowInEasing)) }
+                launch {
+                    // Scrub wiggle -> spin hop -> shake settle -> proud gleam
+                    petOffsetY.animateTo(3f, tween(180))
+                    petOffsetY.animateTo(-18f, tween(240, easing = FastOutSlowInEasing))
+                    petOffsetY.animateTo(2f, tween(180))
+                    petOffsetY.animateTo(0f, spring(dampingRatio = 0.65f, stiffness = 420f))
+                }
+                launch {
+                    // Rapid scrub back-and-forth, pause during spin, then fast wet-pet shiver shake!
+                    petOffsetX.animateTo(-8f, tween(85))
+                    petOffsetX.animateTo(8f, tween(90))
+                    petOffsetX.animateTo(0f, tween(70))
+                    kotlinx.coroutines.delay(340L)
+                    repeat(4) {
+                        petOffsetX.animateTo(-6f, tween(45))
+                        petOffsetX.animateTo(6f, tween(45))
+                    }
+                    petOffsetX.animateTo(0f, tween(100))
+                }
+                launch {
+                    // Full joyful 360° bubbly spin, then wet-pet shake-off tilts!
+                    petRotation.animateTo(-10f, tween(100))
+                    petRotation.animateTo(10f, tween(100))
+                    petRotation.animateTo(360f, tween(390, easing = FastOutSlowInEasing))
+                    petRotation.snapTo(0f)
+                    repeat(4) {
+                        petRotation.animateTo(-12f, tween(45))
+                        petRotation.animateTo(12f, tween(45))
+                    }
+                    petRotation.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = 420f))
+                }
+                launch {
+                    // Compact during spin, quiver during shake, proud clean stretch at finish
+                    petScaleX.animateTo(1.06f, tween(180))
+                    petScaleX.animateTo(0.90f, tween(220))
+                    petScaleX.animateTo(1.08f, tween(180))
+                    repeat(3) {
+                        petScaleX.animateTo(1.11f, tween(55))
+                        petScaleX.animateTo(0.92f, tween(55))
+                    }
+                    petScaleX.animateTo(0.94f, tween(110))
+                    petScaleX.animateTo(1f, spring(dampingRatio = 0.65f, stiffness = 360f))
+                }
+                launch {
+                    petScaleY.animateTo(0.94f, tween(180))
+                    petScaleY.animateTo(1.10f, tween(220))
+                    petScaleY.animateTo(0.93f, tween(180))
+                    repeat(3) {
+                        petScaleY.animateTo(0.91f, tween(55))
+                        petScaleY.animateTo(1.07f, tween(55))
+                    }
+                    petScaleY.animateTo(1.13f, tween(110))
+                    petScaleY.animateTo(1f, spring(dampingRatio = 0.65f, stiffness = 360f))
+                }
+            }
         }
     }
 
@@ -239,20 +381,42 @@ fun PetSanctuaryStage(
                     coreColor = Color(0xFFFFE66D)
                 )
 
-                // Pet gentle wandering across its flat lily pad sanctuary
-                val wanderX = sin(wanderPhase) * 26.dp.toPx()
+                // Pet gentle wandering across its flat lily pad sanctuary + action-specific offsets
+                val p = effectProgress.value
+                val wanderDamp = if (effectEvent != null && p < 0.95f) 0.35f else 1f
+                val wanderX = sin(wanderPhase) * 26.dp.toPx() * wanderDamp
                 val facingRight = cos(wanderPhase) >= -0.05f
                 val baseY = when (critter.motion) {
                     CritterMotion.HOVER -> h * 0.44f + sin(idlePhase * 1.5f) * 8.dp.toPx()
                     CritterMotion.SWIM -> h * 0.54f + cos(idlePhase * 1.4f) * 5.dp.toPx()
                     CritterMotion.PERCH -> h * 0.56f - abs(sin(idlePhase * 1.2f)) * 4.dp.toPx()
                 }
-                val bounceLift = -bounceAnim.value * 18.dp.toPx()
-                val petCenter = Offset(w * 0.5f + wanderX, baseY + bounceLift)
+                val actionDx = petOffsetX.value.dp.toPx()
+                val actionDy = petOffsetY.value.dp.toPx()
+                val petCenter = Offset(w * 0.5f + wanderX + actionDx, baseY + actionDy)
                 val petScale = 44.dp.toPx()
 
+                // Warm cuddle glow behind pet during PET action
+                if (effectEvent?.action == PetCareAction.PET && p < 0.98f) {
+                    val auraAlpha = sin(p * PI).toFloat().coerceIn(0f, 1f) * 0.44f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFFFF85A2).copy(alpha = auraAlpha),
+                                Color(0xFFFFD166).copy(alpha = auraAlpha * 0.45f),
+                                Color.Transparent
+                            ),
+                            center = petCenter,
+                            radius = petScale * 2.1f
+                        ),
+                        radius = petScale * 2.1f,
+                        center = petCenter
+                    )
+                }
+
                 // Soft shadow grounded directly on the flat lily pad surface
-                val shadowScale = (1f - bounceAnim.value * 0.25f).coerceIn(0.6f, 1f)
+                val liftFactor = ((-petOffsetY.value) / 24f).coerceIn(-0.15f, 1f)
+                val shadowScale = (1f - liftFactor * 0.28f).coerceIn(0.58f, 1.12f)
                 drawOval(
                     color = Color(0xFF0A4726).copy(alpha = 0.22f),
                     topLeft = Offset(
@@ -262,12 +426,10 @@ fun PetSanctuaryStage(
                     size = Size(petScale * 1.44f * shadowScale, 11.dp.toPx() * shadowScale)
                 )
 
-                // Draw the star pet with squash/stretch & happy wiggle
-                val squashX = 1f + bounceAnim.value * 0.10f
-                val squashY = 1f - bounceAnim.value * 0.08f
-                val flipX = if (facingRight) squashX else -squashX
-                rotate(degrees = wiggleAnim.value * 12f, pivot = petCenter) {
-                    scale(scaleX = flipX, scaleY = squashY, pivot = petCenter) {
+                // Draw the star pet with its distinct per-action squash/stretch & rotation choreography
+                val flipX = if (facingRight) petScaleX.value else -petScaleX.value
+                rotate(degrees = petRotation.value, pivot = petCenter) {
+                    scale(scaleX = flipX, scaleY = petScaleY.value, pivot = petCenter) {
                         drawCritterSprite(
                             critter = critter,
                             center = petCenter,
@@ -307,20 +469,19 @@ fun PetSanctuaryStage(
                     }
                 }
 
-                // Active care action animations (Feed treat arc, Pet hearts, Clean bubbles!)
-                val p = effectProgress.value
+                // Active care action particle & visual overlays
                 if (effectEvent != null && p < 0.99f) {
                     when (effectEvent.action) {
                         PetCareAction.FEED -> {
-                            if (p < 0.44f) {
+                            if (p < 0.36f) {
                                 // Arcing custom pet-specific treat tossing into the pet's mouth!
-                                val t = (p / 0.44f).coerceIn(0f, 1f)
+                                val t = (p / 0.36f).coerceIn(0f, 1f)
                                 val startPos = Offset(w * 0.5f, h * 0.96f)
                                 val treatX = startPos.x + (petCenter.x - startPos.x) * t
-                                val arcLift = sin(t * PI).toFloat() * 58.dp.toPx()
+                                val arcLift = sin(t * PI).toFloat() * 62.dp.toPx()
                                 val treatY = startPos.y + (petCenter.y - startPos.y) * t - arcLift
-                                val treatRadius = (20.dp.toPx() * (1f - t * 0.25f))
-                                rotate(degrees = t * 240f, pivot = Offset(treatX, treatY)) {
+                                val treatRadius = (21.dp.toPx() * (1f - t * 0.25f))
+                                rotate(degrees = t * 260f, pivot = Offset(treatX, treatY)) {
                                     drawPetTreat(
                                         treat = treat,
                                         center = Offset(treatX, treatY),
@@ -328,18 +489,29 @@ fun PetSanctuaryStage(
                                     )
                                 }
                             } else {
-                                // Crunchy bite crumbs + happy yum sparkles bursting outward!
-                                val burstT = ((p - 0.44f) / 0.56f).coerceIn(0f, 1f)
+                                // Crunchy bite crumbs + happy chewing blush + yum sparkles bursting outward!
+                                val burstT = ((p - 0.36f) / 0.64f).coerceIn(0f, 1f)
                                 val a = (1f - burstT).coerceIn(0f, 1f)
-                                for (i in 0 until 10) {
-                                    val ang = i * (2f * PI.toFloat() / 10f) + 0.25f
-                                    val dist = (14f + burstT * 58f).dp.toPx()
-                                    val gravityDrop = burstT * burstT * 26.dp.toPx()
+                                // Happy rosy munch cheeks
+                                val cheekAlpha = sin(burstT * PI).toFloat().coerceIn(0f, 1f) * 0.55f
+                                drawCircle(
+                                    color = Color(0xFFFF85A2).copy(alpha = cheekAlpha),
+                                    radius = 7.dp.toPx(),
+                                    center = Offset(petCenter.x - 16.dp.toPx(), petCenter.y + 4.dp.toPx())
+                                )
+                                drawCircle(
+                                    color = Color(0xFFFF85A2).copy(alpha = cheekAlpha),
+                                    radius = 7.dp.toPx(),
+                                    center = Offset(petCenter.x + 16.dp.toPx(), petCenter.y + 4.dp.toPx())
+                                )
+                                for (i in 0 until 12) {
+                                    val ang = i * (2f * PI.toFloat() / 12f) + 0.22f
+                                    val dist = (14f + burstT * 62f).dp.toPx()
+                                    val gravityDrop = burstT * burstT * 28.dp.toPx()
                                     val sx = petCenter.x + cos(ang) * dist
                                     val sy = petCenter.y + sin(ang) * dist + gravityDrop
                                     if (i % 2 == 0) {
-                                        // Crisp flying food crumb matching treat palette
-                                        val crumbR = (3.8f * a + 1.6f).dp.toPx()
+                                        val crumbR = (4.0f * a + 1.6f).dp.toPx()
                                         drawCircle(
                                             color = Color(if (i % 4 == 0) treat.primaryHex else treat.accentHex).copy(alpha = a),
                                             radius = crumbR,
@@ -347,8 +519,8 @@ fun PetSanctuaryStage(
                                         )
                                     } else {
                                         drawSparkleStar(
-                                            center = Offset(sx, sy - gravityDrop * 0.6f),
-                                            radius = (6.5f * a + 2f).dp.toPx(),
+                                            center = Offset(sx, sy - gravityDrop * 0.55f),
+                                            radius = (6.8f * a + 2f).dp.toPx(),
                                             color = Color(0xFFFFD166).copy(alpha = a)
                                         )
                                     }
@@ -357,12 +529,23 @@ fun PetSanctuaryStage(
                         }
 
                         PetCareAction.PET -> {
-                            // Floating warm hearts rising around the pet!
+                            // Rosy affectionate cheeks + floating warm hearts rising around the nuzzling pet!
+                            val cheekAlpha = sin(p * PI).toFloat().coerceIn(0f, 1f) * 0.65f
+                            drawCircle(
+                                color = Color(0xFFFF5D8F).copy(alpha = cheekAlpha),
+                                radius = 8.dp.toPx(),
+                                center = Offset(petCenter.x - 18.dp.toPx(), petCenter.y + 5.dp.toPx())
+                            )
+                            drawCircle(
+                                color = Color(0xFFFF5D8F).copy(alpha = cheekAlpha),
+                                radius = 8.dp.toPx(),
+                                center = Offset(petCenter.x + 18.dp.toPx(), petCenter.y + 5.dp.toPx())
+                            )
                             val a = (1f - p * 0.85f).coerceIn(0f, 1f)
-                            for (i in 0 until 7) {
-                                val spreadX = ((i - 3) * 20f).dp.toPx() + sin(p * 6f + i) * 6.dp.toPx()
-                                val riseY = -(18f + p * 78f + (i % 3) * 12f).dp.toPx()
-                                val heartSize = (10f + (i % 3) * 3f).dp.toPx() * (0.7f + 0.3f * sin(p * PI).toFloat())
+                            for (i in 0 until 8) {
+                                val spreadX = ((i - 3.5f) * 19f).dp.toPx() + sin(p * 6.5f + i) * 7.dp.toPx()
+                                val riseY = -(16f + p * 82f + (i % 3) * 12f).dp.toPx()
+                                val heartSize = (9.5f + (i % 3) * 3.2f).dp.toPx() * (0.72f + 0.28f * sin(p * PI).toFloat())
                                 drawHeartShape(
                                     center = Offset(petCenter.x + spreadX, petCenter.y + riseY),
                                     sizePx = heartSize,
@@ -372,23 +555,46 @@ fun PetSanctuaryStage(
                         }
 
                         PetCareAction.CLEAN -> {
-                            // Swirling soap bubbles & sparkling clean ring!
-                            val a = (1f - p * 0.78f).coerceIn(0f, 1f)
+                            // Phase 1-2: Swirling soap bubbles; Phase 3: Wet-pet shake-off droplet spray; Phase 4: Gleaming shine ring!
+                            val a = (1f - p * 0.72f).coerceIn(0f, 1f)
                             drawCircle(
-                                color = Color(0xFF72EFDD).copy(alpha = a * 0.65f),
-                                radius = (28f + p * 66f).dp.toPx(),
+                                color = Color(0xFF72EFDD).copy(alpha = a * 0.68f),
+                                radius = (26f + p * 72f).dp.toPx(),
                                 center = petCenter,
-                                style = Stroke(width = (3.5f * a).dp.toPx())
+                                style = Stroke(width = (3.6f * a).dp.toPx())
                             )
                             for (i in 0 until 10) {
-                                val ang = i * (2f * PI.toFloat() / 10f) + p * 2.4f
-                                val dist = (20f + (i % 3) * 16f + p * 34f).dp.toPx()
+                                val ang = i * (2f * PI.toFloat() / 10f) + p * 3.2f
+                                val dist = (20f + (i % 3) * 15f + p * 38f).dp.toPx()
                                 val bx = petCenter.x + cos(ang) * dist
-                                val by = petCenter.y + sin(ang) * dist - p * 32.dp.toPx()
+                                val by = petCenter.y + sin(ang) * dist - p * 34.dp.toPx()
                                 val br = (6f + (i % 4) * 2.8f).dp.toPx()
-                                drawCircle(Color(0xFF90E0EF).copy(alpha = a * 0.42f), br, Offset(bx, by))
+                                drawCircle(Color(0xFF90E0EF).copy(alpha = a * 0.44f), br, Offset(bx, by))
                                 drawCircle(Color.White.copy(alpha = a * 0.90f), br, Offset(bx, by), style = Stroke(1.4.dp.toPx()))
                                 drawCircle(Color.White.copy(alpha = a), br * 0.28f, Offset(bx - br * 0.32f, by - br * 0.32f))
+                            }
+                            // Radial water droplet spray during the shake-off phase (p >= 0.52)
+                            if (p >= 0.52f) {
+                                val sprayT = ((p - 0.52f) / 0.48f).coerceIn(0f, 1f)
+                                val dropAlpha = (1f - sprayT).coerceIn(0f, 1f)
+                                for (d in 0 until 12) {
+                                    val ang = d * (2f * PI.toFloat() / 12f) + 0.15f
+                                    val dist = (22f + sprayT * 70f).dp.toPx()
+                                    val dx = petCenter.x + cos(ang) * dist
+                                    val dy = petCenter.y + sin(ang) * dist + sprayT * sprayT * 18.dp.toPx()
+                                    drawCircle(
+                                        color = Color(0xFF48CAE4).copy(alpha = dropAlpha * 0.9f),
+                                        radius = (3.4f * dropAlpha + 1.5f).dp.toPx(),
+                                        center = Offset(dx, dy)
+                                    )
+                                    if (d % 3 == 0) {
+                                        drawSparkleStar(
+                                            center = Offset(dx, dy - 6.dp.toPx()),
+                                            radius = (7f * dropAlpha + 2f).dp.toPx(),
+                                            color = Color.White.copy(alpha = dropAlpha)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

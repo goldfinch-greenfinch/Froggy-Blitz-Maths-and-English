@@ -76,7 +76,8 @@ data class PondBiome(
     val midBgHex: Long,
     val bottomBgHex: Long,
     val accentHex: Long,
-    val particleHex: Long
+    val particleHex: Long,
+    val seasonalEvent: SeasonalEvent? = null
 ) : PondCollectibleItem {
     override val type: PondCollectibleType = PondCollectibleType.BIOME
 }
@@ -387,6 +388,82 @@ object PondCollectibleCatalog {
             bottomBgHex = 0xFF112936,
             accentHex = 0xFF56CFE1,
             particleHex = 0xFF72EFDD
+        ),
+        // ==================== UK SEASONAL BACKGROUNDS ====================
+        PondBiome(
+            id = "biome_seasonal_valentines",
+            name = "Rose Heart Lagoon",
+            description = "Valentine's floating hearts, rose petals & warm pink ripples!",
+            rarity = CollectibleRarity.UNCOMMON,
+            unlockHint = "Free during Valentine's Day (1–18 Feb) or Daily Bonus!",
+            milestoneLevelsRequired = null,
+            isDarkBackdrop = false,
+            topBgHex = 0xFFFFD1E3,
+            midBgHex = 0xFFFFF0F6,
+            bottomBgHex = 0xFFFAD4E4,
+            accentHex = 0xFFD81B60,
+            particleHex = 0xFFFF5C8A,
+            seasonalEvent = SeasonalEvent.VALENTINES
+        ),
+        PondBiome(
+            id = "biome_seasonal_easter",
+            name = "Easter Meadow Pond",
+            description = "Spring daffodils, pastel painted eggs & blossoms by the reeds!",
+            rarity = CollectibleRarity.UNCOMMON,
+            unlockHint = "Free during Easter Spring (20 Mar–25 Apr) or Daily Bonus!",
+            milestoneLevelsRequired = null,
+            isDarkBackdrop = false,
+            topBgHex = 0xFFD9F3FF,
+            midBgHex = 0xFFFFFAE0,
+            bottomBgHex = 0xFFC7F5E3,
+            accentHex = 0xFF7B4FD6,
+            particleHex = 0xFFFFCA3A,
+            seasonalEvent = SeasonalEvent.EASTER
+        ),
+        PondBiome(
+            id = "biome_seasonal_heart_aversary",
+            name = "Heart-aversary Lagoon",
+            description = "End-of-June twin-heart celebration with golden sparkles & sunlit lotus!",
+            rarity = CollectibleRarity.RARE,
+            unlockHint = "Free during Heart-aversary (20–30 June) or Daily Bonus!",
+            milestoneLevelsRequired = null,
+            isDarkBackdrop = false,
+            topBgHex = 0xFFFFDCEB,
+            midBgHex = 0xFFFFF5D6,
+            bottomBgHex = 0xFFB8EFE8,
+            accentHex = 0xFFE63973,
+            particleHex = 0xFFFFB703,
+            seasonalEvent = SeasonalEvent.HEART_AVERSARY
+        ),
+        PondBiome(
+            id = "biome_seasonal_halloween",
+            name = "Spooky Pumpkin Hollow",
+            description = "Glowing jack-o'-lanterns, friendly bats & a harvest moon!",
+            rarity = CollectibleRarity.UNCOMMON,
+            unlockHint = "Free during Halloween (15 Oct–2 Nov) or Daily Bonus!",
+            milestoneLevelsRequired = null,
+            isDarkBackdrop = true,
+            topBgHex = 0xFF1A0F33,
+            midBgHex = 0xFF2D174D,
+            bottomBgHex = 0xFF21123B,
+            accentHex = 0xFFFF7A00,
+            particleHex = 0xFFFFB703,
+            seasonalEvent = SeasonalEvent.HALLOWEEN
+        ),
+        PondBiome(
+            id = "biome_seasonal_christmas",
+            name = "Snowy Christmas Pond",
+            description = "Drifting snowflakes, twinkling fairy lights & festive pines!",
+            rarity = CollectibleRarity.UNCOMMON,
+            unlockHint = "Free during Christmas (1 Dec–5 Jan) or Daily Bonus!",
+            milestoneLevelsRequired = null,
+            isDarkBackdrop = true,
+            topBgHex = 0xFF0E2942,
+            midBgHex = 0xFF19425E,
+            bottomBgHex = 0xFF12364C,
+            accentHex = 0xFFFFD166,
+            particleHex = 0xFFE0F7FA,
+            seasonalEvent = SeasonalEvent.CHRISTMAS
         )
     )
 
@@ -452,6 +529,31 @@ object PondCollectibleCatalog {
     fun biomeById(id: String): PondBiome =
         (byIdMap[id] as? PondBiome) ?: biomes.first()
 
+    fun seasonalBiomeFor(season: SeasonalEvent): PondBiome? =
+        if (!season.isActiveHoliday) null else biomes.firstOrNull { it.seasonalEvent == season }
+
+    fun isBiomeAvailable(
+        biome: PondBiome,
+        unlockedIds: Set<String>,
+        activeSeason: SeasonalEvent = SeasonalCalendar.currentSeason()
+    ): Boolean = biome.isDefaultUnlocked ||
+        biome.id in unlockedIds ||
+        (biome.seasonalEvent != null && biome.seasonalEvent == activeSeason)
+
+    /**
+     * Resolves the biome to show: if the player is on the default sunny pond and a UK holiday
+     * season is active, automatically showcase the festive seasonal pond!
+     */
+    fun effectiveBiome(
+        equippedBiomeId: String,
+        activeSeason: SeasonalEvent = SeasonalCalendar.currentSeason()
+    ): PondBiome {
+        if (equippedBiomeId == DEFAULT_BIOME_ID && activeSeason.isActiveHoliday) {
+            seasonalBiomeFor(activeSeason)?.let { return it }
+        }
+        return biomeById(equippedBiomeId)
+    }
+
     fun skinById(id: String?): FrogSkin? =
         if (id.isNullOrBlank()) null else byIdMap[id] as? FrogSkin
 
@@ -507,12 +609,14 @@ object PondCollectibleCatalog {
         allowedTypes: Set<PondCollectibleType> = PondCollectibleType.entries.toSet(),
         maxRarity: CollectibleRarity = CollectibleRarity.MYTHIC,
         levelsCompleted: Int = Int.MAX_VALUE,
-        rng: Random = Random.Default
+        rng: Random = Random.Default,
+        activeSeason: SeasonalEvent = SeasonalCalendar.currentSeason()
     ): PondCollectibleItem? {
         val allEligible = all.filter { item ->
             item.type in allowedTypes &&
                 item.id !in ownedIds &&
-                !(item is PondBiome && item.isDefaultUnlocked)
+                !(item is PondBiome && item.isDefaultUnlocked) &&
+                !(item is PondBiome && item.seasonalEvent != null && item.seasonalEvent != activeSeason)
         }
         if (allEligible.isEmpty()) return null
         val levelCap = maxCollectibleRarityForLevels(levelsCompleted)

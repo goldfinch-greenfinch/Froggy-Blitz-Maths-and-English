@@ -116,6 +116,10 @@ fun StampBookScreen(
     collectedStamps: List<CollectedStampEntity>,
     claimedSetBonusRarities: Set<String> = emptySet(),
     onPlayStampCroak: (String) -> Unit = {},
+    onTapSound: () -> Unit = {},
+    onTabSwitchSound: () -> Unit = {},
+    onLockedBumpSound: () -> Unit = {},
+    onBackSound: () -> Unit = {},
     onBack: () -> Unit
 ) {
     var selectedFilter by remember { mutableStateOf<StampRarity?>(null) }
@@ -230,7 +234,10 @@ fun StampBookScreen(
                         StampSetCompletionBonusStrip(
                             ownedStampIds = collectedById.keys,
                             claimedSetBonusRarities = claimedSetBonusRarities,
-                            onInspectBonus = { def -> inspectedSetBonus = def }
+                            onInspectBonus = { def ->
+                                onTapSound()
+                                inspectedSetBonus = def
+                            }
                         )
                     }
 
@@ -242,7 +249,10 @@ fun StampBookScreen(
                                     label = "All ($collectedCount/$totalCount)",
                                     selected = selectedFilter == null,
                                     accentColor = SproutEmerald,
-                                    onClick = { selectedFilter = null }
+                                    onClick = {
+                                        if (selectedFilter != null) onTabSwitchSound()
+                                        selectedFilter = null
+                                    }
                                 )
                             }
                             items(StampRarity.entries) { rarity ->
@@ -252,7 +262,10 @@ fun StampBookScreen(
                                     label = "${rarity.label} ($tierOwned/${tierAll.size})",
                                     selected = selectedFilter == rarity,
                                     accentColor = Color(rarity.borderHex),
-                                    onClick = { selectedFilter = rarity }
+                                    onClick = {
+                                        if (selectedFilter != rarity) onTabSwitchSound()
+                                        selectedFilter = rarity
+                                    }
                                 )
                             }
                         }
@@ -266,7 +279,10 @@ fun StampBookScreen(
                             stamp = stamp,
                             collected = isCollected,
                             duplicateCount = record?.count ?: 0,
-                            onClick = { inspectedStamp = stamp }
+                            onClick = {
+                                if (isCollected) onTapSound() else onLockedBumpSound()
+                                inspectedStamp = stamp
+                            }
                         )
                     }
                 }
@@ -284,7 +300,10 @@ fun StampBookScreen(
                         stamp = stamp,
                         record = record,
                         onPlayCroak = { onPlayStampCroak(stamp.id) },
-                        onDismiss = { inspectedStamp = null }
+                        onDismiss = {
+                            onBackSound()
+                            inspectedStamp = null
+                        }
                     )
                 }
             }
@@ -298,7 +317,10 @@ fun StampBookScreen(
                 inspectedSetBonus?.let { bonus ->
                     StampSetBonusCelebrationOverlay(
                         bonus = bonus,
-                        onContinue = { inspectedSetBonus = null }
+                        onContinue = {
+                            onBackSound()
+                            inspectedSetBonus = null
+                        }
                     )
                 }
             }

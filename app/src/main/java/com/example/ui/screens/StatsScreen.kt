@@ -114,6 +114,11 @@ fun StatsScreen(
     recentSessions: List<SessionRecordEntity>,
     drillDownAttempts: List<AttemptLogEntity>,
     onSelectCategoryForDrillDown: (String?) -> Unit,
+    onTapSound: () -> Unit = {},
+    onTabSwitchSound: () -> Unit = {},
+    onAchievementSound: () -> Unit = {},
+    onLockedBumpSound: () -> Unit = {},
+    onBackSound: () -> Unit = {},
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -207,7 +212,10 @@ fun StatsScreen(
                 item {
                     SubjectStatsSegmentedBar(
                         selected = selectedSubject,
-                        onSelect = { selectedSubject = it }
+                        onSelect = {
+                            if (selectedSubject != it) onTabSwitchSound()
+                            selectedSubject = it
+                        }
                     )
                 }
 
@@ -236,7 +244,13 @@ fun StatsScreen(
                             val earned = ach.id in unlockedAchievementIds
                             Surface(
                                 onClick = {
-                                    if (earned) inspectedAchievement = ach else lockedAchievementHint = ach
+                                    if (earned) {
+                                        onAchievementSound()
+                                        inspectedAchievement = ach
+                                    } else {
+                                        onLockedBumpSound()
+                                        lockedAchievementHint = ach
+                                    }
                                 },
                                 shape = RoundedCornerShape(18.dp),
                                 color = if (earned) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
@@ -351,6 +365,7 @@ fun StatsScreen(
                         category = category,
                         progress = progress,
                         onClick = {
+                            onTapSound()
                             selectedCategory = category
                             onSelectCategoryForDrillDown(category.id)
                         }
@@ -366,6 +381,7 @@ fun StatsScreen(
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = {
+                onBackSound()
                 selectedCategory = null
                 onSelectCategoryForDrillDown(null)
             },
@@ -383,7 +399,10 @@ fun StatsScreen(
     inspectedAchievement?.let { ach ->
         FrogTrophyCelebrationOverlay(
             achievement = ach,
-            onContinue = { inspectedAchievement = null }
+            onContinue = {
+                onBackSound()
+                inspectedAchievement = null
+            }
         )
     }
     lockedAchievementHint?.let { ach ->

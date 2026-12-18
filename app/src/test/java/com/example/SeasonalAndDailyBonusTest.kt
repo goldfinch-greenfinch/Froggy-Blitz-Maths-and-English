@@ -1,0 +1,279 @@
+package com.example
+
+import android.content.ContentValues
+import android.database.Cursor
+import android.database.sqlite.SQLiteTransactionListener
+import android.os.CancellationSignal
+import android.util.Pair
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteQuery
+import androidx.sqlite.db.SupportSQLiteStatement
+import com.example.audio.SoundEffectsPlayer
+import com.example.data.local.AppDatabase
+import com.example.domain.frog.AccessoryCatalog
+import com.example.domain.gamification.DailyBonusEngine
+import com.example.domain.gamification.DailyBonusSlotState
+import com.example.domain.gamification.PondCollectibleCatalog
+import com.example.domain.gamification.SeasonalCalendar
+import com.example.domain.gamification.SeasonalEvent
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Locale
+import kotlin.random.Random
+
+class SeasonalAndDailyBonusTest {
+
+    @Test
+    fun ukSeasonalCalendarResolvesAllHolidaysIncludingHeartAversary() {
+        // Valentine's Day (1–18 Feb)
+        assertEquals(SeasonalEvent.VALENTINES, SeasonalCalendar.seasonFor(2, 1))
+        assertEquals(SeasonalEvent.VALENTINES, SeasonalCalendar.seasonFor(2, 14))
+        assertEquals(SeasonalEvent.VALENTINES, SeasonalCalendar.seasonFor(2, 18))
+        assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(2, 19))
+
+        // UK Easter Spring (20 Mar – 25 Apr)
+        assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(3, 19))
+        assertEquals(SeasonalEvent.EASTER, SeasonalCalendar.seasonFor(3, 20))
+        assertEquals(SeasonalEvent.EASTER, SeasonalCalendar.seasonFor(4, 10))
+        assertEquals(SeasonalEvent.EASTER, SeasonalCalendar.seasonFor(4, 25))
+        assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(4, 26))
+
+        // Heart-aversary (End of June: 20–30 June)
+        assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(6, 19))
+        assertEquals(SeasonalEvent.HEART_AVERSARY, SeasonalCalendar.seasonFor(6, 20))
+        assertEquals(SeasonalEvent.HEART_AVERSARY, SeasonalCalendar.seasonFor(6, 27))
+        assertEquals(SeasonalEvent.HEART_AVERSARY, SeasonalCalendar.seasonFor(6, 30))
+        assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(7, 1))
+
+        // Halloween (15 Oct – 2 Nov)
+        assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(10, 14))
+        assertEquals(SeasonalEvent.HALLOWEEN, SeasonalCalendar.seasonFor(10, 15))
+        assertEquals(SeasonalEvent.HALLOWEEN, SeasonalCalendar.seasonFor(10, 31))
+        assertEquals(SeasonalEvent.HALLOWEEN, SeasonalCalendar.seasonFor(11, 2))
+        assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(11, 3))
+
+        // Christmas & New Year Frost (1 Dec – 5 Jan)
+        assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(11, 30))
+        assertEquals(SeasonalEvent.CHRISTMAS, SeasonalCalendar.seasonFor(12, 1))
+        assertEquals(SeasonalEvent.CHRISTMAS, SeasonalCalendar.seasonFor(12, 25))
+        assertEquals(SeasonalEvent.CHRISTMAS, SeasonalCalendar.seasonFor(1, 1))
+        assertEquals(SeasonalEvent.CHRISTMAS, SeasonalCalendar.seasonFor(1, 5))
+        assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(1, 6))
+    }
+
+    @Test
+    fun everyUkHolidayHasSeasonalBiomeAndThreeAccessoriesAndAutoUnlocksInSeason() {
+        assertEquals(5, SeasonalCalendar.holidaySeasons.size)
+        assertTrue(SeasonalEvent.HEART_AVERSARY in SeasonalCalendar.holidaySeasons)
+
+        for (season in SeasonalCalendar.holidaySeasons) {
+            val biome = PondCollectibleCatalog.seasonalBiomeFor(season)
+            assertNotNull("Expected seasonal biome for $season", biome)
+            assertEquals(season.biomeId, biome!!.id)
+
+            // Active seasonal biome is automatically available even when unlockedIds is empty
+            assertTrue(
+                PondCollectibleCatalog.isBiomeAvailable(
+                    biome = biome,
+                    unlockedIds = emptySet(),
+                    activeSeason = season
+                )
+            )
+            // Out of season it requires permanent unlock
+            assertFalse(
+                PondCollectibleCatalog.isBiomeAvailable(
+                    biome = biome,
+                    unlockedIds = emptySet(),
+                    activeSeason = SeasonalEvent.NONE
+                )
+            )
+            // Default sunny pond automatically showcases active seasonal pond
+            assertEquals(
+                biome.id,
+                PondCollectibleCatalog.effectiveBiome(
+                    equippedBiomeId = PondCollectibleCatalog.DEFAULT_BIOME_ID,
+                    activeSeason = season
+                ).id
+            )
+
+            // Every season has 3 festive accessories
+            val seasonalGear = AccessoryCatalog.seasonalAccessoriesFor(season)
+            assertEquals("Expected 3 seasonal accessories for $season", 3, seasonalGear.size)
+
+            // Shop rolls during an active season guarantee at least 1 in-season item and never include other seasons
+            val shopRoll = AccessoryCatalog.rollShopItems(
+                ownedIds = emptySet(),
+                count = 4,
+                levelsCompleted = 10,
+                rng = Random(42),
+                activeSeason = season
+            )
+            assertEquals(4, shopRoll.size)
+            assertTrue(
+                "Expected at least 1 $season accessory in shop roll",
+                shopRoll.any { it.seasonalEvent == season }
+            )
+            assertTrue(
+                "Shop roll should not contain off-season accessories",
+                shopRoll.none { it.seasonalEvent != null && it.seasonalEvent != season }
+            )
+        }
+    }
+
+    @Test
+    fun dailyBonusEngineTracksConsecutiveStreaksIdempotencyWraparoundAndReset() {
+        // 1. Brand new player -> Day 1 claimable
+        val firstDay = DailyBonusEngine.evaluateStatus(
+            dailyBonusStreak = 0,
+            lastDailyBonusDate = "",
+            totalDailyBonusesClaimed = 0,
+            todayKey = "2026-06-25",
+            yesterdayKey = "2026-06-24"
+        )
+        assertTrue(firstDay.canClaimToday)
+        assertEquals(0, firstDay.currentStreak)
+        assertEquals(1, firstDay.nextStreakOnClaim)
+        assertEquals(1, firstDay.todayCycleDay)
+        assertFalse(firstDay.streakWasReset)
+        assertEquals(DailyBonusSlotState.CLAIMABLE_TODAY, firstDay.slots[0].state)
+        assertEquals(DailyBonusSlotState.UPCOMING, firstDay.slots[1].state)
+
+        // 2. Same day after claiming -> cannot claim again, Day 1 marked CLAIMED
+        val sameDay = DailyBonusEngine.evaluateStatus(
+            dailyBonusStreak = 1,
+            lastDailyBonusDate = "2026-06-25",
+            totalDailyBonusesClaimed = 1,
+            todayKey = "2026-06-25",
+            yesterdayKey = "2026-06-24"
+        )
+        assertFalse(sameDay.canClaimToday)
+        assertEquals(1, sameDay.currentStreak)
+        assertEquals(DailyBonusSlotState.CLAIMED, sameDay.slots[0].state)
+        assertEquals(DailyBonusSlotState.UPCOMING, sameDay.slots[1].state)
+
+        // 3. Consecutive day (claimed yesterday -> streak increments to 4)
+        val dayFour = DailyBonusEngine.evaluateStatus(
+            dailyBonusStreak = 3,
+            lastDailyBonusDate = "2026-06-24",
+            totalDailyBonusesClaimed = 3,
+            todayKey = "2026-06-25",
+            yesterdayKey = "2026-06-24"
+        )
+        assertTrue(dayFour.canClaimToday)
+        assertEquals(3, dayFour.currentStreak)
+        assertEquals(4, dayFour.nextStreakOnClaim)
+        assertEquals(4, dayFour.todayCycleDay)
+        assertFalse(dayFour.streakWasReset)
+        assertEquals(DailyBonusSlotState.CLAIMED, dayFour.slots[2].state)
+        assertEquals(DailyBonusSlotState.CLAIMABLE_TODAY, dayFour.slots[3].state)
+        assertEquals(DailyBonusSlotState.UPCOMING, dayFour.slots[4].state)
+
+        // 4. Day 7 -> Day 8 cycle wraparound keeps streak climbing to 8 while resetting board to Day 1
+        val dayEight = DailyBonusEngine.evaluateStatus(
+            dailyBonusStreak = 7,
+            lastDailyBonusDate = "2026-06-24",
+            totalDailyBonusesClaimed = 7,
+            todayKey = "2026-06-25",
+            yesterdayKey = "2026-06-24"
+        )
+        assertTrue(dayEight.canClaimToday)
+        assertEquals(7, dayEight.currentStreak)
+        assertEquals(8, dayEight.nextStreakOnClaim)
+        assertEquals(1, dayEight.todayCycleDay)
+        assertFalse(dayEight.streakWasReset)
+        assertEquals(DailyBonusSlotState.CLAIMABLE_TODAY, dayEight.slots[0].state)
+
+        // 5. Missed a day -> streak resets cleanly to Day 1 with streakWasReset = true
+        val missed = DailyBonusEngine.evaluateStatus(
+            dailyBonusStreak = 5,
+            lastDailyBonusDate = "2026-06-20",
+            totalDailyBonusesClaimed = 5,
+            todayKey = "2026-06-25",
+            yesterdayKey = "2026-06-24"
+        )
+        assertTrue(missed.canClaimToday)
+        assertEquals(0, missed.currentStreak)
+        assertEquals(1, missed.nextStreakOnClaim)
+        assertEquals(1, missed.todayCycleDay)
+        assertTrue(missed.streakWasReset)
+    }
+
+    @Test
+    fun migration8To9AddsDailyBonusColumnsToChildProfiles() {
+        assertEquals(8, AppDatabase.MIGRATION_8_9.startVersion)
+        assertEquals(9, AppDatabase.MIGRATION_8_9.endVersion)
+
+        val executedSql = mutableListOf<String>()
+        val db = RecordingSqliteDb(executedSql)
+        AppDatabase.MIGRATION_8_9.migrate(db)
+
+        assertEquals(3, executedSql.size)
+        assertTrue(executedSql.any { it.contains("ADD COLUMN dailyBonusStreak INTEGER NOT NULL DEFAULT 0") })
+        assertTrue(executedSql.any { it.contains("ADD COLUMN lastDailyBonusDate TEXT NOT NULL DEFAULT ''") })
+        assertTrue(executedSql.any { it.contains("ADD COLUMN totalDailyBonusesClaimed INTEGER NOT NULL DEFAULT 0") })
+    }
+
+    @Test
+    fun soundEffectsPlayerNewMethodsAreSafeWhenMuted() {
+        val player = SoundEffectsPlayer()
+        player.isEnabled = false
+        player.playPondSplash()
+        player.playFrogHop()
+        player.playTabSwitch()
+        player.playBackNav()
+        player.playLockedBump()
+        player.playDailyBonusClaim(1)
+        player.playDailyBonusClaim(7)
+    }
+
+    private class RecordingSqliteDb(
+        private val executedSql: MutableList<String>
+    ) : SupportSQLiteDatabase {
+        override fun execSQL(sql: String) {
+            executedSql.add(sql)
+        }
+
+        override fun execSQL(sql: String, bindArgs: Array<out Any?>) {
+            executedSql.add(sql)
+        }
+
+        override fun compileStatement(sql: String): SupportSQLiteStatement = throw UnsupportedOperationException()
+        override fun beginTransaction() = Unit
+        override fun beginTransactionNonExclusive() = Unit
+        override fun beginTransactionWithListener(transactionListener: SQLiteTransactionListener) = Unit
+        override fun beginTransactionWithListenerNonExclusive(transactionListener: SQLiteTransactionListener) = Unit
+        override fun endTransaction() = Unit
+        override fun setTransactionSuccessful() = Unit
+        override fun inTransaction(): Boolean = false
+        override val isDbLockedByCurrentThread: Boolean = false
+        override fun yieldIfContendedSafely(): Boolean = false
+        override fun yieldIfContendedSafely(sleepAfterYieldDelayMillis: Long): Boolean = false
+        override var version: Int = 8
+        override val maximumSize: Long = 0L
+        override fun setMaximumSize(numBytes: Long): Long = numBytes
+        override var pageSize: Long = 4096L
+        override fun query(query: String): Cursor = throw UnsupportedOperationException()
+        override fun query(query: String, bindArgs: Array<out Any?>): Cursor = throw UnsupportedOperationException()
+        override fun query(query: SupportSQLiteQuery): Cursor = throw UnsupportedOperationException()
+        override fun query(query: SupportSQLiteQuery, cancellationSignal: CancellationSignal?): Cursor = throw UnsupportedOperationException()
+        override fun insert(table: String, conflictAlgorithm: Int, values: ContentValues): Long = 0L
+        override fun delete(table: String, whereClause: String?, whereArgs: Array<out Any?>?): Int = 0
+        override fun update(table: String, conflictAlgorithm: Int, values: ContentValues, whereClause: String?, whereArgs: Array<out Any?>?): Int = 0
+        override val isReadOnly: Boolean = false
+        override val isOpen: Boolean = true
+        override fun needUpgrade(newVersion: Int): Boolean = false
+        override val path: String? = null
+        override fun setLocale(locale: Locale) = Unit
+        override fun setMaxSqlCacheSize(cacheSize: Int) = Unit
+        override fun setForeignKeyConstraintsEnabled(enabled: Boolean) = Unit
+        override fun enableWriteAheadLogging(): Boolean = false
+        override fun disableWriteAheadLogging() = Unit
+        override val isWriteAheadLoggingEnabled: Boolean = false
+        override val attachedDbs: List<Pair<String, String>>? = null
+        override val isDatabaseIntegrityOk: Boolean = true
+        override fun close() = Unit
+    }
+}

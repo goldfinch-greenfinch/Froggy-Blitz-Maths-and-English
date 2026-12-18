@@ -35,7 +35,10 @@ data class ChildProfileEntity(
     val stashedChests: String = "",
     val equippedCritterIds: String = "",
     val equippedBiomeId: String = PondCollectibleCatalog.DEFAULT_BIOME_ID,
-    val equippedSkinId: String = ""
+    val equippedSkinId: String = "",
+    val dailyBonusStreak: Int = 0,
+    val lastDailyBonusDate: String = "",
+    val totalDailyBonusesClaimed: Int = 0
 )
 
 fun ChildProfileEntity.parsedOwnedAccessories(): Set<String> =
@@ -52,6 +55,11 @@ fun ChildProfileEntity.parsedEquippedCritterIds(): List<String> =
 
 fun ChildProfileEntity.resolvedEquippedBiome(): PondBiome =
     PondCollectibleCatalog.biomeById(equippedBiomeId)
+
+fun ChildProfileEntity.resolvedActiveBiome(
+    activeSeason: com.example.domain.gamification.SeasonalEvent =
+        com.example.domain.gamification.SeasonalCalendar.currentSeason()
+): PondBiome = PondCollectibleCatalog.effectiveBiome(equippedBiomeId, activeSeason)
 
 fun ChildProfileEntity.resolvedFrogAppearance(): FrogAppearance =
     FrogAppearance.fromKey(avatarKey).withRareSkin(equippedSkinId.ifBlank { null })

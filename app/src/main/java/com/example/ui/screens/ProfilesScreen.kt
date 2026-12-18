@@ -97,6 +97,8 @@ fun ProfilesScreen(
     onOpenCreateProfile: () -> Unit,
     onOpenEditProfile: (Long) -> Unit,
     onDeleteProfile: (Long) -> Unit,
+    onTapSound: () -> Unit = {},
+    onBackSound: () -> Unit = {},
     onOpenDevSampler: (() -> Unit)? = null
 ) {
     var showPrivacyDialog by remember { mutableStateOf(false) }
@@ -131,7 +133,10 @@ fun ProfilesScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Surface(
-                            onClick = { showPrivacyDialog = true },
+                            onClick = {
+                                onTapSound()
+                                showPrivacyDialog = true
+                            },
                             shape = RoundedCornerShape(50),
                             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                             border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline),
@@ -407,7 +412,10 @@ fun ProfilesScreen(
                                     profile = profile,
                                     onClick = { onSelectProfile(profile.id) },
                                     onEditClick = { onOpenEditProfile(profile.id) },
-                                    onDeleteClick = { profileToDelete = profile }
+                                    onDeleteClick = {
+                                        onTapSound()
+                                        profileToDelete = profile
+                                    }
                                 )
                             }
                             item(key = "add_new_card") {
@@ -422,7 +430,10 @@ fun ProfilesScreen(
 
     profileToDelete?.let { target ->
         AlertDialog(
-            onDismissRequest = { profileToDelete = null },
+            onDismissRequest = {
+                onBackSound()
+                profileToDelete = null
+            },
             shape = RoundedCornerShape(26.dp),
             title = { Text("Remove ${target.name}?") },
             text = { Text("This will remove ${target.name}'s local scores, stars, and gear from this device.") },
@@ -437,7 +448,10 @@ fun ProfilesScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { profileToDelete = null }) {
+                TextButton(onClick = {
+                    onBackSound()
+                    profileToDelete = null
+                }) {
                     Text("Cancel")
                 }
             }
@@ -445,7 +459,10 @@ fun ProfilesScreen(
     }
 
     if (showPrivacyDialog) {
-        ParentPrivacyDialog(onDismiss = { showPrivacyDialog = false })
+        ParentPrivacyDialog(onDismiss = {
+            onBackSound()
+            showPrivacyDialog = false
+        })
     }
 }
 

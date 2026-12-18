@@ -112,6 +112,10 @@ fun PetDetailScreen(
     onPetCuddle: () -> Unit,
     onCleanPet: () -> Unit,
     onToggleEquipInPond: () -> Unit,
+    onTapSound: () -> Unit = {},
+    onTabSwitchSound: () -> Unit = {},
+    onLockedBumpSound: () -> Unit = {},
+    onBackSound: () -> Unit = {},
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -281,7 +285,10 @@ fun PetDetailScreen(
                             shadowElevation = 2.dp
                         ) {
                             IconButton(
-                                onClick = { showRenameDialog = true },
+                                onClick = {
+                                    onTapSound()
+                                    showRenameDialog = true
+                                },
                                 modifier = Modifier.testTag("pet_detail_rename_button")
                             ) {
                                 Icon(
@@ -402,6 +409,7 @@ fun PetDetailScreen(
                             onSelectFood(food.id)
                         },
                         onTapLockedFood = { food ->
+                            onLockedBumpSound()
                             lockedFoodHint = "${food.rarity.label} treat! Play Treasure Chests, Lily Pads & Pond Encounters to unlock ${food.name}."
                         }
                     )
@@ -527,7 +535,12 @@ fun PetDetailScreen(
                                     val otherName = petCareById[other.id]?.displayName(other)
                                         ?: other.name.substringBefore(" ")
                                     Surface(
-                                        onClick = { if (!selected) onSelectOtherPet(other.id) },
+                                        onClick = {
+                                            if (!selected) {
+                                                onTabSwitchSound()
+                                                onSelectOtherPet(other.id)
+                                            }
+                                        },
                                         shape = RoundedCornerShape(18.dp),
                                         color = if (selected) {
                                             SproutEmerald.copy(alpha = 0.20f)
@@ -573,7 +586,10 @@ fun PetDetailScreen(
         RenamePetDialog(
             speciesName = critter.name,
             currentCustomName = effectiveCare.customName,
-            onDismiss = { showRenameDialog = false },
+            onDismiss = {
+                onBackSound()
+                showRenameDialog = false
+            },
             onSave = { newName ->
                 onRenamePet(newName)
                 showRenameDialog = false

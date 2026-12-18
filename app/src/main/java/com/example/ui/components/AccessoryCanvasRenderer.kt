@@ -1027,7 +1027,11 @@ private fun DrawScope.drawFrontHeadOrEyeOrNeckAccessory(
                 }
                 drawCircle(Color(0xFFFFCA3A), s * 0.012f, cCenter)
             }
-            else -> drawPrestigeFrontAccessory(accessoryId, a, anim)
+            else -> {
+                if (!drawSeasonalFrontAccessory(accessoryId, a, anim)) {
+                    drawPrestigeFrontAccessory(accessoryId, a, anim)
+                }
+            }
         }
 }
 

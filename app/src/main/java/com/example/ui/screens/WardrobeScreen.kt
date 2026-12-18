@@ -85,6 +85,9 @@ fun WardrobeScreen(
     profile: ChildProfileEntity,
     onToggleEquip: (FrogAccessory) -> Unit,
     onUnequipCategory: (AccessoryCategory) -> Unit,
+    onTabSwitchSound: () -> Unit = {},
+    onFrogHopSound: () -> Unit = {},
+    onLockedBumpSound: () -> Unit = {},
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -233,7 +236,10 @@ fun WardrobeScreen(
                                 modifier = Modifier
                                     .size(174.dp)
                                     .clip(CircleShape)
-                                    .clickable { tapHopCount++ }
+                                    .clickable {
+                                        tapHopCount++
+                                        onFrogHopSound()
+                                    }
                                     .testTag("wardrobe_frog_preview"),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -256,7 +262,10 @@ fun WardrobeScreen(
                             items(AccessoryCategory.entries, key = { it.name }) { cat ->
                                 val worn = equipped.accessoryFor(cat)
                                 Surface(
-                                    onClick = { selectedCategory = cat },
+                                    onClick = {
+                                        if (selectedCategory != cat) onTabSwitchSound()
+                                        selectedCategory = cat
+                                    },
                                     shape = RoundedCornerShape(50),
                                     color = if (worn != null) {
                                         MaterialTheme.colorScheme.primaryContainer
@@ -294,7 +303,10 @@ fun WardrobeScreen(
                         val isSelected = selectedCategory == cat
                         val countOwned = AccessoryCatalog.byCategory(cat).count { it.id in ownedIds }
                         Surface(
-                            onClick = { selectedCategory = cat },
+                            onClick = {
+                                if (selectedCategory != cat) onTabSwitchSound()
+                                selectedCategory = cat
+                            },
                             shape = RoundedCornerShape(16.dp),
                             color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier.testTag("wardrobe_tab_${cat.name.lowercase()}")
@@ -390,7 +402,7 @@ fun WardrobeScreen(
                             accessory = item,
                             isOwned = false,
                             isEquipped = false,
-                            onClick = null
+                            onClick = onLockedBumpSound
                         )
                     }
                 }
@@ -417,7 +429,7 @@ private fun WardrobeItemCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(if (isOwned) "wardrobe_item_${accessory.id}" else "wardrobe_locked_${accessory.id}")
-            .then(if (isOwned && onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = when {
@@ -546,6 +558,7 @@ private fun WardrobeItemCard(
                 )
                 Text(
                     text = when {
+                        !isOwned && accessory.seasonalEvent != null -> "${accessory.seasonalEvent.displayName} • ${accessory.price} ★"
                         !isOwned && accessory.isSetBonusExclusive -> "Stamp Set Reward"
                         !isOwned -> "Shop • ${accessory.price} ★"
                         isEquipped -> "Wearing"
@@ -553,12 +566,13 @@ private fun WardrobeItemCard(
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = when {
+                        !isOwned && accessory.seasonalEvent != null -> Color(accessory.seasonalEvent.badgeTextHex)
                         !isOwned -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
                         isEquipped -> SproutEmerald
                         isDarkMythic -> Color(0xFFD8CCFF)
                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    fontWeight = if (isEquipped) FontWeight.Bold else FontWeight.Normal,
+                    fontWeight = if (isEquipped || accessory.seasonalEvent != null) FontWeight.Bold else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

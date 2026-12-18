@@ -53,13 +53,15 @@ import com.example.domain.frog.FrogAppearance
 import com.example.domain.gamification.PetCareEngine
 import com.example.domain.gamification.PetCareSnapshot
 import com.example.domain.gamification.PondCollectibleCatalog
+import com.example.domain.gamification.SeasonalCalendar
+import com.example.domain.gamification.SeasonalEvent
 import com.example.ui.theme.BerryPlum
 import com.example.ui.theme.FrogGold
 import com.example.ui.theme.SproutEmerald
 
 /**
  * Pond Customization & Collection Drawer letting students equip Pond Critter Pets (up to 3),
- * switch Pond Biomes (Home & Practice backdrops), and swap Rare Frog Skins.
+ * switch Pond Biomes (including active UK seasonal ponds), and swap Rare Frog Skins.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,17 +74,24 @@ fun PondCollectionDrawer(
     equippedAccessories: EquippedAccessories,
     levelsCompleted: Int,
     petCareById: Map<String, PetCareSnapshot> = emptyMap(),
+    activeSeason: SeasonalEvent = SeasonalCalendar.currentSeason(),
     onOpenPetDetail: ((String) -> Unit)? = null,
     onToggleCritter: (String) -> Unit,
     onSelectBiome: (String) -> Unit,
     onSelectSkin: (String?) -> Unit,
+    onTabSwitchSound: () -> Unit = {},
+    onLockedBumpSound: () -> Unit = {},
+    onBackSound: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedTab by remember { mutableIntStateOf(0) }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            onBackSound()
+            onDismiss()
+        },
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         containerColor = MaterialTheme.colorScheme.surface,
@@ -119,7 +128,10 @@ fun PondCollectionDrawer(
                     )
                 }
                 IconButton(
-                    onClick = onDismiss,
+                    onClick = {
+                        onBackSound()
+                        onDismiss()
+                    },
                     modifier = Modifier.testTag("pond_collection_close_button")
                 ) {
                     Icon(Icons.Filled.Close, contentDescription = "Close Pond Collection")
@@ -138,7 +150,10 @@ fun PondCollectionDrawer(
                     icon = Icons.Filled.Pets,
                     selected = selectedTab == 0,
                     accent = SproutEmerald,
-                    onClick = { selectedTab = 0 },
+                    onClick = {
+                        if (selectedTab != 0) onTabSwitchSound()
+                        selectedTab = 0
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("pond_tab_critters")
@@ -148,7 +163,10 @@ fun PondCollectionDrawer(
                     icon = Icons.Filled.Landscape,
                     selected = selectedTab == 1,
                     accent = Color(0xFF168AAD),
-                    onClick = { selectedTab = 1 },
+                    onClick = {
+                        if (selectedTab != 1) onTabSwitchSound()
+                        selectedTab = 1
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("pond_tab_biomes")
@@ -158,7 +176,10 @@ fun PondCollectionDrawer(
                     icon = Icons.Filled.AutoAwesome,
                     selected = selectedTab == 2,
                     accent = BerryPlum,
-                    onClick = { selectedTab = 2 },
+                    onClick = {
+                        if (selectedTab != 2) onTabSwitchSound()
+                        selectedTab = 2
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("pond_tab_skins")
@@ -252,6 +273,8 @@ fun PondCollectionDrawer(
                                         } else {
                                             onToggleCritter(critter.id)
                                         }
+                                    } else {
+                                        onLockedBumpSound()
                                     }
                                 },
                                 onTrailingActionClick = if (isOwned && onOpenPetDetail != null) {
@@ -270,18 +293,50 @@ fun PondCollectionDrawer(
                         }
                     }
                     1 -> {
-                        items(PondCollectibleCatalog.biomes, key = { it.id }) { biome ->
-                            val isOwned = biome.isDefaultUnlocked || biome.id in unlockedCollectibleIds
+                        val sortedBiomes = PondCollectibleCatalog.biomes.sortedWith(
+                            compareByDescending<com.example.domain.gamification.PondBiome> {
+                                it.seasonalEvent != null && it.seasonalEvent == activeSeason
+                            }.thenByDescending {
+                                PondCollectibleCatalog.isBiomeAvailable(it, unlockedCollectibleIds, activeSeason)
+                            }.thenBy { it.seasonalEvent != null }
+                        )
+                        items(sortedBiomes, key = { it.id }) { biome ->
+                            val isPermanentlyOwned = biome.isDefaultUnlocked || biome.id in unlockedCollectibleIds
+                            val isActiveSeasonalNow = biome.seasonalEvent != null && biome.seasonalEvent == activeSeason
+                            val isAvailable = PondCollectibleCatalog.isBiomeAvailable(biome, unlockedCollectibleIds, activeSeason)
                             val isEquipped = equippedBiomeId == biome.id
+                            val badgeLabel = when {
+                                isActiveSeasonalNow -> "${biome.seasonalEvent!!.displayName} • Active!"
+                                biome.seasonalEvent != null -> biome.seasonalEvent.displayName
+                                else -> biome.rarity.label
+                            }
+                            val badgeBg = if (biome.seasonalEvent != null) {
+                                Color(biome.seasonalEvent.badgeBgHex)
+                            } else {
+                                Color(biome.rarity.badgeBgHex)
+                            }
+                            val badgeText = if (biome.seasonalEvent != null) {
+                                Color(biome.seasonalEvent.badgeTextHex)
+                            } else {
+                                Color(biome.rarity.badgeTextHex)
+                            }
+                            val biomeSubtitle = when {
+                                isActiveSeasonalNow && !isPermanentlyOwned ->
+                                    "In Season Now (${biome.seasonalEvent!!.dateRangeLabel})! ${biome.description}"
+                                isAvailable -> biome.description
+                                else -> biome.unlockHint
+                            }
                             PondCollectibleRowCard(
                                 title = biome.name,
-                                subtitle = if (isOwned) biome.description else biome.unlockHint,
-                                rarityLabel = biome.rarity.label,
-                                rarityBg = Color(biome.rarity.badgeBgHex),
-                                rarityText = Color(biome.rarity.badgeTextHex),
-                                isOwned = isOwned,
+                                subtitle = biomeSubtitle,
+                                rarityLabel = badgeLabel,
+                                rarityBg = badgeBg,
+                                rarityText = badgeText,
+                                isOwned = isAvailable,
                                 isEquipped = isEquipped,
-                                onClick = { if (isOwned) onSelectBiome(biome.id) },
+                                onClick = {
+                                    if (isAvailable) onSelectBiome(biome.id) else onLockedBumpSound()
+                                },
                                 modifier = Modifier.testTag("pond_item_${biome.id}")
                             ) {
                                 PondBiomePreviewSwatch(biome = biome, size = 48.dp)
@@ -321,7 +376,7 @@ fun PondCollectionDrawer(
                                 rarityText = Color(skin.rarity.badgeTextHex),
                                 isOwned = isOwned,
                                 isEquipped = isEquipped,
-                                onClick = { if (isOwned) onSelectSkin(skin.id) },
+                                onClick = { if (isOwned) onSelectSkin(skin.id) else onLockedBumpSound() },
                                 modifier = Modifier.testTag("pond_item_${skin.id}")
                             ) {
                                 ModularFrogCanvas(

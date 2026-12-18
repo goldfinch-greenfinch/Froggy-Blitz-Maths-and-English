@@ -332,7 +332,11 @@ internal fun DrawScope.drawBackAccessory(
                 }
             }
         }
-        else -> drawPrestigeBackAccessory(accessoryId, a, anim)
+        else -> {
+            if (!drawSeasonalBackAccessory(accessoryId, a, anim)) {
+                drawPrestigeBackAccessory(accessoryId, a, anim)
+            }
+        }
     }
 }
 
@@ -628,7 +632,11 @@ internal fun DrawScope.drawHeldAccessory(
                 drawRoundRect(Color(0xFFFFCA3A), Offset(lampCenter.x - s * 0.030f, lampCenter.y + s * 0.048f), Size(s * 0.060f, s * 0.020f), CornerRadius(s * 0.01f))
                 drawMiniStar(lampCenter.x, lampCenter.y, s * 0.028f * pulse, Color.White)
             }
-            else -> drawPrestigeHeldAccessory(accessoryId, a, anim)
+            else -> {
+                if (!drawSeasonalHeldAccessory(accessoryId, a, anim)) {
+                    drawPrestigeHeldAccessory(accessoryId, a, anim)
+                }
+            }
         }
     }
 }
