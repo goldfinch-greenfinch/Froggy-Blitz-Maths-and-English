@@ -125,7 +125,18 @@ class DevSamplerTest {
         }
 
         val visuals = DevVisualPreset.entries
-        assertEquals(13, visuals.size)
+        assertEquals(31, visuals.size)
+        visuals.forEach { preset ->
+            assertTrue("Blank title for ${preset.name}", preset.title.isNotBlank())
+            assertTrue("Blank subtitle for ${preset.name}", preset.subtitle.isNotBlank())
+            assertTrue("Blank badgeTag for ${preset.name}", preset.badgeTag.isNotBlank())
+        }
+        assertTrue(DevVisualPreset.UNLOCK_PET_FOOD_OVERLAY in visuals)
+        assertTrue(DevVisualPreset.UNLOCK_FROG_ACCESSORY_OVERLAY in visuals)
+        assertTrue(DevVisualPreset.UNLOCK_FROG_SKIN_OVERLAY in visuals)
+        assertTrue(DevVisualPreset.UNLOCK_POND_BIOME_OVERLAY in visuals)
+        assertTrue(DevVisualPreset.UNLOCK_FROG_LOOK_TRAIT_OVERLAY in visuals)
+        assertTrue(DevVisualPreset.UNLOCK_PET_HATCH_OVERLAY in visuals)
         assertTrue(DevVisualPreset.STAMP_BOOK_FULL in visuals)
         assertTrue(DevVisualPreset.STAMP_BOOK_PARTIAL in visuals)
         assertTrue(DevVisualPreset.ALL_STAMPS_GALLERY in visuals)
@@ -135,8 +146,11 @@ class DevSamplerTest {
         assertTrue(DevVisualPreset.SHOP_MILESTONE_OVERLAY in visuals)
         assertTrue(DevVisualPreset.POND_BIOMES_AND_CRITTERS in visuals)
         assertTrue(
-            DevVisualPreset.POND_BIOMES_AND_CRITTERS.title.contains("16 Pets Unlocked")
+            DevVisualPreset.POND_BIOMES_AND_CRITTERS.title.contains("16 Pets") &&
+                DevVisualPreset.POND_BIOMES_AND_CRITTERS.subtitle.contains("16 pets unlocked", ignoreCase = true)
         )
         assertTrue(DevVisualPreset.ACCESSORIES_AND_SKINS in visuals)
+        assertTrue(DevVisualPreset.SCREEN_HOME in visuals)
+        assertTrue(DevVisualPreset.SCREEN_STATS in visuals)
     }
 }
