@@ -1177,6 +1177,9 @@ internal fun DevPetDetailScreenPreview() {
         onToggleEquipInPond = {
             equippedIds = if (activeCritter.id in equippedIds) equippedIds - activeCritter.id else equippedIds + activeCritter.id
         },
+        onScrubSound = { sfx.playPetScrub() },
+        onShowerSpraySound = { sfx.playPetShowerSpray() },
+        onHeartPopSound = { sfx.playPetHeartPop() },
         onBack = {}
     )
 }

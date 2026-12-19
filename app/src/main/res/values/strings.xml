@@ -80,7 +80,7 @@
     <string name="pet_food_feed_hint">Open any of these pets to select and feed this treat!</string>
     <string name="pet_food_unlock_continue">Add to Pantry &amp; Keep Hopping!</string>
     <string name="pet_food_pantry_title">Pet Food Menu</string>
-    <string name="pet_food_pantry_subtitle">Pick a food below, then tap Feed!</string>
+    <string name="pet_food_pantry_subtitle">Pick a food below, then drag it to your pet!</string>
     <string name="pet_food_pantry_unlocked_count">%1$d / %2$d Unlocked</string>
     <string name="pet_food_selected_badge">Selected</string>
     <string name="pet_food_starter_badge">Classic</string>

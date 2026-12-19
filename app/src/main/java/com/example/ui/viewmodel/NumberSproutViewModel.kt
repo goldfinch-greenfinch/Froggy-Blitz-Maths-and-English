@@ -2325,6 +2325,18 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    fun playPetScrubSound() {
+        soundPlayer.playPetScrub()
+    }
+
+    fun playPetShowerSpraySound() {
+        soundPlayer.playPetShowerSpray()
+    }
+
+    fun playPetHeartPopSound() {
+        soundPlayer.playPetHeartPop()
+    }
+
     fun selectPondBiome(biomeId: String) {
         val profileId = _activeProfileId.value ?: return
         viewModelScope.launch {

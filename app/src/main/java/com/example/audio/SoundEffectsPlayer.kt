@@ -504,6 +504,21 @@ class SoundEffectsPlayer internal constructor(
         playFoley(FOLEY_PET_CLEAN) { synthesizePetBubbleCleanPcm() }
     }
 
+    fun playPetScrub() {
+        if (!_isEnabled) return
+        playFoley(FOLEY_PET_SCRUB) { synthesizePetScrubPcm() }
+    }
+
+    fun playPetShowerSpray() {
+        if (!_isEnabled) return
+        playFoley(FOLEY_PET_SHOWER) { synthesizePetShowerSprayPcm() }
+    }
+
+    fun playPetHeartPop() {
+        if (!_isEnabled) return
+        playFoley(FOLEY_PET_HEART) { synthesizePetHeartPopPcm() }
+    }
+
     fun playPetUnlocked(rarityOrdinal: Int = 0) {
         if (!_isEnabled) return
         val lift = rarityOrdinal.coerceIn(0, 5) * 32.0
@@ -1031,6 +1046,112 @@ class SoundEffectsPlayer internal constructor(
     }
 
     /**
+     * Synthesizes a quick soapy sponge-scrub swish topped with a playful soap bubble pop.
+     */
+    private fun synthesizePetScrubPcm(): ShortArray {
+        val durationSec = 0.22
+        val totalSamples = (sampleRate * durationSec).toInt()
+        val buf = DoubleArray(totalSamples)
+        val rng = Random(4411)
+        val filterScale = (REFERENCE_FOLEY_RATE / sampleRate.toDouble()).coerceIn(0.25, 1.0)
+
+        // Fizzy sponge swish across the pet's coat
+        val swishCount = (0.14 * sampleRate).toInt()
+        var lp = 0.0
+        for (i in 0 until swishCount) {
+            val p = i.toDouble() / swishCount
+            val white = rng.nextDouble(-1.0, 1.0)
+            lp += (0.26 * filterScale) * (white - lp)
+            val band = white - lp
+            val env = sin(PI * p)
+            buf[i] += band * env * 0.42
+        }
+
+        // Cute ascending soap bubble pop
+        val popStart = (0.11 * sampleRate).toInt()
+        val popCount = (0.065 * sampleRate).toInt()
+        var phase = 0.0
+        for (i in 0 until popCount) {
+            val idx = popStart + i
+            if (idx >= totalSamples) break
+            val p = i.toDouble() / popCount
+            val freq = 520.0 + 760.0 * p * p
+            phase += 2.0 * PI * freq / sampleRate
+            val env = sin(PI * p) * exp(-1.6 * p)
+            buf[idx] += sin(phase) * env * 0.62
+        }
+
+        return buf.toClampedPcm16()
+    }
+
+    /**
+     * Synthesizes a refreshing handheld shower-hose spray shimmer with sparkling water droplets.
+     */
+    private fun synthesizePetShowerSprayPcm(): ShortArray {
+        val durationSec = 0.26
+        val totalSamples = (sampleRate * durationSec).toInt()
+        val buf = DoubleArray(totalSamples)
+        val rng = Random(7721)
+        val filterScale = (REFERENCE_FOLEY_RATE / sampleRate.toDouble()).coerceIn(0.25, 1.0)
+
+        // Soft bright water spray noise stream
+        var lp = 0.0
+        for (i in 0 until totalSamples) {
+            val p = i.toDouble() / totalSamples
+            val white = rng.nextDouble(-1.0, 1.0)
+            lp += (0.34 * filterScale) * (white - lp)
+            val spray = white - lp * 0.82
+            val env = sin(PI * p) * 0.48
+            buf[i] += spray * env
+        }
+
+        // Two sparkling water-drop plinks inside the spray
+        val drops = listOf(Triple(0.05, 840.0, 1340.0), Triple(0.14, 980.0, 1580.0))
+        for ((startSec, f0, f1) in drops) {
+            val startIdx = (startSec * sampleRate).toInt()
+            val count = (0.055 * sampleRate).toInt()
+            var phase = 0.0
+            for (i in 0 until count) {
+                val idx = startIdx + i
+                if (idx >= totalSamples) break
+                val p = i.toDouble() / count
+                val freq = f0 + (f1 - f0) * p * p
+                phase += 2.0 * PI * freq / sampleRate
+                val env = sin(PI * p) * exp(-2.0 * p)
+                buf[idx] += sin(phase) * env * 0.45
+            }
+        }
+
+        return buf.toClampedPcm16()
+    }
+
+    /**
+     * Synthesizes a soft affectionate rising chime as love hearts float up while rubbing the pet.
+     */
+    private fun synthesizePetHeartPopPcm(): ShortArray {
+        val durationSec = 0.19
+        val totalSamples = (sampleRate * durationSec).toInt()
+        val buf = DoubleArray(totalSamples)
+
+        val notes = listOf(Triple(0.0, 659.25, 0.11), Triple(0.06, 880.0, 0.12))
+        for ((startSec, freqHz, durSec) in notes) {
+            val startIdx = (startSec * sampleRate).toInt()
+            val count = (durSec * sampleRate).toInt()
+            for (i in 0 until count) {
+                val idx = startIdx + i
+                if (idx >= totalSamples) break
+                val t = i.toDouble() / sampleRate
+                val p = i.toDouble() / count
+                val attack = (i.toDouble() / (sampleRate * 0.004)).coerceAtMost(1.0)
+                val env = attack * exp(-4.8 * p)
+                buf[idx] += (0.80 * sin(2.0 * PI * freqHz * t) + 0.20 * sin(4.0 * PI * freqHz * t)) * env * 0.52
+            }
+        }
+
+        return buf.toClampedPcm16()
+    }
+
+    /**
      * Synthesizes a warm, cheerful water plop + sparkling pond ripple for tapping the lily pad / entering the pond.
      */
     private fun synthesizePondSplashPcm(): ShortArray {
@@ -1299,6 +1420,9 @@ class SoundEffectsPlayer internal constructor(
         const val FOLEY_PET_CRUNCH = "foley_pet_crunch"
         const val FOLEY_PET_CUDDLE = "foley_pet_cuddle"
         const val FOLEY_PET_CLEAN = "foley_pet_clean"
+        const val FOLEY_PET_SCRUB = "foley_pet_scrub"
+        const val FOLEY_PET_SHOWER = "foley_pet_shower"
+        const val FOLEY_PET_HEART = "foley_pet_heart"
         const val FOLEY_POND_SPLASH = "foley_pond_splash"
         const val FOLEY_FROG_HOP = "foley_frog_hop"
     }

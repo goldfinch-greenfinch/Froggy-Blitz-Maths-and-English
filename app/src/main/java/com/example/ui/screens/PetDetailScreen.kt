@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.gamification.PetCareAction
 import com.example.domain.gamification.PetCareEngine
+import com.example.domain.gamification.PetCareMode
 import com.example.domain.gamification.PetCareSnapshot
 import com.example.domain.gamification.PetFoodCatalog
 import com.example.domain.gamification.PetFoodItem
@@ -117,6 +118,9 @@ fun PetDetailScreen(
     onPetCuddle: () -> Unit,
     onCleanPet: () -> Unit,
     onToggleEquipInPond: () -> Unit,
+    onScrubSound: () -> Unit = {},
+    onShowerSpraySound: () -> Unit = {},
+    onHeartPopSound: () -> Unit = {},
     onTapSound: () -> Unit = {},
     onTabSwitchSound: () -> Unit = {},
     onLockedBumpSound: () -> Unit = {},
@@ -143,6 +147,8 @@ fun PetDetailScreen(
 
     var showRenameDialog by remember { mutableStateOf(false) }
     var lockedFoodHint by remember(critter.id) { mutableStateOf<String?>(null) }
+    var activeCareMode by remember(critter.id) { mutableStateOf(PetCareMode.PET) }
+    var isStageInteracting by remember { mutableStateOf(false) }
     var effectCounter by remember { mutableLongStateOf(0L) }
     var activeEffect by remember(critter.id) { mutableStateOf<PetStageEffectEvent?>(null) }
 
@@ -194,7 +200,7 @@ fun PetDetailScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .widthIn(max = 600.dp)
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(rememberScrollState(), enabled = !isStageInteracting)
                         .padding(horizontal = 20.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -337,29 +343,45 @@ fun PetDetailScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Interactive Pet Sanctuary Stage
+                    // Interactive Pet Sanctuary Stage (rub to pet, drag food to feed, sponge & shower hose to wash!)
                     PetSanctuaryStage(
                         critter = critter,
                         biome = biome,
                         cleanliness = effectiveCare.cleanliness,
+                        careMode = activeCareMode,
+                        selectedTreat = selectedTreat,
                         effectEvent = activeEffect,
-                        onTapPet = { triggerAction(PetCareAction.PET) }
+                        onFeedCompleted = { triggerAction(PetCareAction.FEED) },
+                        onPetRubCompleted = { triggerAction(PetCareAction.PET) },
+                        onWashCompleted = { triggerAction(PetCareAction.CLEAN) },
+                        onScrubSound = onScrubSound,
+                        onShowerSpraySound = onShowerSpraySound,
+                        onHeartPopSound = onHeartPopSound,
+                        onStageInteractionChanged = { interacting -> isStageInteracting = interacting }
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // 3 Tactile Care Action Buttons: Feed | Pet | Clean
+                    // 3 Interactive Care Mode Selector Tiles: Feed | Pet | Wash
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         PetActionTile(
                             label = "Feed",
-                            sublabel = selectedFood.shortLabel,
+                            sublabel = if (activeCareMode == PetCareMode.FEED) "Drag food!" else selectedFood.shortLabel,
                             icon = Icons.Filled.Restaurant,
                             accent = Color(selectedFood.primaryHex),
                             containerBg = Color(0xFFFFF7E0),
-                            onClick = { triggerAction(PetCareAction.FEED) },
+                            isSelected = activeCareMode == PetCareMode.FEED,
+                            onClick = {
+                                if (activeCareMode != PetCareMode.FEED) {
+                                    onTabSwitchSound()
+                                    activeCareMode = PetCareMode.FEED
+                                } else {
+                                    onTapSound()
+                                }
+                            },
                             customBadgeContent = {
                                 Surface(
                                     shape = CircleShape,
@@ -378,22 +400,38 @@ fun PetDetailScreen(
                         )
                         PetActionTile(
                             label = "Pet",
-                            sublabel = "Cuddle",
+                            sublabel = if (activeCareMode == PetCareMode.PET) "Rub pet!" else "Love Hearts",
                             icon = Icons.Filled.Favorite,
                             accent = Color(0xFFE0578A),
                             containerBg = Color(0xFFFFEBF2),
-                            onClick = { triggerAction(PetCareAction.PET) },
+                            isSelected = activeCareMode == PetCareMode.PET,
+                            onClick = {
+                                if (activeCareMode != PetCareMode.PET) {
+                                    onTabSwitchSound()
+                                    activeCareMode = PetCareMode.PET
+                                } else {
+                                    onTapSound()
+                                }
+                            },
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("pet_action_pet_button")
                         )
                         PetActionTile(
-                            label = "Clean",
-                            sublabel = "Bubble Bath",
+                            label = "Wash",
+                            sublabel = if (activeCareMode == PetCareMode.WASH) "Sponge & Hose" else "Bath Time",
                             icon = Icons.Filled.CleaningServices,
                             accent = SkyCerulean,
                             containerBg = Color(0xFFE6F8FD),
-                            onClick = { triggerAction(PetCareAction.CLEAN) },
+                            isSelected = activeCareMode == PetCareMode.WASH,
+                            onClick = {
+                                if (activeCareMode != PetCareMode.WASH) {
+                                    onTabSwitchSound()
+                                    activeCareMode = PetCareMode.WASH
+                                } else {
+                                    onTapSound()
+                                }
+                            },
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("pet_action_clean_button")
@@ -411,6 +449,7 @@ fun PetDetailScreen(
                         lockedFoodHint = lockedFoodHint,
                         onSelectFood = { food ->
                             lockedFoodHint = null
+                            activeCareMode = PetCareMode.FEED
                             onSelectFood(food.id)
                         },
                         onTapLockedFood = { food ->
@@ -924,6 +963,7 @@ private fun PetActionTile(
     icon: ImageVector,
     accent: Color,
     containerBg: Color,
+    isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     customBadgeContent: (@Composable () -> Unit)? = null
@@ -931,52 +971,68 @@ private fun PetActionTile(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(22.dp),
-        color = containerBg,
-        border = BorderStroke(1.8.dp, accent.copy(alpha = 0.72f)),
-        shadowElevation = 3.dp,
+        color = if (isSelected) lerp(containerBg, accent, 0.14f) else containerBg,
+        border = BorderStroke(
+            width = if (isSelected) 2.8.dp else 1.5.dp,
+            color = if (isSelected) accent else accent.copy(alpha = 0.50f)
+        ),
+        shadowElevation = if (isSelected) 6.dp else 2.dp,
         modifier = modifier.minimumInteractiveComponentSize()
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            if (customBadgeContent != null) {
-                customBadgeContent()
-            } else {
-                Surface(
-                    shape = CircleShape,
-                    color = accent,
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = label,
-                            tint = Color.White,
-                            modifier = Modifier.size(21.dp)
-                        )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            if (isSelected) {
+                Icon(
+                    imageVector = Icons.Filled.CheckCircle,
+                    contentDescription = "Active mode",
+                    tint = accent,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 7.dp, end = 7.dp)
+                        .size(16.dp)
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (customBadgeContent != null) {
+                    customBadgeContent()
+                } else {
+                    Surface(
+                        shape = CircleShape,
+                        color = accent,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = label,
+                                tint = Color.White,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
                     }
                 }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = InkCharcoal,
+                    maxLines = 1
+                )
+                Text(
+                    text = sublabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                    color = if (isSelected) InkCharcoal else InkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
             }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.ExtraBold,
-                color = InkCharcoal,
-                maxLines = 1
-            )
-            Text(
-                text = sublabel,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = InkMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
         }
     }
 }

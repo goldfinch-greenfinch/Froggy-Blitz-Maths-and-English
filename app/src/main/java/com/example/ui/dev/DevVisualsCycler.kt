@@ -824,6 +824,9 @@ private fun DevBiomesAndCrittersShowcase() {
                 )
             },
             onToggleEquipInPond = { toggleEquipPet(inspectedCritter.id) },
+            onScrubSound = { devSoundPlayer.playPetScrub() },
+            onShowerSpraySound = { devSoundPlayer.playPetShowerSpray() },
+            onHeartPopSound = { devSoundPlayer.playPetHeartPop() },
             onBack = { inspectedPetId = null }
         )
         return
