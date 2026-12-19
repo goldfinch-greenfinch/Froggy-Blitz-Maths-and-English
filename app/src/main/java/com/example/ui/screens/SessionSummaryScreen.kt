@@ -297,7 +297,7 @@ fun SessionSummaryScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = if (isEnglish) "${profile.name}'s Frog English Age" else "${profile.name}'s Frog Maths Age",
                                         style = MaterialTheme.typography.labelLarge,
@@ -308,6 +308,7 @@ fun SessionSummaryScreen(
                                         style = MaterialTheme.typography.headlineLarge
                                     )
                                 }
+                                Spacer(modifier = Modifier.width(8.dp))
                                 if (ageDeltaMonths != 0) {
                                     val up = ageDeltaMonths > 0
                                     Surface(
@@ -503,6 +504,8 @@ private fun CategoryDiffCard(diff: CategoryDiffUi) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+
+                Spacer(modifier = Modifier.width(8.dp))
 
                 Surface(
                     shape = RoundedCornerShape(50),

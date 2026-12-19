@@ -15,12 +15,16 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -55,6 +59,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -65,6 +70,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -125,6 +132,7 @@ import com.example.ui.components.lilyPadCornerWatermark
 import com.example.ui.theme.FrogGold
 import com.example.ui.theme.SproutEmeraldDark
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PracticeScreen(
     state: PracticeUiState,
@@ -226,341 +234,381 @@ fun PracticeScreen(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopCenter
         ) {
-            Column(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 600.dp)
                     .padding(innerPadding)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Row 1: Finish & Sound controls — leaves Top-Right clear for Frog Badge + Level + Star HUD!
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(end = 196.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        onClick = onFinishSession,
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                        border = BorderStroke(1.3.dp, MaterialTheme.colorScheme.outline),
-                        shadowElevation = 2.dp,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("finish_session_button")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Flag,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = stringResource(R.string.practice_finish),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                        border = BorderStroke(1.3.dp, MaterialTheme.colorScheme.outline),
-                        shadowElevation = 2.dp
-                    ) {
-                        IconButton(
-                            onClick = onToggleSound,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("practice_sound_toggle")
-                        ) {
-                            Icon(
-                                imageVector = if (soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                                contentDescription = "Toggle sound",
-                                tint = if (soundEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                val availableHeight = maxHeight
+                val isCompactHeight = availableHeight < 760.dp
+                val isNarrowPhone = maxWidth < 380.dp
+                val verticalPad = if (isCompactHeight) 8.dp else 12.dp
+                val horizontalPad = if (isNarrowPhone) 12.dp else 16.dp
+                val minCardHeight = when {
+                    availableHeight >= 820.dp -> 210.dp
+                    availableHeight >= 740.dp -> 178.dp
+                    else -> 136.dp
+                }
+                val practiceScrollState = rememberScrollState()
+                LaunchedEffect(state.sessionQuestionsCount) {
+                    practiceScrollState.scrollTo(0)
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // Row 2: Topic pill, Shop countdown progress, and Streak badge
-                val progressInCycle = state.levelsCompletedTotal % AccessoryCatalog.LEVELS_PER_SHOP_OFFER
-                val lvlsToShop = AccessoryCatalog.LEVELS_PER_SHOP_OFFER - progressInCycle
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(practiceScrollState)
+                        .heightIn(min = availableHeight)
+                        .padding(horizontal = horizontalPad, vertical = verticalPad),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    // Top group: header controls + question card (never crushed by tall input pads!)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        state.currentQuestion?.let { q ->
-                            val cat = CurriculumRegistry.getCategory(q.categoryId)
-                            val isEnglish = state.activeSubject == Subject.ENGLISH
+                        // Row 1: Finish & Sound controls — wraps gracefully on narrow 360dp phones so top-right HUD stays clear
+                        FlowRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(end = if (isNarrowPhone) 176.dp else 188.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             Surface(
+                                onClick = onFinishSession,
                                 shape = RoundedCornerShape(50),
-                                color = if (isEnglish) BerryPlumSoft else MaterialTheme.colorScheme.secondaryContainer,
-                                border = if (isEnglish) BorderStroke(1.dp, BerryPlum.copy(alpha = 0.4f)) else null
-                            ) {
-                                Text(
-                                    text = cat.shortTitle,
-                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isEnglish) BerryPlumOnSoft else MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-
-                        AnimatedVisibility(visible = state.currentStreak >= 2) {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = MaterialTheme.colorScheme.tertiaryContainer
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                                border = BorderStroke(1.3.dp, MaterialTheme.colorScheme.outline),
+                                shadowElevation = 2.dp,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("finish_session_button")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.LocalFireDepartment,
-                                        contentDescription = "Streak",
-                                        tint = SunnyAmber,
+                                        imageVector = Icons.Filled.Flag,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(16.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "${state.currentStreak}",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
-                                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                                        text = stringResource(R.string.practice_finish),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                                border = BorderStroke(1.3.dp, MaterialTheme.colorScheme.outline),
+                                shadowElevation = 2.dp
+                            ) {
+                                IconButton(
+                                    onClick = onToggleSound,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("practice_sound_toggle")
+                                ) {
+                                    Icon(
+                                        imageVector = if (soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                                        contentDescription = "Toggle sound",
+                                        tint = if (soundEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
                         }
-                    }
 
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
-                        modifier = Modifier.testTag("shop_countdown_pill")
-                    ) {
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        // Row 2: Topic pill, Streak badge, and Shop countdown progress (left side truncates cleanly before pushing Shop pill)
+                        val progressInCycle = state.levelsCompletedTotal % AccessoryCatalog.LEVELS_PER_SHOP_OFFER
+                        val lvlsToShop = AccessoryCatalog.LEVELS_PER_SHOP_OFFER - progressInCycle
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Storefront,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = "Shop in $lvlsToShop",
-                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-
-                // Subtle notice when a brand new curriculum category is unlocked
-                AnimatedVisibility(visible = state.newlyUnlockedTopicNotice != null) {
-                    state.newlyUnlockedTopicNotice?.let { notice ->
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.padding(top = 6.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = notice,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                state.currentQuestion?.let { q ->
+                                    val cat = CurriculumRegistry.getCategory(q.categoryId)
+                                    val isEnglish = state.activeSubject == Subject.ENGLISH
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = if (isEnglish) BerryPlumSoft else MaterialTheme.colorScheme.secondaryContainer,
+                                        border = if (isEnglish) BorderStroke(1.dp, BerryPlum.copy(alpha = 0.4f)) else null,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    ) {
+                                        Text(
+                                            text = cat.shortTitle,
+                                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isEnglish) BerryPlumOnSoft else MaterialTheme.colorScheme.onSecondaryContainer,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
+
+                                AnimatedVisibility(visible = state.currentStreak >= 2) {
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = MaterialTheme.colorScheme.tertiaryContainer
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.LocalFireDepartment,
+                                                contentDescription = "Streak",
+                                                tint = SunnyAmber,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(2.dp))
+                                            Text(
+                                                text = "${state.currentStreak}",
+                                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(6.dp))
+
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
+                                modifier = Modifier.testTag("shop_countdown_pill")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Storefront,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "Shop in $lvlsToShop",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
+                        // Subtle notice when a brand new curriculum category is unlocked
+                        AnimatedVisibility(visible = state.newlyUnlockedTopicNotice != null) {
+                            state.newlyUnlockedTopicNotice?.let { notice ->
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.padding(top = 6.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.AutoAwesome,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = notice,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(if (isCompactHeight) 6.dp else 8.dp))
+
+                        // Smooth animated question area — naturally expands to show 100% of every prompt, diagram & passage
+                        val question = state.currentQuestion
+                        if (question != null) {
+                            AnimatedContent(
+                                targetState = state.sessionQuestionsCount to question,
+                                contentAlignment = Alignment.TopCenter,
+                                transitionSpec = {
+                                    (slideInHorizontally(tween(170)) { it / 4 } + fadeIn(tween(150)))
+                                        .togetherWith(slideOutHorizontally(tween(130)) { -it / 4 } + fadeOut(tween(110)))
+                                },
+                                label = "question_transition",
+                                modifier = Modifier.fillMaxWidth()
+                            ) { (_, q) ->
+                                QuestionCardContent(
+                                    question = q,
+                                    userInput = state.userInput,
+                                    feedback = state.feedback,
+                                    soundEnabled = soundEnabled,
+                                    isSpeaking = isSpeaking,
+                                    onSpeakPrompt = onSpeakPrompt,
+                                    onSpeakSentence = onSpeakSentence,
+                                    onSpeakQuestion = onSpeakQuestion,
+                                    promptTextColor = if (activeBiome.isDarkBackdrop) Color(0xFFF0FDF9) else InkCharcoal,
+                                    compactMode = isCompactHeight,
+                                    minCardHeight = minCardHeight
                                 )
                             }
                         }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(if (isCompactHeight) 8.dp else 10.dp))
 
-                // Smooth animated question area
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                ) {
-                    val question = state.currentQuestion
-                    if (question != null) {
-                        AnimatedContent(
-                            targetState = state.sessionQuestionsCount to question,
-                            transitionSpec = {
-                                (slideInHorizontally(tween(170)) { it / 4 } + fadeIn(tween(150)))
-                                    .togetherWith(slideOutHorizontally(tween(130)) { -it / 4 } + fadeOut(tween(110)))
-                            },
-                            label = "question_transition"
-                        ) { (_, q) ->
-                            QuestionCardContent(
-                                question = q,
-                                userInput = state.userInput,
-                                feedback = state.feedback,
-                                soundEnabled = soundEnabled,
-                                isSpeaking = isSpeaking,
-                                onSpeakPrompt = onSpeakPrompt,
-                                onSpeakSentence = onSpeakSentence,
-                                onSpeakQuestion = onSpeakQuestion,
-                                promptTextColor = if (activeBiome.isDarkBackdrop) Color(0xFFF0FDF9) else InkCharcoal
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Keep keypad/choices steadily anchored on Idle & Correct (zero layout bounce); only swap on Incorrect explanation
-                when (val fb = state.feedback) {
-                    is AnswerFeedback.Incorrect -> {
-                        Card(
-                            shape = RoundedCornerShape(24.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 8.dp)
-                                .testTag("feedback_incorrect_card")
-                        ) {
-                            Column(
+                    // Bottom group: keypad/choices anchored cleanly at the bottom (and smoothly reachable by scroll if tall)
+                    when (val fb = state.feedback) {
+                        is AnswerFeedback.Incorrect -> {
+                            Card(
+                                shape = RoundedCornerShape(24.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(18.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                                    .padding(bottom = 6.dp)
+                                    .testTag("feedback_incorrect_card")
                             ) {
-                                Text(
-                                    text = "Good hop! The answer is ${fb.correctAnswer}",
-                                    style = MaterialTheme.typography.headlineSmall.copy(
-                                        fontSize = 24.sp,
-                                        lineHeight = 30.sp,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = fb.explanation,
-                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                        fontSize = 19.sp,
-                                        lineHeight = 26.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    ),
-                                    color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.94f),
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(modifier = Modifier.height(14.dp))
-                                Button(
-                                    onClick = onContinueAfterFeedback,
-                                    shape = RoundedCornerShape(18.dp),
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(52.dp)
-                                        .testTag("continue_after_wrong_button")
+                                        .padding(if (isCompactHeight) 14.dp else 18.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.practice_next),
-                                        style = MaterialTheme.typography.titleMedium
+                                        text = "Good hop! The answer is ${fb.correctAnswer}",
+                                        style = MaterialTheme.typography.headlineSmall.copy(
+                                            fontSize = if (isCompactHeight) 20.sp else 24.sp,
+                                            lineHeight = if (isCompactHeight) 26.sp else 30.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        textAlign = TextAlign.Center
                                     )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = fb.explanation,
+                                        style = MaterialTheme.typography.bodyLarge.copy(
+                                            fontSize = if (isCompactHeight) 16.sp else 19.sp,
+                                            lineHeight = if (isCompactHeight) 22.sp else 26.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.94f),
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Button(
+                                        onClick = onContinueAfterFeedback,
+                                        shape = RoundedCornerShape(18.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(50.dp)
+                                            .testTag("continue_after_wrong_button")
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.practice_next),
+                                            style = MaterialTheme.typography.titleMedium
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
-                    AnswerFeedback.Idle, is AnswerFeedback.Correct -> {
-                        state.currentQuestion?.let { q ->
-                            val accentColor = if (state.activeSubject == Subject.ENGLISH) BerryPlum else MaterialTheme.colorScheme.secondary
-                            when (q.inputMode) {
-                                InputMode.NUMBER_PAD -> {
-                                    KidNumberPad(
-                                        allowDecimal = q.allowDecimal,
-                                        hasInput = state.userInput.isNotEmpty() && fb is AnswerFeedback.Idle,
-                                        onDigit = onAppendDigit,
-                                        onBackspace = onBackspace,
-                                        onSubmit = onSubmitKeypad
-                                    )
-                                }
-                                InputMode.MULTIPLE_CHOICE -> {
-                                    ResponsiveChoiceCards(
-                                        choices = q.choices,
-                                        accentColor = accentColor,
-                                        onSelect = onSubmitChoice
-                                    )
-                                }
-                                InputMode.MISSING_LETTERS -> {
-                                    MissingLettersChoicePad(
-                                        choices = q.choices,
-                                        onSelect = onSubmitChoice
-                                    )
-                                }
-                                InputMode.LETTER_SCRAMBLE, InputMode.AUDIO_SPELLING_TILES -> {
-                                    LetterTileScramblePad(
-                                        tilePool = q.tilePool,
-                                        selectedIndices = state.selectedTileIndices,
-                                        targetSlotCount = q.targetSlotCount.takeIf { it > 0 } ?: q.correctAnswer.length,
-                                        feedback = state.feedback,
-                                        onTapBankTile = onTapBankTile,
-                                        onRemoveSlotAt = onRemovePlacedSlot,
-                                        onClear = onClearTiles,
-                                        onBackspace = onBackspaceTile,
-                                        onSubmit = onSubmitAssembledTiles
-                                    )
-                                }
-                                InputMode.SENTENCE_BUILDER -> {
-                                    SentenceOrderBuilderPad(
-                                        tilePool = q.tilePool,
-                                        selectedIndices = state.selectedTileIndices,
-                                        feedback = state.feedback,
-                                        onTapBankTile = onTapBankTile,
-                                        onRemoveSlotAt = onRemovePlacedSlot,
-                                        onClear = onClearTiles,
-                                        onSubmit = onSubmitAssembledTiles
-                                    )
-                                }
-                                InputMode.TAP_WORD_IN_SENTENCE -> {
-                                    TapWordSentencePad(
-                                        sentenceTokens = q.sentenceTokens,
-                                        selectedWord = state.userInput,
-                                        feedback = state.feedback,
-                                        onTapWord = onTapWord,
-                                        actionCue = q.actionCue
-                                    )
-                                }
-                                InputMode.PUNCTUATION_DROP -> {
-                                    PunctuationDropPad(
-                                        sentenceTokens = q.sentenceTokens,
-                                        markToPlace = q.punctuationMarkToPlace ?: ",",
-                                        feedback = state.feedback,
-                                        onTapGapAfterToken = onTapPunctuationGap
-                                    )
+                        AnswerFeedback.Idle, is AnswerFeedback.Correct -> {
+                            state.currentQuestion?.let { q ->
+                                val accentColor = if (state.activeSubject == Subject.ENGLISH) BerryPlum else MaterialTheme.colorScheme.secondary
+                                when (q.inputMode) {
+                                    InputMode.NUMBER_PAD -> {
+                                        KidNumberPad(
+                                            allowDecimal = q.allowDecimal,
+                                            hasInput = state.userInput.isNotEmpty() && fb is AnswerFeedback.Idle,
+                                            onDigit = onAppendDigit,
+                                            onBackspace = onBackspace,
+                                            onSubmit = onSubmitKeypad,
+                                            compactMode = isCompactHeight
+                                        )
+                                    }
+                                    InputMode.MULTIPLE_CHOICE -> {
+                                        ResponsiveChoiceCards(
+                                            choices = q.choices,
+                                            accentColor = accentColor,
+                                            onSelect = onSubmitChoice,
+                                            compactMode = isCompactHeight
+                                        )
+                                    }
+                                    InputMode.MISSING_LETTERS -> {
+                                        MissingLettersChoicePad(
+                                            choices = q.choices,
+                                            onSelect = onSubmitChoice,
+                                            compactMode = isCompactHeight
+                                        )
+                                    }
+                                    InputMode.LETTER_SCRAMBLE, InputMode.AUDIO_SPELLING_TILES -> {
+                                        LetterTileScramblePad(
+                                            tilePool = q.tilePool,
+                                            selectedIndices = state.selectedTileIndices,
+                                            targetSlotCount = q.targetSlotCount.takeIf { it > 0 } ?: q.correctAnswer.length,
+                                            feedback = state.feedback,
+                                            onTapBankTile = onTapBankTile,
+                                            onRemoveSlotAt = onRemovePlacedSlot,
+                                            onClear = onClearTiles,
+                                            onBackspace = onBackspaceTile,
+                                            onSubmit = onSubmitAssembledTiles,
+                                            compactMode = isCompactHeight
+                                        )
+                                    }
+                                    InputMode.SENTENCE_BUILDER -> {
+                                        SentenceOrderBuilderPad(
+                                            tilePool = q.tilePool,
+                                            selectedIndices = state.selectedTileIndices,
+                                            feedback = state.feedback,
+                                            onTapBankTile = onTapBankTile,
+                                            onRemoveSlotAt = onRemovePlacedSlot,
+                                            onClear = onClearTiles,
+                                            onSubmit = onSubmitAssembledTiles,
+                                            compactMode = isCompactHeight
+                                        )
+                                    }
+                                    InputMode.TAP_WORD_IN_SENTENCE -> {
+                                        TapWordSentencePad(
+                                            sentenceTokens = q.sentenceTokens,
+                                            selectedWord = state.userInput,
+                                            feedback = state.feedback,
+                                            onTapWord = onTapWord,
+                                            actionCue = q.actionCue
+                                        )
+                                    }
+                                    InputMode.PUNCTUATION_DROP -> {
+                                        PunctuationDropPad(
+                                            sentenceTokens = q.sentenceTokens,
+                                            markToPlace = q.punctuationMarkToPlace ?: ",",
+                                            feedback = state.feedback,
+                                            onTapGapAfterToken = onTapPunctuationGap
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -895,21 +943,22 @@ private fun QuestionPromptHeader(
     isSpeaking: Boolean,
     onSpeakQuestion: () -> Unit,
     emphasized: Boolean = false,
+    compactMode: Boolean = false,
     textColor: Color = MaterialTheme.colorScheme.onSurface,
     modifier: Modifier = Modifier
 ) {
     val isLongPrompt = prompt.length > 68
     val fontSize = when {
-        emphasized && isLongPrompt -> 22.sp
-        emphasized -> 26.sp
-        isLongPrompt -> 18.sp
-        else -> 21.sp
+        emphasized && isLongPrompt -> if (compactMode) 19.sp else 22.sp
+        emphasized -> if (compactMode) 22.sp else 26.sp
+        isLongPrompt -> if (compactMode) 16.sp else 18.sp
+        else -> if (compactMode) 18.sp else 21.sp
     }
     val lineHeight = when {
-        emphasized && isLongPrompt -> 29.sp
-        emphasized -> 33.sp
-        isLongPrompt -> 24.sp
-        else -> 27.sp
+        emphasized && isLongPrompt -> if (compactMode) 25.sp else 29.sp
+        emphasized -> if (compactMode) 28.sp else 33.sp
+        isLongPrompt -> if (compactMode) 21.sp else 24.sp
+        else -> if (compactMode) 23.sp else 27.sp
     }
 
     Row(
@@ -970,7 +1019,9 @@ internal fun QuestionCardContent(
     onSpeakPrompt: (Boolean) -> Unit,
     onSpeakSentence: () -> Unit,
     onSpeakQuestion: () -> Unit = { onSpeakPrompt(false) },
-    promptTextColor: Color = MaterialTheme.colorScheme.onBackground
+    promptTextColor: Color = MaterialTheme.colorScheme.onBackground,
+    compactMode: Boolean = false,
+    minCardHeight: Dp = 156.dp
 ) {
     val hasCenterFocus = question.visual != null ||
         question.englishVisual != null ||
@@ -979,7 +1030,7 @@ internal fun QuestionCardContent(
     val hasSpeechHelpers = !question.speechText.isNullOrBlank() || !question.speechSentence.isNullOrBlank()
 
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Instruction prompt sits cleanly at the top so the centre stays strictly focused on the puzzle itself
@@ -989,16 +1040,17 @@ internal fun QuestionCardContent(
                 isSpeaking = isSpeaking,
                 onSpeakQuestion = onSpeakQuestion,
                 emphasized = false,
+                compactMode = compactMode,
                 textColor = promptTextColor,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(if (compactMode) 6.dp else 8.dp))
         }
 
         Card(
             modifier = Modifier
-                .weight(1f)
                 .fillMaxWidth()
+                .heightIn(min = minCardHeight)
                 .testTag("question_card"),
             shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f)),
@@ -1012,9 +1064,10 @@ internal fun QuestionCardContent(
             ),
             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
         ) {
-            Column(
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
+                    .heightIn(min = minCardHeight)
                     .lilyPadCornerWatermark(
                         tint = when (feedback) {
                             is AnswerFeedback.Correct -> SproutEmerald
@@ -1025,146 +1078,161 @@ internal fun QuestionCardContent(
                         topRight = true,
                         scaleFraction = 0.28f
                     )
-                    .verticalScroll(rememberScrollState())
                     .padding(
-                        horizontal = if (question.visual != null || question.englishVisual != null) 14.dp else 20.dp,
-                        vertical = 16.dp
+                        horizontal = if (question.visual != null || question.englishVisual != null) 12.dp else 18.dp,
+                        vertical = if (compactMode) 12.dp else 16.dp
                     ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
+                contentAlignment = Alignment.Center
             ) {
-                if (!hasCenterFocus) {
-                    if (!question.actionCue.isNullOrBlank() &&
-                        question.inputMode != InputMode.TAP_WORD_IN_SENTENCE &&
-                        question.inputMode != InputMode.PUNCTUATION_DROP
-                    ) {
-                        EnglishActionCuePill(cue = question.actionCue)
-                    }
-                    QuestionPromptHeader(
-                        prompt = question.prompt,
-                        isSpeaking = isSpeaking,
-                        onSpeakQuestion = onSpeakQuestion,
-                        emphasized = true
-                    )
-                }
-
-                if (question.visual != null) {
-                    QuestionVisualCanvas(visual = question.visual)
-                }
-
-                if (question.englishVisual != null) {
-                    EnglishVisualContent(
-                        visual = question.englishVisual,
-                        selectedPreview = if (question.inputMode == InputMode.MISSING_LETTERS || question.inputMode == InputMode.MULTIPLE_CHOICE) {
-                            userInput.takeIf { it.isNotBlank() && feedback !is AnswerFeedback.Idle }
-                        } else null,
-                        actionCue = question.actionCue
-                    )
-                }
-
-                if (!question.expression.isNullOrBlank()) {
-                    val exprFontSize = if (question.expression.length > 16) 34.sp else 44.sp
-                    Text(
-                        text = question.expression,
-                        style = MaterialTheme.typography.displayMedium.copy(
-                            fontSize = exprFontSize,
-                            lineHeight = exprFontSize * 1.18f
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center
-                    )
-                }
-
-                if (question.inputMode == InputMode.NUMBER_PAD) {
-                    val isCorrectFlash = feedback is AnswerFeedback.Correct
-                    val isIncorrectFlash = feedback is AnswerFeedback.Incorrect
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = when {
-                            isCorrectFlash -> MaterialTheme.colorScheme.primaryContainer
-                            isIncorrectFlash -> MaterialTheme.colorScheme.errorContainer
-                            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-                        },
-                        border = BorderStroke(
-                            2.dp,
-                            when {
-                                isCorrectFlash -> SproutEmerald
-                                isIncorrectFlash -> MaterialTheme.colorScheme.error
-                                userInput.isNotEmpty() -> MaterialTheme.colorScheme.secondary
-                                else -> MaterialTheme.colorScheme.outline
-                            }
-                        ),
-                        modifier = Modifier
-                            .widthIn(min = 160.dp)
-                            .testTag("answer_display_box")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(if (compactMode) 10.dp else 14.dp)
+                ) {
+                    if (!hasCenterFocus) {
+                        if (!question.actionCue.isNullOrBlank() &&
+                            question.inputMode != InputMode.TAP_WORD_IN_SENTENCE &&
+                            question.inputMode != InputMode.PUNCTUATION_DROP
                         ) {
-                            if (isCorrectFlash) {
-                                Icon(
-                                    imageVector = Icons.Filled.CheckCircle,
-                                    contentDescription = "Correct",
-                                    tint = SproutEmerald,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                            } else if (isIncorrectFlash) {
-                                Icon(
-                                    imageVector = Icons.Filled.Cancel,
-                                    contentDescription = "Incorrect",
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                            }
-                            Text(
-                                text = userInput.ifEmpty { "?" },
-                                style = MaterialTheme.typography.displaySmall,
-                                color = when {
-                                    userInput.isEmpty() -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                            EnglishActionCuePill(cue = question.actionCue)
+                        }
+                        QuestionPromptHeader(
+                            prompt = question.prompt,
+                            isSpeaking = isSpeaking,
+                            onSpeakQuestion = onSpeakQuestion,
+                            emphasized = true,
+                            compactMode = compactMode
+                        )
+                    }
+
+                    if (question.visual != null) {
+                        QuestionVisualCanvas(
+                            visual = question.visual,
+                            compactMode = compactMode
+                        )
+                    }
+
+                    if (question.englishVisual != null) {
+                        EnglishVisualContent(
+                            visual = question.englishVisual,
+                            selectedPreview = if (question.inputMode == InputMode.MISSING_LETTERS || question.inputMode == InputMode.MULTIPLE_CHOICE) {
+                                userInput.takeIf { it.isNotBlank() && feedback !is AnswerFeedback.Idle }
+                            } else null,
+                            actionCue = question.actionCue
+                        )
+                    }
+
+                    if (!question.expression.isNullOrBlank()) {
+                        val exprFontSize = when {
+                            question.expression.length > 16 -> if (compactMode) 28.sp else 34.sp
+                            compactMode -> 36.sp
+                            else -> 44.sp
+                        }
+                        Text(
+                            text = question.expression,
+                            style = MaterialTheme.typography.displayMedium.copy(
+                                fontSize = exprFontSize,
+                                lineHeight = exprFontSize * 1.18f
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+
+                    if (question.inputMode == InputMode.NUMBER_PAD) {
+                        val isCorrectFlash = feedback is AnswerFeedback.Correct
+                        val isIncorrectFlash = feedback is AnswerFeedback.Incorrect
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = when {
+                                isCorrectFlash -> MaterialTheme.colorScheme.primaryContainer
+                                isIncorrectFlash -> MaterialTheme.colorScheme.errorContainer
+                                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                            },
+                            border = BorderStroke(
+                                2.dp,
+                                when {
                                     isCorrectFlash -> SproutEmerald
                                     isIncorrectFlash -> MaterialTheme.colorScheme.error
-                                    else -> MaterialTheme.colorScheme.onSurface
+                                    userInput.isNotEmpty() -> MaterialTheme.colorScheme.secondary
+                                    else -> MaterialTheme.colorScheme.outline
                                 }
-                            )
-                            if (!question.unitSuffix.isNullOrBlank()) {
-                                Spacer(modifier = Modifier.width(6.dp))
+                            ),
+                            modifier = Modifier
+                                .widthIn(min = 152.dp)
+                                .testTag("answer_display_box")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(
+                                    horizontal = 22.dp,
+                                    vertical = if (compactMode) 8.dp else 12.dp
+                                ),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (isCorrectFlash) {
+                                    Icon(
+                                        imageVector = Icons.Filled.CheckCircle,
+                                        contentDescription = "Correct",
+                                        tint = SproutEmerald,
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                } else if (isIncorrectFlash) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Cancel,
+                                        contentDescription = "Incorrect",
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                }
                                 Text(
-                                    text = question.unitSuffix,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = if (isIncorrectFlash) {
-                                        MaterialTheme.colorScheme.error
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = userInput.ifEmpty { "?" },
+                                    style = if (compactMode) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
+                                    color = when {
+                                        userInput.isEmpty() -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                        isCorrectFlash -> SproutEmerald
+                                        isIncorrectFlash -> MaterialTheme.colorScheme.error
+                                        else -> MaterialTheme.colorScheme.onSurface
                                     }
                                 )
+                                if (!question.unitSuffix.isNullOrBlank()) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = question.unitSuffix,
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        color = if (isIncorrectFlash) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
+                                    )
+                                }
                             }
                         }
+                    } else if (feedback is AnswerFeedback.Correct) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = "Correct",
+                            tint = SproutEmerald,
+                            modifier = Modifier.size(34.dp)
+                        )
+                    } else if (feedback is AnswerFeedback.Incorrect) {
+                        Icon(
+                            imageVector = Icons.Filled.Cancel,
+                            contentDescription = "Incorrect",
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(34.dp)
+                        )
                     }
-                } else if (feedback is AnswerFeedback.Correct) {
-                    Icon(
-                        imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = "Correct",
-                        tint = SproutEmerald,
-                        modifier = Modifier.size(34.dp)
-                    )
-                } else if (feedback is AnswerFeedback.Incorrect) {
-                    Icon(
-                        imageVector = Icons.Filled.Cancel,
-                        contentDescription = "Incorrect",
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(34.dp)
-                    )
                 }
             }
         }
 
         // Audio helper strip sits quietly below the focus card so it never crowds the main puzzle
         if (hasSpeechHelpers) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(if (compactMode) 6.dp else 8.dp))
             UkSpeechControlBar(
                 speechText = question.speechText,
                 speechSentence = question.speechSentence,
@@ -1190,11 +1258,15 @@ internal fun KidNumberPad(
     hasInput: Boolean,
     onDigit: (String) -> Unit,
     onBackspace: () -> Unit,
-    onSubmit: () -> Unit
+    onSubmit: () -> Unit,
+    compactMode: Boolean = false
 ) {
+    val keyHeight = if (compactMode) 50.dp else 58.dp
+    val actionHeight = if (compactMode) 48.dp else 54.dp
+    val rowSpacing = if (compactMode) 6.dp else 8.dp
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(rowSpacing)
     ) {
         KEYPAD_ROWS.forEach { row ->
             Row(
@@ -1205,6 +1277,7 @@ internal fun KidNumberPad(
                     KeypadButton(
                         label = d,
                         onClick = { onDigit(d) },
+                        keyHeight = keyHeight,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("keypad_$d")
@@ -1220,6 +1293,7 @@ internal fun KidNumberPad(
                 KeypadButton(
                     label = ".",
                     onClick = { onDigit(".") },
+                    keyHeight = keyHeight,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("keypad_dot")
@@ -1231,7 +1305,7 @@ internal fun KidNumberPad(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier
                         .weight(1f)
-                        .height(54.dp)
+                        .height(actionHeight)
                         .testTag("keypad_backspace")
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -1247,6 +1321,7 @@ internal fun KidNumberPad(
             KeypadButton(
                 label = "0",
                 onClick = { onDigit("0") },
+                keyHeight = keyHeight,
                 modifier = Modifier
                     .weight(1f)
                     .testTag("keypad_0")
@@ -1259,7 +1334,7 @@ internal fun KidNumberPad(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier
                         .weight(1f)
-                        .height(54.dp)
+                        .height(actionHeight)
                         .testTag("keypad_backspace")
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -1278,7 +1353,7 @@ internal fun KidNumberPad(
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                     modifier = Modifier
                         .weight(1f)
-                        .height(54.dp)
+                        .height(actionHeight)
                         .testTag("submit_answer_button")
                 ) {
                     Icon(Icons.Filled.Check, contentDescription = "Submit answer")
@@ -1293,7 +1368,7 @@ internal fun KidNumberPad(
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(actionHeight)
                     .testTag("submit_answer_button")
             ) {
                 Icon(Icons.Filled.Check, contentDescription = null)
@@ -1308,6 +1383,7 @@ internal fun KidNumberPad(
 private fun KeypadButton(
     label: String,
     onClick: () -> Unit,
+    keyHeight: Dp = 58.dp,
     modifier: Modifier = Modifier
 ) {
     val topColor = MaterialTheme.colorScheme.surface
@@ -1318,7 +1394,7 @@ private fun KeypadButton(
         shape = RoundedCornerShape(18.dp),
         color = Color.Transparent,
         modifier = modifier
-            .height(58.dp)
+            .height(keyHeight)
             .clip(RoundedCornerShape(18.dp))
             .drawBehind {
                 drawTactilePondKeycap(
@@ -1336,7 +1412,7 @@ private fun KeypadButton(
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 27.sp),
+                style = MaterialTheme.typography.headlineSmall.copy(fontSize = if (keyHeight < 54.dp) 24.sp else 27.sp),
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )

@@ -192,7 +192,7 @@ fun StatsScreen(
                         }
                     },
                     actions = {
-                        Spacer(modifier = Modifier.width(168.dp))
+                        Spacer(modifier = Modifier.width(152.dp))
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = Color.Transparent
@@ -856,6 +856,8 @@ private fun CategoryOverviewCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+
+                Spacer(modifier = Modifier.width(8.dp))
 
                 Surface(
                     shape = RoundedCornerShape(50),

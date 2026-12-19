@@ -267,8 +267,8 @@ fun PersistentStarHudOverlay(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
-                .padding(top = 10.dp, end = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                .padding(top = 10.dp, end = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (frogAppearance != null) {
@@ -288,10 +288,10 @@ fun PersistentStarHudOverlay(
                 ) {
                     ProfileAvatar(
                         appearance = frogAppearance,
-                        size = 34.dp,
+                        size = 32.dp,
                         equippedAccessories = equippedAccessories,
                         borderColor = FrogGold,
-                        borderWidth = 1.8.dp,
+                        borderWidth = 1.6.dp,
                         animateIdle = false
                     )
                 }
@@ -301,7 +301,7 @@ fun PersistentStarHudOverlay(
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                    border = BorderStroke(1.8.dp, SproutEmerald),
+                    border = BorderStroke(1.6.dp, SproutEmerald),
                     shadowElevation = 6.dp,
                     modifier = Modifier
                         .graphicsLayer {
@@ -312,12 +312,12 @@ fun PersistentStarHudOverlay(
                         .testTag("top_right_level_counter")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         LilyPadEmblemIcon(
-                            size = 14.dp,
+                            size = 13.dp,
                             tint = SproutEmerald
                         )
                         Text(
@@ -335,7 +335,7 @@ fun PersistentStarHudOverlay(
             Surface(
                 shape = RoundedCornerShape(50),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                border = BorderStroke(1.8.dp, FrogGold),
+                border = BorderStroke(1.6.dp, FrogGold),
                 shadowElevation = 6.dp,
                 modifier = Modifier
                     .graphicsLayer {
@@ -351,15 +351,15 @@ fun PersistentStarHudOverlay(
                     .testTag("top_right_star_counter")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Star,
                         contentDescription = "Stars collected",
                         tint = SunnyAmber,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                     Text(
                         text = "$animatedStars",
@@ -376,7 +376,7 @@ fun PersistentStarHudOverlay(
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                    border = BorderStroke(1.8.dp, Color(0xFF168AAD)),
+                    border = BorderStroke(1.6.dp, Color(0xFF168AAD)),
                     shadowElevation = 6.dp,
                     modifier = Modifier
                         .graphicsLayer {
@@ -387,11 +387,11 @@ fun PersistentStarHudOverlay(
                         .testTag("top_right_key_counter")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        OrnatePondKeyEmblem(size = 17.dp)
+                        OrnatePondKeyEmblem(size = 15.dp)
                         Text(
                             text = "$keyCount",
                             style = MaterialTheme.typography.labelLarge,

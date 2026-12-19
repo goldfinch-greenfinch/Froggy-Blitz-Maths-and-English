@@ -75,7 +75,8 @@ private fun rememberPondAnimationPhaseState(): State<Float> {
 @Composable
 fun QuestionVisualCanvas(
     visual: QuestionVisual,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compactMode: Boolean = false
 ) {
     val pondPhaseState = rememberPondAnimationPhaseState()
 
@@ -139,14 +140,14 @@ fun QuestionVisualCanvas(
         is QuestionVisual.TallyChartDiagram,
         is QuestionVisual.PictogramDiagram,
         is QuestionVisual.VennDiagram,
-        is QuestionVisual.RectilinearLShapeDiagram -> 220.dp
+        is QuestionVisual.RectilinearLShapeDiagram -> if (compactMode) 182.dp else 220.dp
         is QuestionVisual.NumberLine,
         is QuestionVisual.SequenceTilesDiagram,
         is QuestionVisual.Net3DDiagram,
         is QuestionVisual.TriangleAreaDiagram,
-        is QuestionVisual.ParallelogramAreaDiagram -> 196.dp
-        is QuestionVisual.RulerDiagram -> 176.dp
-        else -> 188.dp
+        is QuestionVisual.ParallelogramAreaDiagram -> if (compactMode) 166.dp else 196.dp
+        is QuestionVisual.RulerDiagram -> if (compactMode) 150.dp else 176.dp
+        else -> if (compactMode) 158.dp else 188.dp
     }
     val horizontalPad = when (visual) {
         is QuestionVisual.NumberLine,

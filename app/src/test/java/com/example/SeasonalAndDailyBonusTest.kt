@@ -98,6 +98,18 @@ class SeasonalAndDailyBonusTest {
                     activeSeason = season
                 ).id
             )
+            // Explicitly choosing Sunny Lily Pond during a holiday season switches back to Sunny Lily Pond
+            assertEquals(
+                PondCollectibleCatalog.DEFAULT_BIOME_ID,
+                PondCollectibleCatalog.effectiveBiome(
+                    equippedBiomeId = PondCollectibleCatalog.EXPLICIT_DEFAULT_BIOME_ID,
+                    activeSeason = season
+                ).id
+            )
+            assertEquals(
+                PondCollectibleCatalog.DEFAULT_BIOME_ID,
+                PondCollectibleCatalog.biomeById(PondCollectibleCatalog.EXPLICIT_DEFAULT_BIOME_ID).id
+            )
 
             // Every season has 3 festive accessories
             val seasonalGear = AccessoryCatalog.seasonalAccessoriesFor(season)

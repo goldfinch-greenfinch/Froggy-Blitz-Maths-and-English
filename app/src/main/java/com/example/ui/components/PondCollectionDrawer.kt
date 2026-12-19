@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,6 +37,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -86,6 +88,7 @@ fun PondCollectionDrawer(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedTab by remember { mutableIntStateOf(0) }
+    var lockedHint by remember { mutableStateOf<String?>(null) }
 
     ModalBottomSheet(
         onDismissRequest = {
@@ -188,12 +191,43 @@ fun PondCollectionDrawer(
 
             Spacer(modifier = Modifier.height(10.dp))
             LilyPadDivider()
+            if (lockedHint != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    border = BorderStroke(1.dp, FrogGold.copy(alpha = 0.7f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("pond_locked_hint_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Lock,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = lockedHint.orEmpty(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(10.dp))
 
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(420.dp),
+                    .heightIn(min = 240.dp, max = 420.dp),
                 contentPadding = PaddingValues(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -268,6 +302,7 @@ fun PondCollectionDrawer(
                                 isEquipped = isEquipped,
                                 onClick = {
                                     if (isOwned) {
+                                        lockedHint = null
                                         if (onOpenPetDetail != null) {
                                             onOpenPetDetail(critter.id)
                                         } else {
@@ -275,6 +310,7 @@ fun PondCollectionDrawer(
                                         }
                                     } else {
                                         onLockedBumpSound()
+                                        lockedHint = "${critter.name}: ${critter.unlockHint}"
                                     }
                                 },
                                 onTrailingActionClick = if (isOwned && onOpenPetDetail != null) {
@@ -335,7 +371,13 @@ fun PondCollectionDrawer(
                                 isOwned = isAvailable,
                                 isEquipped = isEquipped,
                                 onClick = {
-                                    if (isAvailable) onSelectBiome(biome.id) else onLockedBumpSound()
+                                    if (isAvailable) {
+                                        lockedHint = null
+                                        onSelectBiome(biome.id)
+                                    } else {
+                                        onLockedBumpSound()
+                                        lockedHint = "${biome.name}: ${biome.unlockHint}"
+                                    }
                                 },
                                 modifier = Modifier.testTag("pond_item_${biome.id}")
                             ) {
@@ -376,7 +418,15 @@ fun PondCollectionDrawer(
                                 rarityText = Color(skin.rarity.badgeTextHex),
                                 isOwned = isOwned,
                                 isEquipped = isEquipped,
-                                onClick = { if (isOwned) onSelectSkin(skin.id) else onLockedBumpSound() },
+                                onClick = {
+                                    if (isOwned) {
+                                        lockedHint = null
+                                        onSelectSkin(skin.id)
+                                    } else {
+                                        onLockedBumpSound()
+                                        lockedHint = "${skin.name}: ${skin.unlockHint}"
+                                    }
+                                },
                                 modifier = Modifier.testTag("pond_item_${skin.id}")
                             ) {
                                 ModularFrogCanvas(
@@ -454,7 +504,7 @@ private fun PondCollectibleRowCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(enabled = isOwned, onClick = onClick),
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         color = when {
             isEquipped -> SproutEmerald.copy(alpha = 0.12f)

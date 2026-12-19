@@ -68,7 +68,8 @@ fun LetterTileScramblePad(
     onClear: () -> Unit,
     onBackspace: () -> Unit,
     onSubmit: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compactMode: Boolean = false
 ) {
     val slotCount = targetSlotCount.coerceAtLeast(1)
     val selectedSet = selectedIndices.toSet()
@@ -77,7 +78,7 @@ fun LetterTileScramblePad(
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(if (compactMode) 7.dp else 10.dp)
     ) {
         // Answer slot tray
         FlowRow(
@@ -103,14 +104,19 @@ fun LetterTileScramblePad(
                 }
 
                 val slotWidth = when {
-                    slotCount >= 9 -> 42.dp
-                    slotCount >= 7 -> 46.dp
-                    else -> 52.dp
+                    slotCount >= 9 -> 40.dp
+                    slotCount >= 7 -> 44.dp
+                    else -> if (compactMode) 48.dp else 52.dp
                 }
-                val slotHeight = if (slotCount >= 9) 54.dp else 58.dp
+                val slotHeight = when {
+                    compactMode -> 48.dp
+                    slotCount >= 9 -> 54.dp
+                    else -> 58.dp
+                }
                 val slotFontSize = when {
-                    slotCount >= 9 -> 25.sp
-                    slotCount >= 7 -> 28.sp
+                    slotCount >= 9 -> 24.sp
+                    slotCount >= 7 -> 27.sp
+                    compactMode -> 28.sp
                     else -> 32.sp
                 }
 
@@ -159,7 +165,7 @@ fun LetterTileScramblePad(
                     shape = RoundedCornerShape(16.dp),
                     color = Color.Transparent,
                     modifier = Modifier
-                        .size(width = 54.dp, height = 60.dp)
+                        .size(width = if (compactMode) 50.dp else 54.dp, height = if (compactMode) 52.dp else 60.dp)
                         .alpha(if (isUsed) 0.32f else 1f)
                         .drawBehind {
                             drawTactilePondKeycap(
@@ -276,7 +282,8 @@ fun SentenceOrderBuilderPad(
     onRemoveSlotAt: (Int) -> Unit,
     onClear: () -> Unit,
     onSubmit: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compactMode: Boolean = false
 ) {
     val selectedSet = selectedIndices.toSet()
     val isInteractive = feedback is AnswerFeedback.Idle
@@ -284,7 +291,7 @@ fun SentenceOrderBuilderPad(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(if (compactMode) 7.dp else 10.dp)
     ) {
         // Ordered sentence tray
         Surface(
@@ -672,7 +679,8 @@ fun PunctuationDropPad(
 fun MissingLettersChoicePad(
     choices: List<String>,
     onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compactMode: Boolean = false
 ) {
     val useSingleRow = choices.size <= 4 && choices.all { it.length <= 3 }
     if (useSingleRow) {
@@ -690,7 +698,7 @@ fun MissingLettersChoicePad(
                     color = Color.Transparent,
                     modifier = Modifier
                         .weight(1f)
-                        .height(72.dp)
+                        .height(if (compactMode) 60.dp else 72.dp)
                         .drawBehind {
                             drawTactilePondKeycap(
                                 topColor = faceColor,
@@ -708,7 +716,7 @@ fun MissingLettersChoicePad(
                     ) {
                         Text(
                             text = chunk,
-                            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp),
+                            style = MaterialTheme.typography.headlineMedium.copy(fontSize = if (compactMode) 27.sp else 30.sp),
                             fontWeight = FontWeight.ExtraBold,
                             color = BerryPlum
                         )
@@ -721,7 +729,8 @@ fun MissingLettersChoicePad(
             choices = choices,
             accentColor = BerryPlum,
             onSelect = onSelect,
-            modifier = modifier
+            modifier = modifier,
+            compactMode = compactMode
         )
     }
 }
@@ -735,14 +744,15 @@ fun ResponsiveChoiceCards(
     choices: List<String>,
     onSelect: (String) -> Unit,
     accentColor: Color = MaterialTheme.colorScheme.secondary,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compactMode: Boolean = false
 ) {
     val maxLen = choices.maxOfOrNull { it.length } ?: 0
     val useStackedLayout = maxLen > 16
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
+        verticalArrangement = Arrangement.spacedBy(if (compactMode) 7.dp else 9.dp)
     ) {
         if (useStackedLayout) {
             choices.forEachIndexed { idx, option ->
@@ -755,7 +765,7 @@ fun ResponsiveChoiceCards(
                     color = Color.Transparent,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 58.dp)
+                        .heightIn(min = if (compactMode) 50.dp else 58.dp)
                         .drawBehind {
                             drawTactilePondKeycap(
                                 topColor = faceColor,
@@ -771,20 +781,25 @@ fun ResponsiveChoiceCards(
                         modifier = Modifier
                             .fillMaxWidth()
                             .lilyPadCornerWatermark(tint = accentColor, alpha = 0.055f, topRight = true, scaleFraction = 0.42f)
-                            .padding(start = 16.dp, end = 16.dp, top = 11.dp, bottom = 14.dp),
+                            .padding(
+                                start = 14.dp,
+                                end = 14.dp,
+                                top = if (compactMode) 8.dp else 11.dp,
+                                bottom = if (compactMode) 11.dp else 14.dp
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = accentColor.copy(alpha = 0.14f),
                             border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(30.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
                                     text = ('A' + idx).toString(),
-                                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
                                     fontWeight = FontWeight.ExtraBold,
                                     color = accentColor
                                 )
@@ -793,8 +808,8 @@ fun ResponsiveChoiceCards(
                         Text(
                             text = option,
                             style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 21.sp,
-                                lineHeight = 28.sp,
+                                fontSize = if (compactMode) 18.sp else 21.sp,
+                                lineHeight = if (compactMode) 24.sp else 28.sp,
                                 fontWeight = FontWeight.Bold
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
@@ -821,7 +836,7 @@ fun ResponsiveChoiceCards(
                             color = Color.Transparent,
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 70.dp)
+                                .heightIn(min = if (compactMode) 58.dp else 70.dp)
                                 .drawBehind {
                                     drawTactilePondKeycap(
                                         topColor = faceColor,

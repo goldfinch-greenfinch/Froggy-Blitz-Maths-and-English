@@ -2004,9 +2004,13 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
 
     fun selectPondBiome(biomeId: String) {
         val profileId = _activeProfileId.value ?: return
-        soundPlayer.playEquip()
         viewModelScope.launch {
-            repository.setEquippedBiome(profileId, biomeId, currentSeason)
+            val updated = repository.setEquippedBiome(profileId, biomeId, currentSeason)
+            if (updated != null) {
+                soundPlayer.playEquip()
+            } else {
+                soundPlayer.playLockedBump()
+            }
         }
     }
 

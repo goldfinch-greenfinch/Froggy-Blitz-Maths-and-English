@@ -115,6 +115,7 @@ object PondCollectibleCatalog {
     const val MAX_EQUIPPED_CRITTERS = 3
     const val MAX_PET_UNLOCK_LEVEL = 5000
     const val DEFAULT_BIOME_ID = "biome_sunny_pond"
+    const val EXPLICIT_DEFAULT_BIOME_ID = "biome_sunny_pond_manual"
 
     val critters: List<PondCritter> = listOf(
         // --- Tier 1: Common Starter Pond Bugs & Snails (Levels 25–100) ---
@@ -526,8 +527,10 @@ object PondCollectibleCatalog {
 
     fun critterById(id: String): PondCritter? = byIdMap[id] as? PondCritter
 
-    fun biomeById(id: String): PondBiome =
-        (byIdMap[id] as? PondBiome) ?: biomes.first()
+    fun biomeById(id: String): PondBiome {
+        if (id == EXPLICIT_DEFAULT_BIOME_ID) return biomes.first()
+        return (byIdMap[id] as? PondBiome) ?: biomes.first()
+    }
 
     fun seasonalBiomeFor(season: SeasonalEvent): PondBiome? =
         if (!season.isActiveHoliday) null else biomes.firstOrNull { it.seasonalEvent == season }
@@ -541,13 +544,17 @@ object PondCollectibleCatalog {
         (biome.seasonalEvent != null && biome.seasonalEvent == activeSeason)
 
     /**
-     * Resolves the biome to show: if the player is on the default sunny pond and a UK holiday
-     * season is active, automatically showcase the festive seasonal pond!
+     * Resolves the biome to show: if the player is on the untouched default sunny pond and a UK holiday
+     * season is active, automatically showcase the festive seasonal pond. If the player explicitly picked
+     * Sunny Lily Pond (EXPLICIT_DEFAULT_BIOME_ID), always honour their choice!
      */
     fun effectiveBiome(
         equippedBiomeId: String,
         activeSeason: SeasonalEvent = SeasonalCalendar.currentSeason()
     ): PondBiome {
+        if (equippedBiomeId == EXPLICIT_DEFAULT_BIOME_ID) {
+            return biomes.first()
+        }
         if (equippedBiomeId == DEFAULT_BIOME_ID && activeSeason.isActiveHoliday) {
             seasonalBiomeFor(activeSeason)?.let { return it }
         }

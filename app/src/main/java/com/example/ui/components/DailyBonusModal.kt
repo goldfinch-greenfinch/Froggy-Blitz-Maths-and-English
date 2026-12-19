@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -584,12 +585,19 @@ private fun DailyBonusGrandDayCard(
     val isToday = slot.state == DailyBonusSlotState.CLAIMABLE_TODAY
     val def = slot.definition
 
+    val unreachedCardBg = lerp(
+        MaterialTheme.colorScheme.surface,
+        MaterialTheme.colorScheme.tertiaryContainer,
+        0.52f
+    )
+    val grandTitleColor = if (isClaimed || isToday) InkCharcoal else MaterialTheme.colorScheme.onSurface
+
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = when {
             isClaimed -> Color(0xFFE7F9EE)
             isToday -> Color(0xFFFFF2C2)
-            else -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)
+            else -> unreachedCardBg
         },
         border = BorderStroke(
             width = if (isToday) 2.4.dp else 1.4.dp,
@@ -599,7 +607,7 @@ private fun DailyBonusGrandDayCard(
                 else -> FrogGold.copy(alpha = 0.55f)
             }
         ),
-        shadowElevation = if (isToday) 5.dp else 1.dp,
+        shadowElevation = if (isToday) 5.dp else 0.dp,
         modifier = Modifier
             .fillMaxWidth()
             .scale(pulseScale)
@@ -634,7 +642,7 @@ private fun DailyBonusGrandDayCard(
                     text = "Day 7 Grand Pond Prize!",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.ExtraBold,
-                    color = InkCharcoal
+                    color = grandTitleColor
                 )
                 val grandSub = if (activeSeason.isActiveHoliday) {
                     "+${def.stars} ★ • ${def.keys} Keys • ${activeSeason.displayName} Surprise!"

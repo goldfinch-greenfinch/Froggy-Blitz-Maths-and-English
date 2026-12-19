@@ -8,11 +8,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,6 +63,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -197,7 +202,7 @@ fun PetDetailScreen(
                     FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(end = 188.dp),
+                            .padding(end = 196.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -438,6 +443,7 @@ fun PetDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(
+                                    modifier = Modifier.weight(1f),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
@@ -452,9 +458,12 @@ fun PetDetailScreen(
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.testTag("pet_bond_level_text")
                                     )
                                 }
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "${(effectiveCare.bondLevelProgress * 100).toInt()}%",
                                     style = MaterialTheme.typography.labelMedium,
@@ -672,23 +681,40 @@ private fun PetFoodMenuCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                foodMenu.forEach { food ->
-                    val isUnlocked = PetFoodCatalog.isFoodUnlockedForCritter(food, critterId, unlockedFoodIds)
-                    val isSelected = isUnlocked && selectedFood.id == food.id
-                    PetFoodOptionCard(
-                        food = food,
-                        isUnlocked = isUnlocked,
-                        isSelected = isSelected,
-                        onClick = {
-                            if (isUnlocked) onSelectFood(food) else onTapLockedFood(food)
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val columns = if (maxWidth >= 420.dp) 3 else 2
+                val rows = remember(foodMenu, columns) { foodMenu.chunked(columns) }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    rows.forEach { rowFoods ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            rowFoods.forEach { food ->
+                                val isUnlocked = PetFoodCatalog.isFoodUnlockedForCritter(food, critterId, unlockedFoodIds)
+                                val isSelected = isUnlocked && selectedFood.id == food.id
+                                PetFoodOptionCard(
+                                    food = food,
+                                    isUnlocked = isUnlocked,
+                                    isSelected = isSelected,
+                                    onClick = {
+                                        if (isUnlocked) onSelectFood(food) else onTapLockedFood(food)
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                )
+                            }
+                            repeat(columns - rowFoods.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
                         }
-                    )
+                    }
                 }
             }
 
@@ -731,42 +757,57 @@ private fun PetFoodOptionCard(
     food: PetFoodItem,
     isUnlocked: Boolean,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val treatInfo = remember(food.id) { food.toTreatInfo() }
     val primaryColor = Color(food.primaryHex)
+    val accentColor = Color(food.accentHex)
     val rarityColor = Color(food.rarity.borderHex)
     val rarityBg = Color(food.rarity.badgeBgHex)
     val rarityText = Color(food.rarity.badgeTextHex)
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val surfaceVariantColor = MaterialTheme.colorScheme.surfaceVariant
+    val isDark = surfaceColor.luminance() < 0.5f
+
+    // Always use 100% opaque blended surfaces so elevation & borders render crisply without muddy alpha artifacts
+    val cardBg = when {
+        isSelected -> if (isDark) lerp(surfaceColor, SproutEmerald, 0.24f) else Color(0xFFECFDF3)
+        isUnlocked -> lerp(surfaceColor, accentColor, if (isDark) 0.16f else 0.34f)
+        else -> lerp(surfaceColor, surfaceVariantColor, 0.72f)
+    }
+    val titleColor = when {
+        isUnlocked -> MaterialTheme.colorScheme.onSurface
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val metaColor = when {
+        isUnlocked -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
+    }
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        color = when {
-            isSelected -> Color(0xFFECFDF3)
-            isUnlocked -> Color(food.accentHex).copy(alpha = 0.45f)
-            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-        },
+        shape = RoundedCornerShape(18.dp),
+        color = cardBg,
         border = BorderStroke(
-            width = if (isSelected) 2.4.dp else 1.2.dp,
+            width = if (isSelected) 2.2.dp else 1.2.dp,
             color = when {
                 isSelected -> SproutEmerald
-                isUnlocked -> primaryColor.copy(alpha = 0.60f)
+                isUnlocked -> primaryColor.copy(alpha = 0.55f)
                 else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
             }
         ),
-        shadowElevation = if (isSelected) 4.dp else 1.dp,
-        modifier = Modifier
+        shadowElevation = if (isSelected) 3.dp else 0.dp,
+        modifier = modifier
             .minimumInteractiveComponentSize()
-            .width(120.dp)
             .testTag(if (isUnlocked) "pet_food_option_${food.id}" else "pet_food_locked_${food.id}")
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
+                .fillMaxSize()
+                .padding(horizontal = 10.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+            verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)
         ) {
             // Top badge: Selected check, Classic, or Rarity pill
             Surface(
@@ -779,7 +820,7 @@ private fun PetFoodOptionCard(
                 border = if (isSelected) null else BorderStroke(0.8.dp, if (food.isStarter) SkyCerulean else rarityColor)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
@@ -816,7 +857,7 @@ private fun PetFoodOptionCard(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = if (isUnlocked) Color.White else Color.White.copy(alpha = 0.55f),
+                    color = if (isUnlocked) Color.White else lerp(cardBg, Color.White, 0.55f),
                     border = BorderStroke(
                         1.4.dp,
                         if (isUnlocked) primaryColor.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
@@ -853,7 +894,7 @@ private fun PetFoodOptionCard(
                 text = if (isUnlocked) food.shortLabel else stringResource(R.string.pet_food_locked_label),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.ExtraBold,
-                color = if (isUnlocked) InkCharcoal else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = titleColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
@@ -867,7 +908,7 @@ private fun PetFoodOptionCard(
                 },
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = if (isUnlocked) InkMuted else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                color = metaColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center

@@ -11,6 +11,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -315,40 +316,51 @@ private fun PhonicsSoundButtonsView(visual: EnglishVisual.PhonicsSoundButtons) {
     ) {
         if (visual.isSplitDigraph && visual.segments.size >= 3) {
             // Render split digraph with a curved rainbow arc underneath connecting vowel and final 'e'
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    visual.segments.forEachIndexed { idx, seg ->
-                        val isHighlighted = idx == visual.highlightIndex ||
-                            idx in visual.barIndices ||
-                            (idx == visual.segments.lastIndex && (seg == "e" || seg == "?"))
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (isHighlighted) BerryPlumSoft else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                            border = BorderStroke(
-                                2.dp,
-                                if (isHighlighted) BerryPlum else MaterialTheme.colorScheme.outline
-                            ),
-                            modifier = Modifier.widthIn(min = 56.dp)
-                        ) {
-                            Text(
-                                text = seg,
-                                style = MaterialTheme.typography.headlineMedium.copy(fontSize = 34.sp),
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (isHighlighted) BerryPlumOnSoft else MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                            )
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                val segCount = visual.segments.size.coerceAtLeast(3)
+                val gapDp = if (maxWidth < 320.dp || segCount >= 5) 5.dp else 8.dp
+                val rawTileWidth = ((maxWidth - gapDp * (segCount - 1)) / segCount).coerceAtMost(58.dp).coerceAtLeast(38.dp)
+                val totalStripWidth = rawTileWidth * segCount + gapDp * (segCount - 1)
+                val tileFontSize = if (rawTileWidth < 48.dp) 26.sp else 32.sp
+
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(gapDp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        visual.segments.forEachIndexed { idx, seg ->
+                            val isHighlighted = idx == visual.highlightIndex ||
+                                idx in visual.barIndices ||
+                                (idx == visual.segments.lastIndex && (seg == "e" || seg == "?"))
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isHighlighted) BerryPlumSoft else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                border = BorderStroke(
+                                    2.dp,
+                                    if (isHighlighted) BerryPlum else MaterialTheme.colorScheme.outline
+                                ),
+                                modifier = Modifier.width(rawTileWidth)
+                            ) {
+                                Text(
+                                    text = seg,
+                                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = tileFontSize),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isHighlighted) BerryPlumOnSoft else MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp)
+                                )
+                            }
                         }
                     }
-                }
-                Canvas(
-                    modifier = Modifier
-                        .width((visual.segments.size * 64).dp)
-                        .height(28.dp)
-                ) {
+                    Canvas(
+                        modifier = Modifier
+                            .width(totalStripWidth)
+                            .height(28.dp)
+                    ) {
                     val segCount = visual.segments.size.coerceAtLeast(3)
                     val segWidth = size.width / segCount.toFloat()
                     val vowelIdx = if (visual.highlightIndex in 0 until segCount - 1) {
@@ -397,6 +409,7 @@ private fun PhonicsSoundButtonsView(visual: EnglishVisual.PhonicsSoundButtons) {
                             )
                         }
                     }
+                }
                 }
             }
         } else {

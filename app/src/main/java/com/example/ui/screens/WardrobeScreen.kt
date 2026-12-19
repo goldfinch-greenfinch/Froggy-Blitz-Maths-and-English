@@ -39,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,6 +52,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -150,7 +152,7 @@ fun WardrobeScreen(
                 // Live Frog Preview Pond Stage with curved bottom edge & lily-pad podium
                 Surface(
                     shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp),
-                    color = Color.Transparent,
+                    color = MaterialTheme.colorScheme.surface,
                     shadowElevation = 4.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -174,7 +176,7 @@ fun WardrobeScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(end = 168.dp),
+                                .padding(end = 152.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
@@ -275,7 +277,8 @@ fun WardrobeScreen(
                                     border = BorderStroke(
                                         1.dp,
                                         if (cat == selectedCategory) SproutEmerald else MaterialTheme.colorScheme.outline
-                                    )
+                                    ),
+                                    modifier = Modifier.minimumInteractiveComponentSize()
                                 ) {
                                     Text(
                                         text = if (worn != null) "${cat.label}: ${worn.name}" else "${cat.label}: None",
@@ -309,7 +312,9 @@ fun WardrobeScreen(
                             },
                             shape = RoundedCornerShape(16.dp),
                             color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier.testTag("wardrobe_tab_${cat.name.lowercase()}")
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("wardrobe_tab_${cat.name.lowercase()}")
                         ) {
                             Text(
                                 text = "${cat.label} ($countOwned)",
@@ -325,9 +330,7 @@ fun WardrobeScreen(
                 // Items Grid for Selected Category
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 136.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .navigationBarsPadding(),
+                    modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -433,8 +436,8 @@ private fun WardrobeItemCard(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = when {
-                !isOwned -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f)
-                isEquipped -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                !isOwned -> lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceVariant, 0.56f)
+                isEquipped -> lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primaryContainer, 0.72f)
                 isDarkMythic -> Color(0xFF1F1642)
                 else -> MaterialTheme.colorScheme.surface
             }

@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -218,7 +219,7 @@ fun ShopScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(end = 168.dp),
+                        .padding(end = 152.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -235,7 +236,7 @@ fun ShopScreen(
                             text = "Mystery Pond Shop",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             color = MaterialTheme.colorScheme.onBackground
                         )
@@ -539,7 +540,7 @@ private fun ShopAccessoryCard(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(
             containerColor = when {
-                isOwned -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+                isOwned -> lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primaryContainer, 0.45f)
                 tier >= 6 -> Color(0xFF1F1642)
                 else -> MaterialTheme.colorScheme.surface
             }
@@ -584,22 +585,28 @@ private fun ShopAccessoryCard(
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = rarityBg,
-                    border = BorderStroke(1.dp, rarityBorder)
+                    border = BorderStroke(1.dp, rarityBorder),
+                    modifier = Modifier.weight(1f, fill = false)
                 ) {
                     Text(
                         text = "T$tier • ${accessory.rarity.label}",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = rarityFg,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
+
+                Spacer(modifier = Modifier.width(4.dp))
 
                 Text(
                     text = accessory.category.label,
                     style = MaterialTheme.typography.labelSmall,
                     color = cardMetaColor,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 

@@ -868,12 +868,22 @@ class MathsRepository(private val db: AppDatabase) {
             com.example.domain.gamification.SeasonalCalendar.currentSeason()
     ): ChildProfileEntity? = db.withTransaction {
         val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
-        val biome = PondCollectibleCatalog.biomes.firstOrNull { it.id == biomeId } ?: return@withTransaction null
+        val canonicalId = if (biomeId == PondCollectibleCatalog.EXPLICIT_DEFAULT_BIOME_ID) {
+            PondCollectibleCatalog.DEFAULT_BIOME_ID
+        } else {
+            biomeId
+        }
+        val biome = PondCollectibleCatalog.biomes.firstOrNull { it.id == canonicalId } ?: return@withTransaction null
         val ownedIds = pondCollectibleDao.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
         if (!PondCollectibleCatalog.isBiomeAvailable(biome, ownedIds, activeSeason)) {
             return@withTransaction null
         }
-        val updated = profile.copy(equippedBiomeId = biome.id)
+        val storedBiomeId = if (biome.id == PondCollectibleCatalog.DEFAULT_BIOME_ID) {
+            PondCollectibleCatalog.EXPLICIT_DEFAULT_BIOME_ID
+        } else {
+            biome.id
+        }
+        val updated = profile.copy(equippedBiomeId = storedBiomeId)
         profileDao.updateProfile(updated)
         updated
     }
