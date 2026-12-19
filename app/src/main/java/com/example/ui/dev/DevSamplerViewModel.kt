@@ -884,6 +884,7 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
 
     override fun onCleared() {
         autoAdvanceJob?.cancel()
+        soundPlayer.shutdown()
         speechEngine.shutdown()
         super.onCleared()
     }

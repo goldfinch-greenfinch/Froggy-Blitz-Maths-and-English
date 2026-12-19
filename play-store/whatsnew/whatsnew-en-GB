@@ -1,4 +1,4 @@
+• Fixed in-app sound effects playback with a rebuilt low-latency streaming audio mixer for taps, chimes, pet foley, and frog croaks
+• Hardware volume buttons now adjust media and sound effects volume directly across all screens
 • Refined pond mini-games (Lily-Pad Spinner, Treasure Chests, Lucky Lily Pads, Frog Hop & Tadpole Wheel) for smoother play
-• Improved Android Back navigation during pond bonus encounters
-• Equipped rare frog skins now display consistently across Progress and Session Summary screens
-• General stability, audio reliability, Dark Mode legibility, and accessibility polish
+• Improved Android Back navigation, Dark Mode legibility, and rare frog skin display across screens

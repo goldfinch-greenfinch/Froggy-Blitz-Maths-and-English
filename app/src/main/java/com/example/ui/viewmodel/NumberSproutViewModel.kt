@@ -210,6 +210,11 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun selectProfile(profileId: Long) {
+        val selected = profiles.value.firstOrNull { it.id == profileId }
+        if (selected != null) {
+            soundPlayer.isEnabled = selected.soundEnabled
+            speechEngine.isEnabled = selected.soundEnabled
+        }
         soundPlayer.playTap()
         val switchingProfile = _activeProfileId.value != profileId
         if (switchingProfile) {
@@ -220,7 +225,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
             _shopState.value = ShopUiState()
             _lastDailyBonusOutcome.value = null
         }
-        _activeProfileSnapshot.value = profiles.value.firstOrNull { it.id == profileId }
+        _activeProfileSnapshot.value = selected
         _activeProfileId.value = profileId
         viewModelScope.launch {
             repository.ensureAllCategoriesSeeded(profileId)
@@ -231,6 +236,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         flushActiveSessionTimestamp()
         autoAdvanceJob?.cancel()
         speechEngine.stop()
+        soundPlayer.isEnabled = true
+        speechEngine.isEnabled = true
         _activeProfileId.value = null
         _activeProfileSnapshot.value = null
         _drillDownCategoryId.value = null
@@ -2189,6 +2196,11 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         persistenceScope.launch {
             repository.updateSessionEndedAt(sessionId, now)
         }
+    }
+
+    fun pauseAudioOnBackground() {
+        soundPlayer.pausePlayback()
+        speechEngine.stop()
     }
 
     override fun onCleared() {

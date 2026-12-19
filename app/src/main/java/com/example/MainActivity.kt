@@ -1,5 +1,6 @@
 package com.example
 
+import android.media.AudioManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -76,6 +77,7 @@ fun petDetailRoute(critterId: String): String = "pet_detail/$critterId"
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        volumeControlStream = AudioManager.STREAM_MUSIC
         enableEdgeToEdge()
         setContent {
             val activeSeason = remember { SeasonalCalendar.currentSeason() }
@@ -95,6 +97,7 @@ fun NumberSproutApp(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
                 viewModel.flushActiveSessionTimestamp()
+                viewModel.pauseAudioOnBackground()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
