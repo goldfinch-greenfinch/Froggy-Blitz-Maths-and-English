@@ -23,7 +23,7 @@ enum class FrogspawnType(
     PEARL(
         displayName = "Pearl Spawn",
         shortName = "Pearl",
-        goldValue = 2,
+        goldValue = 3,
         jellyColorHex = 0xFFD9F7EC,
         coreColorHex = 0xFF1F3B36,
         rimColorHex = 0xFF8BE2C8,
@@ -32,7 +32,7 @@ enum class FrogspawnType(
     EMERALD(
         displayName = "Emerald Spawn",
         shortName = "Emerald",
-        goldValue = 4,
+        goldValue = 6,
         jellyColorHex = 0xFFA6F4DC,
         coreColorHex = 0xFF0A6648,
         rimColorHex = 0xFF34D399,
@@ -41,7 +41,7 @@ enum class FrogspawnType(
     GOLDEN(
         displayName = "Golden Spawn",
         shortName = "Golden",
-        goldValue = 6,
+        goldValue = 10,
         jellyColorHex = 0xFFFFEFA8,
         coreColorHex = 0xFF8A5200,
         rimColorHex = 0xFFFFCA3A,
@@ -131,16 +131,17 @@ object FrogspawnDefenceEngine {
 
     const val ROUND_DURATION_SECONDS = 14f
     const val INITIAL_EGG_COUNT = 7
-    const val MAX_ACTIVE_PREDATORS = 6
+    const val MAX_ACTIVE_PREDATORS = 9
     const val EAT_DISTANCE_NORM = 0.055f
     const val DEFAULT_REPEL_RADIUS_NORM = 0.135f
+    const val MAX_SPEED_MULTIPLIER = 2.00f
 
     private const val CENTER_X = 0.5f
     private const val CENTER_Y = 0.5f
 
     /**
      * Generates a tidy, organic cluster of 7 frogspawn eggs in the middle of the pond:
-     * 3 Pearl (2 Gold), 2 Emerald (4 Gold), and 2 Golden (6 Gold) -> up to 26 Gold total.
+     * 3 Pearl (3 Gold), 2 Emerald (6 Gold), and 2 Golden (10 Gold) -> up to 41 Gold total.
      */
     fun createInitialFrogspawn(rng: Random = Random.Default): List<FrogspawnEgg> {
         val types = listOf(
@@ -178,12 +179,21 @@ object FrogspawnDefenceEngine {
     }
 
     /**
-     * Spawn interval gently quickens as the round progresses so kids start confident
-     * and finish with an exciting final rush.
+     * Progressive predator speed multiplier (1.0× at start → 2.0× by the finale) so
+     * defending the frogspawn ramps up into an exciting final rush!
+     */
+    fun speedMultiplierForElapsed(elapsedSec: Float): Float {
+        val progress = (elapsedSec / ROUND_DURATION_SECONDS).coerceIn(0f, 1f)
+        val curved = 0.35f * progress + 0.65f * progress * progress
+        return lerp(1.0f, MAX_SPEED_MULTIPLIER, curved)
+    }
+
+    /**
+     * Spawn interval steadily quickens as the round progresses (1.12s → 0.44s).
      */
     fun spawnIntervalForElapsed(elapsedSec: Float): Float {
         val progress = (elapsedSec / ROUND_DURATION_SECONDS).coerceIn(0f, 1f)
-        return lerp(1.18f, 0.68f, progress)
+        return lerp(1.12f, 0.44f, progress)
     }
 
     fun rollPredatorType(rng: Random = Random.Default): PredatorType {
@@ -221,8 +231,7 @@ object FrogspawnDefenceEngine {
             livingEggs[rng.nextInt(livingEggs.size)]
         }
 
-        val speedBoost = 1f + 0.22f * (elapsedSec / ROUND_DURATION_SECONDS).coerceIn(0f, 1f)
-        val speed = type.speedPerSec * speedBoost
+        val speed = type.speedPerSec * speedMultiplierForElapsed(elapsedSec)
         val dx = targetEgg.x - startX
         val dy = targetEgg.y - startY
         val angle = atan2(dy, dx)
@@ -248,18 +257,20 @@ object FrogspawnDefenceEngine {
     fun stepSimulation(
         predators: List<PondPredator>,
         eggs: List<FrogspawnEgg>,
-        dtSec: Float
+        dtSec: Float,
+        speedMultiplier: Float = 1f
     ): FrogspawnStepOutcome {
         if (dtSec <= 0f) {
             return FrogspawnStepOutcome(predators, eggs, emptyList())
         }
 
+        val clampedSpeedMult = speedMultiplier.coerceAtLeast(1f)
         val mutableEggs = eggs.toMutableList()
         val eatenThisStep = mutableListOf<FrogspawnEgg>()
         val nextPredators = ArrayList<PondPredator>(predators.size)
 
         for (predator in predators) {
-            val nextPhase = predator.swimPhase + dtSec * (if (predator.isFleeing) 18f else 9f)
+            val nextPhase = predator.swimPhase + dtSec * (if (predator.isFleeing) 18f else 9f * clampedSpeedMult)
             if (predator.isFleeing) {
                 val nx = predator.x + predator.vx * dtSec
                 val ny = predator.y + predator.vy * dtSec
@@ -285,7 +296,8 @@ object FrogspawnDefenceEngine {
             val dx = targetEgg.x - predator.x
             val dy = targetEgg.y - predator.y
             val dist = hypot(dx, dy)
-            val speed = hypot(predator.vx, predator.vy).coerceAtLeast(predator.type.speedPerSec)
+            val liveTargetSpeed = predator.type.speedPerSec * clampedSpeedMult
+            val speed = maxOf(hypot(predator.vx, predator.vy), liveTargetSpeed)
             val angle = atan2(dy, dx)
             val nx = predator.x + cos(angle) * speed * dtSec
             val ny = predator.y + sin(angle) * speed * dtSec

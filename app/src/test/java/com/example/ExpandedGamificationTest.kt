@@ -13,6 +13,7 @@ import com.example.domain.gamification.FrogStampCatalog
 import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.domain.gamification.StampRarity
 import com.example.domain.gamification.StampSetBonusEngine
+import com.example.domain.gamification.TadpoleWheelPrize
 import com.example.domain.gamification.TadpoleWheelSlice
 import com.example.domain.gamification.WorldEncounter
 import com.example.domain.gamification.WorldEncounterEngine
@@ -28,7 +29,7 @@ import kotlin.random.Random
 class ExpandedGamificationTest {
 
     @Test
-    fun worldEncounterPoolIncludesAllSixPondEncountersAndNeverSpawnsWheel() {
+    fun worldEncounterPoolIncludesAllEightPondEncountersAndNeverSpawnsWheel() {
         val rng = Random(2026)
         val trials = 20_000
         var slots = 0
@@ -37,6 +38,8 @@ class ExpandedGamificationTest {
         var frogHop = 0
         var flyFrenzy = 0
         var frogspawnDefence = 0
+        var tadpoleDash = 0
+        var croakChorus = 0
 
         repeat(trials) {
             when (WorldEncounterEngine.rollWorldEncounter(currentKeys = 1, ownedStampIds = emptySet(), rng = rng)) {
@@ -46,17 +49,21 @@ class ExpandedGamificationTest {
                 is WorldEncounter.RiskOrKeepHop -> frogHop++
                 is WorldEncounter.FlyFrenzy -> flyFrenzy++
                 is WorldEncounter.FrogspawnDefence -> frogspawnDefence++
+                is WorldEncounter.TadpoleDash -> tadpoleDash++
+                is WorldEncounter.CroakChorus -> croakChorus++
                 is WorldEncounter.TadpoleWheel ->
                     throw AssertionError("TadpoleWheel must only trigger on 15+ hot streak milestones")
             }
         }
 
-        assertTrue("Slot ~18%, got ${slots.toDouble() / trials}", slots.toDouble() / trials in 0.15..0.21)
-        assertTrue("LilyPads ~17%, got ${lilyPads.toDouble() / trials}", lilyPads.toDouble() / trials in 0.14..0.20)
-        assertTrue("FrogHop ~15%, got ${frogHop.toDouble() / trials}", frogHop.toDouble() / trials in 0.12..0.18)
-        assertTrue("Chest ~14%, got ${chests.toDouble() / trials}", chests.toDouble() / trials in 0.11..0.17)
-        assertTrue("FlyFrenzy ~18%, got ${flyFrenzy.toDouble() / trials}", flyFrenzy.toDouble() / trials in 0.15..0.21)
-        assertTrue("FrogspawnDefence ~18%, got ${frogspawnDefence.toDouble() / trials}", frogspawnDefence.toDouble() / trials in 0.15..0.21)
+        assertTrue("Slot ~12%, got ${slots.toDouble() / trials}", slots.toDouble() / trials in 0.09..0.15)
+        assertTrue("LilyPads ~12%, got ${lilyPads.toDouble() / trials}", lilyPads.toDouble() / trials in 0.09..0.15)
+        assertTrue("FrogHop ~11%, got ${frogHop.toDouble() / trials}", frogHop.toDouble() / trials in 0.08..0.14)
+        assertTrue("Chest ~12%, got ${chests.toDouble() / trials}", chests.toDouble() / trials in 0.09..0.15)
+        assertTrue("FlyFrenzy ~13%, got ${flyFrenzy.toDouble() / trials}", flyFrenzy.toDouble() / trials in 0.10..0.16)
+        assertTrue("FrogspawnDefence ~13%, got ${frogspawnDefence.toDouble() / trials}", frogspawnDefence.toDouble() / trials in 0.10..0.16)
+        assertTrue("TadpoleDash ~14%, got ${tadpoleDash.toDouble() / trials}", tadpoleDash.toDouble() / trials in 0.11..0.17)
+        assertTrue("CroakChorus ~13%, got ${croakChorus.toDouble() / trials}", croakChorus.toDouble() / trials in 0.10..0.16)
     }
 
     @Test
@@ -76,64 +83,70 @@ class ExpandedGamificationTest {
         val rng = Random(9001)
         val trials = 15_000
 
-        // Step 1: 68% safe -> 3 stars
+        // Step 1: 72% safe -> 8 stars
         var step1Safe = 0
         repeat(trials) {
             when (val res = WorldEncounterEngine.rollFrogHopStep(0, 0, emptySet(), emptySet(), rng)) {
                 is FrogHopStepOutcome.Safe -> {
                     step1Safe++
                     assertEquals(1, res.stepReached)
-                    assertEquals(3, res.newPotStars)
+                    assertEquals(8, res.newPotStars)
                     assertNull(res.bonusPrize)
                 }
                 is FrogHopStepOutcome.Splashed -> assertEquals(0, res.lostPotStars)
             }
         }
-        assertTrue("Step 1 safe ~68%, got ${step1Safe.toDouble() / trials}", step1Safe.toDouble() / trials in 0.65..0.71)
+        assertTrue("Step 1 safe ~72%, got ${step1Safe.toDouble() / trials}", step1Safe.toDouble() / trials in 0.69..0.75)
 
-        // Step 2: 52% safe -> 6 stars
+        // Step 2: 58% safe -> 16 stars
         var step2Safe = 0
         repeat(trials) {
-            when (val res = WorldEncounterEngine.rollFrogHopStep(1, 3, emptySet(), emptySet(), rng)) {
+            when (val res = WorldEncounterEngine.rollFrogHopStep(1, 8, emptySet(), emptySet(), rng)) {
                 is FrogHopStepOutcome.Safe -> {
                     step2Safe++
                     assertEquals(2, res.stepReached)
-                    assertEquals(6, res.newPotStars)
+                    assertEquals(16, res.newPotStars)
                     assertNull(res.bonusPrize)
                 }
-                is FrogHopStepOutcome.Splashed -> assertEquals(3, res.lostPotStars)
+                is FrogHopStepOutcome.Splashed -> assertEquals(8, res.lostPotStars)
             }
         }
-        assertTrue("Step 2 safe ~52%, got ${step2Safe.toDouble() / trials}", step2Safe.toDouble() / trials in 0.49..0.55)
+        assertTrue("Step 2 safe ~58%, got ${step2Safe.toDouble() / trials}", step2Safe.toDouble() / trials in 0.55..0.61)
 
-        // Step 3: 34% safe -> 12 stars + Pad 3 Mystery Bonus
+        // Step 3: 42% safe -> 32 stars + Pad 3 Mystery Bonus
         var step3Safe = 0
         var bonusGold = 0
         var bonusKeys = 0
         var bonusStamps = 0
         var bonusCollectibles = 0
         repeat(trials) {
-            when (val res = WorldEncounterEngine.rollFrogHopStep(2, 6, emptySet(), emptySet(), rng)) {
+            when (val res = WorldEncounterEngine.rollFrogHopStep(2, 16, emptySet(), emptySet(), rng)) {
                 is FrogHopStepOutcome.Safe -> {
                     step3Safe++
                     assertEquals(3, res.stepReached)
-                    assertEquals(12, res.newPotStars)
+                    assertEquals(32, res.newPotStars)
                     assertNotNull("Step 3 must award a bonus prize", res.bonusPrize)
-                    when (res.bonusPrize) {
-                        is FrogHopBonusPrize.ExtraGold -> bonusGold++
-                        is FrogHopBonusPrize.Key -> bonusKeys++
+                    when (val prize = res.bonusPrize) {
+                        is FrogHopBonusPrize.ExtraGold -> {
+                            assertEquals(18, prize.amount)
+                            bonusGold++
+                        }
+                        is FrogHopBonusPrize.Key -> {
+                            assertEquals(2, prize.count)
+                            bonusKeys++
+                        }
                         is FrogHopBonusPrize.Stamp -> bonusStamps++
                         is FrogHopBonusPrize.Collectible -> bonusCollectibles++
                         null -> throw AssertionError("Bonus prize cannot be null on Step 3")
                     }
                 }
-                is FrogHopStepOutcome.Splashed -> assertEquals(6, res.lostPotStars)
+                is FrogHopStepOutcome.Splashed -> assertEquals(16, res.lostPotStars)
             }
         }
-        assertTrue("Step 3 safe ~34%, got ${step3Safe.toDouble() / trials}", step3Safe.toDouble() / trials in 0.31..0.37)
-        assertTrue("Bonus extra gold should be ~40% of Step 3 wins", bonusGold.toDouble() / step3Safe in 0.36..0.44)
-        assertTrue("Bonus keys should be ~32% of Step 3 wins", bonusKeys.toDouble() / step3Safe in 0.28..0.36)
-        assertTrue("Bonus stamps should be ~16% of Step 3 wins", bonusStamps.toDouble() / step3Safe in 0.13..0.19)
+        assertTrue("Step 3 safe ~42%, got ${step3Safe.toDouble() / trials}", step3Safe.toDouble() / trials in 0.39..0.45)
+        assertTrue("Bonus extra gold should be ~35% of Step 3 wins", bonusGold.toDouble() / step3Safe in 0.31..0.39)
+        assertTrue("Bonus keys should be ~35% of Step 3 wins", bonusKeys.toDouble() / step3Safe in 0.31..0.39)
+        assertTrue("Bonus stamps should be ~18% of Step 3 wins", bonusStamps.toDouble() / step3Safe in 0.14..0.22)
         assertTrue("Bonus collectibles should be ~12% of Step 3 wins", bonusCollectibles.toDouble() / step3Safe in 0.09..0.15)
     }
 
@@ -151,6 +164,9 @@ class ExpandedGamificationTest {
             )
             counts[outcome.slice] = counts.getValue(outcome.slice) + 1
             assertEquals(outcome.slice.ordinal, outcome.sliceIndex)
+            if (outcome.prize is TadpoleWheelPrize.GoldStars) {
+                assertTrue("15-streak wheel should award at least 12★", outcome.prize.amount >= 12)
+            }
         }
 
         val totalWeight = TadpoleWheelSlice.entries.sumOf { it.weight }.toDouble()

@@ -36,6 +36,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
@@ -62,20 +64,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -97,6 +103,7 @@ import com.example.ui.theme.SproutEmerald
 import com.example.ui.theme.SunnyAmber
 import com.example.ui.theme.SunnyAmberOnSoft
 import com.example.ui.theme.SunnyAmberSoft
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -120,8 +127,8 @@ private data class PondSplashRing(
 
 /**
  * Interactive Pond Frogspawn Defence encounter!
- * Protect the cluster of Pearl (2 Gold), Emerald (4 Gold), and Golden (6 Gold) frogspawn
- * in the middle of the pond by tapping incoming predators to splash them away before time runs out!
+ * Protect the cluster of Pearl (3 Gold), Emerald (6 Gold), and Golden (10 Gold) frogspawn
+ * in the middle of the pond by tapping incoming predators as they speed up before time runs out!
  */
 @Composable
 fun FrogspawnDefenceEncounterOverlay(
@@ -197,7 +204,13 @@ fun FrogspawnDefenceEncounterOverlay(
                         }
                     }
 
-                    val step = FrogspawnDefenceEngine.stepSimulation(predators, eggs, dt)
+                    val speedMult = FrogspawnDefenceEngine.speedMultiplierForElapsed(elapsed)
+                    val step = FrogspawnDefenceEngine.stepSimulation(
+                        predators = predators,
+                        eggs = eggs,
+                        dtSec = dt,
+                        speedMultiplier = speedMult
+                    )
                     predators = step.predators
                     eggs = step.eggs
 
@@ -234,6 +247,7 @@ fun FrogspawnDefenceEncounterOverlay(
     val displaySurviving = if (encounter.isFinished) encounter.survivingEggs else liveSurvivingEggs
     val displayTotalEggs = if (encounter.isFinished) encounter.totalEggs else eggs.size
     val displayGold = if (encounter.isFinished) encounter.goldEarned else livePotentialGold
+    val displayBest = maxOf(encounter.bestScore, if (encounter.isFinished) displayGold else 0)
     val displayByType = if (encounter.isFinished) {
         encounter.survivingByType
     } else {
@@ -241,6 +255,8 @@ fun FrogspawnDefenceEncounterOverlay(
     }
 
     val isUrgent = phase == FrogspawnPhase.PLAYING && remainingSec <= 3.5f
+    val elapsedForHud = (FrogspawnDefenceEngine.ROUND_DURATION_SECONDS - remainingSec).coerceAtLeast(0f)
+    val liveSpeedMultiplier = FrogspawnDefenceEngine.speedMultiplierForElapsed(elapsedForHud)
     val timerFraction = (remainingSec / FrogspawnDefenceEngine.ROUND_DURATION_SECONDS).coerceIn(0f, 1f)
     val secondsDisplay = ceil(remainingSec.toDouble()).toInt().coerceAtLeast(0)
 
@@ -440,8 +456,24 @@ fun FrogspawnDefenceEncounterOverlay(
                                 }
                             }
                     ) {
-                        val arenaW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-                        val arenaH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+                        val textMeasurer = rememberTextMeasurer()
+                        val eggValueLabels = remember(textMeasurer) {
+                            FrogspawnType.entries.associateWith { type ->
+                                val badgeColor = when (type) {
+                                    FrogspawnType.GOLDEN -> Color(0xFF5C3300)
+                                    FrogspawnType.EMERALD -> Color(0xFF064E3B)
+                                    FrogspawnType.PEARL -> Color(0xFF153632)
+                                }
+                                textMeasurer.measure(
+                                    text = "${type.goldValue}",
+                                    style = TextStyle(
+                                        color = badgeColor,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                )
+                            }
+                        }
 
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             drawTopDownPondBackdrop(
@@ -449,9 +481,27 @@ fun FrogspawnDefenceEncounterOverlay(
                                 isCelebration = phase == FrogspawnPhase.FINISHED && liveSurvivingEggs > 0
                             )
 
-                            // Frogspawn eggs clustered in the middle of the pond
-                            for (egg in eggs) {
-                                if (!egg.isAlive) continue
+                            // Soft translucent jelly cushion unifying the living frogspawn nest
+                            val livingEggs = eggs.filter { it.isAlive }
+                            if (livingEggs.isNotEmpty()) {
+                                val pondCenter = Offset(size.width * 0.5f, size.height * 0.5f)
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            Color(0xFFCFFAF4).copy(alpha = 0.24f),
+                                            Color(0xFF7BE8E0).copy(alpha = 0.10f),
+                                            Color.Transparent
+                                        ),
+                                        center = pondCenter,
+                                        radius = size.minDimension * 0.21f
+                                    ),
+                                    radius = size.minDimension * 0.21f,
+                                    center = pondCenter
+                                )
+                            }
+
+                            // Frogspawn eggs clustered in the middle of the pond + perfectly centered bobbing gold badges
+                            for (egg in livingEggs) {
                                 val bob = sin(waterPhase + egg.id * 1.1f) * 2.dp.toPx()
                                 val center = Offset(egg.x * size.width, egg.y * size.height + bob)
                                 drawFrogspawnEgg(
@@ -460,6 +510,16 @@ fun FrogspawnDefenceEncounterOverlay(
                                     minDim = size.minDimension,
                                     waterPhase = waterPhase
                                 )
+                                val measured = eggValueLabels[egg.type]
+                                if (measured != null) {
+                                    drawText(
+                                        textLayoutResult = measured,
+                                        topLeft = Offset(
+                                            x = center.x - measured.size.width * 0.5f,
+                                            y = center.y - measured.size.height * 0.5f
+                                        )
+                                    )
+                                }
                             }
 
                             // Incoming & fleeing predators
@@ -483,17 +543,23 @@ fun FrogspawnDefenceEncounterOverlay(
                                 }
                                 drawCircle(
                                     color = baseColor.copy(alpha = alpha * 0.85f),
-                                    radius = (10f + p * (if (ring.isHit) 30f else 20f)).dp.toPx(),
+                                    radius = (10f + p * (if (ring.isHit) 32f else 20f)).dp.toPx(),
                                     center = Offset(cx, cy),
                                     style = Stroke(width = (if (ring.isHit) 2.8f else 1.8f).dp.toPx())
                                 )
                                 if (ring.isHit) {
+                                    drawCircle(
+                                        color = Color.White.copy(alpha = alpha * 0.55f),
+                                        radius = (5f + p * 18f).dp.toPx(),
+                                        center = Offset(cx, cy),
+                                        style = Stroke(width = 1.6.dp.toPx())
+                                    )
                                     for (d in 0 until 6) {
                                         val ang = d * (PI / 3.0) + p * 0.5
-                                        val dist = (10f + p * 26f).dp.toPx()
+                                        val dist = (10f + p * 28f).dp.toPx()
                                         drawCircle(
                                             color = Color.White.copy(alpha = alpha),
-                                            radius = 2.6.dp.toPx(),
+                                            radius = (2.8f * alpha + 0.8f).dp.toPx(),
                                             center = Offset(
                                                 cx + (cos(ang) * dist).toFloat(),
                                                 cy + (sin(ang) * dist).toFloat()
@@ -504,44 +570,84 @@ fun FrogspawnDefenceEncounterOverlay(
                             }
                         }
 
-                        // Tiny crisp gold-value badges on each living frogspawn egg so players see which are worth 2, 4, or 6 Gold
-                        eggs.forEach { egg ->
-                            if (!egg.isAlive) return@forEach
-                            val badgeColor = when (egg.type) {
-                                FrogspawnType.GOLDEN -> Color(0xFF6B3D00)
-                                FrogspawnType.EMERALD -> Color(0xFF064E3B)
-                                FrogspawnType.PEARL -> Color(0xFF1F3B36)
-                            }
-                            Text(
-                                text = "${egg.type.goldValue}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                fontWeight = FontWeight.ExtraBold,
-                                color = badgeColor,
-                                modifier = Modifier.offset {
-                                    IntOffset(
-                                        x = (egg.x * arenaW - 9f).roundToInt(),
-                                        y = (egg.y * arenaH - 12f).roundToInt()
-                                    )
-                                }
-                            )
-                        }
-
-                        // Live safe-eggs badge in top-left corner of the pond
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF06251F).copy(alpha = 0.72f),
-                            border = BorderStroke(1.dp, Color(0xFF7BE8E0).copy(alpha = 0.55f)),
+                        // Live safe-eggs & speed badges in top-left corner of the pond
+                        Row(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .padding(10.dp)
+                                .padding(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "$displaySurviving/$displayTotalEggs Safe",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFF06251F).copy(alpha = 0.72f),
+                                border = BorderStroke(1.dp, Color(0xFF7BE8E0).copy(alpha = 0.55f))
+                            ) {
+                                Text(
+                                    text = "$displaySurviving/$displayTotalEggs Safe",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                            if (phase == FrogspawnPhase.PLAYING && liveSpeedMultiplier >= 1.15f) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (liveSpeedMultiplier >= 1.60f) GentleCoral.copy(alpha = 0.90f) else Color(0xFF06251F).copy(alpha = 0.76f),
+                                    border = BorderStroke(1.dp, if (liveSpeedMultiplier >= 1.60f) Color.White.copy(alpha = 0.85f) else SunnyAmber),
+                                    modifier = Modifier.testTag("frogspawn_speed_badge")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Bolt,
+                                            contentDescription = null,
+                                            tint = if (liveSpeedMultiplier >= 1.60f) Color.White else FrogGold,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Text(
+                                            text = "${String.format(Locale.US, "%.1f", liveSpeedMultiplier)}×",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (displayBest > 0) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFF06251F).copy(alpha = 0.72f),
+                                border = BorderStroke(1.dp, FrogGold.copy(alpha = 0.65f)),
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.EmojiEvents,
+                                        contentDescription = null,
+                                        tint = FrogGold,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.mini_game_best_label, "$displayBest Gold"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White
+                                    )
+                                }
+                            }
                         }
 
                         // Ready instruction overlay banner
@@ -588,6 +694,10 @@ fun FrogspawnDefenceEncounterOverlay(
                                     .padding(horizontal = 16.dp, vertical = 12.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
+                                if (encounter.isNewHighScore) {
+                                    NewHighScoreBadge(modifier = Modifier.testTag("frogspawn_new_high_badge"))
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                }
                                 Text(
                                     text = if (displayGold > 0) {
                                         stringResource(R.string.frogspawn_time_up)
@@ -607,6 +717,15 @@ fun FrogspawnDefenceEncounterOverlay(
                                     color = InkCharcoal,
                                     textAlign = TextAlign.Center
                                 )
+                                if (displayBest > 0) {
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Text(
+                                        text = stringResource(R.string.mini_game_best_label, "$displayBest Gold"),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = SkyCeruleanOnSoft
+                                    )
+                                }
                                 if (displayByType.isNotEmpty()) {
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Row(
@@ -746,21 +865,54 @@ private fun DrawScope.drawTopDownPondBackdrop(
     drawRect(
         brush = Brush.radialGradient(
             colors = listOf(
-                Color(0xFF1E8B8A),
-                Color(0xFF106469),
-                Color(0xFF083942)
+                Color(0xFF229996),
+                Color(0xFF106A70),
+                Color(0xFF073640)
             ),
             center = pondCenter,
             radius = size.maxDimension * 0.72f
         )
     )
 
+    // Subtle deep underwater river pebbles for pond-floor depth
+    val pebbleSpots = listOf(
+        Triple(0.22f, 0.24f, 11f),
+        Triple(0.76f, 0.28f, 9f),
+        Triple(0.28f, 0.76f, 10f),
+        Triple(0.72f, 0.74f, 12f),
+        Triple(0.50f, 0.20f, 8f),
+        Triple(0.54f, 0.82f, 9f)
+    )
+    pebbleSpots.forEach { (fx, fy, radDp) ->
+        drawOval(
+            color = Color(0xFF052931).copy(alpha = 0.34f),
+            topLeft = Offset(size.width * fx - radDp.dp.toPx(), size.height * fy - radDp.dp.toPx() * 0.7f),
+            size = Size(radDp.dp.toPx() * 2f, radDp.dp.toPx() * 1.4f)
+        )
+    }
+
+    // Drifting sunlit water caustic shimmer arcs
+    for (c in 0 until 4) {
+        val ang = waterPhase * 0.4f + c * 1.57f
+        val cx = pondCenter.x + cos(ang) * size.minDimension * 0.28f
+        val cy = pondCenter.y + sin(ang) * size.minDimension * 0.22f
+        drawArc(
+            color = Color(0xFFA6FAF0).copy(alpha = 0.14f),
+            startAngle = (c * 90f) + waterPhase * 15f,
+            sweepAngle = 70f,
+            useCenter = false,
+            topLeft = Offset(cx - 24.dp.toPx(), cy - 16.dp.toPx()),
+            size = Size(48.dp.toPx(), 32.dp.toPx()),
+            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+        )
+    }
+
     // Subtle concentric pond ripples radiating from the frogspawn sanctuary
     for (ring in 0 until 3) {
         val expand = ((waterPhase / (2f * PI.toFloat()) + ring * 0.33f) % 1f)
         val radius = size.minDimension * (0.14f + expand * 0.36f)
         drawCircle(
-            color = Color(0xFF8CF2EB).copy(alpha = (1f - expand) * 0.22f),
+            color = Color(0xFF8CF2EB).copy(alpha = (1f - expand) * 0.24f),
             radius = radius,
             center = pondCenter,
             style = Stroke(width = 1.6.dp.toPx())
@@ -769,31 +921,74 @@ private fun DrawScope.drawTopDownPondBackdrop(
 
     // Soft sanctuary glow behind central frogspawn nest
     drawCircle(
-        color = if (isCelebration) FrogGold.copy(alpha = 0.28f) else Color(0xFF7BE8E0).copy(alpha = 0.16f),
-        radius = size.minDimension * 0.20f,
+        brush = Brush.radialGradient(
+            colors = listOf(
+                if (isCelebration) FrogGold.copy(alpha = 0.34f) else Color(0xFF7BE8E0).copy(alpha = 0.22f),
+                Color.Transparent
+            ),
+            center = pondCenter,
+            radius = size.minDimension * 0.24f
+        ),
+        radius = size.minDimension * 0.24f,
         center = pondCenter
     )
 
-    // Decorative corner lily pads framing the pond rim
-    val padCenters = listOf(
-        Offset(size.width * 0.08f, size.height * 0.14f),
-        Offset(size.width * 0.92f, size.height * 0.16f),
-        Offset(size.width * 0.10f, size.height * 0.88f),
-        Offset(size.width * 0.90f, size.height * 0.86f)
+    // Decorative notched corner lily pads with veins & blooming lotus blossoms
+    val padSpecs = listOf(
+        Triple(Offset(size.width * 0.09f, size.height * 0.15f), 25f, true),
+        Triple(Offset(size.width * 0.91f, size.height * 0.16f), 145f, false),
+        Triple(Offset(size.width * 0.10f, size.height * 0.87f), 315f, false),
+        Triple(Offset(size.width * 0.90f, size.height * 0.85f), 205f, true)
     )
-    padCenters.forEachIndexed { idx, p ->
+    padSpecs.forEachIndexed { idx, (p, notchAngle, hasLotus) ->
         val bob = sin(waterPhase + idx * 1.5f) * 2.dp.toPx()
-        drawCircle(
-            color = Color(0xFF1F7A52).copy(alpha = 0.72f),
-            radius = 18.dp.toPx(),
-            center = Offset(p.x, p.y + bob)
+        val c = Offset(p.x, p.y + bob)
+        val r = 20.dp.toPx()
+        // Drop shadow in pond
+        drawCircle(Color(0xFF04262E).copy(alpha = 0.45f), r * 1.04f, Offset(c.x + 2.dp.toPx(), c.y + 3.dp.toPx()))
+        val padPath = Path().apply {
+            moveTo(c.x, c.y)
+            arcTo(
+                rect = Rect(center = c, radius = r),
+                startAngleDegrees = notchAngle + 18f,
+                sweepAngleDegrees = 324f,
+                forceMoveTo = false
+            )
+            close()
+        }
+        drawPath(
+            path = padPath,
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFF3CC27A), Color(0xFF1F8755), Color(0xFF115838)),
+                center = Offset(c.x - r * 0.2f, c.y - r * 0.2f),
+                radius = r * 1.3f
+            )
         )
-        drawCircle(
-            color = Color(0xFF6FE3A4).copy(alpha = 0.35f),
-            radius = 18.dp.toPx(),
-            center = Offset(p.x, p.y + bob),
-            style = Stroke(1.4.dp.toPx())
-        )
+        drawPath(padPath, Color(0xFF8FF5B8).copy(alpha = 0.45f), style = Stroke(1.3.dp.toPx()))
+        // Delicate leaf veins
+        for (v in 0 until 4) {
+            val vRad = (notchAngle + 65f + v * 68f) * PI / 180.0
+            drawLine(
+                color = Color(0xFF9DF7C0).copy(alpha = 0.35f),
+                start = c,
+                end = Offset(c.x + (cos(vRad) * r * 0.78f).toFloat(), c.y + (sin(vRad) * r * 0.78f).toFloat()),
+                strokeWidth = 1.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+        // Blooming pink lotus on two corners
+        if (hasLotus) {
+            val lc = Offset(c.x - r * 0.12f, c.y - r * 0.10f)
+            for (pet in 0 until 6) {
+                val a = pet * (PI / 3.0) + waterPhase * 0.08
+                drawCircle(
+                    color = if (pet % 2 == 0) Color(0xFFFF85B3) else Color(0xFFFFBBD4),
+                    radius = 4.2.dp.toPx(),
+                    center = Offset(lc.x + (cos(a) * 4.dp.toPx()).toFloat(), lc.y + (sin(a) * 4.dp.toPx()).toFloat())
+                )
+            }
+            drawCircle(FrogGold, 2.8.dp.toPx(), lc)
+        }
     }
 }
 
@@ -804,19 +999,39 @@ private fun DrawScope.drawFrogspawnEgg(
     waterPhase: Float
 ) {
     val r = (egg.type.radiusNorm * minDim).coerceIn(11.dp.toPx(), 18.dp.toPx())
-    val pulse = 1f + sin(waterPhase * 2f + egg.id) * 0.04f
+    val pulse = 1f + sin(waterPhase * 2f + egg.id) * 0.045f
     val pr = r * pulse
 
     if (egg.type == FrogspawnType.GOLDEN) {
         drawCircle(
-            color = FrogGold.copy(alpha = 0.32f),
-            radius = pr * 1.38f,
+            brush = Brush.radialGradient(
+                colors = listOf(FrogGold.copy(alpha = 0.42f), Color.Transparent),
+                center = center,
+                radius = pr * 1.55f
+            ),
+            radius = pr * 1.55f,
             center = center
         )
     }
-    // Translucent outer frogspawn jelly orb
+
+    // Soft underwater drop shadow
     drawCircle(
-        color = Color(egg.type.jellyColorHex).copy(alpha = 0.88f),
+        color = Color(0xFF05242B).copy(alpha = 0.32f),
+        radius = pr * 0.96f,
+        center = Offset(center.x + 1.2.dp.toPx(), center.y + 2.dp.toPx())
+    )
+
+    // Luminous 3D radial-gradient frogspawn jelly orb
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.92f),
+                Color(egg.type.jellyColorHex).copy(alpha = 0.90f),
+                Color(egg.type.rimColorHex).copy(alpha = 0.78f)
+            ),
+            center = Offset(center.x - pr * 0.25f, center.y - pr * 0.28f),
+            radius = pr * 1.22f
+        ),
         radius = pr,
         center = center
     )
@@ -826,18 +1041,34 @@ private fun DrawScope.drawFrogspawnEgg(
         center = center,
         style = Stroke(width = 1.8.dp.toPx())
     )
-    // Inner embryo nucleus
+
+    // Translucent soft inner embryo halo (kept subtle so the centered gold number stays crisp!)
     drawCircle(
-        color = Color(egg.type.coreColorHex).copy(alpha = 0.25f),
+        color = Color(egg.type.coreColorHex).copy(alpha = 0.16f),
         radius = pr * 0.56f,
         center = center
     )
-    // Glossy specular shine dot
+
+    // Glossy specular shine dot + tiny secondary glint
     drawCircle(
-        color = Color.White.copy(alpha = 0.82f),
-        radius = pr * 0.22f,
-        center = Offset(center.x - pr * 0.32f, center.y - pr * 0.34f)
+        color = Color.White.copy(alpha = 0.88f),
+        radius = pr * 0.21f,
+        center = Offset(center.x - pr * 0.34f, center.y - pr * 0.35f)
     )
+    drawCircle(
+        color = Color.White.copy(alpha = 0.55f),
+        radius = pr * 0.10f,
+        center = Offset(center.x + pr * 0.32f, center.y + pr * 0.34f)
+    )
+
+    if (egg.type == FrogspawnType.GOLDEN) {
+        val tw = 0.55f + 0.45f * ((sin(waterPhase * 2.5f + egg.id) + 1f) * 0.5f)
+        drawFourPointSparkle(
+            center = Offset(center.x + pr * 0.62f, center.y - pr * 0.62f),
+            r = 4.dp.toPx() * tw,
+            color = Color(0xFFFFF8C4).copy(alpha = tw)
+        )
+    }
 }
 
 private fun DrawScope.drawPondPredator(
@@ -850,20 +1081,27 @@ private fun DrawScope.drawPondPredator(
     val accentColor = Color(predator.type.accentColorHex)
 
     rotate(degrees = deg, pivot = center) {
+        // Subtle underwater shadow beneath predator
+        drawOval(
+            color = Color(0xFF04232B).copy(alpha = 0.35f),
+            topLeft = Offset(center.x - 13.dp.toPx(), center.y - 6.dp.toPx()),
+            size = Size(28.dp.toPx(), 16.dp.toPx())
+        )
+
         // Water wake V-trail behind swimming predator
-        val wakeAlpha = if (predator.isFleeing) 0.55f else 0.30f
+        val wakeAlpha = if (predator.isFleeing) 0.62f else 0.32f
         drawLine(
             color = Color(0xFFB5F8FF).copy(alpha = wakeAlpha),
             start = Offset(center.x - 12.dp.toPx(), center.y - 3.dp.toPx()),
-            end = Offset(center.x - 28.dp.toPx(), center.y - 12.dp.toPx()),
-            strokeWidth = 1.8.dp.toPx(),
+            end = Offset(center.x - 29.dp.toPx(), center.y - 13.dp.toPx()),
+            strokeWidth = 2.dp.toPx(),
             cap = StrokeCap.Round
         )
         drawLine(
             color = Color(0xFFB5F8FF).copy(alpha = wakeAlpha),
             start = Offset(center.x - 12.dp.toPx(), center.y + 3.dp.toPx()),
-            end = Offset(center.x - 28.dp.toPx(), center.y + 12.dp.toPx()),
-            strokeWidth = 1.8.dp.toPx(),
+            end = Offset(center.x - 29.dp.toPx(), center.y + 13.dp.toPx()),
+            strokeWidth = 2.dp.toPx(),
             cap = StrokeCap.Round
         )
 
@@ -872,111 +1110,192 @@ private fun DrawScope.drawPondPredator(
                 // Animated wagging forked tail fin
                 val tailPath = Path().apply {
                     moveTo(center.x - 11.dp.toPx(), center.y)
-                    lineTo(center.x - 22.dp.toPx(), center.y - 9.dp.toPx() + wiggle * 0.45f)
+                    lineTo(center.x - 23.dp.toPx(), center.y - 9.5.dp.toPx() + wiggle * 0.45f)
                     lineTo(center.x - 18.dp.toPx(), center.y + wiggle * 0.25f)
-                    lineTo(center.x - 22.dp.toPx(), center.y + 9.dp.toPx() + wiggle * 0.45f)
+                    lineTo(center.x - 23.dp.toPx(), center.y + 9.5.dp.toPx() + wiggle * 0.45f)
                     close()
                 }
                 drawPath(tailPath, accentColor)
-                // Side fins
+                // Swept pectoral side fins
                 drawOval(
-                    color = accentColor.copy(alpha = 0.9f),
-                    topLeft = Offset(center.x - 4.dp.toPx(), center.y - 13.dp.toPx()),
-                    size = Size(8.dp.toPx(), 7.dp.toPx())
+                    color = accentColor.copy(alpha = 0.92f),
+                    topLeft = Offset(center.x - 4.dp.toPx(), center.y - 13.5.dp.toPx()),
+                    size = Size(9.dp.toPx(), 7.dp.toPx())
                 )
                 drawOval(
-                    color = accentColor.copy(alpha = 0.9f),
-                    topLeft = Offset(center.x - 4.dp.toPx(), center.y + 6.dp.toPx()),
-                    size = Size(8.dp.toPx(), 7.dp.toPx())
+                    color = accentColor.copy(alpha = 0.92f),
+                    topLeft = Offset(center.x - 4.dp.toPx(), center.y + 6.5.dp.toPx()),
+                    size = Size(9.dp.toPx(), 7.dp.toPx())
                 )
-                // Streamlined pike body
+                // Streamlined 3D shaded pike body
                 drawOval(
-                    color = bodyColor,
-                    topLeft = Offset(center.x - 14.dp.toPx(), center.y - 8.dp.toPx()),
-                    size = Size(29.dp.toPx(), 16.dp.toPx())
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFF7CA9BA), bodyColor, Color(0xFF284754)),
+                        startY = center.y - 8.dp.toPx(),
+                        endY = center.y + 8.dp.toPx()
+                    ),
+                    topLeft = Offset(center.x - 14.dp.toPx(), center.y - 8.5.dp.toPx()),
+                    size = Size(30.dp.toPx(), 17.dp.toPx())
                 )
-                // Dorsal stripe
+                // Subtle scale stripes & gill arch
+                for (stripe in -1..1) {
+                    val sx = center.x + stripe * 5.dp.toPx() - 2.dp.toPx()
+                    drawLine(
+                        color = Color(0xFFBDE3F0).copy(alpha = 0.45f),
+                        start = Offset(sx, center.y - 5.dp.toPx()),
+                        end = Offset(sx - 2.dp.toPx(), center.y + 5.dp.toPx()),
+                        strokeWidth = 1.4.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+                // Dorsal spine highlight
                 drawLine(
-                    color = Color(0xFF9AC5D4).copy(alpha = 0.65f),
+                    color = Color(0xFFCFF3FF).copy(alpha = 0.72f),
                     start = Offset(center.x - 8.dp.toPx(), center.y),
                     end = Offset(center.x + 8.dp.toPx(), center.y),
                     strokeWidth = 2.dp.toPx(),
                     cap = StrokeCap.Round
                 )
                 // Bright eyes near snout
-                drawCircle(Color.White, 2.8.dp.toPx(), Offset(center.x + 9.dp.toPx(), center.y - 3.6.dp.toPx()))
-                drawCircle(Color.White, 2.8.dp.toPx(), Offset(center.x + 9.dp.toPx(), center.y + 3.6.dp.toPx()))
-                drawCircle(InkCharcoal, 1.4.dp.toPx(), Offset(center.x + 10.dp.toPx(), center.y - 3.6.dp.toPx()))
-                drawCircle(InkCharcoal, 1.4.dp.toPx(), Offset(center.x + 10.dp.toPx(), center.y + 3.6.dp.toPx()))
+                drawCircle(Color.White, 2.9.dp.toPx(), Offset(center.x + 9.5.dp.toPx(), center.y - 3.6.dp.toPx()))
+                drawCircle(Color.White, 2.9.dp.toPx(), Offset(center.x + 9.5.dp.toPx(), center.y + 3.6.dp.toPx()))
+                drawCircle(InkCharcoal, 1.5.dp.toPx(), Offset(center.x + 10.5.dp.toPx(), center.y - 3.6.dp.toPx()))
+                drawCircle(InkCharcoal, 1.5.dp.toPx(), Offset(center.x + 10.5.dp.toPx(), center.y + 3.6.dp.toPx()))
             }
 
             PredatorType.DIVING_BEETLE -> {
-                // Paddling legs on both sides
-                val legSwing = wiggle * 0.4f
+                // Paddling oar-legs on both sides
+                val legSwing = wiggle * 0.42f
                 for (l in -1..1) {
                     val lx = center.x + l * 5.dp.toPx()
                     drawLine(
                         color = accentColor,
                         start = Offset(lx, center.y - 6.dp.toPx()),
-                        end = Offset(lx - 3.dp.toPx() + legSwing, center.y - 13.dp.toPx()),
-                        strokeWidth = 2.dp.toPx(),
+                        end = Offset(lx - 3.5.dp.toPx() + legSwing, center.y - 13.5.dp.toPx()),
+                        strokeWidth = 2.2.dp.toPx(),
                         cap = StrokeCap.Round
                     )
                     drawLine(
                         color = accentColor,
                         start = Offset(lx, center.y + 6.dp.toPx()),
-                        end = Offset(lx - 3.dp.toPx() - legSwing, center.y + 13.dp.toPx()),
-                        strokeWidth = 2.dp.toPx(),
+                        end = Offset(lx - 3.5.dp.toPx() - legSwing, center.y + 13.5.dp.toPx()),
+                        strokeWidth = 2.2.dp.toPx(),
                         cap = StrokeCap.Round
                     )
                 }
-                // Glossy beetle shell
-                drawOval(
-                    color = bodyColor,
-                    topLeft = Offset(center.x - 12.dp.toPx(), center.y - 9.dp.toPx()),
-                    size = Size(24.dp.toPx(), 18.dp.toPx())
+                // Curved front antennae
+                drawLine(
+                    color = accentColor,
+                    start = Offset(center.x + 10.dp.toPx(), center.y - 3.dp.toPx()),
+                    end = Offset(center.x + 17.dp.toPx(), center.y - 8.dp.toPx()),
+                    strokeWidth = 1.4.dp.toPx(),
+                    cap = StrokeCap.Round
                 )
+                drawLine(
+                    color = accentColor,
+                    start = Offset(center.x + 10.dp.toPx(), center.y + 3.dp.toPx()),
+                    end = Offset(center.x + 17.dp.toPx(), center.y + 8.dp.toPx()),
+                    strokeWidth = 1.4.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                // Glossy metallic beetle shell with amber rim
+                drawOval(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFF4B5563), bodyColor, Color(0xFF111827)),
+                        center = Offset(center.x - 2.dp.toPx(), center.y - 3.dp.toPx()),
+                        radius = 15.dp.toPx()
+                    ),
+                    topLeft = Offset(center.x - 12.dp.toPx(), center.y - 9.5.dp.toPx()),
+                    size = Size(24.dp.toPx(), 19.dp.toPx())
+                )
+                drawOval(
+                    color = accentColor.copy(alpha = 0.85f),
+                    topLeft = Offset(center.x - 12.dp.toPx(), center.y - 9.5.dp.toPx()),
+                    size = Size(24.dp.toPx(), 19.dp.toPx()),
+                    style = Stroke(1.6.dp.toPx())
+                )
+                // Wing-case seam + glossy specular highlight
                 drawLine(
                     color = accentColor,
                     start = Offset(center.x - 10.dp.toPx(), center.y),
                     end = Offset(center.x + 6.dp.toPx(), center.y),
                     strokeWidth = 1.6.dp.toPx()
                 )
-                // Little pincers & bright eyes
-                drawCircle(Color(0xFFFFD166), 2.2.dp.toPx(), Offset(center.x + 9.dp.toPx(), center.y - 3.5.dp.toPx()))
-                drawCircle(Color(0xFFFFD166), 2.2.dp.toPx(), Offset(center.x + 9.dp.toPx(), center.y + 3.5.dp.toPx()))
+                drawOval(
+                    color = Color.White.copy(alpha = 0.35f),
+                    topLeft = Offset(center.x - 6.dp.toPx(), center.y - 6.5.dp.toPx()),
+                    size = Size(9.dp.toPx(), 3.8.dp.toPx())
+                )
+                // Glowing amber eyes
+                drawCircle(Color(0xFFFFD166), 2.3.dp.toPx(), Offset(center.x + 9.dp.toPx(), center.y - 3.6.dp.toPx()))
+                drawCircle(Color(0xFFFFD166), 2.3.dp.toPx(), Offset(center.x + 9.dp.toPx(), center.y + 3.6.dp.toPx()))
             }
 
             PredatorType.SNAPPING_CRAYFISH -> {
+                // Sweeping rear antennae whiskers
+                drawLine(
+                    color = accentColor.copy(alpha = 0.75f),
+                    start = Offset(center.x + 6.dp.toPx(), center.y - 4.dp.toPx()),
+                    end = Offset(center.x - 8.dp.toPx(), center.y - 14.dp.toPx()),
+                    strokeWidth = 1.2.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    color = accentColor.copy(alpha = 0.75f),
+                    start = Offset(center.x + 6.dp.toPx(), center.y + 4.dp.toPx()),
+                    end = Offset(center.x - 8.dp.toPx(), center.y + 14.dp.toPx()),
+                    strokeWidth = 1.2.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
                 // Tail fan
                 drawOval(
                     color = accentColor,
-                    topLeft = Offset(center.x - 21.dp.toPx(), center.y - 6.dp.toPx() + wiggle * 0.25f),
-                    size = Size(9.dp.toPx(), 12.dp.toPx())
+                    topLeft = Offset(center.x - 22.dp.toPx(), center.y - 6.5.dp.toPx() + wiggle * 0.25f),
+                    size = Size(10.dp.toPx(), 13.dp.toPx())
                 )
-                // Segmented red body
+                // Segmented 3D coral-red shell body
                 drawOval(
-                    color = bodyColor,
-                    topLeft = Offset(center.x - 14.dp.toPx(), center.y - 7.5.dp.toPx()),
-                    size = Size(24.dp.toPx(), 15.dp.toPx())
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFFFF8F75), bodyColor, Color(0xFF991B1B)),
+                        startY = center.y - 8.dp.toPx(),
+                        endY = center.y + 8.dp.toPx()
+                    ),
+                    topLeft = Offset(center.x - 14.dp.toPx(), center.y - 8.dp.toPx()),
+                    size = Size(25.dp.toPx(), 16.dp.toPx())
                 )
-                // Two bold front snapping claws
-                val clawWiggle = sin(predator.swimPhase * 1.4f) * 2.dp.toPx()
+                // Shell segment ridges
+                for (seg in -2..0) {
+                    val sx = center.x + seg * 4.5.dp.toPx()
+                    drawLine(
+                        color = Color(0xFF7F1D1D).copy(alpha = 0.55f),
+                        start = Offset(sx, center.y - 6.dp.toPx()),
+                        end = Offset(sx, center.y + 6.dp.toPx()),
+                        strokeWidth = 1.3.dp.toPx()
+                    )
+                }
+                // Two bold front snapping claws with opening V-pincers
+                val clawWiggle = sin(predator.swimPhase * 1.4f) * 2.2.dp.toPx()
                 drawOval(
                     color = accentColor,
-                    topLeft = Offset(center.x + 7.dp.toPx(), center.y - 12.dp.toPx() - clawWiggle),
-                    size = Size(10.dp.toPx(), 6.dp.toPx())
+                    topLeft = Offset(center.x + 7.dp.toPx(), center.y - 12.5.dp.toPx() - clawWiggle),
+                    size = Size(11.dp.toPx(), 6.5.dp.toPx())
                 )
                 drawOval(
                     color = accentColor,
                     topLeft = Offset(center.x + 7.dp.toPx(), center.y + 6.dp.toPx() + clawWiggle),
-                    size = Size(10.dp.toPx(), 6.dp.toPx())
+                    size = Size(11.dp.toPx(), 6.5.dp.toPx())
                 )
-                drawCircle(Color.White, 2.4.dp.toPx(), Offset(center.x + 7.dp.toPx(), center.y - 3.dp.toPx()))
-                drawCircle(Color.White, 2.4.dp.toPx(), Offset(center.x + 7.dp.toPx(), center.y + 3.dp.toPx()))
-                drawCircle(InkCharcoal, 1.2.dp.toPx(), Offset(center.x + 8.dp.toPx(), center.y - 3.dp.toPx()))
-                drawCircle(InkCharcoal, 1.2.dp.toPx(), Offset(center.x + 8.dp.toPx(), center.y + 3.dp.toPx()))
+                drawCircle(Color.White, 2.5.dp.toPx(), Offset(center.x + 7.5.dp.toPx(), center.y - 3.dp.toPx()))
+                drawCircle(Color.White, 2.5.dp.toPx(), Offset(center.x + 7.5.dp.toPx(), center.y + 3.dp.toPx()))
+                drawCircle(InkCharcoal, 1.3.dp.toPx(), Offset(center.x + 8.5.dp.toPx(), center.y - 3.dp.toPx()))
+                drawCircle(InkCharcoal, 1.3.dp.toPx(), Offset(center.x + 8.5.dp.toPx(), center.y + 3.dp.toPx()))
             }
+        }
+
+        // Startled splash bubbles trailing behind fleeing predators!
+        if (predator.isFleeing) {
+            drawCircle(Color.White.copy(alpha = 0.85f), 2.8.dp.toPx(), Offset(center.x - 19.dp.toPx(), center.y - 6.dp.toPx()))
+            drawCircle(Color(0xFFB8F8FF).copy(alpha = 0.85f), 2.1.dp.toPx(), Offset(center.x - 24.dp.toPx(), center.y + 5.dp.toPx()))
         }
     }
 }

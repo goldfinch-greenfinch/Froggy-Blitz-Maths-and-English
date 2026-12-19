@@ -169,5 +169,17 @@ interface PetFoodDao {
     suspend fun insertUnlockedFood(entity: UnlockedPetFoodEntity): Long
 }
 
+@Dao
+interface MiniGameStatDao {
+    @Query("SELECT * FROM mini_game_stats WHERE profileId = :profileId")
+    fun observeStatsForProfile(profileId: Long): Flow<List<MiniGameStatEntity>>
 
+    @Query("SELECT * FROM mini_game_stats WHERE profileId = :profileId")
+    suspend fun getStatsForProfile(profileId: Long): List<MiniGameStatEntity>
 
+    @Query("SELECT * FROM mini_game_stats WHERE profileId = :profileId AND gameId = :gameId LIMIT 1")
+    suspend fun getStat(profileId: Long, gameId: String): MiniGameStatEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertStat(entity: MiniGameStatEntity)
+}

@@ -8,6 +8,7 @@ import com.example.data.local.CategoryProgressEntity
 import com.example.data.local.ChildProfileEntity
 import com.example.data.local.ClaimedStampSetBonusEntity
 import com.example.data.local.CollectedStampEntity
+import com.example.data.local.MiniGameStatEntity
 import com.example.data.local.PetCareEntity
 import com.example.data.local.SessionCategoryDiffEntity
 import com.example.data.local.SessionRecordEntity
@@ -31,6 +32,8 @@ import com.example.domain.gamification.FrogSkin
 import com.example.domain.gamification.FrogStamp
 import com.example.domain.gamification.FrogStampCatalog
 import com.example.domain.gamification.LilyPadPrize
+import com.example.domain.gamification.MiniGameId
+import com.example.domain.gamification.MiniGameStatsEngine
 import com.example.domain.gamification.PetCareAction
 import com.example.domain.gamification.PetCareEngine
 import com.example.domain.gamification.PetCareSnapshot
@@ -51,7 +54,10 @@ data class RewardApplyResult(
     val profile: ChildProfileEntity,
     val newlyCompletedSets: List<StampSetBonusDefinition> = emptyList(),
     val newlyUnlockedCollectibles: List<PondCollectibleItem> = emptyList(),
-    val newlyUnlockedFoods: List<PetFoodItem> = emptyList()
+    val newlyUnlockedFoods: List<PetFoodItem> = emptyList(),
+    val isNewMiniGameHighScore: Boolean = false,
+    val miniGameHighScore: Int = 0,
+    val previousMiniGameHighScore: Int = 0
 )
 
 class MathsRepository(private val db: AppDatabase) {
@@ -63,6 +69,7 @@ class MathsRepository(private val db: AppDatabase) {
     private val pondCollectibleDao = db.pondCollectibleDao()
     private val petCareDao = db.petCareDao()
     private val petFoodDao = db.petFoodDao()
+    private val miniGameStatDao = db.miniGameStatDao()
 
     fun observeAllProfiles(): Flow<List<ChildProfileEntity>> = profileDao.observeAllProfiles()
 
@@ -97,6 +104,12 @@ class MathsRepository(private val db: AppDatabase) {
 
     fun observeUnlockedPetFoods(profileId: Long): Flow<List<UnlockedPetFoodEntity>> =
         petFoodDao.observeUnlockedFoods(profileId)
+
+    fun observeMiniGameStats(profileId: Long): Flow<List<MiniGameStatEntity>> =
+        miniGameStatDao.observeStatsForProfile(profileId)
+
+    suspend fun getMiniGameStats(profileId: Long): List<MiniGameStatEntity> =
+        miniGameStatDao.getStatsForProfile(profileId)
 
     suspend fun getUnlockedPetFoods(profileId: Long): List<UnlockedPetFoodEntity> =
         petFoodDao.getUnlockedFoods(profileId)
@@ -703,6 +716,65 @@ class MathsRepository(private val db: AppDatabase) {
         RewardApplyResult(
             profile = updatedProfile,
             newlyUnlockedFoods = unlockedFoods
+        )
+    }
+
+    /**
+     * Atomically records a completed mini-game run (always updating play count & high-score
+     * stats, even when [score] is 0), awards earned stars + optional bonus pet food, and returns
+     * whether this run set a brand-new personal high score.
+     */
+    suspend fun recordMiniGamePlayAndReward(
+        profileId: Long,
+        gameId: MiniGameId,
+        score: Int,
+        starsEarned: Int,
+        detailValue: Int,
+        sourceLabel: String
+    ): RewardApplyResult? = db.withTransaction {
+        val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
+        val safeStars = starsEarned.coerceAtLeast(0)
+        val now = System.currentTimeMillis()
+
+        val existingEntity = miniGameStatDao.getStat(profileId, gameId.id)
+        val recordOutcome = MiniGameStatsEngine.recordPlay(
+            existing = existingEntity?.toSnapshot(),
+            gameId = gameId,
+            score = score,
+            starsEarned = safeStars,
+            detailValue = detailValue,
+            nowMs = now
+        )
+        miniGameStatDao.upsertStat(recordOutcome.updated.toEntity(profileId))
+
+        val unlockedFoods = mutableListOf<PetFoodItem>()
+        if (safeStars > 0) {
+            val forageChance = when {
+                safeStars >= 16 -> 0.55f
+                safeStars >= 8 -> 0.30f
+                else -> 0f
+            }
+            val bonusFood = maybeUnlockBonusEncounterFood(
+                profileId = profileId,
+                chance = forageChance,
+                sourceLabel = sourceLabel,
+                maxRarity = if (safeStars >= 18) CollectibleRarity.EPIC else CollectibleRarity.RARE,
+                now = now
+            )
+            if (bonusFood != null) unlockedFoods.add(bonusFood)
+        }
+
+        val updatedProfile = if (safeStars > 0) {
+            profile.copy(stars = profile.stars + safeStars).also { profileDao.updateProfile(it) }
+        } else {
+            profile
+        }
+        RewardApplyResult(
+            profile = updatedProfile,
+            newlyUnlockedFoods = unlockedFoods,
+            isNewMiniGameHighScore = recordOutcome.isNewHighScore,
+            miniGameHighScore = recordOutcome.updated.highScore,
+            previousMiniGameHighScore = recordOutcome.previousHighScore
         )
     }
 

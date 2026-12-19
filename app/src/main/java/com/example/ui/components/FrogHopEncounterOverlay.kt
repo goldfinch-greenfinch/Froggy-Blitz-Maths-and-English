@@ -97,7 +97,7 @@ private val FROG_HOP_CONFETTI_COLORS = listOf(FrogGold, Color(0xFFFF85A2), Color
 
 /**
  * Push-your-luck Risk-or-Keep Frog Hop encounter!
- * Hop across up to 3 floating lily pads (3★ → 6★ → 12★ + Rare Bonus!).
+ * Hop across up to 3 floating lily pads (8★ → 16★ → 32★ + Rare Bonus!).
  * Features parabolic frog leap arcs, squash-and-stretch landings, pond ripples,
  * splash tumble animation on a miss, and dark-mode-safe high-contrast text.
  */
@@ -348,25 +348,80 @@ fun RiskOrKeepHopEncounterOverlay(
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val waterPhase = waterPhaseState.value
                             val crownPulse = crownPulseState.value
-                            // Water gradient
+                            // Sunlit sky-to-deep pond water gradient
                             drawRect(
                                 brush = Brush.verticalGradient(
-                                    colors = listOf(Color(0xFF147275), Color(0xFF0A434A))
+                                    colors = listOf(
+                                        Color(0xFF1F8E8A),
+                                        Color(0xFF136B70),
+                                        Color(0xFF0A4048)
+                                    )
                                 )
                             )
+                            // Soft horizon sunlit reflection band along upper water
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color(0xFFBFFAF0).copy(alpha = 0.24f),
+                                        Color.Transparent
+                                    ),
+                                    startY = 0f,
+                                    endY = size.height * 0.28f
+                                ),
+                                topLeft = Offset.Zero,
+                                size = Size(size.width, size.height * 0.28f)
+                            )
                             // Gentle animated water shimmer streaks
-                            for (line in 0 until 4) {
-                                val lx = ((waterPhase * 18f + line * 95f) % (size.width + 60f)) - 30f
-                                val ly = size.height * (0.20f + line * 0.19f)
+                            for (line in 0 until 5) {
+                                val lx = ((waterPhase * 18f + line * 82f) % (size.width + 64f)) - 32f
+                                val ly = size.height * (0.18f + line * 0.16f)
                                 drawLine(
-                                    color = Color(0xFF7BE8E0).copy(alpha = 0.22f),
+                                    color = Color(0xFF8FF5EC).copy(alpha = 0.22f),
                                     start = Offset(lx, ly),
-                                    end = Offset(lx + 34.dp.toPx(), ly),
-                                    strokeWidth = 2.dp.toPx()
+                                    end = Offset(lx + 32.dp.toPx(), ly),
+                                    strokeWidth = 1.8.dp.toPx()
+                                )
+                            }
+                            // Mossy left & right pond bank reeds framing the crossing
+                            val sway = sin(waterPhase) * 3.dp.toPx()
+                            listOf(
+                                Triple(8.dp.toPx(), 42.dp.toPx(), 1f),
+                                Triple(15.dp.toPx(), 32.dp.toPx(), 0.7f),
+                                Triple(size.width - 8.dp.toPx(), 44.dp.toPx(), -1f),
+                                Triple(size.width - 15.dp.toPx(), 33.dp.toPx(), -0.7f)
+                            ).forEach { (rx, rh, dir) ->
+                                drawLine(
+                                    color = Color(0xFF0A5237).copy(alpha = 0.75f),
+                                    start = Offset(rx, size.height),
+                                    end = Offset(rx + sway * dir, size.height - rh),
+                                    strokeWidth = 2.6.dp.toPx()
+                                )
+                                drawOval(
+                                    color = Color(0xFF6B3E26).copy(alpha = 0.85f),
+                                    topLeft = Offset(rx + sway * dir - 2.6.dp.toPx(), size.height - rh - 3.dp.toPx()),
+                                    size = Size(5.2.dp.toPx(), 11.dp.toPx())
                                 )
                             }
 
-                            // Stepping pads with concentric animated ripples
+                            // Subtle dotted leap-arc preview to the next pad while deciding Hop vs Bank
+                            if (!finished && encounter.currentStep in 0..2) {
+                                val fromX = padCenters[encounter.currentStep]
+                                val toX = padCenters[encounter.currentStep + 1]
+                                val dotCount = 6
+                                for (stepDot in 1 until dotCount) {
+                                    val t = stepDot.toFloat() / dotCount.toFloat()
+                                    val dotX = lerpFloat(fromX, toX, t)
+                                    val dotY = padBaseY - 12.dp.toPx() - sin(t * PI).toFloat() * (size.height * 0.34f)
+                                    val pulse = 0.35f + 0.40f * ((sin(waterPhase * 2f - stepDot * 0.7f) + 1f) * 0.5f)
+                                    drawCircle(
+                                        color = Color(0xFFFFF5B8).copy(alpha = pulse),
+                                        radius = 2.4.dp.toPx(),
+                                        center = Offset(dotX, dotY)
+                                    )
+                                }
+                            }
+
+                            // Stepping pads with underwater shadow, 3D shading, leaf veins & ripples
                             for (i in 0..3) {
                                 val cx = padCenters[i]
                                 val bobY = sin(waterPhase + i * 1.15f) * 3.dp.toPx()
@@ -377,7 +432,7 @@ fun RiskOrKeepHopEncounterOverlay(
                                 // Ripple halo under lily pad
                                 val rippleExpand = (sin(waterPhase + i * 1.3f) * 0.5f + 0.5f)
                                 drawOval(
-                                    color = Color(0xFF8FF5EC).copy(alpha = 0.18f + 0.14f * (1f - rippleExpand)),
+                                    color = Color(0xFF8FF5EC).copy(alpha = 0.18f + 0.16f * (1f - rippleExpand)),
                                     topLeft = Offset(cx - 28.dp.toPx() - rippleExpand * 4.dp.toPx(), cy - 11.dp.toPx()),
                                     size = Size(56.dp.toPx() + rippleExpand * 8.dp.toPx(), 24.dp.toPx()),
                                     style = Stroke(1.5.dp.toPx())
@@ -386,19 +441,42 @@ fun RiskOrKeepHopEncounterOverlay(
                                 // Pad 3 golden treasure aura
                                 if (isFinalPad) {
                                     drawOval(
-                                        color = FrogGold.copy(alpha = 0.30f * crownPulse),
-                                        topLeft = Offset(cx - 32.dp.toPx(), cy - 16.dp.toPx()),
-                                        size = Size(64.dp.toPx(), 30.dp.toPx())
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(FrogGold.copy(alpha = 0.42f * crownPulse), Color.Transparent),
+                                            center = Offset(cx, cy),
+                                            radius = 36.dp.toPx()
+                                        ),
+                                        topLeft = Offset(cx - 34.dp.toPx(), cy - 18.dp.toPx()),
+                                        size = Size(68.dp.toPx(), 34.dp.toPx())
                                     )
                                 }
 
-                                // Lily pad body with characteristic V-notch
-                                val padW = if (isFinalPad) 50.dp.toPx() else 46.dp.toPx()
+                                // Soft dark water shadow under lily pad
+                                val padW = if (isFinalPad) 52.dp.toPx() else 46.dp.toPx()
                                 val padH = 22.dp.toPx()
-                                val padColor = when {
-                                    isFinalPad -> FrogGold
-                                    isReached -> SproutEmerald
-                                    else -> Color(0xFF288E5D)
+                                drawOval(
+                                    color = Color(0xFF042228).copy(alpha = 0.42f),
+                                    topLeft = Offset(cx - padW * 0.50f, cy - padH * 0.36f),
+                                    size = Size(padW, padH)
+                                )
+
+                                // Lily pad body with characteristic V-notch & 3D radial gradient
+                                val padBrush = when {
+                                    isFinalPad -> Brush.radialGradient(
+                                        colors = listOf(Color(0xFFFFF4B3), FrogGold, Color(0xFFD97706)),
+                                        center = Offset(cx - padW * 0.14f, cy - padH * 0.18f),
+                                        radius = padW * 0.65f
+                                    )
+                                    isReached -> Brush.radialGradient(
+                                        colors = listOf(Color(0xFF5CE199), SproutEmerald, Color(0xFF116D43)),
+                                        center = Offset(cx - padW * 0.14f, cy - padH * 0.18f),
+                                        radius = padW * 0.65f
+                                    )
+                                    else -> Brush.radialGradient(
+                                        colors = listOf(Color(0xFF39B578), Color(0xFF228456), Color(0xFF125236)),
+                                        center = Offset(cx - padW * 0.14f, cy - padH * 0.18f),
+                                        radius = padW * 0.65f
+                                    )
                                 }
                                 padPath.reset()
                                 padPath.moveTo(cx, cy)
@@ -409,12 +487,38 @@ fun RiskOrKeepHopEncounterOverlay(
                                     forceMoveTo = false
                                 )
                                 padPath.close()
-                                drawPath(padPath, padColor)
+                                drawPath(padPath, brush = padBrush)
+                                // Delicate radial leaf veins
+                                listOf(115.0, 185.0, 255.0).forEach { deg ->
+                                    val rad = deg * PI / 180.0
+                                    drawLine(
+                                        color = if (isFinalPad) Color(0xFFFFFBE0).copy(alpha = 0.55f) else Color(0xFFA7F3D0).copy(alpha = 0.42f),
+                                        start = Offset(cx, cy),
+                                        end = Offset(
+                                            cx + (cos(rad) * padW * 0.36f).toFloat(),
+                                            cy + (sin(rad) * padH * 0.36f).toFloat()
+                                        ),
+                                        strokeWidth = 1.2.dp.toPx()
+                                    )
+                                }
                                 drawPath(
                                     padPath,
-                                    color = if (isFinalPad) Color(0xFFFFF5C0) else Color(0xFF8DF2B4).copy(alpha = 0.7f),
+                                    color = if (isFinalPad) Color(0xFFFFF5C0) else Color(0xFF8DF2B4).copy(alpha = 0.72f),
                                     style = Stroke(1.8.dp.toPx())
                                 )
+
+                                // Sparkling lotus blossom & twinkle on Pad 3 prize pad
+                                if (isFinalPad) {
+                                    val blossomCenter = Offset(cx + padW * 0.22f, cy - padH * 0.24f)
+                                    drawCircle(Color(0xFFFF85B3), 4.2.dp.toPx(), blossomCenter)
+                                    drawCircle(Color(0xFFFFC1DC), 2.8.dp.toPx(), blossomCenter + Offset(-1.dp.toPx(), -1.dp.toPx()))
+                                    drawCircle(Color(0xFFFFF5B8), 1.6.dp.toPx(), blossomCenter)
+                                    drawFourPointSparkle(
+                                        center = Offset(cx - padW * 0.28f, cy - padH * 0.52f),
+                                        r = (3.5f + 2.2f * crownPulse).dp.toPx(),
+                                        color = Color(0xFFFFF8CC).copy(alpha = crownPulse)
+                                    )
+                                }
                             }
 
                             // Splash explosion rings & water droplets!
@@ -429,6 +533,12 @@ fun RiskOrKeepHopEncounterOverlay(
                                     size = Size((36f + sp * 72f).dp.toPx(), (14f + sp * 24f).dp.toPx()),
                                     style = Stroke(2.5.dp.toPx())
                                 )
+                                drawOval(
+                                    color = Color.White.copy(alpha = ringAlpha * 0.65f),
+                                    topLeft = Offset(splashX - (10f + sp * 22f).dp.toPx(), splashY - (4f + sp * 7f).dp.toPx()),
+                                    size = Size((20f + sp * 44f).dp.toPx(), (8f + sp * 14f).dp.toPx()),
+                                    style = Stroke(1.6.dp.toPx())
+                                )
                                 for (d in 0 until 7) {
                                     val angle = (-155.0 + d * 22.0) * PI / 180.0
                                     val dist = (14f + sp * 38f).dp.toPx()
@@ -442,7 +552,7 @@ fun RiskOrKeepHopEncounterOverlay(
                                 }
                             }
 
-                            // Victory confetti around Pad 3!
+                            // Crisp 4-point star victory confetti around Pad 3!
                             val vb = victoryBurst.value
                             if (vb > 0.02f && vb < 0.99f) {
                                 val alpha = (1f - vb).coerceIn(0f, 1f)
@@ -451,14 +561,24 @@ fun RiskOrKeepHopEncounterOverlay(
                                 for (c in 0 until 12) {
                                     val ang = (c * 30.0) * PI / 180.0
                                     val dist = (16f + vb * 56f).dp.toPx()
-                                    drawCircle(
-                                        color = FROG_HOP_CONFETTI_COLORS[c % FROG_HOP_CONFETTI_COLORS.size].copy(alpha = alpha),
-                                        radius = (4.2f * alpha + 1f).dp.toPx(),
-                                        center = Offset(
-                                            originX + (cos(ang) * dist).toFloat(),
-                                            originY + (sin(ang) * dist * 0.8f).toFloat()
-                                        )
+                                    val pos = Offset(
+                                        originX + (cos(ang) * dist).toFloat(),
+                                        originY + (sin(ang) * dist * 0.8f).toFloat()
                                     )
+                                    val col = FROG_HOP_CONFETTI_COLORS[c % FROG_HOP_CONFETTI_COLORS.size].copy(alpha = alpha)
+                                    if (c % 2 == 0) {
+                                        drawFourPointSparkle(
+                                            center = pos,
+                                            r = (6.5f * alpha + 2f).dp.toPx(),
+                                            color = col
+                                        )
+                                    } else {
+                                        drawCircle(
+                                            color = col,
+                                            radius = (3.8f * alpha + 1f).dp.toPx(),
+                                            center = pos
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -502,15 +622,25 @@ fun RiskOrKeepHopEncounterOverlay(
                             )
                         }
 
-                        // Water droplet badge over splash spot after tumble
+                        // Water droplet badge positioned directly over the actual splash point
                         if (encounter.hasSplashed) {
+                            val splashX = lerpFloat(
+                                padCenters[encounter.currentStep.coerceIn(0, 2)],
+                                padCenters[(encounter.currentStep + 1).coerceIn(1, 3)],
+                                0.55f
+                            )
+                            val dropSizePx = with(LocalDensity.current) { 30.dp.toPx() }
                             Icon(
                                 imageVector = Icons.Filled.WaterDrop,
                                 contentDescription = "Splashed in pond",
                                 tint = Color(0xFFA6F1FF),
                                 modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(bottom = 14.dp)
+                                    .offset {
+                                        IntOffset(
+                                            x = (splashX - dropSizePx * 0.5f).roundToInt(),
+                                            y = (padBaseY - dropSizePx * 0.45f).roundToInt()
+                                        )
+                                    }
                                     .size(30.dp)
                                     .graphicsLayer {
                                         alpha = if (splashProgress.value > 0.35f) 1f else 0f
@@ -571,7 +701,7 @@ fun RiskOrKeepHopEncounterOverlay(
                                         is FrogHopBonusPrize.Key -> {
                                             OrnatePondKeyEmblem(size = 42.dp)
                                             Text(
-                                                text = "Pad 3 Bonus: +1 Mystery Key!",
+                                                text = "Pad 3 Bonus: +${bonusPrize.count} Mystery ${if (bonusPrize.count == 1) "Key" else "Keys"}!",
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = InkCharcoal,

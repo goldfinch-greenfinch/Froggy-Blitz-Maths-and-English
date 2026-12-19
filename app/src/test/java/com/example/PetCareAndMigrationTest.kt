@@ -49,6 +49,31 @@ class PetCareAndMigrationTest {
     }
 
     @Test
+    fun migration10To11CreatesMiniGameStatsTableAndIndex() {
+        assertEquals(10, AppDatabase.MIGRATION_10_11.startVersion)
+        assertEquals(11, AppDatabase.MIGRATION_10_11.endVersion)
+
+        val executedSql = mutableListOf<String>()
+        val db = RecordingSqliteDb(executedSql)
+        AppDatabase.MIGRATION_10_11.migrate(db)
+
+        assertEquals(2, executedSql.size)
+        assertTrue(
+            executedSql.any {
+                it.contains("CREATE TABLE IF NOT EXISTS `mini_game_stats`") &&
+                    it.contains("PRIMARY KEY(`profileId`, `gameId`)") &&
+                    it.contains("`highScore` INTEGER NOT NULL") &&
+                    it.contains("REFERENCES `child_profiles`(`id`)")
+            }
+        )
+        assertTrue(
+            executedSql.any {
+                it.contains("CREATE INDEX IF NOT EXISTS `index_mini_game_stats_profileId`")
+            }
+        )
+    }
+
+    @Test
     fun petCareActionsRaiseStatsAndBondAndClampSafely() {
         val baseTime = 1_000_000L
         val start = PetCareSnapshot(

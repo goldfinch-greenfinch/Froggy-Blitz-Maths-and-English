@@ -3,6 +3,7 @@ package com.example.domain.gamification
 import com.example.domain.frog.AccessoryCatalog
 import com.example.domain.frog.AccessoryRarity
 import com.example.domain.frog.FrogAccessory
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 enum class ChestTier(
@@ -151,14 +152,14 @@ enum class TadpoleWheelSlice(
     val textHex: Long,
     val weight: Int
 ) {
-    STARS_4("4 ★", 0xFFFFE5A3, 0xFF5C3A00, 30),
-    STARS_10("10 ★", 0xFFB8F2E6, 0xFF0A4D3C, 16),
-    STARS_6("6 ★", 0xFFD6F7E2, 0xFF0A5C34, 24),
+    STARS_12("12 ★", 0xFFFFE5A3, 0xFF5C3A00, 26),
+    STARS_20("20 ★", 0xFFB8F2E6, 0xFF0A4D3C, 18),
+    STARS_16("16 ★", 0xFFD6F7E2, 0xFF0A5C34, 22),
     MYSTERY_KEY("1 KEY", 0xFFCAF0F8, 0xFF035388, 12),
-    STARS_18("18 ★", 0xFFFFD6A5, 0xFF7A3E00, 7),
+    STARS_35("35 ★", 0xFFFFD6A5, 0xFF7A3E00, 9),
     POND_TOKEN("POND!", 0xFFFFD6E0, 0xFF8A1C4A, 5),
-    RARE_STAMP("STAMP", 0xFFECE7FF, 0xFF4B2FD4, 4),
-    DOUBLE_KEY("2 KEYS", 0xFF90E0EF, 0xFF023E8A, 2)
+    RARE_STAMP("STAMP", 0xFFECE7FF, 0xFF4B2FD4, 5),
+    DOUBLE_KEY("2 KEYS", 0xFF90E0EF, 0xFF023E8A, 3)
 }
 
 sealed interface TadpoleWheelPrize {
@@ -216,7 +217,9 @@ sealed interface WorldEncounter {
         val isFinished: Boolean = false,
         val starsEarned: Int = 0,
         val fliesCaught: Int = 0,
-        val caughtByType: Map<FlyType, Int> = emptyMap()
+        val caughtByType: Map<FlyType, Int> = emptyMap(),
+        val bestScore: Int = 0,
+        val isNewHighScore: Boolean = false
     ) : WorldEncounter
 
     data class FrogspawnDefence(
@@ -225,7 +228,30 @@ sealed interface WorldEncounter {
         val survivingEggs: Int = 0,
         val totalEggs: Int = FrogspawnDefenceEngine.INITIAL_EGG_COUNT,
         val predatorsRepelled: Int = 0,
-        val survivingByType: Map<FrogspawnType, Int> = emptyMap()
+        val survivingByType: Map<FrogspawnType, Int> = emptyMap(),
+        val bestScore: Int = 0,
+        val isNewHighScore: Boolean = false
+    ) : WorldEncounter
+
+    data class TadpoleDash(
+        val isFinished: Boolean = false,
+        val starsEarned: Int = 0,
+        val gemsCollected: Int = 0,
+        val hazardsDodged: Int = 0,
+        val bestCombo: Int = 0,
+        val collectedByType: Map<StreamObjectType, Int> = emptyMap(),
+        val bestScore: Int = 0,
+        val isNewHighScore: Boolean = false
+    ) : WorldEncounter
+
+    data class CroakChorus(
+        val isFinished: Boolean = false,
+        val starsEarned: Int = 0,
+        val roundsCleared: Int = 0,
+        val longestPattern: Int = 0,
+        val totalCorrectNotes: Int = 0,
+        val bestScore: Int = 0,
+        val isNewHighScore: Boolean = false
     ) : WorldEncounter
 }
 
@@ -233,7 +259,7 @@ object WorldEncounterEngine {
 
     const val TADPOLE_WHEEL_STREAK_INTERVAL = 15
     const val FROG_HOP_MAX_STEPS = 3
-    const val FROG_HOP_START_POT_STARS = 3
+    const val FROG_HOP_START_POT_STARS = 8
 
     private val splashMessages = listOf(
         "Splish-splash! Just ripples this time!",
@@ -279,13 +305,15 @@ object WorldEncounterEngine {
             currentStreak % TADPOLE_WHEEL_STREAK_INTERVAL == 0
 
     /**
-     * Picks which random world encounter spawns across the 6 signature pond encounters:
-     * - 18% Pond Slot Machine
-     * - 17% Lucky Lily-Pad Pick
-     * - 15% Risk-or-Keep Frog Hop
-     * - 14% Key-Locked Sunken Treasure Chest
-     * - 18% Fly Frenzy (fast fly-catching mini-game for stars)
-     * - 18% Frogspawn Defence (pond predator-tapping mini-game for gold)
+     * Picks which random world encounter spawns across the 8 signature pond encounters:
+     * - 12% Pond Slot Machine
+     * - 12% Lucky Lily-Pad Pick
+     * - 11% Risk-or-Keep Frog Hop
+     * - 12% Key-Locked Sunken Treasure Chest
+     * - 13% Fly Frenzy (fast fly-catching mini-game for stars)
+     * - 13% Frogspawn Defence (pond predator-tapping mini-game for gold)
+     * - 14% Tadpole Dash (3-lane pond stream gem runner for stars)
+     * - 13% Croak Chorus (4-frog musical memory chorus for stars)
      */
     fun rollWorldEncounter(
         currentKeys: Int,
@@ -296,8 +324,8 @@ object WorldEncounterEngine {
     ): WorldEncounter {
         val r = rng.nextInt(100)
         return when {
-            r < 18 -> WorldEncounter.SlotMachine()
-            r < 35 -> WorldEncounter.LuckyLilyPads(
+            r < 12 -> WorldEncounter.SlotMachine()
+            r < 24 -> WorldEncounter.LuckyLilyPads(
                 pads = generateLuckyLilyPads(
                     ownedStampIds = ownedStampIds,
                     rng = rng,
@@ -305,13 +333,15 @@ object WorldEncounterEngine {
                     ownedCritterIds = ownedCritterIds
                 )
             )
-            r < 50 -> WorldEncounter.RiskOrKeepHop()
-            r < 64 -> {
+            r < 35 -> WorldEncounter.RiskOrKeepHop()
+            r < 47 -> {
                 val tier = rollChestTier(currentKeys, rng)
                 WorldEncounter.TreasureChest(tier = tier)
             }
-            r < 82 -> WorldEncounter.FlyFrenzy()
-            else -> WorldEncounter.FrogspawnDefence()
+            r < 60 -> WorldEncounter.FlyFrenzy()
+            r < 73 -> WorldEncounter.FrogspawnDefence()
+            r < 87 -> WorldEncounter.TadpoleDash()
+            else -> WorldEncounter.CroakChorus()
         }
     }
 
@@ -334,10 +364,10 @@ object WorldEncounterEngine {
 
     /**
      * Pure game-of-chance Pond Slot Machine probabilities (no pity or guaranteed wins):
-     * - 72% Nothing (splashes & dramatic 2-match teases)
-     * - 20% Gold Stars (2..40, heavily weighted toward small amounts)
-     * - 5% Pond Key
-     * - 3% Frog Stamp (true jackpot!)
+     * - 52% Nothing (splashes & dramatic 2-match teases)
+     * - 34% Gold Stars (10..80, skewed across the range with big jackpots >= 40★)
+     * - 9% Pond Key
+     * - 5% Frog Stamp (true jackpot!)
      */
     fun rollSlotOutcome(
         ownedStampIds: Set<String>,
@@ -345,21 +375,21 @@ object WorldEncounterEngine {
     ): SlotOutcome {
         val roll = rng.nextInt(100)
         return when {
-            roll < 72 -> {
+            roll < 52 -> {
                 SlotOutcome.Nothing(
                     reels = generateMissReels(rng),
                     funnyMessage = splashMessages[rng.nextInt(splashMessages.size)]
                 )
             }
-            roll < 92 -> {
-                val gold = rollWeightedGold(min = 2, max = 40, rng = rng)
+            roll < 86 -> {
+                val gold = rollWeightedGold(min = 10, max = 80, rng = rng)
                 SlotOutcome.GoldStars(
                     reels = listOf(SlotSymbol.STAR, SlotSymbol.STAR, SlotSymbol.STAR),
                     amount = gold,
-                    isJackpot = gold >= 18
+                    isJackpot = gold >= 40
                 )
             }
-            roll < 97 -> {
+            roll < 95 -> {
                 SlotOutcome.Key(
                     reels = listOf(SlotSymbol.KEY, SlotSymbol.KEY, SlotSymbol.KEY),
                     count = 1
@@ -380,16 +410,16 @@ object WorldEncounterEngine {
 
     /**
      * Pure-chance single hop in Risk-or-Keep Frog Hop (3 steps, no pity auto-wins).
-     * Escalating risk makes banking vs pushing your luck genuinely tense (~12% full clear):
-     * - Step 1: 68% safe -> sets pot to 3 Gold Stars
-     * - Step 2: 52% safe -> doubles pot to 6 Gold Stars
-     * - Step 3: 34% safe -> doubles pot to 12 Gold Stars + Pad 3 Mystery Bonus:
-     *   40% Extra Gold (+6★), 32% Pond Key, 16% Frog Stamp, 12% Pond Collectible
+     * Escalating risk makes banking vs pushing your luck genuinely rewarding (~17.5% full clear):
+     * - Step 1: 72% safe -> sets pot to 8 Gold Stars
+     * - Step 2: 58% safe -> doubles pot to 16 Gold Stars
+     * - Step 3: 42% safe -> doubles pot to 32 Gold Stars + Pad 3 Mystery Bonus:
+     *   35% Extra Gold (+18★), 35% 2 Pond Keys, 18% Boosted Frog Stamp, 12% Epic Pond Collectible
      */
     fun safeChanceForFrogHopStep(nextStep: Int): Float = when (nextStep) {
-        1 -> 0.68f
-        2 -> 0.52f
-        3 -> 0.34f
+        1 -> 0.72f
+        2 -> 0.58f
+        3 -> 0.42f
         else -> 0f
     }
 
@@ -414,12 +444,12 @@ object WorldEncounterEngine {
         val bonusPrize: FrogHopBonusPrize? = if (nextStep >= FROG_HOP_MAX_STEPS) {
             val bonusRoll = rng.nextInt(100)
             when {
-                bonusRoll < 40 -> FrogHopBonusPrize.ExtraGold(6)
-                bonusRoll < 72 -> FrogHopBonusPrize.Key(1)
+                bonusRoll < 35 -> FrogHopBonusPrize.ExtraGold(18)
+                bonusRoll < 70 -> FrogHopBonusPrize.Key(2)
                 bonusRoll < 88 -> {
                     val stamp = FrogStampCatalog.rollStamp(
                         ownedStampIds = ownedStampIds,
-                        boostedRarity = false,
+                        boostedRarity = true,
                         rng = rng
                     )
                     val isDup = stamp.id in ownedStampIds
@@ -432,14 +462,14 @@ object WorldEncounterEngine {
                 else -> {
                     val collectible = PondCollectibleCatalog.rollUnownedCollectible(
                         ownedIds = ownedCollectibleIds,
-                        maxRarity = CollectibleRarity.RARE,
+                        maxRarity = CollectibleRarity.EPIC,
                         levelsCompleted = levelsCompleted,
                         rng = rng
                     )
                     if (collectible != null) {
                         FrogHopBonusPrize.Collectible(collectible)
                     } else {
-                        FrogHopBonusPrize.ExtraGold(8)
+                        FrogHopBonusPrize.ExtraGold(22)
                     }
                 }
             }
@@ -454,7 +484,7 @@ object WorldEncounterEngine {
 
     /**
      * Weighted pure-chance spin for the celebratory Tadpole Wheel of Fortune (15+ hot streaks).
-     * Total weights sum to 100 across 8 slices; every spin wins, while rare wedges stay truly exciting.
+     * Total weights sum to 100 across 8 slices; every spin wins a generous hot-streak prize.
      */
     fun rollTadpoleWheelOutcome(
         ownedStampIds: Set<String>,
@@ -475,10 +505,10 @@ object WorldEncounterEngine {
         }
         val slice = slices[pickedIndex]
         val prize: TadpoleWheelPrize = when (slice) {
-            TadpoleWheelSlice.STARS_4 -> TadpoleWheelPrize.GoldStars(4)
-            TadpoleWheelSlice.STARS_6 -> TadpoleWheelPrize.GoldStars(6)
-            TadpoleWheelSlice.STARS_10 -> TadpoleWheelPrize.GoldStars(10)
-            TadpoleWheelSlice.STARS_18 -> TadpoleWheelPrize.GoldStars(18)
+            TadpoleWheelSlice.STARS_12 -> TadpoleWheelPrize.GoldStars(12)
+            TadpoleWheelSlice.STARS_16 -> TadpoleWheelPrize.GoldStars(16)
+            TadpoleWheelSlice.STARS_20 -> TadpoleWheelPrize.GoldStars(20)
+            TadpoleWheelSlice.STARS_35 -> TadpoleWheelPrize.GoldStars(35)
             TadpoleWheelSlice.MYSTERY_KEY -> TadpoleWheelPrize.Key(1)
             TadpoleWheelSlice.DOUBLE_KEY -> TadpoleWheelPrize.Key(2)
             TadpoleWheelSlice.POND_TOKEN -> {
@@ -488,7 +518,7 @@ object WorldEncounterEngine {
                     levelsCompleted = levelsCompleted,
                     rng = rng
                 )
-                if (item != null) TadpoleWheelPrize.Collectible(item) else TadpoleWheelPrize.GoldStars(16)
+                if (item != null) TadpoleWheelPrize.Collectible(item) else TadpoleWheelPrize.GoldStars(35)
             }
             TadpoleWheelSlice.RARE_STAMP -> {
                 val stamp = FrogStampCatalog.rollStamp(
@@ -512,23 +542,25 @@ object WorldEncounterEngine {
     }
 
     /**
-     * Generates strongly low-skewed gold amounts between [min] and [max] (default 2..40):
-     * - ~65% small (2..4)
-     * - ~22% medium-low (5..9)
-     * - ~9% solid (10..17)
-     * - ~3% big (18..27)
-     * - ~1% MEGA JACKPOT (28..40)
+     * Generates skewed gold amounts cleanly distributed across the full [[min], [max]] range:
+     * - 45% lower tier (0%..22% of span)
+     * - 32% solid tier (22%..48% of span)
+     * - 15% high tier (48%..72% of span)
+     * - 6% big win tier (72%..90% of span)
+     * - 2% MEGA JACKPOT tier (90%..100% of span)
      */
-    fun rollWeightedGold(min: Int = 2, max: Int = 40, rng: Random = Random.Default): Int {
+    fun rollWeightedGold(min: Int = 10, max: Int = 80, rng: Random = Random.Default): Int {
+        if (max <= min) return min
         val r = rng.nextInt(1000)
-        val raw = when {
-            r < 650 -> rng.nextInt(2, 5)      // 2..4
-            r < 870 -> rng.nextInt(5, 10)     // 5..9
-            r < 960 -> rng.nextInt(10, 18)    // 10..17
-            r < 990 -> rng.nextInt(18, 28)    // 18..27
-            else -> rng.nextInt(28, 41)       // 28..40
+        val fraction = when {
+            r < 450 -> rng.nextFloat() * 0.22f
+            r < 770 -> 0.22f + rng.nextFloat() * 0.26f
+            r < 920 -> 0.48f + rng.nextFloat() * 0.24f
+            r < 980 -> 0.72f + rng.nextFloat() * 0.18f
+            else -> 0.90f + rng.nextFloat() * 0.10f
         }
-        return raw.coerceIn(min, max)
+        val span = max - min
+        return (min + (span * fraction).roundToInt()).coerceIn(min, max)
     }
 
     private fun generateMissReels(rng: Random): List<SlotSymbol> {
@@ -570,9 +602,9 @@ object WorldEncounterEngine {
         val tempOwnedFoods = ownedFoodIds.toMutableSet()
 
         val (goldCutoff, gearCutoff) = when (tier) {
-            ChestTier.WOODEN -> 74 to 93   // 74% Gold, 19% Gear/Food/Collectible, 7% Stamp
-            ChestTier.EMERALD -> 62 to 88  // 62% Gold, 26% Gear/Food/Collectible, 12% Stamp
-            ChestTier.ROYAL -> 50 to 82    // 50% Gold, 32% Gear/Food/Collectible, 18% Stamp
+            ChestTier.WOODEN -> 70 to 92   // 70% Gold, 22% Gear/Food/Collectible, 8% Stamp
+            ChestTier.EMERALD -> 58 to 87  // 58% Gold, 29% Gear/Food/Collectible, 13% Stamp
+            ChestTier.ROYAL -> 46 to 81    // 46% Gold, 35% Gear/Food/Collectible, 19% Stamp
         }
 
         val petFoodShare = when (tier) {
@@ -604,9 +636,9 @@ object WorldEncounterEngine {
             when {
                 roll < goldCutoff -> {
                     val gold = when (tier) {
-                        ChestTier.WOODEN -> rollWeightedGold(min = 3, max = 15, rng = rng)
-                        ChestTier.EMERALD -> rollWeightedGold(min = 5, max = 24, rng = rng)
-                        ChestTier.ROYAL -> rollWeightedGold(min = 8, max = 35, rng = rng)
+                        ChestTier.WOODEN -> rollWeightedGold(min = 10, max = 24, rng = rng)
+                        ChestTier.EMERALD -> rollWeightedGold(min = 16, max = 38, rng = rng)
+                        ChestTier.ROYAL -> rollWeightedGold(min = 24, max = 60, rng = rng)
                     }
                     results.add(ChestLootItem.GoldStars(gold))
                 }
@@ -663,9 +695,9 @@ object WorldEncounterEngine {
                                         results.add(ChestLootItem.Collectible(fallbackCollectible))
                                     } else {
                                         val bonus = when (tier) {
-                                            ChestTier.WOODEN -> 7
-                                            ChestTier.EMERALD -> 12
-                                            ChestTier.ROYAL -> 18
+                                            ChestTier.WOODEN -> 16
+                                            ChestTier.EMERALD -> 26
+                                            ChestTier.ROYAL -> 40
                                         }
                                         results.add(ChestLootItem.GoldStars(bonus))
                                     }
@@ -763,9 +795,9 @@ object WorldEncounterEngine {
     /**
      * Generates 3 shuffled lily-pad prizes for the Lucky Lily-Pad Pick encounter:
      * - Pad C: always Splash
-     * - Pad A: 78% Splash, 22% Small Gold Stars (2..4★)
-     * - Pad B: guaranteed pond treasure — 66% Gold Stars (3..14★), 22% Pond Key (~7.3% pick chance),
-     *   12% Frog Stamp (~4.0% pick chance)
+     * - Pad A: 50% Splash, 25% Uncommon Pet Food (or 8..14★), 25% Gold Stars (8..15★)
+     * - Pad B: guaranteed pond treasure — 45% Gold Stars (14..32★), 22% Pond Key,
+     *   20% Epic Pet Food (or 16..30★), 13% Frog Stamp
      */
     fun generateLuckyLilyPads(
         ownedStampIds: Set<String>,
@@ -776,8 +808,8 @@ object WorldEncounterEngine {
         val tempOwnedFoods = ownedFoodIds.toMutableSet()
         val rollA = rng.nextInt(100)
         val prizeA: LilyPadPrize = when {
-            rollA < 72 -> LilyPadPrize.Splash
-            rollA < 86 -> {
+            rollA < 50 -> LilyPadPrize.Splash
+            rollA < 75 -> {
                 val food = PetFoodCatalog.rollUnownedFood(
                     ownedFoodIds = tempOwnedFoods,
                     ownedCritterIds = ownedCritterIds,
@@ -788,15 +820,15 @@ object WorldEncounterEngine {
                     tempOwnedFoods.add(food.id)
                     LilyPadPrize.PetFood(food)
                 } else {
-                    LilyPadPrize.GoldStars(rng.nextInt(2, 5))
+                    LilyPadPrize.GoldStars(rng.nextInt(8, 15))
                 }
             }
-            else -> LilyPadPrize.GoldStars(rng.nextInt(2, 5))
+            else -> LilyPadPrize.GoldStars(rng.nextInt(8, 16))
         }
         val prizeB: LilyPadPrize = when (rng.nextInt(100)) {
-            in 0..47 -> LilyPadPrize.GoldStars(rollWeightedGold(min = 3, max = 14, rng = rng))
-            in 48..66 -> LilyPadPrize.Key(1)
-            in 67..87 -> {
+            in 0..44 -> LilyPadPrize.GoldStars(rollWeightedGold(min = 14, max = 32, rng = rng))
+            in 45..66 -> LilyPadPrize.Key(1)
+            in 67..86 -> {
                 val food = PetFoodCatalog.rollUnownedFood(
                     ownedFoodIds = tempOwnedFoods,
                     ownedCritterIds = ownedCritterIds,
@@ -807,7 +839,7 @@ object WorldEncounterEngine {
                     tempOwnedFoods.add(food.id)
                     LilyPadPrize.PetFood(food)
                 } else {
-                    LilyPadPrize.GoldStars(rollWeightedGold(min = 4, max = 14, rng = rng))
+                    LilyPadPrize.GoldStars(rollWeightedGold(min = 16, max = 30, rng = rng))
                 }
             }
             else -> {

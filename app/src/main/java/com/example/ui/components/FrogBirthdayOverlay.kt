@@ -73,6 +73,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -189,25 +190,38 @@ fun FrogBirthdayOverlay(
             .testTag("frog_birthday_overlay"),
         contentAlignment = Alignment.Center
     ) {
-        // Falling party confetti & streamers
+        // Falling party confetti, tumbling ribbons & twinkling 4-point stars
         Canvas(modifier = Modifier.fillMaxSize()) {
             for (i in 0 until 34) {
                 val x = ((i * 67) % 100) / 100f * size.width + sin(confettiPhase * 6.28f + i) * 24f
                 val y = ((confettiPhase + i * 0.11f) % 1f) * size.height
                 val col = PARTY_CONFETTI_COLORS[i % PARTY_CONFETTI_COLORS.size]
-                if (i % 3 == 0) {
-                    drawRoundRect(
-                        color = col.copy(alpha = 0.88f),
-                        topLeft = Offset(x, y),
-                        size = Size(12f, 6f),
-                        cornerRadius = CornerRadius(3f, 3f)
-                    )
-                } else {
-                    drawCircle(
-                        color = col.copy(alpha = 0.85f),
-                        radius = 5f + (i % 3) * 2.5f,
-                        center = Offset(x, y)
-                    )
+                when (i % 3) {
+                    0 -> {
+                        val spinDeg = (confettiPhase * 360f + i * 47f) % 360f
+                        rotate(degrees = spinDeg, pivot = Offset(x + 6f, y + 3f)) {
+                            drawRoundRect(
+                                color = col.copy(alpha = 0.88f),
+                                topLeft = Offset(x, y),
+                                size = Size(14f, 6f),
+                                cornerRadius = CornerRadius(3f, 3f)
+                            )
+                        }
+                    }
+                    1 -> {
+                        drawFourPointSparkle(
+                            center = Offset(x, y),
+                            r = 6f + (i % 3) * 2f,
+                            color = col.copy(alpha = 0.90f)
+                        )
+                    }
+                    else -> {
+                        drawCircle(
+                            color = col.copy(alpha = 0.85f),
+                            radius = 4.5f + (i % 3) * 2f,
+                            center = Offset(x, y)
+                        )
+                    }
                 }
             }
         }
@@ -543,10 +557,12 @@ private fun BirthdayBalloonGameStage(
                 birthday.giftOptions.forEachIndexed { index, _ ->
                     val balloonColor = BALLOON_PALETTE[index % BALLOON_PALETTE.size]
                     val floatY = sin(bobPhase + index * 1.15f) * 7f
+                    val swayDeg = cos(bobPhase + index * 1.15f) * 3.8f
                     FloatingGiftBalloon(
                         index = index,
                         balloonColor = balloonColor,
                         floatOffsetPx = floatY,
+                        swayDeg = swayDeg,
                         onPop = { onPickGift(index) }
                     )
                 }
@@ -754,13 +770,17 @@ private fun FloatingGiftBalloon(
     index: Int,
     balloonColor: Color,
     floatOffsetPx: Float,
+    swayDeg: Float,
     onPop: () -> Unit
 ) {
     Column(
         modifier = Modifier
             .width(92.dp)
-            .heightIn(min = 118.dp)
-            .graphicsLayer { translationY = floatOffsetPx }
+            .heightIn(min = 122.dp)
+            .graphicsLayer {
+                translationY = floatOffsetPx
+                rotationZ = swayDeg
+            }
             .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onPop)
             .semantics {
@@ -771,69 +791,134 @@ private fun FloatingGiftBalloon(
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Canvas(modifier = Modifier.size(width = 76.dp, height = 104.dp)) {
-            val cx = size.width * 0.5f
-            val balloonCy = size.height * 0.34f
-            val rx = size.width * 0.39f
-            val ry = size.height * 0.31f
+        Box(
+            modifier = Modifier.size(width = 76.dp, height = 104.dp),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val cx = size.width * 0.5f
+                val balloonCy = size.height * 0.34f
+                val rx = size.width * 0.39f
+                val ry = size.height * 0.31f
 
-            // Wavy balloon string down to gift box
-            val stringPath = Path().apply {
-                moveTo(cx, balloonCy + ry + 5f)
-                cubicTo(
-                    cx - 7f, balloonCy + ry + 16f,
-                    cx + 7f, balloonCy + ry + 26f,
-                    cx, size.height * 0.77f
+                // Wavy balloon string down to gift box
+                val stringPath = Path().apply {
+                    moveTo(cx, balloonCy + ry + 5f)
+                    cubicTo(
+                        cx - 7f, balloonCy + ry + 16f,
+                        cx + 7f, balloonCy + ry + 26f,
+                        cx, size.height * 0.74f
+                    )
+                }
+                drawPath(
+                    path = stringPath,
+                    color = Color(0xFF7A8B82),
+                    style = Stroke(width = 2.4f, cap = StrokeCap.Round)
+                )
+
+                // Soft shadow glow behind balloon
+                drawOval(
+                    color = balloonColor.copy(alpha = 0.22f),
+                    topLeft = Offset(cx - rx + 2f, balloonCy - ry + 5f),
+                    size = Size(rx * 2f, ry * 2f)
+                )
+
+                // 3D radial-shaded glossy latex balloon body
+                val lighterTint = Color(
+                    red = (balloonColor.red + 0.28f).coerceAtMost(1f),
+                    green = (balloonColor.green + 0.28f).coerceAtMost(1f),
+                    blue = (balloonColor.blue + 0.28f).coerceAtMost(1f),
+                    alpha = 1f
+                )
+                val deeperShade = Color(
+                    red = balloonColor.red * 0.68f,
+                    green = balloonColor.green * 0.68f,
+                    blue = balloonColor.blue * 0.68f,
+                    alpha = 1f
+                )
+                drawOval(
+                    brush = Brush.radialGradient(
+                        colors = listOf(lighterTint, balloonColor, deeperShade),
+                        center = Offset(cx - rx * 0.32f, balloonCy - ry * 0.35f),
+                        radius = rx * 2.1f
+                    ),
+                    topLeft = Offset(cx - rx, balloonCy - ry),
+                    size = Size(rx * 2f, ry * 2f)
+                )
+                // Curved glossy latex shine highlight + tiny rim reflection
+                drawOval(
+                    color = Color.White.copy(alpha = 0.44f),
+                    topLeft = Offset(cx - rx * 0.66f, balloonCy - ry * 0.70f),
+                    size = Size(rx * 0.42f, ry * 0.50f)
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.55f),
+                    radius = 2.8f,
+                    center = Offset(cx - rx * 0.56f, balloonCy - ry * 0.08f)
+                )
+                // Knot triangle
+                val knot = Path().apply {
+                    moveTo(cx - 5f, balloonCy + ry + 5f)
+                    lineTo(cx + 5f, balloonCy + ry + 5f)
+                    lineTo(cx, balloonCy + ry - 1f)
+                    close()
+                }
+                drawPath(knot, color = deeperShade)
+
+                // Shaded wrapped mystery gift box hanging below with lid & bow loops
+                val boxW = size.width * 0.38f
+                val boxH = size.height * 0.21f
+                val boxLeft = cx - boxW * 0.5f
+                val boxTop = size.height * 0.75f
+                // Ribbon bow loops on top of lid
+                drawOval(
+                    color = Color(0xFFE03E78),
+                    topLeft = Offset(cx - 10f, boxTop - 7f),
+                    size = Size(10f, 7f),
+                    style = Stroke(2.2f)
+                )
+                drawOval(
+                    color = Color(0xFFE03E78),
+                    topLeft = Offset(cx, boxTop - 7f),
+                    size = Size(10f, 7f),
+                    style = Stroke(2.2f)
+                )
+                // Box body with subtle vertical gradient
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFFFFD166), SunnyAmber, Color(0xFFD97706)),
+                        startY = boxTop,
+                        endY = boxTop + boxH
+                    ),
+                    topLeft = Offset(boxLeft, boxTop),
+                    size = Size(boxW, boxH),
+                    cornerRadius = CornerRadius(5f, 5f)
+                )
+                // Overhanging gift box lid
+                drawRoundRect(
+                    color = Color(0xFFFFDF80),
+                    topLeft = Offset(boxLeft - 2f, boxTop - 1f),
+                    size = Size(boxW + 4f, boxH * 0.30f),
+                    cornerRadius = CornerRadius(3f, 3f)
+                )
+                // Ribbon cross
+                drawRect(
+                    color = Color(0xFFE03E78),
+                    topLeft = Offset(cx - 2.6f, boxTop - 1f),
+                    size = Size(5.2f, boxH + 1f)
+                )
+                drawRect(
+                    color = Color(0xFFE03E78),
+                    topLeft = Offset(boxLeft, boxTop + boxH * 0.48f),
+                    size = Size(boxW, 4.2f)
                 )
             }
-            drawPath(
-                path = stringPath,
-                color = Color(0xFF7A8B82),
-                style = Stroke(width = 2.4f, cap = StrokeCap.Round)
-            )
-
-            // Balloon oval body
-            drawOval(
-                color = balloonColor,
-                topLeft = Offset(cx - rx, balloonCy - ry),
-                size = Size(rx * 2f, ry * 2f)
-            )
-            // Glossy shine highlight
-            drawOval(
-                color = Color.White.copy(alpha = 0.36f),
-                topLeft = Offset(cx - rx * 0.62f, balloonCy - ry * 0.68f),
-                size = Size(rx * 0.45f, ry * 0.52f)
-            )
-            // Knot triangle
-            val knot = Path().apply {
-                moveTo(cx - 5f, balloonCy + ry + 5f)
-                lineTo(cx + 5f, balloonCy + ry + 5f)
-                lineTo(cx, balloonCy + ry - 1f)
-                close()
-            }
-            drawPath(knot, color = balloonColor)
-
-            // Little wrapped mystery gift box hanging below
-            val boxW = size.width * 0.34f
-            val boxH = size.height * 0.20f
-            val boxLeft = cx - boxW * 0.5f
-            val boxTop = size.height * 0.76f
-            drawRoundRect(
-                color = SunnyAmber,
-                topLeft = Offset(boxLeft, boxTop),
-                size = Size(boxW, boxH),
-                cornerRadius = CornerRadius(5f, 5f)
-            )
-            // Ribbon cross
-            drawRect(
-                color = Color(0xFFE03E78),
-                topLeft = Offset(cx - 2.5f, boxTop),
-                size = Size(5f, boxH)
-            )
-            drawRect(
-                color = Color(0xFFE03E78),
-                topLeft = Offset(boxLeft, boxTop + boxH * 0.42f),
-                size = Size(boxW, 4.5f)
+            Text(
+                text = "?",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White.copy(alpha = 0.94f),
+                modifier = Modifier.padding(top = 18.dp)
             )
         }
         Text(
@@ -857,33 +942,68 @@ private fun BirthdayCakeIllustration(
         val h = size.height
         val plateY = h * 0.88f
 
-        // Lily pad cake plate
+        // Soft shadow under lily-pad cake plate
         drawOval(
-            color = Color(0xFF42B874),
+            color = Color(0xFF0A4D2F).copy(alpha = 0.20f),
+            topLeft = Offset(w * 0.06f, plateY - h * 0.04f),
+            size = Size(w * 0.88f, h * 0.16f)
+        )
+        // Shaded lily-pad cake plate with veins
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFF5CE199), Color(0xFF2FA364), Color(0xFF196E41)),
+                center = Offset(w * 0.42f, plateY - h * 0.02f),
+                radius = w * 0.50f
+            ),
             topLeft = Offset(w * 0.05f, plateY - h * 0.08f),
             size = Size(w * 0.90f, h * 0.16f)
         )
+        drawOval(
+            color = Color(0xFF86EFAC).copy(alpha = 0.65f),
+            topLeft = Offset(w * 0.05f, plateY - h * 0.08f),
+            size = Size(w * 0.90f, h * 0.16f),
+            style = Stroke(1.6f)
+        )
 
-        // Bottom sponge tier
+        // Bottom sponge tier with warm 3D baked gradient
         val tierLeft = w * 0.14f
         val tierWidth = w * 0.72f
         val tierTop = h * 0.46f
         val tierHeight = h * 0.40f
         drawRoundRect(
-            color = Color(0xFFFFD6A5),
+            brush = Brush.horizontalGradient(
+                colors = listOf(Color(0xFFFFE2BA), Color(0xFFFFD199), Color(0xFFEBB06E)),
+                startX = tierLeft,
+                endX = tierLeft + tierWidth
+            ),
             topLeft = Offset(tierLeft, tierTop),
             size = Size(tierWidth, tierHeight),
             cornerRadius = CornerRadius(14f, 14f)
         )
-        // Strawberry jam stripe
+        // Strawberry jam stripe + cream filling line
         drawRect(
-            color = Color(0xFFFF6B9D),
-            topLeft = Offset(tierLeft, tierTop + tierHeight * 0.48f),
+            color = Color(0xFFFF5E8E),
+            topLeft = Offset(tierLeft, tierTop + tierHeight * 0.50f),
             size = Size(tierWidth, tierHeight * 0.14f)
         )
-        // Frosting cap with scallops
+        drawRect(
+            color = Color(0xFFFFF8F0),
+            topLeft = Offset(tierLeft, tierTop + tierHeight * 0.64f),
+            size = Size(tierWidth, tierHeight * 0.06f)
+        )
+        // Frosting cap with soft shadow & glossy scallops
         drawRoundRect(
-            color = Color(0xFFFFF5F8),
+            color = Color(0xFFE7D0DA),
+            topLeft = Offset(tierLeft - 3f, tierTop + 2f),
+            size = Size(tierWidth + 6f, tierHeight * 0.34f),
+            cornerRadius = CornerRadius(14f, 14f)
+        )
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color.White, Color(0xFFFFF0F5)),
+                startY = tierTop - 2f,
+                endY = tierTop + tierHeight * 0.34f
+            ),
             topLeft = Offset(tierLeft - 3f, tierTop - 2f),
             size = Size(tierWidth + 6f, tierHeight * 0.34f),
             cornerRadius = CornerRadius(14f, 14f)
@@ -891,27 +1011,28 @@ private fun BirthdayCakeIllustration(
         for (i in 0 until 5) {
             val sx = tierLeft + tierWidth * (0.12f + i * 0.19f)
             drawCircle(
-                color = Color(0xFFFFF5F8),
+                color = Color(0xFFFFF2F7),
                 radius = w * 0.075f,
                 center = Offset(sx, tierTop + tierHeight * 0.30f)
             )
         }
         // Party sprinkles
         val sprinkleCols = listOf(Color(0xFFFF5E8E), SkyCerulean, SunnyAmber, SproutEmerald)
-        for (i in 0 until 6) {
-            val sx = tierLeft + tierWidth * (0.14f + i * 0.14f)
-            val sy = tierTop + tierHeight * (0.14f + (i % 2) * 0.10f)
-            drawCircle(
+        for (i in 0 until 7) {
+            val sx = tierLeft + tierWidth * (0.12f + i * 0.125f)
+            val sy = tierTop + tierHeight * (0.12f + (i % 2) * 0.11f)
+            drawRoundRect(
                 color = sprinkleCols[i % sprinkleCols.size],
-                radius = 3.2f,
-                center = Offset(sx, sy)
+                topLeft = Offset(sx - 3f, sy - 1.8f),
+                size = Size(6f, 3.6f),
+                cornerRadius = CornerRadius(2f, 2f)
             )
         }
 
-        // Lit birthday candles
+        // Lit striped birthday candles with luminous multi-layered flames
         val candleStartX = tierLeft + tierWidth * 0.16f
         val candleSpan = tierWidth * 0.68f
-        val candleW = (w * 0.06f).coerceAtLeast(6f)
+        val candleW = (w * 0.062f).coerceAtLeast(6.5f)
         val candleH = h * 0.24f
         val candleTop = tierTop - candleH + 2f
         for (i in 0 until visibleCandles) {
@@ -924,22 +1045,48 @@ private fun BirthdayCakeIllustration(
                 size = Size(candleW, candleH),
                 cornerRadius = CornerRadius(3f, 3f)
             )
+            // White diagonal candy stripes on candle
+            for (st in 0 until 3) {
+                val sy = candleTop + candleH * (0.22f + st * 0.26f)
+                drawLine(
+                    color = Color.White.copy(alpha = 0.72f),
+                    start = Offset(cx - candleW * 0.42f, sy + 2f),
+                    end = Offset(cx + candleW * 0.42f, sy - 2f),
+                    strokeWidth = 1.6f
+                )
+            }
+            // Tiny wick
+            drawLine(
+                color = Color(0xFF3E2723),
+                start = Offset(cx, candleTop),
+                end = Offset(cx, candleTop - 3f),
+                strokeWidth = 1.4f
+            )
             // Warm glow halo
             drawCircle(
-                color = SunnyAmber.copy(alpha = 0.28f * flicker),
-                radius = 10f * flicker,
-                center = Offset(cx, candleTop - 7f)
+                brush = Brush.radialGradient(
+                    colors = listOf(SunnyAmber.copy(alpha = 0.45f * flicker), Color.Transparent),
+                    center = Offset(cx, candleTop - 8f),
+                    radius = 13f * flicker
+                ),
+                radius = 13f * flicker,
+                center = Offset(cx, candleTop - 8f)
             )
-            // Flame teardrop
+            // Flame outer orange + inner gold + white-hot core
             drawOval(
-                color = Color(0xFFFF9F1C),
-                topLeft = Offset(cx - 4.5f * flicker, candleTop - 14f * flicker),
-                size = Size(9f * flicker, 13f * flicker)
+                color = Color(0xFFFF8800),
+                topLeft = Offset(cx - 4.6f * flicker, candleTop - 15f * flicker),
+                size = Size(9.2f * flicker, 13.5f * flicker)
             )
             drawOval(
-                color = Color(0xFFFFF3B0),
-                topLeft = Offset(cx - 2.2f, candleTop - 10f),
-                size = Size(4.4f, 7f)
+                color = Color(0xFFFFE57F),
+                topLeft = Offset(cx - 2.6f * flicker, candleTop - 11.5f * flicker),
+                size = Size(5.2f * flicker, 8.5f * flicker)
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.92f),
+                radius = 1.6f,
+                center = Offset(cx, candleTop - 6.5f)
             )
         }
     }

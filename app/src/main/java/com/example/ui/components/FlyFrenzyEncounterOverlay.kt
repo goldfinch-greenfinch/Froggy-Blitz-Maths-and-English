@@ -36,7 +36,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Timer
@@ -69,6 +71,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -96,6 +99,7 @@ import com.example.ui.theme.SproutEmeraldSoft
 import com.example.ui.theme.SunnyAmber
 import com.example.ui.theme.SunnyAmberOnSoft
 import com.example.ui.theme.SunnyAmberSoft
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -112,9 +116,45 @@ private data class TongueSnapEffect(
     val targetX: Float,
     val targetY: Float,
     val hit: Boolean,
+    val caughtType: FlyType? = null,
     val ageSec: Float = 0f,
-    val durationSec: Float = 0.19f
+    val durationSec: Float = 0.21f
 )
+
+/**
+ * Computes the exact live pixel anchor of the frog's mouth inside the Fly Frenzy arena,
+ * matching [ModularFrogCanvas]'s internal `oy`, breathing/hop bob, head tilt, and foot-pivot scaling
+ * so the snapping tongue always emerges squarely from the frog's mouth—never its forehead or eyes.
+ */
+internal fun computeFlyFrenzyMouthOrigin(
+    frogLeftPx: Float,
+    frogTopPx: Float,
+    frogSizePx: Float,
+    anim: FrogAnimationState = FrogAnimationState.STATIC
+): Offset {
+    val s = frogSizePx
+    val oy = 0.036f * s
+    val cx = 0.50f * s
+    val dy = (anim.bobOffsetFrac + anim.equipBounceY) * s
+    val neckY = oy + dy + 0.515f * s
+    val mouthLocalY = oy + dy + 0.484f * s
+
+    val relY = mouthLocalY - neckY
+    val tiltRad = anim.headTiltDeg * (PI / 180.0)
+    val tiltedX = cx - (sin(tiltRad) * relY).toFloat()
+    val tiltedY = neckY + (cos(tiltRad) * relY).toFloat()
+
+    val footPivotY = oy + 0.835f * s
+    val rigScaleX = anim.equipScale * anim.breathScaleX
+    val rigScaleY = anim.equipScale * anim.breathScaleY
+    val scaledX = cx + (tiltedX - cx) * rigScaleX
+    val scaledY = footPivotY + (tiltedY - footPivotY) * rigScaleY
+
+    return Offset(
+        x = frogLeftPx + scaledX,
+        y = frogTopPx + scaledY
+    )
+}
 
 private data class FlyCatchPopup(
     val id: Int,
@@ -128,7 +168,7 @@ private data class FlyCatchPopup(
 /**
  * Interactive fast-reflex Fly Frenzy encounter!
  * Buzzing black flies zoom across the pond — tap them quickly so your frog snaps them up
- * with its tongue for 1★, 2★, or 4★ before the timer runs out.
+ * with its tongue for 2★, 3★, or 6★ as the swarm speeds up before the timer runs out.
  */
 @Composable
 fun FlyFrenzyEncounterOverlay(
@@ -185,12 +225,25 @@ fun FlyFrenzyEncounterOverlay(
                 val dt = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
                 lastNanos = frameNanos
 
-                val stepSpeed = if (phase == FlyFrenzyPhase.READY) 0.55f else 1f
-                var updatedFlies = FlyFrenzyEngine.stepFlies(flies, dt * stepSpeed)
+                val elapsed = (FlyFrenzyEngine.ROUND_DURATION_SECONDS - remainingSec).coerceAtLeast(0f)
+                val stepSpeed = if (phase == FlyFrenzyPhase.READY) {
+                    0.55f
+                } else {
+                    FlyFrenzyEngine.speedMultiplierForElapsed(elapsed)
+                }
+                var updatedFlies = FlyFrenzyEngine.stepFlies(flies, dt, speedMultiplier = stepSpeed)
                 spawnAccum += dt
 
-                val targetMax = if (phase == FlyFrenzyPhase.READY) 5 else FlyFrenzyEngine.MAX_ACTIVE_FLIES
-                val spawnInterval = if (phase == FlyFrenzyPhase.READY) 0.7f else FlyFrenzyEngine.SPAWN_INTERVAL_SECONDS
+                val targetMax = if (phase == FlyFrenzyPhase.READY) {
+                    5
+                } else {
+                    FlyFrenzyEngine.maxActiveFliesForElapsed(elapsed)
+                }
+                val spawnInterval = if (phase == FlyFrenzyPhase.READY) {
+                    0.7f
+                } else {
+                    FlyFrenzyEngine.spawnIntervalForElapsed(elapsed)
+                }
                 if (spawnAccum >= spawnInterval && updatedFlies.size < targetMax) {
                     spawnAccum = 0f
                     updatedFlies = updatedFlies + FlyFrenzyEngine.spawnFly(id = nextFlyId)
@@ -228,9 +281,12 @@ fun FlyFrenzyEncounterOverlay(
     }
 
     val isUrgent = phase == FlyFrenzyPhase.PLAYING && remainingSec <= 3.5f
+    val elapsedForHud = (FlyFrenzyEngine.ROUND_DURATION_SECONDS - remainingSec).coerceAtLeast(0f)
+    val liveSpeedMultiplier = FlyFrenzyEngine.speedMultiplierForElapsed(elapsedForHud)
     val displayStars = if (encounter.isFinished) encounter.starsEarned else liveStars
     val displayCaught = if (encounter.isFinished) encounter.fliesCaught else liveCaught
     val displayByType = if (encounter.isFinished) encounter.caughtByType else caughtByType
+    val displayBest = maxOf(encounter.bestScore, displayStars)
     val timerFraction = (remainingSec / FlyFrenzyEngine.ROUND_DURATION_SECONDS).coerceIn(0f, 1f)
     val secondsDisplay = ceil(remainingSec.toDouble()).toInt().coerceAtLeast(0)
 
@@ -430,7 +486,8 @@ fun FlyFrenzyEncounterOverlay(
                                         tongueEffect = TongueSnapEffect(
                                             targetX = caught.x,
                                             targetY = caught.y,
-                                            hit = true
+                                            hit = true,
+                                            caughtType = caught.type
                                         )
                                         popups = popups + FlyCatchPopup(
                                             id = nextPopupId++,
@@ -442,86 +499,49 @@ fun FlyFrenzyEncounterOverlay(
                                     } else {
                                         tongueEffect = TongueSnapEffect(
                                             targetX = tapX,
-                                            targetY = tapY.coerceAtMost(0.75f),
+                                            targetY = tapY.coerceAtMost(0.74f),
                                             hit = false,
-                                            durationSec = 0.14f
+                                            durationSec = 0.16f
                                         )
                                     }
                                 }
                             }
                     ) {
+                        val density = LocalDensity.current
                         val arenaW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
                         val arenaH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
-                        val frogSizeDp = 78.dp
-                        val frogSizePx = with(LocalDensity.current) { frogSizeDp.toPx() }
-                        val mouthNormX = 0.5f
-                        val mouthNormY = 0.78f
+                        val frogSizeDp = 82.dp
+                        val frogSizePx = with(density) { frogSizeDp.toPx() }
+                        val frogLeftPx = (arenaW - frogSizePx) * 0.5f
+                        val frogTopPx = (arenaH - frogSizePx - with(density) { 2.dp.toPx() })
+                            .coerceAtLeast(arenaH * 0.65f)
 
+                        // Share one animation driver between the frog and foreground tongue so
+                        // the tongue stays pixel-locked to the frog's mouth through breathing & hops.
+                        val frogAnimDriver = rememberFrogAnimationDriver(
+                            animateIdle = true,
+                            reactionKey = Triple(frogAppearance, equippedAccessories, frogHopTrigger)
+                        )
+
+                        // Layer 1: Sunlit sky, pond water, reeds, lotus & buzzing flies
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             drawFlyArenaBackdrop(waterPhase = waterPhase)
 
-                            // Buzzing flies
                             for (fly in flies) {
                                 drawBuzzingFly(
                                     center = Offset(fly.x * size.width, fly.y * size.height),
                                     fly = fly
                                 )
                             }
-
-                            // Elastic pink frog tongue zapping toward the tapped fly!
-                            tongueEffect?.let { eff ->
-                                val progress = (eff.ageSec / eff.durationSec).coerceIn(0f, 1f)
-                                val extend = sin(progress * PI).toFloat()
-                                val origin = Offset(mouthNormX * size.width, mouthNormY * size.height)
-                                val target = Offset(eff.targetX * size.width, eff.targetY * size.height)
-                                val tip = Offset(
-                                    x = origin.x + (target.x - origin.x) * extend,
-                                    y = origin.y + (target.y - origin.y) * extend
-                                )
-                                drawLine(
-                                    color = Color(0xFFD9436B),
-                                    start = origin,
-                                    end = tip,
-                                    strokeWidth = 8.dp.toPx(),
-                                    cap = StrokeCap.Round
-                                )
-                                drawLine(
-                                    color = Color(0xFFFF85A2),
-                                    start = origin,
-                                    end = tip,
-                                    strokeWidth = 4.5.dp.toPx(),
-                                    cap = StrokeCap.Round
-                                )
-                                drawCircle(
-                                    color = Color(0xFFFF6B8B),
-                                    radius = if (eff.hit) 7.dp.toPx() else 5.dp.toPx(),
-                                    center = tip
-                                )
-                                if (eff.hit && progress < 0.65f) {
-                                    val burstAlpha = (1f - progress / 0.65f).coerceIn(0f, 1f)
-                                    for (s in 0 until 6) {
-                                        val ang = s * (PI / 3.0)
-                                        val dist = (8f + progress * 24f).dp.toPx()
-                                        drawCircle(
-                                            color = FrogGold.copy(alpha = burstAlpha),
-                                            radius = 3.dp.toPx(),
-                                            center = Offset(
-                                                target.x + (cos(ang) * dist).toFloat(),
-                                                target.y + (sin(ang) * dist).toFloat()
-                                            )
-                                        )
-                                    }
-                                }
-                            }
                         }
 
-                        // Player's Frog sitting on the bottom lily pad
+                        // Layer 2: Player's Frog seated on the bottom lily pad
                         Box(
                             modifier = Modifier
                                 .offset {
                                     IntOffset(
-                                        x = ((arenaW - frogSizePx) * 0.5f).roundToInt(),
-                                        y = (arenaH * 0.69f).roundToInt()
+                                        x = frogLeftPx.roundToInt(),
+                                        y = frogTopPx.roundToInt()
                                     )
                                 }
                                 .size(frogSizeDp)
@@ -532,34 +552,260 @@ fun FlyFrenzyEncounterOverlay(
                                 modifier = Modifier.fillMaxSize(),
                                 showLilyPad = true,
                                 animateIdle = true,
-                                hopTrigger = frogHopTrigger
+                                hopTrigger = frogHopTrigger,
+                                externalAnimDriver = frogAnimDriver
                             )
                         }
 
-                        // Floating +Star popups where each fly was eaten
+                        // Layer 3 (Foreground ABOVE frog): Open mouth cavity + elastic tongue zapping
+                        // squarely out of the frog's mouth toward the tapped fly!
+                        if (tongueEffect != null) {
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testTag("fly_frenzy_tongue_layer")
+                            ) {
+                                val eff = tongueEffect ?: return@Canvas
+                                val progress = (eff.ageSec / eff.durationSec).coerceIn(0f, 1f)
+                                val extend = sin(progress * PI).toFloat().coerceIn(0f, 1f)
+                                val anim = frogAnimDriver.currentState()
+                                val origin = computeFlyFrenzyMouthOrigin(
+                                    frogLeftPx = frogLeftPx,
+                                    frogTopPx = frogTopPx,
+                                    frogSizePx = frogSizePx,
+                                    anim = anim
+                                )
+                                val target = Offset(eff.targetX * size.width, eff.targetY * size.height)
+                                val tip = Offset(
+                                    x = origin.x + (target.x - origin.x) * extend,
+                                    y = origin.y + (target.y - origin.y) * extend
+                                )
+
+                                // Open mouth cavity right over the frog's mouth while zapping
+                                val mouthOpen = (extend * 1.35f).coerceIn(0.28f, 1f)
+                                val mouthW = frogSizePx * 0.165f * mouthOpen
+                                val mouthH = frogSizePx * 0.095f * mouthOpen
+                                drawOval(
+                                    color = Color(0xFF5E1228),
+                                    topLeft = Offset(origin.x - mouthW * 0.5f, origin.y - mouthH * 0.5f),
+                                    size = Size(mouthW, mouthH)
+                                )
+                                drawOval(
+                                    color = Color(0xFF16241D),
+                                    topLeft = Offset(origin.x - mouthW * 0.5f, origin.y - mouthH * 0.5f),
+                                    size = Size(mouthW, mouthH),
+                                    style = Stroke(width = 1.4.dp.toPx())
+                                )
+
+                                // Organic slight whip curve from mouth to target
+                                val dx = tip.x - origin.x
+                                val dy = tip.y - origin.y
+                                val whipBend = (1f - extend) * 8.dp.toPx() * (if (dx >= 0f) -1f else 1f)
+                                val control = Offset(
+                                    x = (origin.x + tip.x) * 0.5f + whipBend * 0.35f,
+                                    y = (origin.y + tip.y) * 0.5f - kotlin.math.abs(dx) * 0.05f
+                                )
+                                val tonguePath = Path().apply {
+                                    moveTo(origin.x, origin.y)
+                                    quadraticTo(control.x, control.y, tip.x, tip.y)
+                                }
+
+                                // Outer deep berry rim + bright pink core + glossy highlight ribbon
+                                drawPath(
+                                    path = tonguePath,
+                                    color = Color(0xFFC22D58),
+                                    style = Stroke(width = 7.8.dp.toPx(), cap = StrokeCap.Round)
+                                )
+                                drawPath(
+                                    path = tonguePath,
+                                    color = Color(0xFFFF7A9B),
+                                    style = Stroke(width = 4.8.dp.toPx(), cap = StrokeCap.Round)
+                                )
+                                val highlightPath = Path().apply {
+                                    moveTo(origin.x, origin.y - 1.dp.toPx())
+                                    quadraticTo(
+                                        control.x,
+                                        control.y - 1.3.dp.toPx(),
+                                        tip.x,
+                                        tip.y - 1.dp.toPx()
+                                    )
+                                }
+                                drawPath(
+                                    path = highlightPath,
+                                    color = Color(0xFFFFC2D4).copy(alpha = 0.78f),
+                                    style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
+                                )
+
+                                // Sticky rounded bulbous tongue tip + specular dot
+                                val tipR = if (eff.hit) 6.6.dp.toPx() else 4.8.dp.toPx()
+                                drawCircle(
+                                    color = Color(0xFFC22D58),
+                                    radius = tipR + 1.2.dp.toPx(),
+                                    center = tip
+                                )
+                                drawCircle(
+                                    color = Color(0xFFFF668B),
+                                    radius = tipR,
+                                    center = tip
+                                )
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.72f),
+                                    radius = tipR * 0.32f,
+                                    center = Offset(tip.x - tipR * 0.28f, tip.y - tipR * 0.28f)
+                                )
+
+                                // Caught fly briefly stuck to retracting tongue tip on its way to the mouth!
+                                if (eff.hit && eff.caughtType != null && progress >= 0.45f) {
+                                    drawCircle(
+                                        color = Color(0xFF15181C),
+                                        radius = 4.2.dp.toPx(),
+                                        center = tip
+                                    )
+                                    if (eff.caughtType == FlyType.ROYAL_GOLD_FLY) {
+                                        drawCircle(
+                                            color = FrogGold,
+                                            radius = 2.4.dp.toPx(),
+                                            center = tip
+                                        )
+                                    } else if (eff.caughtType == FlyType.STRIPE_HOVERFLY) {
+                                        drawCircle(
+                                            color = SunnyAmber,
+                                            radius = 2.dp.toPx(),
+                                            center = tip
+                                        )
+                                    }
+                                }
+
+                                // Sparkle catch burst at target on hit (or tiny water puff on miss)
+                                if (eff.hit && progress < 0.75f) {
+                                    val burstP = (progress / 0.75f).coerceIn(0f, 1f)
+                                    val burstAlpha = (1f - burstP).coerceIn(0f, 1f)
+                                    drawCircle(
+                                        color = FrogGold.copy(alpha = burstAlpha * 0.75f),
+                                        radius = (6f + burstP * 22f).dp.toPx(),
+                                        center = target,
+                                        style = Stroke(width = 2.dp.toPx())
+                                    )
+                                    for (s in 0 until 6) {
+                                        val ang = s * (PI / 3.0) + burstP * 0.35
+                                        val dist = (8f + burstP * 26f).dp.toPx()
+                                        val sparkleCenter = Offset(
+                                            target.x + (cos(ang) * dist).toFloat(),
+                                            target.y + (sin(ang) * dist).toFloat()
+                                        )
+                                        drawFourPointSparkle(
+                                            center = sparkleCenter,
+                                            r = (4.5f * burstAlpha + 1.5f).dp.toPx(),
+                                            color = if (s % 2 == 0) FrogGold.copy(alpha = burstAlpha)
+                                            else Color.White.copy(alpha = burstAlpha)
+                                        )
+                                    }
+                                } else if (!eff.hit && progress in 0.35f..0.85f) {
+                                    val missP = ((progress - 0.35f) / 0.50f).coerceIn(0f, 1f)
+                                    drawCircle(
+                                        color = Color.White.copy(alpha = (1f - missP) * 0.45f),
+                                        radius = (5f + missP * 12f).dp.toPx(),
+                                        center = target,
+                                        style = Stroke(width = 1.4.dp.toPx())
+                                    )
+                                }
+                            }
+                        }
+
+                        // Floating +Star popups where each fly was eaten (smooth whole-pill fade & pop)
                         popups.forEach { popup ->
                             val p = (popup.ageSec / popup.durationSec).coerceIn(0f, 1f)
-                            val risePx = with(LocalDensity.current) { (28.dp * p).toPx() }
-                            val alpha = (1f - p * p).coerceIn(0f, 1f)
+                            val risePx = with(density) { (30.dp * p).toPx() }
+                            val fadeAlpha = (1f - p * p).coerceIn(0f, 1f)
+                            val popScale = if (p < 0.2f) 0.75f + (p / 0.2f) * 0.32f else 1.07f - p * 0.10f
+                            val pillHalfW = with(density) { 26.dp.toPx() }
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = if (popup.starValue >= 4) FrogGold else Color(0xFFFFF5D6),
-                                border = BorderStroke(1.2.dp, SunnyAmber),
+                                color = if (popup.starValue >= FlyType.ROYAL_GOLD_FLY.starValue) FrogGold else Color(0xFFFFF5D6),
+                                border = BorderStroke(1.3.dp, SunnyAmber),
+                                shadowElevation = 3.dp,
                                 modifier = Modifier
                                     .offset {
                                         IntOffset(
-                                            x = (popup.x * arenaW - 36f).roundToInt().coerceIn(8, (arenaW - 92f).roundToInt().coerceAtLeast(8)),
-                                            y = (popup.y * arenaH - 22f - risePx).roundToInt().coerceAtLeast(6)
+                                            x = (popup.x * arenaW - pillHalfW).roundToInt()
+                                                .coerceIn(8, (arenaW - pillHalfW * 2.2f).roundToInt().coerceAtLeast(8)),
+                                            y = (popup.y * arenaH - with(density) { 18.dp.toPx() } - risePx).roundToInt().coerceAtLeast(6)
                                         )
+                                    }
+                                    .graphicsLayer {
+                                        alpha = fadeAlpha
+                                        scaleX = popScale
+                                        scaleY = popScale
                                     }
                             ) {
                                 Text(
                                     text = "+${popup.starValue} ★",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = SunnyAmberOnSoft.copy(alpha = alpha),
+                                    color = SunnyAmberOnSoft,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
+                            }
+                        }
+
+                        if (phase == FlyFrenzyPhase.PLAYING && liveSpeedMultiplier >= 1.15f) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (liveSpeedMultiplier >= 1.55f) GentleCoral.copy(alpha = 0.90f) else Color(0xFF06251F).copy(alpha = 0.76f),
+                                border = BorderStroke(1.dp, if (liveSpeedMultiplier >= 1.55f) Color.White.copy(alpha = 0.85f) else SunnyAmber),
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(10.dp)
+                                    .testTag("fly_frenzy_speed_badge")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Bolt,
+                                        contentDescription = null,
+                                        tint = if (liveSpeedMultiplier >= 1.55f) Color.White else FrogGold,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "${String.format(Locale.US, "%.1f", liveSpeedMultiplier)}×",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White
+                                    )
+                                }
+                            }
+                        }
+
+                        if (displayBest > 0) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFF06251F).copy(alpha = 0.72f),
+                                border = BorderStroke(1.dp, FrogGold.copy(alpha = 0.65f)),
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.EmojiEvents,
+                                        contentDescription = null,
+                                        tint = FrogGold,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.mini_game_best_label, "$displayBest ★"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White
+                                    )
+                                }
                             }
                         }
 
@@ -607,6 +853,10 @@ fun FlyFrenzyEncounterOverlay(
                                     .padding(horizontal = 16.dp, vertical = 12.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
+                                if (encounter.isNewHighScore) {
+                                    NewHighScoreBadge(modifier = Modifier.testTag("fly_frenzy_new_high_badge"))
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                }
                                 Text(
                                     text = if (displayStars > 0) {
                                         stringResource(R.string.fly_frenzy_time_up)
@@ -626,6 +876,15 @@ fun FlyFrenzyEncounterOverlay(
                                     color = InkCharcoal,
                                     textAlign = TextAlign.Center
                                 )
+                                if (displayBest > 0) {
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Text(
+                                        text = stringResource(R.string.mini_game_best_label, "$displayBest ★"),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = SproutEmeraldOnSoft
+                                    )
+                                }
                                 if (displayByType.isNotEmpty()) {
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Row(
@@ -772,48 +1031,134 @@ private fun DrawScope.drawFlyArenaBackdrop(waterPhase: Float) {
     drawRect(
         brush = Brush.verticalGradient(
             colors = listOf(
-                Color(0xFF8BE2E8),
-                Color(0xFFC5F4E6),
-                Color(0xFF2FA38F)
+                Color(0xFF72D6EC),
+                Color(0xFFBDF3E8),
+                Color(0xFFE7FAEA)
             ),
             startY = 0f,
             endY = waterTop
         ),
         size = Size(size.width, waterTop)
     )
+
+    // Soft glowing sun in upper-left sky
+    val sunCenter = Offset(size.width * 0.14f, size.height * 0.16f)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFFFF7C2).copy(alpha = 0.85f), Color(0xFFFFE57F).copy(alpha = 0.25f), Color.Transparent),
+            center = sunCenter,
+            radius = 38.dp.toPx()
+        ),
+        radius = 38.dp.toPx(),
+        center = sunCenter
+    )
+    drawCircle(color = Color(0xFFFFFBE0), radius = 12.dp.toPx(), center = sunCenter)
+
+    // Gentle drifting soft sky clouds
+    val cloudDrift = sin(waterPhase * 0.5f) * 8.dp.toPx()
+    listOf(
+        Triple(0.34f, 0.15f, 1.0f),
+        Triple(0.74f, 0.20f, 0.82f)
+    ).forEach { (cxFrac, cyFrac, sc) ->
+        val cx = size.width * cxFrac + cloudDrift * sc
+        val cy = size.height * cyFrac
+        val col = Color.White.copy(alpha = 0.58f)
+        drawOval(col, Offset(cx - 22.dp.toPx() * sc, cy - 7.dp.toPx() * sc), Size(44.dp.toPx() * sc, 14.dp.toPx() * sc))
+        drawCircle(col, 9.dp.toPx() * sc, Offset(cx - 8.dp.toPx() * sc, cy - 5.dp.toPx() * sc))
+        drawCircle(col, 11.dp.toPx() * sc, Offset(cx + 6.dp.toPx() * sc, cy - 6.dp.toPx() * sc))
+    }
+
+    // Distant lush misty pond banks along the horizon
+    val farHills = Path().apply {
+        moveTo(0f, waterTop)
+        quadraticTo(size.width * 0.22f, waterTop - 26.dp.toPx(), size.width * 0.46f, waterTop - 8.dp.toPx())
+        quadraticTo(size.width * 0.74f, waterTop - 28.dp.toPx(), size.width, waterTop - 6.dp.toPx())
+        lineTo(size.width, waterTop)
+        close()
+    }
+    drawPath(farHills, color = Color(0xFF45B387).copy(alpha = 0.42f))
+
     // Sunlit pond water along bottom
     drawRect(
         brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFF147A7B), Color(0xFF0A434A)),
+            colors = listOf(Color(0xFF198B8B), Color(0xFF106369), Color(0xFF093B42)),
             startY = waterTop,
             endY = size.height
         ),
         topLeft = Offset(0f, waterTop),
         size = Size(size.width, size.height - waterTop)
     )
-    // Gentle sunlit water shimmer
-    for (i in 0 until 4) {
-        val sx = ((waterPhase * 16f + i * 95f) % (size.width + 60f)) - 30f
-        val sy = waterTop + (size.height - waterTop) * (0.24f + i * 0.21f)
+    // Bright horizon water highlight band
+    drawLine(
+        color = Color(0xFFA6FAF0).copy(alpha = 0.42f),
+        start = Offset(0f, waterTop + 1.dp.toPx()),
+        end = Offset(size.width, waterTop + 1.dp.toPx()),
+        strokeWidth = 2.dp.toPx()
+    )
+
+    // Gentle sunlit water shimmer streaks
+    for (i in 0 until 5) {
+        val sx = ((waterPhase * 18f + i * 82f) % (size.width + 64f)) - 32f
+        val sy = waterTop + (size.height - waterTop) * (0.18f + i * 0.17f)
         drawLine(
-            color = Color(0xFF8FF5EC).copy(alpha = 0.28f),
+            color = Color(0xFF9DF8F0).copy(alpha = 0.30f),
             start = Offset(sx, sy),
-            end = Offset(sx + 30.dp.toPx(), sy),
+            end = Offset(sx + (24f + (i % 2) * 14f).dp.toPx(), sy),
             strokeWidth = 2.dp.toPx(),
             cap = StrokeCap.Round
         )
     }
-    // Decorative swaying reeds on left and right banks
-    val reedColor = Color(0xFF1A6B4A).copy(alpha = 0.55f)
+
+    // Floating side lily pads with a tiny pink lotus flower
+    val sideBob = sin(waterPhase + 1.1f) * 1.5.dp.toPx()
+    drawOval(
+        color = Color(0xFF1E8755).copy(alpha = 0.85f),
+        topLeft = Offset(size.width * 0.13f, waterTop + 12.dp.toPx() + sideBob),
+        size = Size(34.dp.toPx(), 12.dp.toPx())
+    )
+    // Tiny lotus bud on left pad
+    val lotusC = Offset(size.width * 0.13f + 16.dp.toPx(), waterTop + 15.dp.toPx() + sideBob)
+    drawCircle(Color(0xFFFF85B3), 4.5.dp.toPx(), Offset(lotusC.x - 3.dp.toPx(), lotusC.y))
+    drawCircle(Color(0xFFFF85B3), 4.5.dp.toPx(), Offset(lotusC.x + 3.dp.toPx(), lotusC.y))
+    drawCircle(Color(0xFFFFC9DE), 4.5.dp.toPx(), Offset(lotusC.x, lotusC.y - 2.dp.toPx()))
+    drawCircle(FrogGold, 2.dp.toPx(), lotusC)
+
+    drawOval(
+        color = Color(0xFF1E8755).copy(alpha = 0.80f),
+        topLeft = Offset(size.width * 0.78f, waterTop + 16.dp.toPx() - sideBob),
+        size = Size(30.dp.toPx(), 10.dp.toPx())
+    )
+
+    // Decorative swaying reeds & cattails (bulrushes) on left and right banks
+    val reedColor = Color(0xFF196E4B).copy(alpha = 0.72f)
     val sway = sin(waterPhase) * 5.dp.toPx()
-    listOf(0.06f, 0.11f, 0.90f, 0.95f).forEachIndexed { idx, xFrac ->
+    listOf(0.05f, 0.10f, 0.90f, 0.95f).forEachIndexed { idx, xFrac ->
         val bx = size.width * xFrac
         val topY = size.height * (0.34f + (idx % 2) * 0.12f)
+        val tipX = bx + sway * (if (idx % 2 == 0) 1f else 0.7f)
         val path = Path().apply {
-            moveTo(bx, waterTop + 8.dp.toPx())
-            quadraticTo(bx + sway * 0.5f, (waterTop + topY) * 0.5f, bx + sway, topY)
+            moveTo(bx, waterTop + 10.dp.toPx())
+            quadraticTo(bx + sway * 0.45f, (waterTop + topY) * 0.5f, tipX, topY)
         }
-        drawPath(path, color = reedColor, style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(path, color = reedColor, style = Stroke(width = 3.6.dp.toPx(), cap = StrokeCap.Round))
+        // Brown velvety cattail head on the taller outer reeds
+        if (idx == 0 || idx == 3) {
+            val headTop = topY + 6.dp.toPx()
+            drawLine(
+                color = Color(0xFF6D422A),
+                start = Offset(tipX - sway * 0.15f, headTop),
+                end = Offset(tipX - sway * 0.30f, headTop + 16.dp.toPx()),
+                strokeWidth = 7.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = Color(0xFF8D5A3C).copy(alpha = 0.65f),
+                start = Offset(tipX - sway * 0.15f - 1.5.dp.toPx(), headTop + 2.dp.toPx()),
+                end = Offset(tipX - sway * 0.25f - 1.5.dp.toPx(), headTop + 12.dp.toPx()),
+                strokeWidth = 1.8.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
     }
 }
 
@@ -823,54 +1168,85 @@ private fun DrawScope.drawBuzzingFly(
 ) {
     val r = fly.type.visualRadiusDp.dp.toPx()
     val facing = if (fly.vx >= 0f) 1f else -1f
-    val wingFlap = sin(fly.ageSec * 46f + fly.bobPhase)
+    val wingFlap = sin(fly.ageSec * 48f + fly.bobPhase)
 
-    // Golden Crown Fly sparkle aura & trail
+    // Subtle dotted buzz trail behind flying insects
+    for (t in 1..3) {
+        val trailAlpha = (0.34f - t * 0.09f).coerceAtLeast(0.05f)
+        val trailColor = if (fly.type == FlyType.ROYAL_GOLD_FLY) FrogGold else Color.White
+        drawCircle(
+            color = trailColor.copy(alpha = trailAlpha),
+            radius = (2.2f - t * 0.45f).dp.toPx(),
+            center = Offset(
+                center.x - facing * (r * (0.95f + t * 0.62f)),
+                center.y + sin(fly.ageSec * 14f - t * 0.8f) * 2.5.dp.toPx()
+            )
+        )
+    }
+
+    // Golden Crown Fly sparkle aura & twinkling glint
     if (fly.type == FlyType.ROYAL_GOLD_FLY) {
         drawCircle(
-            color = FrogGold.copy(alpha = 0.30f),
-            radius = r * 1.48f,
+            brush = Brush.radialGradient(
+                colors = listOf(FrogGold.copy(alpha = 0.42f), Color.Transparent),
+                center = center,
+                radius = r * 1.65f
+            ),
+            radius = r * 1.65f,
             center = center
         )
         drawCircle(
-            color = Color(0xFFFFF5A8).copy(alpha = 0.55f),
-            radius = r * 1.15f,
+            color = Color(0xFFFFF5A8).copy(alpha = 0.62f),
+            radius = r * 1.18f,
             center = center,
-            style = Stroke(width = 1.6.dp.toPx())
+            style = Stroke(width = 1.5.dp.toPx())
         )
-        // Tiny trailing gold dust behind flight path
-        drawCircle(
-            color = FrogGold.copy(alpha = 0.65f),
-            radius = r * 0.22f,
-            center = Offset(center.x - facing * r * 1.45f, center.y + r * 0.12f)
+        drawFourPointSparkle(
+            center = Offset(center.x - facing * r * 1.15f, center.y - r * 0.75f),
+            r = r * 0.34f,
+            color = Color(0xFFFFF8C4)
         )
     }
 
-    // Translucent fluttering double wings
+    // Translucent iridescent double wings with crisp edge outline
     val wingColor = when (fly.type) {
-        FlyType.ROYAL_GOLD_FLY -> Color(0xFFFFFCE0).copy(alpha = 0.90f)
-        FlyType.STRIPE_HOVERFLY -> Color(0xFFE6FAFF).copy(alpha = 0.88f)
-        FlyType.POND_FLY -> Color(0xFFF4FBFF).copy(alpha = 0.85f)
+        FlyType.ROYAL_GOLD_FLY -> Color(0xFFFFFCE0).copy(alpha = 0.92f)
+        FlyType.STRIPE_HOVERFLY -> Color(0xFFE0FAFF).copy(alpha = 0.90f)
+        FlyType.POND_FLY -> Color(0xFFF0FAFF).copy(alpha = 0.88f)
     }
-    val wingLift = wingFlap * r * 0.36f
+    val wingEdge = Color(0xFF7DD3FC).copy(alpha = 0.55f)
+    val wingLift = wingFlap * r * 0.38f
     // Back wing
-    drawOval(
-        color = wingColor,
-        topLeft = Offset(center.x - r * 0.70f, center.y - r * 0.98f + wingLift),
-        size = Size(r * 0.92f, r * 0.58f)
-    )
+    val backWingPos = Offset(center.x - r * 0.72f, center.y - r * 0.98f + wingLift)
+    val wingSize = Size(r * 0.94f, r * 0.58f)
+    drawOval(color = wingColor, topLeft = backWingPos, size = wingSize)
+    drawOval(color = wingEdge, topLeft = backWingPos, size = wingSize, style = Stroke(0.9.dp.toPx()))
     // Front wing
-    drawOval(
-        color = wingColor,
-        topLeft = Offset(center.x - r * 0.12f, center.y - r * 1.02f - wingLift * 0.7f),
-        size = Size(r * 0.92f, r * 0.58f)
-    )
+    val frontWingPos = Offset(center.x - r * 0.12f, center.y - r * 1.04f - wingLift * 0.7f)
+    drawOval(color = wingColor, topLeft = frontWingPos, size = wingSize)
+    drawOval(color = wingEdge, topLeft = frontWingPos, size = wingSize, style = Stroke(0.9.dp.toPx()))
+
+    // Tiny tucked fly legs underneath body
+    for (leg in -1..1) {
+        val lx = center.x + leg * r * 0.24f
+        drawLine(
+            color = Color(0xFF1E2229),
+            start = Offset(lx, center.y + r * 0.30f),
+            end = Offset(lx - facing * r * 0.14f, center.y + r * 0.62f),
+            strokeWidth = 1.1.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+    }
 
     // Glossy little black fly body
-    val bodyW = r * 1.42f
-    val bodyH = r * 0.92f
+    val bodyW = r * 1.44f
+    val bodyH = r * 0.94f
     drawOval(
-        color = Color(0xFF15181C),
+        brush = Brush.verticalGradient(
+            colors = listOf(Color(0xFF2B313B), Color(0xFF101317)),
+            startY = center.y - bodyH * 0.5f,
+            endY = center.y + bodyH * 0.5f
+        ),
         topLeft = Offset(center.x - bodyW * 0.5f, center.y - bodyH * 0.5f),
         size = Size(bodyW, bodyH)
     )
@@ -894,24 +1270,27 @@ private fun DrawScope.drawBuzzingFly(
             )
         }
         FlyType.ROYAL_GOLD_FLY -> {
-            // Tiny golden crown band across its black back
             drawOval(
                 color = FrogGold,
                 topLeft = Offset(center.x - r * 0.32f, center.y - r * 0.30f),
                 size = Size(r * 0.56f, r * 0.58f)
             )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.78f),
+                radius = r * 0.12f,
+                center = Offset(center.x - r * 0.08f, center.y - r * 0.12f)
+            )
         }
         FlyType.POND_FLY -> {
-            // Subtle glossy charcoal highlight on black body
             drawOval(
-                color = Color(0xFF475569).copy(alpha = 0.65f),
-                topLeft = Offset(center.x - r * 0.35f, center.y - r * 0.28f),
-                size = Size(r * 0.50f, r * 0.22f)
+                color = Color(0xFF5A6B82).copy(alpha = 0.65f),
+                topLeft = Offset(center.x - r * 0.36f, center.y - r * 0.28f),
+                size = Size(r * 0.52f, r * 0.22f)
             )
         }
     }
 
-    // Head + bright little cartoon eye
+    // Head + bright expressive cartoon eye
     val headCenter = Offset(center.x + facing * r * 0.56f, center.y - r * 0.04f)
     drawCircle(
         color = Color(0xFF101215),
@@ -920,12 +1299,12 @@ private fun DrawScope.drawBuzzingFly(
     )
     drawCircle(
         color = Color.White,
-        radius = r * 0.17f,
+        radius = r * 0.18f,
         center = Offset(headCenter.x + facing * r * 0.10f, headCenter.y - r * 0.08f)
     )
     drawCircle(
         color = Color(0xFF101215),
-        radius = r * 0.08f,
+        radius = r * 0.09f,
         center = Offset(headCenter.x + facing * r * 0.14f, headCenter.y - r * 0.08f)
     )
 }

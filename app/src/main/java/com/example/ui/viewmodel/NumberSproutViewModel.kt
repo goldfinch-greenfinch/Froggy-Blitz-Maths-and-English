@@ -12,6 +12,7 @@ import com.example.data.local.CategoryProgressEntity
 import com.example.data.local.ChildProfileEntity
 import com.example.data.local.ClaimedStampSetBonusEntity
 import com.example.data.local.CollectedStampEntity
+import com.example.data.local.MiniGameStatEntity
 import com.example.data.local.PetCareEntity
 import com.example.data.local.SessionCategoryDiffEntity
 import com.example.data.local.SessionRecordEntity
@@ -31,6 +32,7 @@ import com.example.domain.frog.AccessoryCategory
 import com.example.domain.frog.FrogAccessory
 import com.example.domain.frog.FrogAppearanceUnlocks
 import com.example.domain.gamification.ChestLootItem
+import com.example.domain.gamification.CroakChorusResult
 import com.example.domain.gamification.DailyBonusClaimOutcome
 import com.example.domain.gamification.FlyFrenzyResult
 import com.example.domain.gamification.FrogBirthdayEngine
@@ -40,6 +42,7 @@ import com.example.domain.gamification.FrogHopStepOutcome
 import com.example.domain.gamification.FrogSkin
 import com.example.domain.gamification.FrogspawnDefenceResult
 import com.example.domain.gamification.LilyPadPrize
+import com.example.domain.gamification.MiniGameId
 import com.example.domain.gamification.PendingFrogBirthday
 import com.example.domain.gamification.PetCareAction
 import com.example.domain.gamification.PetFoodItem
@@ -49,6 +52,7 @@ import com.example.domain.gamification.SeasonalCalendar
 import com.example.domain.gamification.SeasonalEvent
 import com.example.domain.gamification.SlotOutcome
 import com.example.domain.gamification.StampSetBonusDefinition
+import com.example.domain.gamification.TadpoleDashResult
 import com.example.domain.gamification.TadpoleWheelOutcome
 import com.example.domain.gamification.TadpoleWheelPrize
 import com.example.domain.gamification.WorldEncounter
@@ -129,6 +133,10 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
 
     val recentSessions: StateFlow<List<SessionRecordEntity>> = _activeProfileId
         .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repository.observeRecentSessions(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val activeMiniGameStats: StateFlow<List<MiniGameStatEntity>> = _activeProfileId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repository.observeMiniGameStats(id) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _drillDownCategoryId = MutableStateFlow<String?>(null)
@@ -744,12 +752,20 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                         val ownedStampIds = repository.getCollectedStamps(profileId).map { it.stampId }.toSet()
                         val ownedFoodIds = repository.getUnlockedPetFoods(profileId).map { it.foodId }.toSet()
                         val ownedCritterIds = repository.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
-                        queuedEncounter = WorldEncounterEngine.rollWorldEncounter(
+                        val bestByGame = repository.getMiniGameStats(profileId).associate { it.gameId to it.highScore }
+                        val rolled = WorldEncounterEngine.rollWorldEncounter(
                             currentKeys = profile.keys,
                             ownedStampIds = ownedStampIds,
                             ownedFoodIds = ownedFoodIds,
                             ownedCritterIds = ownedCritterIds
                         )
+                        queuedEncounter = when (rolled) {
+                            is WorldEncounter.FlyFrenzy -> rolled.copy(bestScore = bestByGame[MiniGameId.FLY_FRENZY.id] ?: 0)
+                            is WorldEncounter.FrogspawnDefence -> rolled.copy(bestScore = bestByGame[MiniGameId.FROGSPAWN_DEFENCE.id] ?: 0)
+                            is WorldEncounter.TadpoleDash -> rolled.copy(bestScore = bestByGame[MiniGameId.TADPOLE_DASH.id] ?: 0)
+                            is WorldEncounter.CroakChorus -> rolled.copy(bestScore = bestByGame[MiniGameId.CROAK_CHORUS.id] ?: 0)
+                            else -> rolled
+                        }
                         correctSinceLastEncounter = 0
                     }
                 }
@@ -1856,20 +1872,26 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
 
         viewModelScope.launch {
             try {
+                val applied = withContext(NonCancellable) {
+                    repository.recordMiniGamePlayAndReward(
+                        profileId = profileId,
+                        gameId = MiniGameId.FLY_FRENZY,
+                        score = result.totalStars,
+                        starsEarned = result.totalStars,
+                        detailValue = result.fliesCaught,
+                        sourceLabel = "Fly Frenzy"
+                    )
+                }
                 if (result.totalStars > 0) {
-                    val applied = withContext(NonCancellable) {
-                        repository.applyMiniGameEncounterReward(
-                            profileId = profileId,
-                            starsEarned = result.totalStars,
-                            sourceLabel = "Fly Frenzy"
-                        )
-                    }
                     if (applied != null) {
                         enqueueUnlockedFoods(applied.newlyUnlockedFoods, "Fly Frenzy")
                     }
                     sessionStarsEarned += result.totalStars
-                    soundPlayer.playSlotWin(isBig = result.totalStars >= 12)
-                    emitStarBurst(result.totalStars, "+${result.totalStars} ★ Fly Feast!")
+                    soundPlayer.playSlotWin(isBig = result.totalStars >= 12 || applied?.isNewMiniGameHighScore == true)
+                    emitStarBurst(
+                        result.totalStars,
+                        if (applied?.isNewMiniGameHighScore == true) "+${result.totalStars} ★ NEW HIGH SCORE!" else "+${result.totalStars} ★ Fly Feast!"
+                    )
                 } else {
                     soundPlayer.playSlotMiss()
                 }
@@ -1880,7 +1902,9 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                             isFinished = true,
                             starsEarned = result.totalStars,
                             fliesCaught = result.fliesCaught,
-                            caughtByType = result.caughtByType
+                            caughtByType = result.caughtByType,
+                            bestScore = applied?.miniGameHighScore ?: maxOf(active.bestScore, result.totalStars),
+                            isNewHighScore = applied?.isNewMiniGameHighScore == true
                         )
                     )
                 }
@@ -1923,20 +1947,26 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
 
         viewModelScope.launch {
             try {
+                val applied = withContext(NonCancellable) {
+                    repository.recordMiniGamePlayAndReward(
+                        profileId = profileId,
+                        gameId = MiniGameId.FROGSPAWN_DEFENCE,
+                        score = result.totalGold,
+                        starsEarned = result.totalGold,
+                        detailValue = result.survivingEggs,
+                        sourceLabel = "Pond Defence"
+                    )
+                }
                 if (result.totalGold > 0) {
-                    val applied = withContext(NonCancellable) {
-                        repository.applyMiniGameEncounterReward(
-                            profileId = profileId,
-                            starsEarned = result.totalGold,
-                            sourceLabel = "Pond Defence"
-                        )
-                    }
                     if (applied != null) {
                         enqueueUnlockedFoods(applied.newlyUnlockedFoods, "Pond Defence")
                     }
                     sessionStarsEarned += result.totalGold
-                    soundPlayer.playSlotWin(isBig = result.totalGold >= 14)
-                    emitStarBurst(result.totalGold, "+${result.totalGold} Gold Saved!")
+                    soundPlayer.playSlotWin(isBig = result.totalGold >= 14 || applied?.isNewMiniGameHighScore == true)
+                    emitStarBurst(
+                        result.totalGold,
+                        if (applied?.isNewMiniGameHighScore == true) "+${result.totalGold} Gold NEW HIGH SCORE!" else "+${result.totalGold} Gold Saved!"
+                    )
                 } else {
                     soundPlayer.playSlotMiss()
                 }
@@ -1949,7 +1979,9 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                             survivingEggs = result.survivingEggs,
                             totalEggs = result.totalEggs,
                             predatorsRepelled = result.predatorsRepelled,
-                            survivingByType = result.survivingByType
+                            survivingByType = result.survivingByType,
+                            bestScore = applied?.miniGameHighScore ?: maxOf(active.bestScore, result.totalGold),
+                            isNewHighScore = applied?.isNewMiniGameHighScore == true
                         )
                     )
                 }
@@ -1962,6 +1994,163 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
     fun continueFromFrogspawnDefence() {
         if (isAdvancingTurn) return
         if (_practiceState.value.pendingEncounter !is WorldEncounter.FrogspawnDefence) return
+        isAdvancingTurn = true
+        soundPlayer.playTap()
+        viewModelScope.launch {
+            try {
+                showNextSetBonusOrLoadQuestion()
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    // === Tadpole Dash Mini-Game Handlers ===
+
+    fun playGemCollectSound(starValue: Int) {
+        soundPlayer.playGemCollect(starValue)
+    }
+
+    fun playLogBonkSound() {
+        soundPlayer.playLogBonk()
+    }
+
+    fun completeTadpoleDash(result: TadpoleDashResult) {
+        if (isEncounterActionInFlight) return
+        val profileId = _activeProfileId.value ?: return
+        val currentDash = _practiceState.value.pendingEncounter as? WorldEncounter.TadpoleDash ?: return
+        if (currentDash.isFinished) return
+        isEncounterActionInFlight = true
+
+        viewModelScope.launch {
+            try {
+                val applied = withContext(NonCancellable) {
+                    repository.recordMiniGamePlayAndReward(
+                        profileId = profileId,
+                        gameId = MiniGameId.TADPOLE_DASH,
+                        score = result.totalStars,
+                        starsEarned = result.totalStars,
+                        detailValue = result.gemsCollected,
+                        sourceLabel = "Tadpole Dash"
+                    )
+                }
+                if (result.totalStars > 0) {
+                    if (applied != null) {
+                        enqueueUnlockedFoods(applied.newlyUnlockedFoods, "Tadpole Dash")
+                    }
+                    sessionStarsEarned += result.totalStars
+                    soundPlayer.playSlotWin(isBig = result.totalStars >= 12 || applied?.isNewMiniGameHighScore == true)
+                    emitStarBurst(
+                        result.totalStars,
+                        if (applied?.isNewMiniGameHighScore == true) "+${result.totalStars} ★ NEW HIGH SCORE!" else "+${result.totalStars} ★ Stream Dash!"
+                    )
+                } else {
+                    soundPlayer.playSlotMiss()
+                }
+                _practiceState.update { state ->
+                    val active = state.pendingEncounter as? WorldEncounter.TadpoleDash ?: return@update state
+                    state.copy(
+                        pendingEncounter = active.copy(
+                            isFinished = true,
+                            starsEarned = result.totalStars,
+                            gemsCollected = result.gemsCollected,
+                            hazardsDodged = result.hazardsDodged,
+                            bestCombo = result.bestCombo,
+                            collectedByType = result.collectedByType,
+                            bestScore = applied?.miniGameHighScore ?: maxOf(active.bestScore, result.totalStars),
+                            isNewHighScore = applied?.isNewMiniGameHighScore == true
+                        )
+                    )
+                }
+            } finally {
+                isEncounterActionInFlight = false
+            }
+        }
+    }
+
+    fun continueFromTadpoleDash() {
+        if (isAdvancingTurn) return
+        if (_practiceState.value.pendingEncounter !is WorldEncounter.TadpoleDash) return
+        isAdvancingTurn = true
+        soundPlayer.playTap()
+        viewModelScope.launch {
+            try {
+                showNextSetBonusOrLoadQuestion()
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    // === Croak Chorus Mini-Game Handlers ===
+
+    fun playChorusPadSound(padIndex: Int) {
+        soundPlayer.playChorusPad(padIndex)
+    }
+
+    fun playChorusRoundClearSound(round: Int) {
+        soundPlayer.playChorusRoundClear(round)
+    }
+
+    fun playWrongSound() {
+        soundPlayer.playWrong()
+    }
+
+    fun completeCroakChorus(result: CroakChorusResult) {
+        if (isEncounterActionInFlight) return
+        val profileId = _activeProfileId.value ?: return
+        val currentChorus = _practiceState.value.pendingEncounter as? WorldEncounter.CroakChorus ?: return
+        if (currentChorus.isFinished) return
+        isEncounterActionInFlight = true
+
+        viewModelScope.launch {
+            try {
+                val applied = withContext(NonCancellable) {
+                    repository.recordMiniGamePlayAndReward(
+                        profileId = profileId,
+                        gameId = MiniGameId.CROAK_CHORUS,
+                        score = result.totalStars,
+                        starsEarned = result.totalStars,
+                        detailValue = result.roundsCleared,
+                        sourceLabel = "Croak Chorus"
+                    )
+                }
+                if (result.totalStars > 0) {
+                    if (applied != null) {
+                        enqueueUnlockedFoods(applied.newlyUnlockedFoods, "Croak Chorus")
+                    }
+                    sessionStarsEarned += result.totalStars
+                    soundPlayer.playSlotWin(isBig = result.totalStars >= 10 || applied?.isNewMiniGameHighScore == true)
+                    emitStarBurst(
+                        result.totalStars,
+                        if (applied?.isNewMiniGameHighScore == true) "+${result.totalStars} ★ NEW HIGH SCORE!" else "+${result.totalStars} ★ Croak Chorus!"
+                    )
+                } else {
+                    soundPlayer.playSlotMiss()
+                }
+                _practiceState.update { state ->
+                    val active = state.pendingEncounter as? WorldEncounter.CroakChorus ?: return@update state
+                    state.copy(
+                        pendingEncounter = active.copy(
+                            isFinished = true,
+                            starsEarned = result.totalStars,
+                            roundsCleared = result.roundsCleared,
+                            longestPattern = result.longestPattern,
+                            totalCorrectNotes = result.totalCorrectNotes,
+                            bestScore = applied?.miniGameHighScore ?: maxOf(active.bestScore, result.totalStars),
+                            isNewHighScore = applied?.isNewMiniGameHighScore == true
+                        )
+                    )
+                }
+            } finally {
+                isEncounterActionInFlight = false
+            }
+        }
+    }
+
+    fun continueFromCroakChorus() {
+        if (isAdvancingTurn) return
+        if (_practiceState.value.pendingEncounter !is WorldEncounter.CroakChorus) return
         isAdvancingTurn = true
         soundPlayer.playTap()
         viewModelScope.launch {

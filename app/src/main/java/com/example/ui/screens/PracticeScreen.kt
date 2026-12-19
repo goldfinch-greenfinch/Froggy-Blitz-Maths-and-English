@@ -104,11 +104,13 @@ import com.example.ui.viewmodel.PracticeUiState
 import com.example.domain.frog.AccessoryCatalog
 import com.example.domain.frog.EquippedAccessories
 import com.example.domain.frog.FrogAppearance
+import com.example.domain.gamification.CroakChorusResult
 import com.example.domain.gamification.FlyFrenzyResult
 import com.example.domain.gamification.FrogspawnDefenceResult
 import com.example.domain.gamification.PondBiome
 import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.domain.gamification.SlotOutcome
+import com.example.domain.gamification.TadpoleDashResult
 import com.example.domain.gamification.TadpoleWheelOutcome
 import com.example.domain.gamification.WorldEncounter
 import androidx.compose.foundation.Image
@@ -116,6 +118,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import com.example.ui.components.CroakChorusEncounterOverlay
 import com.example.ui.components.FlyFrenzyEncounterOverlay
 import com.example.ui.components.FrogBirthdayOverlay
 import com.example.ui.components.FrogRewardUnlockedOverlay
@@ -129,6 +132,7 @@ import com.example.ui.components.RiskOrKeepHopEncounterOverlay
 import com.example.ui.components.SlotMachineEncounterOverlay
 import com.example.ui.components.StampBookAddAnimationOverlay
 import com.example.ui.components.StampSetBonusCelebrationOverlay
+import com.example.ui.components.TadpoleDashEncounterOverlay
 import com.example.ui.components.TadpoleWheelEncounterOverlay
 import com.example.ui.components.TreasureChestEncounterOverlay
 import com.example.ui.components.drawTactilePondKeycap
@@ -187,6 +191,15 @@ fun PracticeScreen(
     onSpawnEatenSound: () -> Unit = {},
     onFinishFrogspawnDefence: (FrogspawnDefenceResult) -> Unit = {},
     onContinueFromFrogspawnDefence: () -> Unit = {},
+    onGemCollectedSound: (Int) -> Unit = {},
+    onLogBonkSound: () -> Unit = {},
+    onFinishTadpoleDash: (TadpoleDashResult) -> Unit = {},
+    onContinueFromTadpoleDash: () -> Unit = {},
+    onChorusPadSound: (Int) -> Unit = {},
+    onChorusRoundClearSound: (Int) -> Unit = {},
+    onChorusWrongSound: () -> Unit = {},
+    onFinishCroakChorus: (CroakChorusResult) -> Unit = {},
+    onContinueFromCroakChorus: () -> Unit = {},
     onStampSlamSound: (Int) -> Unit = {},
     onDismissStampReveal: () -> Unit = {},
     onPetUnlockedSound: (Int) -> Unit = {},
@@ -224,6 +237,12 @@ fun PracticeScreen(
             }
             is WorldEncounter.FrogspawnDefence -> {
                 if (encounter.isFinished) onContinueFromFrogspawnDefence()
+            }
+            is WorldEncounter.TadpoleDash -> {
+                if (encounter.isFinished) onContinueFromTadpoleDash()
+            }
+            is WorldEncounter.CroakChorus -> {
+                if (encounter.isFinished) onContinueFromCroakChorus()
             }
             null -> Unit
         }
@@ -734,6 +753,25 @@ fun PracticeScreen(
                             onSpawnEatenSound = onSpawnEatenSound,
                             onFinish = onFinishFrogspawnDefence,
                             onContinue = onContinueFromFrogspawnDefence
+                        )
+                    }
+                    is WorldEncounter.TadpoleDash -> {
+                        TadpoleDashEncounterOverlay(
+                            encounter = enc,
+                            onGemCollectedSound = onGemCollectedSound,
+                            onLogBonkSound = onLogBonkSound,
+                            onFinish = onFinishTadpoleDash,
+                            onContinue = onContinueFromTadpoleDash
+                        )
+                    }
+                    is WorldEncounter.CroakChorus -> {
+                        CroakChorusEncounterOverlay(
+                            encounter = enc,
+                            onChorusPadSound = onChorusPadSound,
+                            onRoundClearSound = onChorusRoundClearSound,
+                            onWrongSound = onChorusWrongSound,
+                            onFinish = onFinishCroakChorus,
+                            onContinue = onContinueFromCroakChorus
                         )
                     }
                     null -> Unit

@@ -355,5 +355,57 @@ data class UnlockedPetFoodEntity(
     val unlockedAt: Long = System.currentTimeMillis()
 )
 
+@Entity(
+    tableName = "mini_game_stats",
+    primaryKeys = ["profileId", "gameId"],
+    foreignKeys = [
+        ForeignKey(
+            entity = ChildProfileEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["profileId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index(value = ["profileId"])]
+)
+data class MiniGameStatEntity(
+    val profileId: Long,
+    val gameId: String,
+    val highScore: Int = 0,
+    val lastScore: Int = 0,
+    val totalPlays: Int = 0,
+    val totalStarsEarned: Int = 0,
+    val bestDetailValue: Int = 0,
+    val lastPlayedAt: Long = 0L,
+    val highScoreAchievedAt: Long = 0L
+)
+
+fun MiniGameStatEntity.toSnapshot(): com.example.domain.gamification.MiniGameStatSnapshot? {
+    val parsedId = com.example.domain.gamification.MiniGameId.fromId(gameId) ?: return null
+    return com.example.domain.gamification.MiniGameStatSnapshot(
+        gameId = parsedId,
+        highScore = highScore,
+        lastScore = lastScore,
+        totalPlays = totalPlays,
+        totalStarsEarned = totalStarsEarned,
+        bestDetailValue = bestDetailValue,
+        lastPlayedAt = lastPlayedAt,
+        highScoreAchievedAt = highScoreAchievedAt
+    )
+}
+
+fun com.example.domain.gamification.MiniGameStatSnapshot.toEntity(profileId: Long): MiniGameStatEntity =
+    MiniGameStatEntity(
+        profileId = profileId,
+        gameId = gameId.id,
+        highScore = highScore,
+        lastScore = lastScore,
+        totalPlays = totalPlays,
+        totalStarsEarned = totalStarsEarned,
+        bestDetailValue = bestDetailValue,
+        lastPlayedAt = lastPlayedAt,
+        highScoreAchievedAt = highScoreAchievedAt
+    )
+
 
 

@@ -117,9 +117,11 @@ class DevSamplerTest {
         assertEquals(listOf(DevQaMode.CATEGORIES, DevQaMode.ENCOUNTERS, DevQaMode.VISUALS), DevQaMode.entries)
 
         val encounters = DevEncounterPreset.entries
-        assertEquals(10, encounters.size)
+        assertEquals(12, encounters.size)
         assertTrue(DevEncounterPreset.FLY_FRENZY in encounters)
         assertTrue(DevEncounterPreset.FROGSPAWN_DEFENCE in encounters)
+        assertTrue(DevEncounterPreset.TADPOLE_DASH in encounters)
+        assertTrue(DevEncounterPreset.CROAK_CHORUS in encounters)
         assertTrue(DevEncounterPreset.BIRTHDAY_BALLOON_POP in encounters)
         assertTrue(DevEncounterPreset.BIRTHDAY_BALLOON_POP.createFreshBirthday() != null)
         assertTrue(encounters.none { it.name.contains("PLINKO", ignoreCase = true) })
@@ -129,7 +131,7 @@ class DevSamplerTest {
         }
 
         val visuals = DevVisualPreset.entries
-        assertEquals(31, visuals.size)
+        assertEquals(33, visuals.size)
         visuals.forEach { preset ->
             assertTrue("Blank title for ${preset.name}", preset.title.isNotBlank())
             assertTrue("Blank subtitle for ${preset.name}", preset.subtitle.isNotBlank())
@@ -141,6 +143,8 @@ class DevSamplerTest {
         assertTrue(DevVisualPreset.UNLOCK_POND_BIOME_OVERLAY in visuals)
         assertTrue(DevVisualPreset.UNLOCK_FROG_LOOK_TRAIT_OVERLAY in visuals)
         assertTrue(DevVisualPreset.UNLOCK_PET_HATCH_OVERLAY in visuals)
+        assertTrue(DevVisualPreset.DAILY_BONUS_MODAL in visuals)
+        assertTrue(DevVisualPreset.SEASONAL_EVENTS_SHOWCASE in visuals)
         assertTrue(DevVisualPreset.STAMP_BOOK_FULL in visuals)
         assertTrue(DevVisualPreset.STAMP_BOOK_PARTIAL in visuals)
         assertTrue(DevVisualPreset.ALL_STAMPS_GALLERY in visuals)

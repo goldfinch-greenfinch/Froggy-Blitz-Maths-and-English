@@ -425,6 +425,45 @@ class SoundEffectsPlayer internal constructor(
         playSequence(SPAWN_EATEN_NOTES)
     }
 
+    fun playGemCollect(starValue: Int = 1) {
+        if (!_isEnabled) return
+        val notes = when {
+            starValue >= 4 -> GEM_COLLECT_DRAGONFLY_NOTES
+            starValue >= 2 -> GEM_COLLECT_LOTUS_NOTES
+            else -> GEM_COLLECT_PEARL_NOTES
+        }
+        playSequence(notes, dropIfBusy = true)
+    }
+
+    fun playLogBonk() {
+        if (!_isEnabled) return
+        playSequence(LOG_BONK_NOTES, dropIfBusy = true)
+    }
+
+    fun playChorusPad(padIndex: Int) {
+        if (!_isEnabled) return
+        val notes = when (padIndex.coerceIn(0, 3)) {
+            0 -> CHORUS_PAD_0_NOTES
+            1 -> CHORUS_PAD_1_NOTES
+            2 -> CHORUS_PAD_2_NOTES
+            else -> CHORUS_PAD_3_NOTES
+        }
+        playSequence(notes, dropIfBusy = false)
+    }
+
+    fun playChorusRoundClear(round: Int = 1) {
+        if (!_isEnabled) return
+        val lift = (round.coerceIn(1, 8) - 1) * 28.0
+        playSequence(
+            listOf(
+                ToneNote(523.25 + lift, 64, 0.50),
+                ToneNote(659.25 + lift, 64, 0.54),
+                ToneNote(783.99 + lift, 72, 0.58),
+                ToneNote(1046.50 + lift, 155, 0.62)
+            )
+        )
+    }
+
     fun playWheelTick(pitchBoost: Double = 0.0) {
         if (!_isEnabled) return
         // Quantize pitch boost into 20 Hz steps so wheel ticks hit the PCM cache
@@ -1182,6 +1221,41 @@ class SoundEffectsPlayer internal constructor(
         val SPAWN_EATEN_NOTES = listOf(
             ToneNote(320.0, 58, 0.48),
             ToneNote(210.0, 95, 0.46)
+        )
+        val GEM_COLLECT_PEARL_NOTES = listOf(
+            ToneNote(783.99, 44, 0.46),
+            ToneNote(1046.50, 74, 0.52)
+        )
+        val GEM_COLLECT_LOTUS_NOTES = listOf(
+            ToneNote(659.25, 42, 0.48),
+            ToneNote(987.77, 52, 0.52),
+            ToneNote(1318.51, 92, 0.56)
+        )
+        val GEM_COLLECT_DRAGONFLY_NOTES = listOf(
+            ToneNote(783.99, 40, 0.50),
+            ToneNote(1046.50, 48, 0.54),
+            ToneNote(1318.51, 56, 0.58),
+            ToneNote(1567.98, 125, 0.62)
+        )
+        val LOG_BONK_NOTES = listOf(
+            ToneNote(230.0, 56, 0.52),
+            ToneNote(165.0, 96, 0.48)
+        )
+        val CHORUS_PAD_0_NOTES = listOf(
+            ToneNote(392.00, 58, 0.48), // G4 Emerald Tree Frog
+            ToneNote(523.25, 165, 0.56)
+        )
+        val CHORUS_PAD_1_NOTES = listOf(
+            ToneNote(440.00, 58, 0.48), // A4 Sunny Toad
+            ToneNote(587.33, 165, 0.56)
+        )
+        val CHORUS_PAD_2_NOTES = listOf(
+            ToneNote(493.88, 58, 0.48), // B4 Sky Glass Frog
+            ToneNote(659.25, 165, 0.56)
+        )
+        val CHORUS_PAD_3_NOTES = listOf(
+            ToneNote(587.33, 58, 0.48), // D5 Berry Dart Frog
+            ToneNote(783.99, 165, 0.56)
         )
         val SET_BONUS_FANFARE_NOTES = listOf(
             ToneNote(523.25, 88, 0.54),

@@ -43,14 +43,18 @@ import com.example.R
 import com.example.domain.frog.EquippedAccessories
 import com.example.domain.frog.FrogAppearance
 import com.example.domain.gamification.ChestTier
+import com.example.domain.gamification.CroakChorusResult
 import com.example.domain.gamification.FlyFrenzyResult
 import com.example.domain.gamification.FrogBirthdayEngine
 import com.example.domain.gamification.FrogspawnDefenceResult
+import com.example.domain.gamification.MiniGameId
 import com.example.domain.gamification.PendingFrogBirthday
 import com.example.domain.gamification.SlotOutcome
+import com.example.domain.gamification.TadpoleDashResult
 import com.example.domain.gamification.TadpoleWheelOutcome
 import com.example.domain.gamification.WorldEncounter
 import com.example.domain.gamification.WorldEncounterEngine
+import com.example.ui.components.CroakChorusEncounterOverlay
 import com.example.ui.components.FlyFrenzyEncounterOverlay
 import com.example.ui.components.FrogBirthdayOverlay
 import com.example.ui.components.FrogRewardUnlockedOverlay
@@ -65,6 +69,7 @@ import com.example.ui.components.PetUnlockedAnimationOverlay
 import com.example.ui.components.RiskOrKeepHopEncounterOverlay
 import com.example.ui.components.SlotMachineEncounterOverlay
 import com.example.ui.components.StampBookAddAnimationOverlay
+import com.example.ui.components.TadpoleDashEncounterOverlay
 import com.example.ui.components.TadpoleWheelEncounterOverlay
 import com.example.ui.components.TreasureChestEncounterOverlay
 import com.example.ui.theme.BerryPlum
@@ -123,13 +128,23 @@ enum class DevEncounterPreset(
     ),
     FLY_FRENZY(
         title = "Fly Frenzy",
-        subtitle = "Tap speedy black flies for 1★, 2★, or 4★ before time runs out",
+        subtitle = "Tap speedy black flies for 2★, 3★, or 6★ before time runs out",
         badgeTag = "FLIES"
     ),
     FROGSPAWN_DEFENCE(
         title = "Pond Frogspawn Defence",
         subtitle = "Tap pond predators away to save frogspawn for Gold",
         badgeTag = "DEFENCE"
+    ),
+    TADPOLE_DASH(
+        title = "Tadpole Dash",
+        subtitle = "3-lane rushing stream runner — grab pearls & dodge logs",
+        badgeTag = "DASH"
+    ),
+    CROAK_CHORUS(
+        title = "Croak Chorus",
+        subtitle = "Repeat the glowing amphibian pond melody to grow Stars",
+        badgeTag = "CHORUS"
     ),
     TADPOLE_WHEEL(
         title = "Tadpole Wheel of Fortune",
@@ -142,7 +157,7 @@ enum class DevEncounterPreset(
         badgeTag = "BIRTHDAY"
     );
 
-    fun createFreshEncounter(): WorldEncounter = when (this) {
+    fun createFreshEncounter(bestScore: Int = 0): WorldEncounter = when (this) {
         SLOT_MACHINE -> WorldEncounter.SlotMachine()
         CHEST_WOODEN -> WorldEncounter.TreasureChest(tier = ChestTier.WOODEN)
         CHEST_EMERALD -> WorldEncounter.TreasureChest(tier = ChestTier.EMERALD)
@@ -151,10 +166,20 @@ enum class DevEncounterPreset(
             pads = WorldEncounterEngine.generateLuckyLilyPads(ownedStampIds = emptySet())
         )
         RISK_OR_KEEP_HOP -> WorldEncounter.RiskOrKeepHop()
-        FLY_FRENZY -> WorldEncounter.FlyFrenzy()
-        FROGSPAWN_DEFENCE -> WorldEncounter.FrogspawnDefence()
+        FLY_FRENZY -> WorldEncounter.FlyFrenzy(bestScore = bestScore)
+        FROGSPAWN_DEFENCE -> WorldEncounter.FrogspawnDefence(bestScore = bestScore)
+        TADPOLE_DASH -> WorldEncounter.TadpoleDash(bestScore = bestScore)
+        CROAK_CHORUS -> WorldEncounter.CroakChorus(bestScore = bestScore)
         TADPOLE_WHEEL -> WorldEncounter.TadpoleWheel(streakMilestone = 15)
         BIRTHDAY_BALLOON_POP -> WorldEncounter.SlotMachine()
+    }
+
+    fun miniGameIdOrNull(): MiniGameId? = when (this) {
+        FLY_FRENZY -> MiniGameId.FLY_FRENZY
+        FROGSPAWN_DEFENCE -> MiniGameId.FROGSPAWN_DEFENCE
+        TADPOLE_DASH -> MiniGameId.TADPOLE_DASH
+        CROAK_CHORUS -> MiniGameId.CROAK_CHORUS
+        else -> null
     }
 
     fun createFreshBirthday(): PendingFrogBirthday? = if (this == BIRTHDAY_BALLOON_POP) {
@@ -208,6 +233,13 @@ fun DevEncounterCyclerHost(
     onPredatorRepelSound: () -> Unit = {},
     onSpawnEatenSound: () -> Unit = {},
     onFinishFrogspawnDefence: (FrogspawnDefenceResult) -> Unit = {},
+    onGemCollectedSound: (Int) -> Unit = {},
+    onLogBonkSound: () -> Unit = {},
+    onFinishTadpoleDash: (TadpoleDashResult) -> Unit = {},
+    onChorusPadSound: (Int) -> Unit = {},
+    onChorusRoundClearSound: (Int) -> Unit = {},
+    onChorusWrongSound: () -> Unit = {},
+    onFinishCroakChorus: (CroakChorusResult) -> Unit = {},
     onEncounterContinue: () -> Unit,
     onStampSlamSound: (Int) -> Unit,
     onPetUnlockedSound: (Int) -> Unit = {},
@@ -476,6 +508,25 @@ fun DevEncounterCyclerHost(
                                 onPredatorRepelSound = onPredatorRepelSound,
                                 onSpawnEatenSound = onSpawnEatenSound,
                                 onFinish = onFinishFrogspawnDefence,
+                                onContinue = onEncounterContinue
+                            )
+                        }
+                        is WorldEncounter.TadpoleDash -> {
+                            TadpoleDashEncounterOverlay(
+                                encounter = enc,
+                                onGemCollectedSound = onGemCollectedSound,
+                                onLogBonkSound = onLogBonkSound,
+                                onFinish = onFinishTadpoleDash,
+                                onContinue = onEncounterContinue
+                            )
+                        }
+                        is WorldEncounter.CroakChorus -> {
+                            CroakChorusEncounterOverlay(
+                                encounter = enc,
+                                onChorusPadSound = onChorusPadSound,
+                                onRoundClearSound = onChorusRoundClearSound,
+                                onWrongSound = onChorusWrongSound,
+                                onFinish = onFinishCroakChorus,
                                 onContinue = onEncounterContinue
                             )
                         }

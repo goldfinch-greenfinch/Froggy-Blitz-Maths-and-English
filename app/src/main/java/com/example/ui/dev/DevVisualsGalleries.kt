@@ -56,6 +56,7 @@ import com.example.R
 import com.example.audio.SoundEffectsPlayer
 import com.example.data.local.CategoryProgressEntity
 import com.example.data.local.ChildProfileEntity
+import com.example.data.local.MiniGameStatEntity
 import com.example.data.local.SessionRecordEntity
 import com.example.data.local.UnlockedAchievementEntity
 import com.example.data.local.parsedEquippedAccessories
@@ -76,13 +77,18 @@ import com.example.domain.frog.FrogMouthStyle
 import com.example.domain.frog.FrogPattern
 import com.example.domain.frog.FrogTexture
 import com.example.domain.frog.FrogTraitUnlockEvent
+import com.example.domain.gamification.DailyBonusClaimOutcome
+import com.example.domain.gamification.DailyBonusEngine
+import com.example.domain.gamification.FrogStampCatalog
 import com.example.domain.gamification.PetCareAction
 import com.example.domain.gamification.PetCareEngine
 import com.example.domain.gamification.PetCareSnapshot
 import com.example.domain.gamification.PetFoodCatalog
 import com.example.domain.gamification.PetFoodItem
 import com.example.domain.gamification.PondCollectibleCatalog
+import com.example.domain.gamification.SeasonalEvent
 import com.example.domain.gamification.StampRarity
+import com.example.ui.components.DailyBonusModal
 import com.example.ui.components.FrogRewardUnlockedOverlay
 import com.example.ui.components.FrogStampSealEmblem
 import com.example.ui.components.FrogTrophyBadgeThumbnail
@@ -93,6 +99,7 @@ import com.example.ui.components.MysteryPondShopBadge
 import com.example.ui.components.OrnatePondKeyEmblem
 import com.example.ui.components.PendingFoodUnlockReveal
 import com.example.ui.components.PendingFrogRewardReveal
+import com.example.ui.components.PondBiomeBackdrop
 import com.example.ui.components.PendingPetReveal
 import com.example.ui.components.PersistentStarHudOverlay
 import com.example.ui.components.PetFoodUnlockedOverlay
@@ -1232,7 +1239,9 @@ internal fun DevSessionSummaryScreenPreview() {
 }
 
 @Composable
-internal fun DevStatsScreenPreview() {
+internal fun DevStatsScreenPreview(
+    miniGameStats: List<MiniGameStatEntity> = emptyList()
+) {
     val mockProfile = remember {
         ChildProfileEntity(
             id = 1L,
@@ -1302,9 +1311,198 @@ internal fun DevStatsScreenPreview() {
         achievements = achievements,
         recentSessions = sessions,
         drillDownAttempts = emptyList(),
+        miniGameStats = miniGameStats,
         onSelectCategoryForDrillDown = {},
         onBack = {}
     )
+}
+
+@Composable
+internal fun DevDailyBonusPreview() {
+    var simulatedDay by remember { mutableIntStateOf(3) }
+    var selectedSeasonIdx by remember { mutableIntStateOf(0) }
+    var showModal by remember { mutableStateOf(true) }
+    var claimedOutcome by remember { mutableStateOf<DailyBonusClaimOutcome?>(null) }
+
+    val activeSeason = SeasonalEvent.entries[selectedSeasonIdx]
+    val status = remember(simulatedDay, claimedOutcome) {
+        val streakBefore = (simulatedDay - 1).coerceAtLeast(0)
+        val todayKey = "2026-06-25"
+        val yesterdayKey = "2026-06-24"
+        if (claimedOutcome != null) {
+            DailyBonusEngine.evaluateStatus(
+                dailyBonusStreak = simulatedDay,
+                lastDailyBonusDate = todayKey,
+                totalDailyBonusesClaimed = simulatedDay,
+                todayKey = todayKey,
+                yesterdayKey = yesterdayKey
+            )
+        } else {
+            DailyBonusEngine.evaluateStatus(
+                dailyBonusStreak = streakBefore,
+                lastDailyBonusDate = if (streakBefore > 0) yesterdayKey else "",
+                totalDailyBonusesClaimed = streakBefore,
+                todayKey = todayKey,
+                yesterdayKey = yesterdayKey
+            )
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        DevInlineSwitcherBar(
+            items = (1..7).map { "Day $it" },
+            selectedIndex = simulatedDay - 1,
+            onSelect = { idx ->
+                simulatedDay = idx + 1
+                claimedOutcome = null
+                showModal = true
+            }
+        )
+        DevInlineSwitcherBar(
+            items = SeasonalEvent.entries.map { it.shortBadge },
+            selectedIndex = selectedSeasonIdx,
+            onSelect = { idx ->
+                selectedSeasonIdx = idx
+                showModal = true
+            }
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(
+            onClick = {
+                claimedOutcome = null
+                showModal = true
+            },
+            shape = RoundedCornerShape(18.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = SproutEmerald),
+            modifier = Modifier.testTag("dev_open_daily_bonus_button")
+        ) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White)
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "Open Day $simulatedDay (${activeSeason.shortBadge})",
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White
+            )
+        }
+        Text(
+            text = "Close the modal to switch simulated day (1–7) or UK seasonal event.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+    }
+
+    if (showModal) {
+        DailyBonusModal(
+            status = status,
+            activeSeason = activeSeason,
+            claimOutcome = claimedOutcome,
+            onClaimToday = {
+                val def = DailyBonusEngine.definitionForDay(simulatedDay)
+                claimedOutcome = DailyBonusClaimOutcome(
+                    dayNumber = simulatedDay,
+                    newStreak = simulatedDay,
+                    starsAwarded = def.stars,
+                    keysAwarded = def.keys,
+                    unlockedStamp = if (simulatedDay >= 6) FrogStampCatalog.all.first() else null,
+                    unlockedFood = if (simulatedDay == 5) PetFoodCatalog.unlockableFoods.firstOrNull() else null,
+                    headline = "Day $simulatedDay Claimed! +${def.stars} ★"
+                )
+            },
+            onDismiss = { showModal = false }
+        )
+    }
+}
+
+@Composable
+internal fun DevSeasonalEventsShowcase() {
+    var selectedIdx by remember { mutableIntStateOf(1) }
+    val season = SeasonalEvent.entries[selectedIdx]
+    val biome = remember(season) {
+        season.biomeId?.let { PondCollectibleCatalog.biomeById(it) }
+            ?: PondCollectibleCatalog.biomes.first()
+    }
+    val frogAppearance = remember { FrogAppearance.starterPresets.first().second }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        DevInlineSwitcherBar(
+            items = SeasonalEvent.entries.map { it.shortBadge },
+            selectedIndex = selectedIdx,
+            onSelect = { selectedIdx = it }
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .testTag("dev_seasonal_showcase_stage")
+        ) {
+            PondBiomeBackdrop(
+                biome = biome,
+                isPracticeMode = false
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color(season.badgeBgHex),
+                        border = BorderStroke(2.dp, Color(season.accentHex))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = season.greeting,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(season.badgeTextHex)
+                            )
+                            Text(
+                                text = "${season.displayName}  •  ${season.dateRangeHint}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(season.badgeTextHex).copy(alpha = 0.85f)
+                            )
+                        }
+                    }
+
+                    ModularFrogCanvas(
+                        appearance = frogAppearance,
+                        equipped = EquippedAccessories.EMPTY,
+                        modifier = Modifier.size(152.dp),
+                        showLilyPad = true,
+                        animateIdle = true
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                        border = BorderStroke(1.2.dp, Color(season.accentHex))
+                    ) {
+                        Text(
+                            text = "Active Biome: ${biome.name}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

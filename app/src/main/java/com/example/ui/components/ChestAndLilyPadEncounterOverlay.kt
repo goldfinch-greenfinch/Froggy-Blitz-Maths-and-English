@@ -729,21 +729,46 @@ fun TreasureChestArtwork(
         val h = this.size.height
         val cx = w * 0.5f
 
-        // Idle key-ready magical glow aura
+        // Subtle rising sunken-pond bubbles behind chest
+        for (b in 0 until 4) {
+            val frac = ((shimmerPhase / (2f * PI).toFloat()) + b * 0.27f) % 1f
+            val bx = cx + sin(b * 2.1f + shimmerPhase * 0.8f) * w * 0.34f
+            val by = h * (0.86f - frac * 0.72f)
+            val bAlpha = (1f - frac) * 0.36f
+            drawCircle(
+                color = Color(0xFF9BF6FF).copy(alpha = bAlpha),
+                radius = (2.2f + (b % 2) * 1.1f).dp.toPx(),
+                center = Offset(bx, by),
+                style = Stroke(1.1.dp.toPx())
+            )
+        }
+
+        // Idle key-ready magical glow aura + orbiting 4-point star glints
         if (showReadyGlow && openProgress <= 0.05f) {
             val pulse = 0.55f + 0.35f * sin(shimmerPhase)
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(glow.copy(alpha = 0.50f * pulse), Color.Transparent),
+                    colors = listOf(glow.copy(alpha = 0.52f * pulse), Color.Transparent),
                     center = Offset(cx, h * 0.50f),
                     radius = w * 0.48f
                 ),
                 radius = w * 0.48f,
                 center = Offset(cx, h * 0.50f)
             )
+            for (s in 0 until 3) {
+                val ang = shimmerPhase + s * (2f * PI / 3f).toFloat()
+                val sx = cx + cos(ang) * w * 0.40f
+                val sy = h * 0.48f + sin(ang) * h * 0.30f
+                val starAlpha = (0.45f + 0.55f * ((sin(shimmerPhase * 2f + s * 1.6f) + 1f) * 0.5f))
+                drawFourPointSparkle(
+                    center = Offset(sx, sy),
+                    r = (4.2f + 2.0f * starAlpha).dp.toPx(),
+                    color = Color(0xFFFFF8CC).copy(alpha = starAlpha)
+                )
+            }
         }
 
-        // Golden glow burst + sweeping rays + rising sparkles behind open chest
+        // Golden glow burst + sweeping rays + rising 4-point sparkles behind open chest
         if (openProgress > 0.05f) {
             drawCircle(
                 brush = Brush.radialGradient(
@@ -767,16 +792,16 @@ fun TreasureChestArtwork(
                     strokeWidth = 3.5.dp.toPx()
                 )
             }
-            // Rising twinkling gold sparkles
+            // Rising twinkling 4-point gold sparkles
             for (s in 0 until 6) {
                 val frac = ((shimmerPhase / (2f * PI).toFloat()) + s / 6f) % 1f
                 val sx = cx + sin(s * 1.9f + shimmerPhase) * w * 0.28f
                 val sy = h * (0.48f - frac * 0.40f)
                 val alpha = (1f - frac) * openProgress
-                drawCircle(
-                    color = Color(0xFFFFF4B8).copy(alpha = alpha),
-                    radius = (3.4f * (1f - frac * 0.4f)).dp.toPx(),
-                    center = Offset(sx, sy)
+                drawFourPointSparkle(
+                    center = Offset(sx, sy),
+                    r = (5.2f * (1f - frac * 0.35f)).dp.toPx(),
+                    color = Color(0xFFFFF4B8).copy(alpha = alpha)
                 )
             }
         }
@@ -969,6 +994,16 @@ fun TreasureChestArtwork(
             close()
         }
         drawPath(slotPath, Color(0xFF2B1B0E))
+        // Subtle metallic star glint on corner of lock plate
+        val glintPulse = ((sin(shimmerPhase * 1.5f) + 1f) * 0.5f)
+        if (glintPulse > 0.55f) {
+            val gAlpha = ((glintPulse - 0.55f) / 0.45f).coerceIn(0f, 1f)
+            drawFourPointSparkle(
+                center = Offset(cx + lockW * 0.36f, lockTop + lockH * 0.16f),
+                r = (3.8f + 2.4f * gAlpha).dp.toPx(),
+                color = Color.White.copy(alpha = 0.90f * gAlpha)
+            )
+        }
     }
 }
 
@@ -1061,23 +1096,67 @@ fun LuckyLilyPadEncounterOverlay(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                // Sunlit pond water tray behind the 3 floating lily-pad cards
+                Surface(
+                    shape = RoundedCornerShape(26.dp),
+                    color = Color(0xFF0E5A5E),
+                    border = BorderStroke(2.dp, Color(0xFF4AD3C5).copy(alpha = 0.65f)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    encounter.pads.forEachIndexed { idx, prize ->
-                        val isChosen = picked == idx
-                        val isRevealed = picked != null
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            val phase = bobPhaseState.value
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(Color(0xFF177D7B), Color(0xFF0B464D))
+                                )
+                            )
+                            // Drifting sunlit water shimmer lines
+                            for (line in 0 until 5) {
+                                val lx = ((phase * 16f + line * 74f) % (size.width + 48f)) - 24f
+                                val ly = size.height * (0.14f + line * 0.18f)
+                                drawLine(
+                                    color = Color(0xFF90F7EC).copy(alpha = 0.22f),
+                                    start = Offset(lx, ly),
+                                    end = Offset(lx + 28.dp.toPx(), ly),
+                                    strokeWidth = 1.8.dp.toPx()
+                                )
+                            }
+                            // Soft water ripple rings behind the 3 pad columns
+                            for (col in 0 until 3) {
+                                val rx = size.width * (0.18f + col * 0.32f)
+                                val ry = size.height * 0.56f
+                                val expand = (sin(phase + col * 1.4f) * 0.5f + 0.5f)
+                                drawOval(
+                                    color = Color(0xFF8FF5EC).copy(alpha = 0.16f * (1f - expand * 0.4f)),
+                                    topLeft = Offset(rx - (24f + expand * 8f).dp.toPx(), ry - (16f + expand * 5f).dp.toPx()),
+                                    size = Size((48f + expand * 16f).dp.toPx(), (32f + expand * 10f).dp.toPx()),
+                                    style = Stroke(1.3.dp.toPx())
+                                )
+                            }
+                        }
 
-                        LilyPadPickCard(
-                            index = idx,
-                            prize = prize,
-                            isRevealed = isRevealed,
-                            isChosen = isChosen,
-                            bobPhaseState = bobPhaseState,
-                            onClick = { if (!isRevealed) onPickPad(idx) },
-                            modifier = Modifier.weight(1f)
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            encounter.pads.forEachIndexed { idx, prize ->
+                                val isChosen = picked == idx
+                                val isRevealed = picked != null
+
+                                LilyPadPickCard(
+                                    index = idx,
+                                    prize = prize,
+                                    isRevealed = isRevealed,
+                                    isChosen = isChosen,
+                                    bobPhaseState = bobPhaseState,
+                                    onClick = { if (!isRevealed) onPickPad(idx) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -1235,17 +1314,24 @@ private fun LilyPadPickCard(
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Canvas(modifier = Modifier.size(62.dp)) {
+                    Canvas(modifier = Modifier.size(66.dp)) {
                         val cx = size.width * 0.5f
                         val cy = size.height * 0.5f
                         val r = size.minDimension * 0.40f
+                        val phase = bobPhaseState.value
                         // Subtle pond ripple ring around floating pad
-                        val ripple = (sin(bobPhaseState.value + index * 1.2f) * 0.5f + 0.5f)
+                        val ripple = (sin(phase + index * 1.2f) * 0.5f + 0.5f)
                         drawCircle(
-                            color = SproutEmerald.copy(alpha = 0.22f * (1f - ripple * 0.5f)),
+                            color = SproutEmerald.copy(alpha = 0.24f * (1f - ripple * 0.5f)),
                             radius = r + 3.dp.toPx() + ripple * 4.dp.toPx(),
                             center = Offset(cx, cy),
                             style = Stroke(1.5.dp.toPx())
+                        )
+                        // Soft shadow under pad
+                        drawCircle(
+                            color = Color(0xFF0A4D2F).copy(alpha = 0.22f),
+                            radius = r * 0.96f,
+                            center = Offset(cx + 1.5.dp.toPx(), cy + 2.5.dp.toPx())
                         )
                         val path = Path().apply {
                             moveTo(cx, cy)
@@ -1260,21 +1346,50 @@ private fun LilyPadPickCard(
                             )
                             close()
                         }
-                        drawPath(path, Color(0xFF169859))
-                        drawPath(path, Color(0xFF0E7041), style = Stroke(2.dp.toPx()))
-                        // Delicate radial leaf veins
-                        listOf(95.0, 175.0, 255.0).forEach { deg ->
+                        drawPath(
+                            path = path,
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0xFF4ADE80), Color(0xFF169859), Color(0xFF0D6E40)),
+                                center = Offset(cx - r * 0.22f, cy - r * 0.24f),
+                                radius = r * 1.25f
+                            )
+                        )
+                        drawPath(path, Color(0xFF0E7041), style = Stroke(1.8.dp.toPx()))
+                        // Delicate 5-spoke radial leaf veins
+                        listOf(75.0, 125.0, 180.0, 235.0, 290.0).forEach { deg ->
                             val rad = deg * PI / 180.0
                             drawLine(
-                                color = Color(0xFF5CE199).copy(alpha = 0.55f),
+                                color = Color(0xFF86EFAC).copy(alpha = 0.52f),
                                 start = Offset(cx, cy),
-                                end = Offset(cx + (cos(rad) * r * 0.78f).toFloat(), cy + (sin(rad) * r * 0.78f).toFloat()),
-                                strokeWidth = 1.5.dp.toPx()
+                                end = Offset(cx + (cos(rad) * r * 0.80f).toFloat(), cy + (sin(rad) * r * 0.80f).toFloat()),
+                                strokeWidth = 1.3.dp.toPx()
                             )
                         }
-                        // Tiny pink lotus blossom dot
-                        drawCircle(Color(0xFFFF9EC4), radius = 4.5.dp.toPx(), center = Offset(cx - r * 0.26f, cy - r * 0.22f))
-                        drawCircle(Color(0xFFFFE57F), radius = 2.dp.toPx(), center = Offset(cx - r * 0.26f, cy - r * 0.22f))
+                        // Translucent dewdrop sparkle on leaf
+                        drawCircle(
+                            color = Color(0xFFE0FAFF).copy(alpha = 0.78f),
+                            radius = 2.6.dp.toPx(),
+                            center = Offset(cx + r * 0.16f, cy + r * 0.34f)
+                        )
+                        drawCircle(
+                            color = Color.White,
+                            radius = 1.0.dp.toPx(),
+                            center = Offset(cx + r * 0.12f, cy + r * 0.30f)
+                        )
+                        // Layered 3-petal pink lotus blossom
+                        val bx = cx - r * 0.26f
+                        val by = cy - r * 0.22f
+                        drawCircle(Color(0xFFF472B6), radius = 4.6.dp.toPx(), center = Offset(bx - 2.4.dp.toPx(), by + 1.2.dp.toPx()))
+                        drawCircle(Color(0xFFF472B6), radius = 4.6.dp.toPx(), center = Offset(bx + 2.4.dp.toPx(), by + 1.2.dp.toPx()))
+                        drawCircle(Color(0xFFFFB6D9), radius = 4.8.dp.toPx(), center = Offset(bx, by - 1.5.dp.toPx()))
+                        drawCircle(Color(0xFFFFE57F), radius = 2.2.dp.toPx(), center = Offset(bx, by))
+                        // Subtle mystery sparkle glint
+                        val glint = (sin(phase * 1.4f + index * 2.1f) * 0.5f + 0.5f)
+                        drawFourPointSparkle(
+                            center = Offset(cx + r * 0.42f, cy - r * 0.42f),
+                            r = (2.6f + 2.2f * glint).dp.toPx(),
+                            color = Color(0xFFFFF8CC).copy(alpha = 0.45f + 0.50f * glint)
+                        )
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
@@ -1358,7 +1473,7 @@ private fun LilyPadPickCard(
             }
         }
 
-        // Golden sparkle burst overlay around winning chosen pad!
+        // Golden 4-point star sparkle burst overlay around winning chosen pad!
         if (isChosen && burstProgress.value > 0.02f && burstProgress.value < 0.99f) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val p = burstProgress.value
@@ -1368,10 +1483,11 @@ private fun LilyPadPickCard(
                 for (i in 0 until 8) {
                     val a = (i * 45.0) * PI / 180.0
                     val dist = (size.minDimension * 0.25f) + (size.minDimension * 0.36f * p)
-                    drawCircle(
-                        color = FrogGold.copy(alpha = alpha),
-                        radius = (4f * alpha + 1f).dp.toPx(),
-                        center = Offset(cx + (cos(a) * dist).toFloat(), cy + (sin(a) * dist).toFloat())
+                    val pos = Offset(cx + (cos(a) * dist).toFloat(), cy + (sin(a) * dist).toFloat())
+                    drawFourPointSparkle(
+                        center = pos,
+                        r = (6.5f * alpha + 1.5f).dp.toPx(),
+                        color = if (i % 2 == 0) FrogGold.copy(alpha = alpha) else Color(0xFFFFF8CC).copy(alpha = alpha)
                     )
                 }
             }

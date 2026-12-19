@@ -54,16 +54,21 @@ class WorldEncounterAndStampTest {
         var keyCount = 0
         var stampCount = 0
         var lowGoldCount = 0
-        var highGoldCount = 0
+        var jackpotGoldCount = 0
+        var goldSum = 0L
 
         repeat(trials) {
             when (val outcome = WorldEncounterEngine.rollSlotOutcome(emptySet(), rng)) {
                 is SlotOutcome.Nothing -> nothingCount++
                 is SlotOutcome.GoldStars -> {
                     goldCount++
-                    assertTrue("Gold out of range: ${outcome.amount}", outcome.amount in 2..40)
-                    if (outcome.amount <= 9) lowGoldCount++
-                    if (outcome.amount >= 18) highGoldCount++
+                    goldSum += outcome.amount
+                    assertTrue("Gold out of range: ${outcome.amount}", outcome.amount in 10..80)
+                    if (outcome.amount <= 26) lowGoldCount++
+                    if (outcome.isJackpot) {
+                        assertTrue("Jackpot must be >= 40★, got ${outcome.amount}", outcome.amount >= 40)
+                        jackpotGoldCount++
+                    }
                 }
                 is SlotOutcome.Key -> keyCount++
                 is SlotOutcome.Stamp -> stampCount++
@@ -74,12 +79,21 @@ class WorldEncounterAndStampTest {
         val goldPct = goldCount.toDouble() / trials
         val keyPct = keyCount.toDouble() / trials
         val stampPct = stampCount.toDouble() / trials
+        val avgGold = goldSum.toDouble() / goldCount
 
-        assertTrue("Expected ~72% nothing, got $nothingPct", nothingPct in 0.69..0.75)
-        assertTrue("Expected ~20% gold, got $goldPct", goldPct in 0.17..0.23)
-        assertTrue("Expected ~5% key, got $keyPct", keyPct in 0.035..0.065)
-        assertTrue("Expected ~3% stamp, got $stampPct", stampPct in 0.02..0.045)
-        assertTrue("Gold must be heavily weighted toward low amounts", lowGoldCount > highGoldCount * 10)
+        assertTrue("Expected ~52% nothing, got $nothingPct", nothingPct in 0.49..0.55)
+        assertTrue("Expected ~34% gold, got $goldPct", goldPct in 0.31..0.37)
+        assertTrue("Expected ~9% key, got $keyPct", keyPct in 0.075..0.105)
+        assertTrue("Expected ~5% stamp, got $stampPct", stampPct in 0.038..0.062)
+        assertTrue("Expected generous average slot gold (25..40★), got $avgGold", avgGold in 25.0..40.0)
+        assertTrue("Lower gold wins should remain more common than big jackpots", lowGoldCount > jackpotGoldCount)
+        assertTrue("Big jackpots (>= 40★) should still trigger meaningfully", jackpotGoldCount > goldCount / 10)
+
+        // Verify rollWeightedGold distributes smoothly across higher ranges (e.g. Royal Chest 24..60)
+        val royalRolls = List(2000) { WorldEncounterEngine.rollWeightedGold(min = 24, max = 60, rng = rng) }
+        assertTrue("All Royal gold rolls must stay in 24..60", royalRolls.all { it in 24..60 })
+        assertTrue("Royal gold average should sit meaningfully above minimum", royalRolls.average() > 32.0)
+        assertTrue("Royal gold should reach upper jackpot band (>= 54)", royalRolls.any { it >= 54 })
     }
 
     @Test

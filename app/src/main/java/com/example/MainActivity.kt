@@ -516,6 +516,15 @@ fun NumberSproutApp(
                     onSpawnEatenSound = { viewModel.playSpawnEatenSound() },
                     onFinishFrogspawnDefence = { viewModel.completeFrogspawnDefence(it) },
                     onContinueFromFrogspawnDefence = { viewModel.continueFromFrogspawnDefence() },
+                    onGemCollectedSound = { viewModel.playGemCollectSound(it) },
+                    onLogBonkSound = { viewModel.playLogBonkSound() },
+                    onFinishTadpoleDash = { viewModel.completeTadpoleDash(it) },
+                    onContinueFromTadpoleDash = { viewModel.continueFromTadpoleDash() },
+                    onChorusPadSound = { viewModel.playChorusPadSound(it) },
+                    onChorusRoundClearSound = { viewModel.playChorusRoundClearSound(it) },
+                    onChorusWrongSound = { viewModel.playWrongSound() },
+                    onFinishCroakChorus = { viewModel.completeCroakChorus(it) },
+                    onContinueFromCroakChorus = { viewModel.continueFromCroakChorus() },
                     onStampSlamSound = { viewModel.playStampSlamSound(it) },
                     onDismissStampReveal = { viewModel.dismissPracticeStampReveal() },
                     onPetUnlockedSound = { viewModel.playPetUnlockedSound(it) },
@@ -648,6 +657,7 @@ fun NumberSproutApp(
                 val activeAchievements by viewModel.activeAchievements.collectAsStateWithLifecycle()
                 val recentSessions by viewModel.recentSessions.collectAsStateWithLifecycle()
                 val drillDownAttempts by viewModel.drillDownAttempts.collectAsStateWithLifecycle()
+                val miniGameStats by viewModel.activeMiniGameStats.collectAsStateWithLifecycle()
                 if (profile != null) {
                     StatsScreen(
                         profile = profile,
@@ -655,6 +665,7 @@ fun NumberSproutApp(
                         achievements = activeAchievements,
                         recentSessions = recentSessions,
                         drillDownAttempts = drillDownAttempts,
+                        miniGameStats = miniGameStats,
                         onSelectCategoryForDrillDown = { catId ->
                             viewModel.setDrillDownCategory(catId)
                         },

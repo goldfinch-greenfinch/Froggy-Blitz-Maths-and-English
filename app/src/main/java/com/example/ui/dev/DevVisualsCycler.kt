@@ -53,6 +53,7 @@ import com.example.R
 import com.example.audio.SoundEffectsPlayer
 import com.example.data.local.ChildProfileEntity
 import com.example.data.local.CollectedStampEntity
+import com.example.data.local.MiniGameStatEntity
 import com.example.domain.curriculum.CurriculumRegistry
 import com.example.domain.frog.AccessoryCatalog
 import com.example.domain.frog.EquippedAccessories
@@ -196,19 +197,29 @@ enum class DevVisualPreset(
         badgeTag = "GEAR"
     ),
     ALL_STAMPS_GALLERY(
-        title = "All 20 Frog Stamps Gallery",
+        title = "All 36 Frog Stamps Gallery",
         subtitle = "Toggle Normal / Foil / Locked & tap any stamp to hear croak",
         badgeTag = "STAMPS"
     ),
     STAMP_BOOK_FULL(
-        title = "Stamp Book (Complete 20/20)",
-        subtitle = "All 20 stamps, Shiny Foils, Set Bonuses & Croak Soundboard",
+        title = "Stamp Book (Complete 36/36)",
+        subtitle = "All 36 stamps, Shiny Foils, Set Bonuses & Croak Soundboard",
         badgeTag = "ALBUM"
     ),
     STAMP_BOOK_PARTIAL(
-        title = "Stamp Book (Partial 7/20)",
+        title = "Stamp Book (Partial 7/36)",
         subtitle = "Mixed collected stamps & undiscovered mystery silhouettes",
         badgeTag = "ALBUM"
+    ),
+    DAILY_BONUS_MODAL(
+        title = "Daily Pond Bonus Calendar",
+        subtitle = "Test 7-day tick-off streaks, seasonal themes & Day 7 grand prize",
+        badgeTag = "DAILY"
+    ),
+    SEASONAL_EVENTS_SHOWCASE(
+        title = "UK Seasonal Pond Events (6)",
+        subtitle = "Preview Classic, Valentine's, Easter, Heart-aversary, Halloween & Xmas",
+        badgeTag = "SEASONS"
     ),
     EMBLEMS_HUD_AND_ART_GALLERY(
         title = "Prize Emblems, Star HUD & Art",
@@ -258,7 +269,7 @@ enum class DevVisualPreset(
     ),
     SCREEN_STATS(
         title = "Screen: My Frog Pond Stats",
-        subtitle = "Full stats screen with mastery bars, trophies & sessions",
+        subtitle = "Full stats screen with Mini-Game High Scores, trophies & sessions",
         badgeTag = "SCREEN"
     )
 }
@@ -280,6 +291,7 @@ data class DevVisualUiState(
 @Composable
 fun DevVisualsCyclerHost(
     state: DevVisualUiState,
+    qaMiniGameStats: List<MiniGameStatEntity> = emptyList(),
     onPlayStampCroak: (String) -> Unit,
     onStampSlamSound: (Int) -> Unit,
     onFoodUnlockedSound: (Int) -> Unit = {},
@@ -542,6 +554,14 @@ fun DevVisualsCyclerHost(
                         DevAllFrogSpeciesAndTraitsGallery()
                     }
 
+                    DevVisualPreset.DAILY_BONUS_MODAL -> {
+                        DevDailyBonusPreview()
+                    }
+
+                    DevVisualPreset.SEASONAL_EVENTS_SHOWCASE -> {
+                        DevSeasonalEventsShowcase()
+                    }
+
                     DevVisualPreset.EMBLEMS_HUD_AND_ART_GALLERY -> {
                         DevEmblemsHudAndArtGallery()
                     }
@@ -579,7 +599,7 @@ fun DevVisualsCyclerHost(
                     }
 
                     DevVisualPreset.SCREEN_STATS -> {
-                        DevStatsScreenPreview()
+                        DevStatsScreenPreview(miniGameStats = qaMiniGameStats)
                     }
                 }
             }

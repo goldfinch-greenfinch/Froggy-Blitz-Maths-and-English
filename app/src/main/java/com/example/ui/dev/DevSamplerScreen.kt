@@ -52,6 +52,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -100,6 +101,7 @@ fun DevSamplerScreen(
     val qaMode by samplerViewModel.qaMode.collectAsStateWithLifecycle()
     val encounterState by samplerViewModel.encounterState.collectAsStateWithLifecycle()
     val visualState by samplerViewModel.visualState.collectAsStateWithLifecycle()
+    val qaMiniGameStats by samplerViewModel.qaMiniGameStats.collectAsStateWithLifecycle()
     val isSpeaking by samplerViewModel.isSpeaking.collectAsStateWithLifecycle()
     var showJumpDialog by remember { mutableStateOf(false) }
 
@@ -511,6 +513,81 @@ fun DevSamplerScreen(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
+                // 1-Tap "Recent Changes" Quick-Jump Strip for fast emulator QA inspection
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .testTag("dev_recent_changes_strip"),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.dev_recent_changes_label) + ":",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    DevRecentQuickJumpChip(
+                        label = "Tadpole Dash",
+                        selected = qaMode == DevQaMode.ENCOUNTERS && encounterState.currentPreset == DevEncounterPreset.TADPOLE_DASH,
+                        accent = Color(0xFF009688),
+                        testTag = "dev_quick_tadpole_dash",
+                        onClick = { samplerViewModel.jumpToEncounterPreset(DevEncounterPreset.TADPOLE_DASH) }
+                    )
+                    DevRecentQuickJumpChip(
+                        label = "Croak Chorus",
+                        selected = qaMode == DevQaMode.ENCOUNTERS && encounterState.currentPreset == DevEncounterPreset.CROAK_CHORUS,
+                        accent = Color(0xFF7B4FD6),
+                        testTag = "dev_quick_croak_chorus",
+                        onClick = { samplerViewModel.jumpToEncounterPreset(DevEncounterPreset.CROAK_CHORUS) }
+                    )
+                    DevRecentQuickJumpChip(
+                        label = "High Scores",
+                        selected = qaMode == DevQaMode.VISUALS && visualState.currentPreset == DevVisualPreset.SCREEN_STATS,
+                        accent = SproutEmerald,
+                        testTag = "dev_quick_high_scores",
+                        onClick = { samplerViewModel.jumpToVisualPreset(DevVisualPreset.SCREEN_STATS) }
+                    )
+                    DevRecentQuickJumpChip(
+                        label = "Fly Frenzy",
+                        selected = qaMode == DevQaMode.ENCOUNTERS && encounterState.currentPreset == DevEncounterPreset.FLY_FRENZY,
+                        accent = SproutEmerald,
+                        testTag = "dev_quick_fly_frenzy",
+                        onClick = { samplerViewModel.jumpToEncounterPreset(DevEncounterPreset.FLY_FRENZY) }
+                    )
+                    DevRecentQuickJumpChip(
+                        label = "Pond Defence",
+                        selected = qaMode == DevQaMode.ENCOUNTERS && encounterState.currentPreset == DevEncounterPreset.FROGSPAWN_DEFENCE,
+                        accent = Color(0xFF2196D3),
+                        testTag = "dev_quick_pond_defence",
+                        onClick = { samplerViewModel.jumpToEncounterPreset(DevEncounterPreset.FROGSPAWN_DEFENCE) }
+                    )
+                    DevRecentQuickJumpChip(
+                        label = "Daily Bonus",
+                        selected = qaMode == DevQaMode.VISUALS && visualState.currentPreset == DevVisualPreset.DAILY_BONUS_MODAL,
+                        accent = SunnyAmber,
+                        testTag = "dev_quick_daily_bonus",
+                        onClick = { samplerViewModel.jumpToVisualPreset(DevVisualPreset.DAILY_BONUS_MODAL) }
+                    )
+                    DevRecentQuickJumpChip(
+                        label = "Seasons",
+                        selected = qaMode == DevQaMode.VISUALS && visualState.currentPreset == DevVisualPreset.SEASONAL_EVENTS_SHOWCASE,
+                        accent = BerryPlum,
+                        testTag = "dev_quick_seasons",
+                        onClick = { samplerViewModel.jumpToVisualPreset(DevVisualPreset.SEASONAL_EVENTS_SHOWCASE) }
+                    )
+                    DevRecentQuickJumpChip(
+                        label = "Birthday Pop",
+                        selected = qaMode == DevQaMode.ENCOUNTERS && encounterState.currentPreset == DevEncounterPreset.BIRTHDAY_BALLOON_POP,
+                        accent = BerryPlum,
+                        testTag = "dev_quick_birthday_pop",
+                        onClick = { samplerViewModel.jumpToEncounterPreset(DevEncounterPreset.BIRTHDAY_BALLOON_POP) }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
                 if (qaMode == DevQaMode.ENCOUNTERS) {
                     val encProgress = (encounterState.currentIndex + 1).toFloat() / encounterState.totalCount.toFloat()
                     LinearProgressIndicator(
@@ -542,6 +619,13 @@ fun DevSamplerScreen(
                         onPredatorRepelSound = { samplerViewModel.qaPredatorRepelSound() },
                         onSpawnEatenSound = { samplerViewModel.qaSpawnEatenSound() },
                         onFinishFrogspawnDefence = { samplerViewModel.qaFinishFrogspawnDefence(it) },
+                        onGemCollectedSound = { samplerViewModel.qaGemCollectSound(it) },
+                        onLogBonkSound = { samplerViewModel.qaLogBonkSound() },
+                        onFinishTadpoleDash = { samplerViewModel.qaFinishTadpoleDash(it) },
+                        onChorusPadSound = { samplerViewModel.qaChorusPadSound(it) },
+                        onChorusRoundClearSound = { samplerViewModel.qaChorusRoundClearSound(it) },
+                        onChorusWrongSound = { samplerViewModel.qaWrongSound() },
+                        onFinishCroakChorus = { samplerViewModel.qaFinishCroakChorus(it) },
                         onEncounterContinue = { samplerViewModel.qaContinueFromEncounter() },
                         onStampSlamSound = { samplerViewModel.qaStampSlamSound(it) },
                         onPetUnlockedSound = { samplerViewModel.qaPetUnlockedSound(it) },
@@ -570,6 +654,7 @@ fun DevSamplerScreen(
 
                     DevVisualsCyclerHost(
                         state = visualState,
+                        qaMiniGameStats = qaMiniGameStats,
                         onPlayStampCroak = { samplerViewModel.qaPlayStampCroak(it) },
                         onStampSlamSound = { samplerViewModel.qaStampSlamSound(it) },
                         onFoodUnlockedSound = { samplerViewModel.qaFoodUnlockedSound(it) },
@@ -1134,6 +1219,34 @@ private fun CompactDevChip(
             fontWeight = FontWeight.Bold,
             color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+        )
+    }
+}
+
+@Composable
+private fun DevRecentQuickJumpChip(
+    label: String,
+    selected: Boolean,
+    accent: Color,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = if (selected) accent else accent.copy(alpha = 0.12f),
+        border = BorderStroke(1.2.dp, accent.copy(alpha = if (selected) 1f else 0.55f)),
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .testTag(testTag)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.ExtraBold,
+            color = if (selected) Color.White else accent,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
         )
     }
 }

@@ -19,7 +19,7 @@ enum class FlyType(
 ) {
     POND_FLY(
         displayName = "Black Pond Fly",
-        starValue = 1,
+        starValue = 2,
         spawnWeight = 56,
         minSpeedPerSec = 0.42f,
         maxSpeedPerSec = 0.58f,
@@ -27,7 +27,7 @@ enum class FlyType(
     ),
     STRIPE_HOVERFLY(
         displayName = "Zippy Hoverfly",
-        starValue = 2,
+        starValue = 3,
         spawnWeight = 31,
         minSpeedPerSec = 0.58f,
         maxSpeedPerSec = 0.76f,
@@ -35,7 +35,7 @@ enum class FlyType(
     ),
     ROYAL_GOLD_FLY(
         displayName = "Golden Crown Fly",
-        starValue = 4,
+        starValue = 6,
         spawnWeight = 13,
         minSpeedPerSec = 0.72f,
         maxSpeedPerSec = 0.92f,
@@ -76,12 +76,40 @@ object FlyFrenzyEngine {
 
     const val ROUND_DURATION_SECONDS = 12f
     const val SPAWN_INTERVAL_SECONDS = 0.36f
-    const val MAX_ACTIVE_FLIES = 8
+    const val MAX_ACTIVE_FLIES = 10
     const val INITIAL_FLIES_COUNT = 5
     const val DEFAULT_HIT_RADIUS_NORM = 0.125f
+    const val MIN_SPEED_MULTIPLIER = 1.0f
+    const val MAX_SPEED_MULTIPLIER = 1.90f
 
     private const val MIN_FLY_Y = 0.11f
     private const val MAX_FLY_Y = 0.66f
+
+    /**
+     * Progressive speed-up curve across the round timer (1.0× at start → 1.9× at finish)
+     * so flies zip faster and faster during the final rush!
+     */
+    fun speedMultiplierForElapsed(elapsedSec: Float): Float {
+        val progress = (elapsedSec / ROUND_DURATION_SECONDS).coerceIn(0f, 1f)
+        val curved = 0.40f * progress + 0.60f * progress * progress
+        return lerp(MIN_SPEED_MULTIPLIER, MAX_SPEED_MULTIPLIER, curved)
+    }
+
+    /**
+     * Spawns arrive steadily faster as the timer counts down (0.42s → 0.20s).
+     */
+    fun spawnIntervalForElapsed(elapsedSec: Float): Float {
+        val progress = (elapsedSec / ROUND_DURATION_SECONDS).coerceIn(0f, 1f)
+        return lerp(0.42f, 0.20f, progress)
+    }
+
+    /**
+     * Concurrent flies in the pond scale from 6 up to 10 by the finale.
+     */
+    fun maxActiveFliesForElapsed(elapsedSec: Float): Int {
+        val progress = (elapsedSec / ROUND_DURATION_SECONDS).coerceIn(0f, 1f)
+        return lerp(6f, MAX_ACTIVE_FLIES.toFloat(), progress).toInt().coerceIn(6, MAX_ACTIVE_FLIES)
+    }
 
     fun rollFlyType(rng: Random = Random.Default): FlyType {
         val totalWeight = FlyType.entries.sumOf { it.spawnWeight }
@@ -145,18 +173,20 @@ object FlyFrenzyEngine {
     }
 
     /**
-     * Advances all active flies by [dtSec], removing flies that zipped off-screen.
+     * Advances all active flies by [dtSec] scaled by [speedMultiplier], removing flies that zipped off-screen.
      */
     fun stepFlies(
         flies: List<ActiveFly>,
-        dtSec: Float
+        dtSec: Float,
+        speedMultiplier: Float = 1f
     ): List<ActiveFly> {
         if (dtSec <= 0f) return flies
+        val effectiveDt = dtSec * speedMultiplier.coerceAtLeast(0.1f)
         val updated = ArrayList<ActiveFly>(flies.size)
         for (fly in flies) {
-            val nextAge = fly.ageSec + dtSec
-            val nextX = fly.x + fly.vx * dtSec
-            var nextBaseY = fly.baseY + fly.vy * dtSec
+            val nextAge = fly.ageSec + effectiveDt
+            val nextX = fly.x + fly.vx * effectiveDt
+            var nextBaseY = fly.baseY + fly.vy * effectiveDt
             var nextVy = fly.vy
             if (nextBaseY < MIN_FLY_Y) {
                 nextBaseY = MIN_FLY_Y

@@ -28,13 +28,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -76,12 +81,14 @@ import com.example.R
 import com.example.data.local.AttemptLogEntity
 import com.example.data.local.CategoryProgressEntity
 import com.example.data.local.ChildProfileEntity
+import com.example.data.local.MiniGameStatEntity
 import com.example.data.local.SessionRecordEntity
 import com.example.data.local.UnlockedAchievementEntity
 import com.example.data.local.frogLearningAgeMonths
 import com.example.data.local.parsedEquippedAccessories
 import com.example.data.local.resolvedFrogAppearance
 import com.example.domain.gamification.FrogBirthdayEngine
+import com.example.domain.gamification.MiniGameId
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -118,6 +125,7 @@ fun StatsScreen(
     achievements: List<UnlockedAchievementEntity>,
     recentSessions: List<SessionRecordEntity>,
     drillDownAttempts: List<AttemptLogEntity>,
+    miniGameStats: List<MiniGameStatEntity> = emptyList(),
     onSelectCategoryForDrillDown: (String?) -> Unit,
     onTapSound: () -> Unit = {},
     onTabSwitchSound: () -> Unit = {},
@@ -296,6 +304,11 @@ fun StatsScreen(
                             }
                         }
                     }
+                }
+
+                // Pond Mini-Game High Scores Grid (all 4 interactive amphibian mini-games)
+                item {
+                    MiniGameHighScoresSection(miniGameStats = miniGameStats)
                 }
 
                 // Recent Sessions History for selected subject
@@ -1100,3 +1113,186 @@ private fun CategoryDrillDownSheet(
         }
     }
 }
+
+@Composable
+private fun MiniGameHighScoresSection(
+    miniGameStats: List<MiniGameStatEntity>
+) {
+    val statsById = remember(miniGameStats) {
+        miniGameStats.associateBy { it.gameId }
+    }
+    val games = MiniGameId.entries
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("stats_mini_game_high_scores_section")
+    ) {
+        AmphibianSectionHeader(
+            title = stringResource(R.string.stats_mini_games_title),
+            subtitle = stringResource(R.string.stats_mini_games_subtitle),
+            accent = SkyCerulean
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+
+        games.chunked(2).forEachIndexed { rowIndex, rowGames ->
+            if (rowIndex > 0) {
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                rowGames.forEach { game ->
+                    MiniGameHighScoreCard(
+                        game = game,
+                        stat = statsById[game.id],
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniGameHighScoreCard(
+    game: MiniGameId,
+    stat: MiniGameStatEntity?,
+    modifier: Modifier = Modifier
+) {
+    val accent = Color(game.accentHex)
+    val softBg = Color(game.softBgHex)
+    val onSoft = Color(game.onSoftTextHex)
+    val played = (stat?.totalPlays ?: 0) > 0
+    val icon = when (game) {
+        MiniGameId.FLY_FRENZY -> Icons.Filled.BugReport
+        MiniGameId.FROGSPAWN_DEFENCE -> Icons.Filled.Shield
+        MiniGameId.TADPOLE_DASH -> Icons.Filled.Waves
+        MiniGameId.CROAK_CHORUS -> Icons.Filled.MusicNote
+    }
+
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.5.dp, if (played) accent.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (played) 2.dp else 0.dp),
+        modifier = modifier.testTag("stats_mini_game_card_${game.id}")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = softBg,
+                    border = BorderStroke(1.dp, accent.copy(alpha = 0.55f)),
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = game.displayName,
+                            tint = onSoft,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = game.shortTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            if (played && stat != null) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = softBg,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.EmojiEvents,
+                                contentDescription = null,
+                                tint = onSoft,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "Best",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = onSoft
+                            )
+                        }
+                        Text(
+                            text = game.formatScore(stat.highScore),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = onSoft,
+                            modifier = Modifier.testTag("stats_mini_game_best_${game.id}")
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Top: ${game.formatDetail(stat.bestDetailValue)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "Last: ${game.formatScore(stat.lastScore)} • ${stat.totalPlays} ${if (stat.totalPlays == 1) "play" else "plays"}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = stringResource(R.string.stats_mini_games_unplayed),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Find in pond encounters!",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+

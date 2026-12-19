@@ -6,19 +6,27 @@ import androidx.lifecycle.viewModelScope
 import com.example.audio.QuestionSpeechFormatter
 import com.example.audio.SoundEffectsPlayer
 import com.example.audio.UkSpeechEngine
+import com.example.data.local.MiniGameStatEntity
+import com.example.data.local.toEntity
+import com.example.data.local.toSnapshot
 import com.example.domain.curriculum.CurriculumRegistry
 import com.example.domain.curriculum.MathCategory
 import com.example.domain.curriculum.Subject
 import com.example.domain.gamification.ChestLootItem
+import com.example.domain.gamification.CroakChorusResult
 import com.example.domain.gamification.FlyFrenzyResult
 import com.example.domain.gamification.FrogHopBonusPrize
 import com.example.domain.gamification.FrogHopStepOutcome
 import com.example.domain.gamification.FrogSkin
 import com.example.domain.gamification.FrogspawnDefenceResult
 import com.example.domain.gamification.LilyPadPrize
+import com.example.domain.gamification.MiniGameId
+import com.example.domain.gamification.MiniGameRecordOutcome
+import com.example.domain.gamification.MiniGameStatsEngine
 import com.example.domain.gamification.PondBiome
 import com.example.domain.gamification.PondCritter
 import com.example.domain.gamification.SlotOutcome
+import com.example.domain.gamification.TadpoleDashResult
 import com.example.domain.gamification.TadpoleWheelOutcome
 import com.example.domain.gamification.TadpoleWheelPrize
 import com.example.domain.gamification.WorldEncounter
@@ -106,6 +114,9 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
     private val _visualState = MutableStateFlow(DevVisualUiState())
     val visualState: StateFlow<DevVisualUiState> = _visualState.asStateFlow()
 
+    private val _qaMiniGameStats = MutableStateFlow(initialQaMiniGameStats())
+    val qaMiniGameStats: StateFlow<List<MiniGameStatEntity>> = _qaMiniGameStats.asStateFlow()
+
     private var autoAdvanceJob: Job? = null
     private val qaPendingStampQueue = ArrayDeque<PendingStampReveal>()
     private val qaPendingPetQueue = ArrayDeque<PendingPetReveal>()
@@ -133,17 +144,58 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
         qaPendingFrogRewardQueue.clear()
     }
 
+    fun jumpToEncounterPreset(preset: DevEncounterPreset) {
+        val idx = DevEncounterPreset.entries.indexOf(preset)
+        if (idx < 0) return
+        _qaMode.value = DevQaMode.ENCOUNTERS
+        selectEncounterIndex(idx)
+    }
+
+    fun jumpToVisualPreset(preset: DevVisualPreset) {
+        val idx = DevVisualPreset.entries.indexOf(preset)
+        if (idx < 0) return
+        _qaMode.value = DevQaMode.VISUALS
+        selectVisualIndex(idx)
+    }
+
+    private fun qaBestScoreFor(preset: DevEncounterPreset): Int {
+        val gameId = preset.miniGameIdOrNull() ?: return 0
+        return _qaMiniGameStats.value.firstOrNull { it.gameId == gameId.id }?.highScore ?: 0
+    }
+
+    private fun recordQaMiniGamePlay(
+        gameId: MiniGameId,
+        score: Int,
+        starsEarned: Int,
+        detailValue: Int
+    ): MiniGameRecordOutcome {
+        val existing = _qaMiniGameStats.value.firstOrNull { it.gameId == gameId.id }?.toSnapshot()
+        val outcome = MiniGameStatsEngine.recordPlay(
+            existing = existing,
+            gameId = gameId,
+            score = score,
+            starsEarned = starsEarned,
+            detailValue = detailValue
+        )
+        val entity = outcome.updated.toEntity(profileId = 1L)
+        _qaMiniGameStats.update { list ->
+            list.filterNot { it.gameId == gameId.id } + entity
+        }
+        return outcome
+    }
+
     fun selectEncounterIndex(index: Int) {
         val presets = DevEncounterPreset.entries
         val safeIdx = ((index % presets.size) + presets.size) % presets.size
         soundPlayer.playTap()
         clearQaRewardQueues()
         val preset = presets[safeIdx]
+        val best = qaBestScoreFor(preset)
         _encounterState.update { current ->
             current.copy(
                 currentIndex = safeIdx,
                 instanceId = current.instanceId + 1,
-                encounter = preset.createFreshEncounter(),
+                encounter = preset.createFreshEncounter(bestScore = best),
                 pendingBirthday = preset.createFreshBirthday(),
                 pendingStampReveal = null,
                 pendingPetReveal = null,
@@ -182,11 +234,13 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
     fun resetCurrentEncounter() {
         soundPlayer.playTap()
         clearQaRewardQueues()
+        val preset = _encounterState.value.currentPreset
+        val best = qaBestScoreFor(preset)
         _encounterState.update {
             it.copy(
                 instanceId = it.instanceId + 1,
-                encounter = it.currentPreset.createFreshEncounter(),
-                pendingBirthday = it.currentPreset.createFreshBirthday(),
+                encounter = preset.createFreshEncounter(bestScore = best),
+                pendingBirthday = preset.createFreshBirthday(),
                 pendingStampReveal = null,
                 pendingPetReveal = null,
                 pendingFoodUnlock = null,
@@ -357,8 +411,14 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun qaFinishFlyFrenzy(result: FlyFrenzyResult) {
+        val record = recordQaMiniGamePlay(
+            gameId = MiniGameId.FLY_FRENZY,
+            score = result.totalStars,
+            starsEarned = result.totalStars,
+            detailValue = result.fliesCaught
+        )
         if (result.totalStars > 0) {
-            soundPlayer.playSlotWin(isBig = result.totalStars >= 12)
+            soundPlayer.playSlotWin(isBig = result.totalStars >= 12 || record.isNewHighScore)
         } else {
             soundPlayer.playSlotMiss()
         }
@@ -369,7 +429,9 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
                     isFinished = true,
                     starsEarned = result.totalStars,
                     fliesCaught = result.fliesCaught,
-                    caughtByType = result.caughtByType
+                    caughtByType = result.caughtByType,
+                    bestScore = record.updated.highScore,
+                    isNewHighScore = record.isNewHighScore
                 )
             )
         }
@@ -384,8 +446,14 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun qaFinishFrogspawnDefence(result: FrogspawnDefenceResult) {
+        val record = recordQaMiniGamePlay(
+            gameId = MiniGameId.FROGSPAWN_DEFENCE,
+            score = result.totalGold,
+            starsEarned = result.totalGold,
+            detailValue = result.survivingEggs
+        )
         if (result.totalGold > 0) {
-            soundPlayer.playSlotWin(isBig = result.totalGold >= 14)
+            soundPlayer.playSlotWin(isBig = result.totalGold >= 14 || record.isNewHighScore)
         } else {
             soundPlayer.playSlotMiss()
         }
@@ -398,7 +466,86 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
                     survivingEggs = result.survivingEggs,
                     totalEggs = result.totalEggs,
                     predatorsRepelled = result.predatorsRepelled,
-                    survivingByType = result.survivingByType
+                    survivingByType = result.survivingByType,
+                    bestScore = record.updated.highScore,
+                    isNewHighScore = record.isNewHighScore
+                )
+            )
+        }
+    }
+
+    fun qaGemCollectSound(starValue: Int) {
+        soundPlayer.playGemCollect(starValue)
+    }
+
+    fun qaLogBonkSound() {
+        soundPlayer.playLogBonk()
+    }
+
+    fun qaFinishTadpoleDash(result: TadpoleDashResult) {
+        val record = recordQaMiniGamePlay(
+            gameId = MiniGameId.TADPOLE_DASH,
+            score = result.totalStars,
+            starsEarned = result.totalStars,
+            detailValue = result.gemsCollected
+        )
+        if (result.totalStars > 0) {
+            soundPlayer.playSlotWin(isBig = result.totalStars >= 12 || record.isNewHighScore)
+        } else {
+            soundPlayer.playSlotMiss()
+        }
+        _encounterState.update { st ->
+            val active = st.encounter as? WorldEncounter.TadpoleDash ?: return@update st
+            st.copy(
+                encounter = active.copy(
+                    isFinished = true,
+                    starsEarned = result.totalStars,
+                    gemsCollected = result.gemsCollected,
+                    hazardsDodged = result.hazardsDodged,
+                    bestCombo = result.bestCombo,
+                    collectedByType = result.collectedByType,
+                    bestScore = record.updated.highScore,
+                    isNewHighScore = record.isNewHighScore
+                )
+            )
+        }
+    }
+
+    fun qaChorusPadSound(padIndex: Int) {
+        soundPlayer.playChorusPad(padIndex)
+    }
+
+    fun qaChorusRoundClearSound(round: Int) {
+        soundPlayer.playChorusRoundClear(round)
+    }
+
+    fun qaWrongSound() {
+        soundPlayer.playWrong()
+    }
+
+    fun qaFinishCroakChorus(result: CroakChorusResult) {
+        val record = recordQaMiniGamePlay(
+            gameId = MiniGameId.CROAK_CHORUS,
+            score = result.totalStars,
+            starsEarned = result.totalStars,
+            detailValue = result.roundsCleared
+        )
+        if (result.totalStars > 0) {
+            soundPlayer.playSlotWin(isBig = result.totalStars >= 10 || record.isNewHighScore)
+        } else {
+            soundPlayer.playSlotMiss()
+        }
+        _encounterState.update { st ->
+            val active = st.encounter as? WorldEncounter.CroakChorus ?: return@update st
+            st.copy(
+                encounter = active.copy(
+                    isFinished = true,
+                    starsEarned = result.totalStars,
+                    roundsCleared = result.roundsCleared,
+                    longestPattern = result.longestPattern,
+                    totalCorrectNotes = result.totalCorrectNotes,
+                    bestScore = record.updated.highScore,
+                    isNewHighScore = record.isNewHighScore
                 )
             )
         }
@@ -495,6 +642,8 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
             }
             is WorldEncounter.FlyFrenzy -> Unit
             is WorldEncounter.FrogspawnDefence -> Unit
+            is WorldEncounter.TadpoleDash -> Unit
+            is WorldEncounter.CroakChorus -> Unit
         }
         advanceNextQaEncounterRevealOrNext()
     }
@@ -1008,6 +1157,56 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
                 return kotlin.math.abs(numSub - numExp) < 0.0001
             }
             return false
+        }
+
+        private fun initialQaMiniGameStats(): List<MiniGameStatEntity> {
+            val now = System.currentTimeMillis()
+            return listOf(
+                MiniGameStatEntity(
+                    profileId = 1L,
+                    gameId = MiniGameId.FLY_FRENZY.id,
+                    highScore = 8,
+                    lastScore = 6,
+                    totalPlays = 3,
+                    totalStarsEarned = 18,
+                    bestDetailValue = 6,
+                    lastPlayedAt = now - 300_000L,
+                    highScoreAchievedAt = now - 600_000L
+                ),
+                MiniGameStatEntity(
+                    profileId = 1L,
+                    gameId = MiniGameId.FROGSPAWN_DEFENCE.id,
+                    highScore = 14,
+                    lastScore = 10,
+                    totalPlays = 2,
+                    totalStarsEarned = 24,
+                    bestDetailValue = 4,
+                    lastPlayedAt = now - 900_000L,
+                    highScoreAchievedAt = now - 900_000L
+                ),
+                MiniGameStatEntity(
+                    profileId = 1L,
+                    gameId = MiniGameId.TADPOLE_DASH.id,
+                    highScore = 6,
+                    lastScore = 6,
+                    totalPlays = 1,
+                    totalStarsEarned = 6,
+                    bestDetailValue = 4,
+                    lastPlayedAt = now - 1_200_000L,
+                    highScoreAchievedAt = now - 1_200_000L
+                ),
+                MiniGameStatEntity(
+                    profileId = 1L,
+                    gameId = MiniGameId.CROAK_CHORUS.id,
+                    highScore = 5,
+                    lastScore = 5,
+                    totalPlays = 1,
+                    totalStarsEarned = 5,
+                    bestDetailValue = 2,
+                    lastPlayedAt = now - 1_500_000L,
+                    highScoreAchievedAt = now - 1_500_000L
+                )
+            )
         }
     }
 }

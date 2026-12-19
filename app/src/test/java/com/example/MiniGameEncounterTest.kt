@@ -1,13 +1,25 @@
 package com.example
 
 import com.example.domain.gamification.ActiveFly
+import com.example.domain.gamification.ChorusFrogPad
+import com.example.domain.gamification.ChorusTapOutcome
+import com.example.domain.gamification.CroakChorusEngine
 import com.example.domain.gamification.FlyFrenzyEngine
 import com.example.domain.gamification.FlyType
 import com.example.domain.gamification.FrogspawnDefenceEngine
 import com.example.domain.gamification.FrogspawnEgg
 import com.example.domain.gamification.FrogspawnType
+import com.example.domain.gamification.MiniGameId
+import com.example.domain.gamification.MiniGameStatsEngine
 import com.example.domain.gamification.PondPredator
 import com.example.domain.gamification.PredatorType
+import com.example.domain.gamification.StreamObject
+import com.example.domain.gamification.StreamObjectType
+import com.example.domain.gamification.TadpoleDashEngine
+import com.example.domain.gamification.WorldEncounter
+import com.example.domain.gamification.WorldEncounterEngine
+import com.example.ui.components.FrogAnimationState
+import com.example.ui.components.computeFlyFrenzyMouthOrigin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -93,7 +105,7 @@ class MiniGameEncounterTest {
             )
         )
         assertEquals(7, result.fliesCaught)
-        assertEquals(4 * 1 + 2 * 2 + 1 * 4, result.totalStars)
+        assertEquals(4 * 2 + 2 * 3 + 1 * 6, result.totalStars)
     }
 
     @Test
@@ -118,7 +130,7 @@ class MiniGameEncounterTest {
 
         val fullSurvival = FrogspawnDefenceEngine.calculateResult(eggs, predatorsRepelled = 9)
         assertEquals(7, fullSurvival.survivingEggs)
-        assertEquals(3 * 2 + 2 * 4 + 2 * 6, fullSurvival.totalGold)
+        assertEquals(3 * 3 + 2 * 6 + 2 * 10, fullSurvival.totalGold)
         assertEquals(9, fullSurvival.predatorsRepelled)
     }
 
@@ -168,5 +180,333 @@ class MiniGameEncounterTest {
         val partialResult = FrogspawnDefenceEngine.calculateResult(step.eggs, predatorsRepelled = 1)
         assertEquals(1, partialResult.survivingEggs)
         assertEquals(FrogspawnType.GOLDEN.goldValue, partialResult.totalGold)
+    }
+
+    @Test
+    fun tadpoleDashLeavesOpenLaneCollectsTreasuresAndRespectsInvulnerability() {
+        assertEquals(0, TadpoleDashEngine.laneForTapX(0.15f))
+        assertEquals(1, TadpoleDashEngine.laneForTapX(0.50f))
+        assertEquals(2, TadpoleDashEngine.laneForTapX(0.88f))
+        assertTrue(TadpoleDashEngine.streamSpeedForElapsed(14f) > TadpoleDashEngine.streamSpeedForElapsed(0f))
+        assertTrue(TadpoleDashEngine.spawnIntervalForElapsed(14f) < TadpoleDashEngine.spawnIntervalForElapsed(0f))
+
+        // Even when two lanes already contain top-band hazards, spawning in the 3rd lane must NOT be a hazard
+        val twoLogs = listOf(
+            StreamObject(id = 1, type = StreamObjectType.MOSSY_LOG, lane = 0, y = 0.05f),
+            StreamObject(id = 2, type = StreamObjectType.MOSSY_LOG, lane = 1, y = 0.08f)
+        )
+        val rng = Random(77)
+        repeat(40) { idx ->
+            val spawned = TadpoleDashEngine.spawnStreamObject(id = 10 + idx, existingObjects = twoLogs, rng = rng)
+            assertEquals("Should choose the open 3rd lane", 2, spawned.lane)
+            assertFalse("Must never block all 3 lanes with hazards", spawned.type.isHazard)
+        }
+
+        // Stepping into a treasure collects it; stepping into a log hits only when not invulnerable
+        val objects = listOf(
+            StreamObject(id = 1, type = StreamObjectType.DRAGONFLY_GEM, lane = 1, y = TadpoleDashEngine.TADPOLE_Y - 0.02f),
+            StreamObject(id = 2, type = StreamObjectType.MOSSY_LOG, lane = 0, y = TadpoleDashEngine.TADPOLE_Y + 0.07f)
+        )
+        val step = TadpoleDashEngine.stepStream(
+            objects = objects,
+            tadpoleLane = 1,
+            dtSec = 0.1f,
+            elapsedSec = 2f,
+            isInvulnerable = false
+        )
+        assertEquals(1, step.collected.size)
+        assertEquals(StreamObjectType.DRAGONFLY_GEM, step.collected.first().type)
+        assertFalse(step.hitHazard)
+        assertEquals(1, step.hazardsDodged)
+
+        // Log in tadpole's lane triggers hitHazard when vulnerable, ignored when invulnerable
+        val incomingLog = listOf(
+            StreamObject(id = 3, type = StreamObjectType.MOSSY_LOG, lane = 2, y = TadpoleDashEngine.TADPOLE_Y - 0.02f)
+        )
+        val vulnerableStep = TadpoleDashEngine.stepStream(incomingLog, tadpoleLane = 2, dtSec = 0.1f, elapsedSec = 4f, isInvulnerable = false)
+        assertTrue(vulnerableStep.hitHazard)
+        assertTrue(vulnerableStep.objects.isEmpty())
+
+        val invulnerableStep = TadpoleDashEngine.stepStream(incomingLog, tadpoleLane = 2, dtSec = 0.1f, elapsedSec = 4f, isInvulnerable = true)
+        assertFalse(invulnerableStep.hitHazard)
+
+        val result = TadpoleDashEngine.calculateResult(
+            collectedByType = mapOf(
+                StreamObjectType.DEWDROP_PEARL to 3,
+                StreamObjectType.LOTUS_BLOOM to 2,
+                StreamObjectType.DRAGONFLY_GEM to 1,
+                StreamObjectType.MOSSY_LOG to 5 // hazards must never add stars
+            ),
+            hazardsDodged = 6,
+            hitsTaken = 1,
+            bestCombo = 5
+        )
+        assertEquals(6, result.gemsCollected)
+        assertEquals(3 * 2 + 2 * 3 + 1 * 6, result.totalStars)
+        assertEquals(6, result.hazardsDodged)
+        assertEquals(5, result.bestCombo)
+    }
+
+    @Test
+    fun croakChorusEvaluatesRoundsCapsStarsAndReportsWrongPad() {
+        val rng = Random(2026)
+        val initial = CroakChorusEngine.createInitialSequence(rng)
+        assertEquals(CroakChorusEngine.INITIAL_SEQUENCE_LENGTH, initial.size)
+        assertTrue("Opening two frog notes should be distinct", initial[0] != initial[1])
+        assertTrue(initial.all { it in ChorusFrogPad.entries.indices })
+
+        val extended = CroakChorusEngine.appendNextStep(initial, rng)
+        assertEquals(initial.size + 1, extended.size)
+
+        // First correct tap advances step index
+        val firstTap = CroakChorusEngine.evaluateTap(
+            sequence = listOf(0, 2),
+            currentInputIndex = 0,
+            tappedPadIndex = 0,
+            roundsClearedSoFar = 0,
+            starsEarnedSoFar = 0
+        )
+        assertTrue(firstTap is ChorusTapOutcome.CorrectStep)
+        assertEquals(1, (firstTap as ChorusTapOutcome.CorrectStep).nextInputIndex)
+
+        // Final correct tap clears round 1 (+3★)
+        val roundClear = CroakChorusEngine.evaluateTap(
+            sequence = listOf(0, 2),
+            currentInputIndex = 1,
+            tappedPadIndex = 2,
+            roundsClearedSoFar = 0,
+            starsEarnedSoFar = 0
+        )
+        assertTrue(roundClear is ChorusTapOutcome.RoundCleared)
+        roundClear as ChorusTapOutcome.RoundCleared
+        assertEquals(1, roundClear.roundNumber)
+        assertEquals(3, roundClear.starsAwardedThisRound)
+        assertEquals(3, roundClear.totalStarsSoFar)
+
+        // Star reward respects MAX_STAR_REWARD_CAP
+        val cappedClear = CroakChorusEngine.evaluateTap(
+            sequence = listOf(1),
+            currentInputIndex = 0,
+            tappedPadIndex = 1,
+            roundsClearedSoFar = 7,
+            starsEarnedSoFar = CroakChorusEngine.MAX_STAR_REWARD_CAP - 1
+        ) as ChorusTapOutcome.RoundCleared
+        assertEquals(1, cappedClear.starsAwardedThisRound)
+        assertEquals(CroakChorusEngine.MAX_STAR_REWARD_CAP, cappedClear.totalStarsSoFar)
+
+        // Wrong tap returns expected & tapped indices
+        val wrong = CroakChorusEngine.evaluateTap(
+            sequence = listOf(0, 3),
+            currentInputIndex = 1,
+            tappedPadIndex = 1,
+            roundsClearedSoFar = 1,
+            starsEarnedSoFar = 2
+        )
+        assertTrue(wrong is ChorusTapOutcome.WrongPad)
+        wrong as ChorusTapOutcome.WrongPad
+        assertEquals(3, wrong.expectedPadIndex)
+        assertEquals(1, wrong.tappedPadIndex)
+
+        val result = CroakChorusEngine.calculateResult(totalStars = 9, roundsCleared = 3, totalCorrectNotes = 9)
+        assertEquals(9, result.totalStars)
+        assertEquals(3, result.roundsCleared)
+        assertEquals(4, result.longestPattern) // 2 + 3 - 1 = 4 notes
+    }
+
+    @Test
+    fun miniGameStatsEngineCapturesHighScoresAndTracksBestRecords() {
+        // First play with positive score sets high score
+        val first = MiniGameStatsEngine.recordPlay(
+            existing = null,
+            gameId = MiniGameId.TADPOLE_DASH,
+            score = 12,
+            starsEarned = 12,
+            detailValue = 7,
+            nowMs = 1000L
+        )
+        assertTrue(first.isNewHighScore)
+        assertEquals(0, first.previousHighScore)
+        assertEquals(12, first.updated.highScore)
+        assertEquals(12, first.updated.lastScore)
+        assertEquals(1, first.updated.totalPlays)
+        assertEquals(7, first.updated.bestDetailValue)
+        assertEquals(1000L, first.updated.highScoreAchievedAt)
+
+        // Lower or tied play preserves existing high score and does NOT flag new high score
+        val lower = MiniGameStatsEngine.recordPlay(
+            existing = first.updated,
+            gameId = MiniGameId.TADPOLE_DASH,
+            score = 10,
+            starsEarned = 10,
+            detailValue = 9,
+            nowMs = 2000L
+        )
+        assertFalse(lower.isNewHighScore)
+        assertEquals(12, lower.updated.highScore)
+        assertEquals(10, lower.updated.lastScore)
+        assertEquals(2, lower.updated.totalPlays)
+        assertEquals(22, lower.updated.totalStarsEarned)
+        assertEquals(9, lower.updated.bestDetailValue)
+        assertEquals(1000L, lower.updated.highScoreAchievedAt)
+
+        // Beating high score updates highScore, timestamp, and flags isNewHighScore
+        val beaten = MiniGameStatsEngine.recordPlay(
+            existing = lower.updated,
+            gameId = MiniGameId.TADPOLE_DASH,
+            score = 19,
+            starsEarned = 19,
+            detailValue = 11,
+            nowMs = 3000L
+        )
+        assertTrue(beaten.isNewHighScore)
+        assertEquals(12, beaten.previousHighScore)
+        assertEquals(19, beaten.updated.highScore)
+        assertEquals(3, beaten.updated.totalPlays)
+        assertEquals(3000L, beaten.updated.highScoreAchievedAt)
+
+        // Zero-score first run counts as played without flagging a new high score
+        val zeroRun = MiniGameStatsEngine.recordPlay(
+            existing = null,
+            gameId = MiniGameId.CROAK_CHORUS,
+            score = 0,
+            starsEarned = 0,
+            detailValue = 0,
+            nowMs = 4000L
+        )
+        assertFalse(zeroRun.isNewHighScore)
+        assertEquals(1, zeroRun.updated.totalPlays)
+        assertEquals(0, zeroRun.updated.highScore)
+    }
+
+    @Test
+    fun worldEncounterPoolReachesTadpoleDashAndCroakChorus() {
+        val rng = Random(12345)
+        var tadpoleCount = 0
+        var chorusCount = 0
+        var flyCount = 0
+        var defenceCount = 0
+        repeat(600) {
+            when (WorldEncounterEngine.rollWorldEncounter(currentKeys = 1, ownedStampIds = emptySet(), rng = rng)) {
+                is WorldEncounter.TadpoleDash -> tadpoleCount++
+                is WorldEncounter.CroakChorus -> chorusCount++
+                is WorldEncounter.FlyFrenzy -> flyCount++
+                is WorldEncounter.FrogspawnDefence -> defenceCount++
+                else -> Unit
+            }
+        }
+        assertTrue("Expected TadpoleDash rolls, got $tadpoleCount", tadpoleCount > 20)
+        assertTrue("Expected CroakChorus rolls, got $chorusCount", chorusCount > 20)
+        assertTrue("Expected FlyFrenzy rolls, got $flyCount", flyCount > 20)
+        assertTrue("Expected FrogspawnDefence rolls, got $defenceCount", defenceCount > 20)
+    }
+
+    @Test
+    fun flyFrenzyTongueOriginAnchorsAtFrogMouthNotHead() {
+        val frogLeft = 140f
+        val frogTop = 220f
+        val frogSize = 240f
+
+        val restOrigin = computeFlyFrenzyMouthOrigin(
+            frogLeftPx = frogLeft,
+            frogTopPx = frogTop,
+            frogSizePx = frogSize,
+            anim = FrogAnimationState.STATIC
+        )
+        val localXRatio = (restOrigin.x - frogLeft) / frogSize
+        val localYRatio = (restOrigin.y - frogTop) / frogSize
+
+        // Horizontal center of frog mouth
+        assertEquals(0.50f, localXRatio, 0.005f)
+        // Frog eyes/forehead sit at <= 0.40 * frogSize; mouth sits at ~0.52 * frogSize
+        assertTrue("Tongue must start below frog eyes/head, got localYRatio=$localYRatio", localYRatio > 0.47f)
+        assertTrue("Tongue must stay inside frog mouth band, got localYRatio=$localYRatio", localYRatio < 0.57f)
+
+        // Animated bob & head tilt shift the mouth origin smoothly rather than staying fixed
+        val animatedOrigin = computeFlyFrenzyMouthOrigin(
+            frogLeftPx = frogLeft,
+            frogTopPx = frogTop,
+            frogSizePx = frogSize,
+            anim = FrogAnimationState.STATIC.copy(
+                bobOffsetFrac = -0.02f,
+                headTiltDeg = 6f,
+                breathScaleX = 1.03f,
+                breathScaleY = 0.98f
+            )
+        )
+        assertTrue("Animated mouth Y should rise when bobbing upward", animatedOrigin.y < restOrigin.y)
+        assertTrue("Animated mouth X should shift slightly with head tilt", animatedOrigin.x != restOrigin.x)
+    }
+
+    @Test
+    fun skillBasedMiniGamesSpeedUpProgressivelyAcrossTimerAndRounds() {
+        // 1. Fly Frenzy: speed & concurrency ramp up, spawn interval tightens, stepFlies obeys speedMultiplier
+        val flyMultStart = FlyFrenzyEngine.speedMultiplierForElapsed(0f)
+        val flyMultMid = FlyFrenzyEngine.speedMultiplierForElapsed(FlyFrenzyEngine.ROUND_DURATION_SECONDS * 0.5f)
+        val flyMultEnd = FlyFrenzyEngine.speedMultiplierForElapsed(FlyFrenzyEngine.ROUND_DURATION_SECONDS)
+        assertEquals(1.0f, flyMultStart, 0.001f)
+        assertTrue("Fly speed should ramp at midpoint", flyMultMid > flyMultStart)
+        assertTrue("Fly speed should ramp further by finish", flyMultEnd > flyMultMid && flyMultEnd >= 1.85f)
+        assertTrue(
+            "Fly spawn interval should tighten over time",
+            FlyFrenzyEngine.spawnIntervalForElapsed(FlyFrenzyEngine.ROUND_DURATION_SECONDS) <
+                FlyFrenzyEngine.spawnIntervalForElapsed(0f)
+        )
+        assertTrue(
+            "Max active flies should scale up over time",
+            FlyFrenzyEngine.maxActiveFliesForElapsed(FlyFrenzyEngine.ROUND_DURATION_SECONDS) >
+                FlyFrenzyEngine.maxActiveFliesForElapsed(0f)
+        )
+        val sampleFly = ActiveFly(
+            id = 1, type = FlyType.POND_FLY, x = 0.1f, y = 0.35f, baseY = 0.35f,
+            vx = 0.4f, vy = 0f, bobAmplitude = 0f, bobFrequencyRad = 0f, bobPhase = 0f
+        )
+        val slowStep = FlyFrenzyEngine.stepFlies(listOf(sampleFly), dtSec = 0.25f, speedMultiplier = 1.0f).first()
+        val fastStep = FlyFrenzyEngine.stepFlies(listOf(sampleFly), dtSec = 0.25f, speedMultiplier = 1.8f).first()
+        assertTrue("Higher speedMultiplier must move fly further", fastStep.x > slowStep.x + 0.05f)
+
+        // 2. Frogspawn Defence: predators accelerate & spawn faster over the timer
+        val defMultStart = FrogspawnDefenceEngine.speedMultiplierForElapsed(0f)
+        val defMultMid = FrogspawnDefenceEngine.speedMultiplierForElapsed(FrogspawnDefenceEngine.ROUND_DURATION_SECONDS * 0.5f)
+        val defMultEnd = FrogspawnDefenceEngine.speedMultiplierForElapsed(FrogspawnDefenceEngine.ROUND_DURATION_SECONDS)
+        assertEquals(1.0f, defMultStart, 0.001f)
+        assertTrue(defMultMid > defMultStart)
+        assertTrue(defMultEnd > defMultMid && defMultEnd >= 1.95f)
+        assertTrue(
+            FrogspawnDefenceEngine.spawnIntervalForElapsed(FrogspawnDefenceEngine.ROUND_DURATION_SECONDS) <
+                FrogspawnDefenceEngine.spawnIntervalForElapsed(0f)
+        )
+        val egg = listOf(FrogspawnEgg(id = 1, type = FrogspawnType.GOLDEN, x = 0.50f, y = 0.50f, isAlive = true))
+        val pred = PondPredator(
+            id = 1, type = PredatorType.POND_FISH, x = 0.05f, y = 0.50f,
+            vx = PredatorType.POND_FISH.speedPerSec, vy = 0f, angleRad = 0f, targetEggId = 1
+        )
+        val slowPredStep = FrogspawnDefenceEngine.stepSimulation(listOf(pred), egg, dtSec = 0.5f, speedMultiplier = 1.0f).predators.first()
+        val fastPredStep = FrogspawnDefenceEngine.stepSimulation(listOf(pred), egg, dtSec = 0.5f, speedMultiplier = 1.8f).predators.first()
+        assertTrue("Higher speedMultiplier must accelerate incoming predators", fastPredStep.x > slowPredStep.x + 0.04f)
+
+        // 3. Tadpole Dash: stream speed doubles+ and spawn interval tightens across timer
+        val dashSpeedStart = TadpoleDashEngine.streamSpeedForElapsed(0f)
+        val dashSpeedMid = TadpoleDashEngine.streamSpeedForElapsed(TadpoleDashEngine.ROUND_DURATION_SECONDS * 0.5f)
+        val dashSpeedEnd = TadpoleDashEngine.streamSpeedForElapsed(TadpoleDashEngine.ROUND_DURATION_SECONDS)
+        assertTrue(dashSpeedMid > dashSpeedStart)
+        assertTrue(dashSpeedEnd > dashSpeedMid)
+        assertTrue(
+            "Tadpole Dash should exceed 2× speed by finish",
+            TadpoleDashEngine.speedMultiplierForElapsed(TadpoleDashEngine.ROUND_DURATION_SECONDS) >= 2.0f
+        )
+        assertTrue(
+            TadpoleDashEngine.spawnIntervalForElapsed(TadpoleDashEngine.ROUND_DURATION_SECONDS) <
+                TadpoleDashEngine.spawnIntervalForElapsed(0f)
+        )
+
+        // 4. Croak Chorus: playback delay shortens monotonically per round & stars scale cleanly
+        assertTrue(CroakChorusEngine.playbackStepDelayMs(2) < CroakChorusEngine.playbackStepDelayMs(1))
+        assertTrue(CroakChorusEngine.playbackStepDelayMs(5) < CroakChorusEngine.playbackStepDelayMs(2))
+        assertTrue(CroakChorusEngine.tempoMultiplierForRound(6) > CroakChorusEngine.tempoMultiplierForRound(1))
+        val roundRewards = (1..6).map { CroakChorusEngine.starsForRoundCleared(it) }
+        assertTrue(
+            "Croak Chorus round star rewards must never decrease on higher rounds: $roundRewards",
+            roundRewards.zipWithNext().all { (a, b) -> b >= a }
+        )
     }
 }
