@@ -43,14 +43,18 @@ import com.example.R
 import com.example.domain.frog.EquippedAccessories
 import com.example.domain.frog.FrogAppearance
 import com.example.domain.gamification.ChestTier
+import com.example.domain.gamification.FlyFrenzyResult
 import com.example.domain.gamification.FrogBirthdayEngine
+import com.example.domain.gamification.FrogspawnDefenceResult
 import com.example.domain.gamification.PendingFrogBirthday
 import com.example.domain.gamification.SlotOutcome
 import com.example.domain.gamification.TadpoleWheelOutcome
 import com.example.domain.gamification.WorldEncounter
 import com.example.domain.gamification.WorldEncounterEngine
+import com.example.ui.components.FlyFrenzyEncounterOverlay
 import com.example.ui.components.FrogBirthdayOverlay
 import com.example.ui.components.FrogRewardUnlockedOverlay
+import com.example.ui.components.FrogspawnDefenceEncounterOverlay
 import com.example.ui.components.LuckyLilyPadEncounterOverlay
 import com.example.ui.components.PendingFoodUnlockReveal
 import com.example.ui.components.PendingFrogRewardReveal
@@ -117,6 +121,16 @@ enum class DevEncounterPreset(
         subtitle = "Press your luck across 3 wobbly lily pads",
         badgeTag = "FROG HOP"
     ),
+    FLY_FRENZY(
+        title = "Fly Frenzy",
+        subtitle = "Tap speedy black flies for 1★, 2★, or 4★ before time runs out",
+        badgeTag = "FLIES"
+    ),
+    FROGSPAWN_DEFENCE(
+        title = "Pond Frogspawn Defence",
+        subtitle = "Tap pond predators away to save frogspawn for Gold",
+        badgeTag = "DEFENCE"
+    ),
     TADPOLE_WHEEL(
         title = "Tadpole Wheel of Fortune",
         subtitle = "15-streak celebratory prize wheel",
@@ -137,6 +151,8 @@ enum class DevEncounterPreset(
             pads = WorldEncounterEngine.generateLuckyLilyPads(ownedStampIds = emptySet())
         )
         RISK_OR_KEEP_HOP -> WorldEncounter.RiskOrKeepHop()
+        FLY_FRENZY -> WorldEncounter.FlyFrenzy()
+        FROGSPAWN_DEFENCE -> WorldEncounter.FrogspawnDefence()
         TADPOLE_WHEEL -> WorldEncounter.TadpoleWheel(streakMilestone = 15)
         BIRTHDAY_BALLOON_POP -> WorldEncounter.SlotMachine()
     }
@@ -187,6 +203,11 @@ fun DevEncounterCyclerHost(
     onSpinTadpoleWheel: () -> Unit,
     onWheelTick: (Double) -> Unit,
     onTadpoleWheelRevealComplete: (TadpoleWheelOutcome) -> Unit,
+    onFlyCaughtSound: (Int) -> Unit = {},
+    onFinishFlyFrenzy: (FlyFrenzyResult) -> Unit = {},
+    onPredatorRepelSound: () -> Unit = {},
+    onSpawnEatenSound: () -> Unit = {},
+    onFinishFrogspawnDefence: (FrogspawnDefenceResult) -> Unit = {},
     onEncounterContinue: () -> Unit,
     onStampSlamSound: (Int) -> Unit,
     onPetUnlockedSound: (Int) -> Unit = {},
@@ -436,6 +457,25 @@ fun DevEncounterCyclerHost(
                                 onSpinWheel = onSpinTadpoleWheel,
                                 onWheelTick = onWheelTick,
                                 onRevealComplete = onTadpoleWheelRevealComplete,
+                                onContinue = onEncounterContinue
+                            )
+                        }
+                        is WorldEncounter.FlyFrenzy -> {
+                            FlyFrenzyEncounterOverlay(
+                                encounter = enc,
+                                frogAppearance = FrogAppearance.starterPresets.first().second,
+                                equippedAccessories = EquippedAccessories.EMPTY,
+                                onFlyCaughtSound = onFlyCaughtSound,
+                                onFinish = onFinishFlyFrenzy,
+                                onContinue = onEncounterContinue
+                            )
+                        }
+                        is WorldEncounter.FrogspawnDefence -> {
+                            FrogspawnDefenceEncounterOverlay(
+                                encounter = enc,
+                                onPredatorRepelSound = onPredatorRepelSound,
+                                onSpawnEatenSound = onSpawnEatenSound,
+                                onFinish = onFinishFrogspawnDefence,
                                 onContinue = onEncounterContinue
                             )
                         }

@@ -211,6 +211,22 @@ sealed interface WorldEncounter {
         val outcome: TadpoleWheelOutcome? = null,
         val isRevealComplete: Boolean = false
     ) : WorldEncounter
+
+    data class FlyFrenzy(
+        val isFinished: Boolean = false,
+        val starsEarned: Int = 0,
+        val fliesCaught: Int = 0,
+        val caughtByType: Map<FlyType, Int> = emptyMap()
+    ) : WorldEncounter
+
+    data class FrogspawnDefence(
+        val isFinished: Boolean = false,
+        val goldEarned: Int = 0,
+        val survivingEggs: Int = 0,
+        val totalEggs: Int = FrogspawnDefenceEngine.INITIAL_EGG_COUNT,
+        val predatorsRepelled: Int = 0,
+        val survivingByType: Map<FrogspawnType, Int> = emptyMap()
+    ) : WorldEncounter
 }
 
 object WorldEncounterEngine {
@@ -263,11 +279,13 @@ object WorldEncounterEngine {
             currentStreak % TADPOLE_WHEEL_STREAK_INTERVAL == 0
 
     /**
-     * Picks which random world encounter spawns across the 4 signature pond encounters:
-     * - 30% Pond Slot Machine
-     * - 28% Lucky Lily-Pad Pick
-     * - 22% Risk-or-Keep Frog Hop
-     * - 20% Key-Locked Sunken Treasure Chest
+     * Picks which random world encounter spawns across the 6 signature pond encounters:
+     * - 18% Pond Slot Machine
+     * - 17% Lucky Lily-Pad Pick
+     * - 15% Risk-or-Keep Frog Hop
+     * - 14% Key-Locked Sunken Treasure Chest
+     * - 18% Fly Frenzy (fast fly-catching mini-game for stars)
+     * - 18% Frogspawn Defence (pond predator-tapping mini-game for gold)
      */
     fun rollWorldEncounter(
         currentKeys: Int,
@@ -278,8 +296,8 @@ object WorldEncounterEngine {
     ): WorldEncounter {
         val r = rng.nextInt(100)
         return when {
-            r < 30 -> WorldEncounter.SlotMachine()
-            r < 58 -> WorldEncounter.LuckyLilyPads(
+            r < 18 -> WorldEncounter.SlotMachine()
+            r < 35 -> WorldEncounter.LuckyLilyPads(
                 pads = generateLuckyLilyPads(
                     ownedStampIds = ownedStampIds,
                     rng = rng,
@@ -287,11 +305,13 @@ object WorldEncounterEngine {
                     ownedCritterIds = ownedCritterIds
                 )
             )
-            r < 80 -> WorldEncounter.RiskOrKeepHop()
-            else -> {
+            r < 50 -> WorldEncounter.RiskOrKeepHop()
+            r < 64 -> {
                 val tier = rollChestTier(currentKeys, rng)
                 WorldEncounter.TreasureChest(tier = tier)
             }
+            r < 82 -> WorldEncounter.FlyFrenzy()
+            else -> WorldEncounter.FrogspawnDefence()
         }
     }
 

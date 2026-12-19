@@ -28,13 +28,15 @@ import kotlin.random.Random
 class ExpandedGamificationTest {
 
     @Test
-    fun worldEncounterPoolIncludesAllFourChanceGamesAndNeverSpawnsWheel() {
+    fun worldEncounterPoolIncludesAllSixPondEncountersAndNeverSpawnsWheel() {
         val rng = Random(2026)
         val trials = 20_000
         var slots = 0
         var chests = 0
         var lilyPads = 0
         var frogHop = 0
+        var flyFrenzy = 0
+        var frogspawnDefence = 0
 
         repeat(trials) {
             when (WorldEncounterEngine.rollWorldEncounter(currentKeys = 1, ownedStampIds = emptySet(), rng = rng)) {
@@ -42,15 +44,19 @@ class ExpandedGamificationTest {
                 is WorldEncounter.TreasureChest -> chests++
                 is WorldEncounter.LuckyLilyPads -> lilyPads++
                 is WorldEncounter.RiskOrKeepHop -> frogHop++
+                is WorldEncounter.FlyFrenzy -> flyFrenzy++
+                is WorldEncounter.FrogspawnDefence -> frogspawnDefence++
                 is WorldEncounter.TadpoleWheel ->
                     throw AssertionError("TadpoleWheel must only trigger on 15+ hot streak milestones")
             }
         }
 
-        assertTrue("Slot ~30%, got ${slots.toDouble() / trials}", slots.toDouble() / trials in 0.27..0.33)
-        assertTrue("LilyPads ~28%, got ${lilyPads.toDouble() / trials}", lilyPads.toDouble() / trials in 0.25..0.31)
-        assertTrue("FrogHop ~22%, got ${frogHop.toDouble() / trials}", frogHop.toDouble() / trials in 0.19..0.25)
-        assertTrue("Chest ~20%, got ${chests.toDouble() / trials}", chests.toDouble() / trials in 0.17..0.23)
+        assertTrue("Slot ~18%, got ${slots.toDouble() / trials}", slots.toDouble() / trials in 0.15..0.21)
+        assertTrue("LilyPads ~17%, got ${lilyPads.toDouble() / trials}", lilyPads.toDouble() / trials in 0.14..0.20)
+        assertTrue("FrogHop ~15%, got ${frogHop.toDouble() / trials}", frogHop.toDouble() / trials in 0.12..0.18)
+        assertTrue("Chest ~14%, got ${chests.toDouble() / trials}", chests.toDouble() / trials in 0.11..0.17)
+        assertTrue("FlyFrenzy ~18%, got ${flyFrenzy.toDouble() / trials}", flyFrenzy.toDouble() / trials in 0.15..0.21)
+        assertTrue("FrogspawnDefence ~18%, got ${frogspawnDefence.toDouble() / trials}", frogspawnDefence.toDouble() / trials in 0.15..0.21)
     }
 
     @Test

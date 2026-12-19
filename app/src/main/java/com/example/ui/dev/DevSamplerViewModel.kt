@@ -10,9 +10,11 @@ import com.example.domain.curriculum.CurriculumRegistry
 import com.example.domain.curriculum.MathCategory
 import com.example.domain.curriculum.Subject
 import com.example.domain.gamification.ChestLootItem
+import com.example.domain.gamification.FlyFrenzyResult
 import com.example.domain.gamification.FrogHopBonusPrize
 import com.example.domain.gamification.FrogHopStepOutcome
 import com.example.domain.gamification.FrogSkin
+import com.example.domain.gamification.FrogspawnDefenceResult
 import com.example.domain.gamification.LilyPadPrize
 import com.example.domain.gamification.PondBiome
 import com.example.domain.gamification.PondCritter
@@ -350,6 +352,58 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun qaFlyCaughtSound(starValue: Int) {
+        soundPlayer.playFlyCatch(starValue)
+    }
+
+    fun qaFinishFlyFrenzy(result: FlyFrenzyResult) {
+        if (result.totalStars > 0) {
+            soundPlayer.playSlotWin(isBig = result.totalStars >= 12)
+        } else {
+            soundPlayer.playSlotMiss()
+        }
+        _encounterState.update { st ->
+            val active = st.encounter as? WorldEncounter.FlyFrenzy ?: return@update st
+            st.copy(
+                encounter = active.copy(
+                    isFinished = true,
+                    starsEarned = result.totalStars,
+                    fliesCaught = result.fliesCaught,
+                    caughtByType = result.caughtByType
+                )
+            )
+        }
+    }
+
+    fun qaPredatorRepelSound() {
+        soundPlayer.playPredatorRepel()
+    }
+
+    fun qaSpawnEatenSound() {
+        soundPlayer.playSpawnEaten()
+    }
+
+    fun qaFinishFrogspawnDefence(result: FrogspawnDefenceResult) {
+        if (result.totalGold > 0) {
+            soundPlayer.playSlotWin(isBig = result.totalGold >= 14)
+        } else {
+            soundPlayer.playSlotMiss()
+        }
+        _encounterState.update { st ->
+            val active = st.encounter as? WorldEncounter.FrogspawnDefence ?: return@update st
+            st.copy(
+                encounter = active.copy(
+                    isFinished = true,
+                    goldEarned = result.totalGold,
+                    survivingEggs = result.survivingEggs,
+                    totalEggs = result.totalEggs,
+                    predatorsRepelled = result.predatorsRepelled,
+                    survivingByType = result.survivingByType
+                )
+            )
+        }
+    }
+
     fun qaStampSlamSound(rarityOrdinal: Int) {
         soundPlayer.playStampPress(rarityOrdinal)
     }
@@ -439,6 +493,8 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
                     else -> Unit
                 }
             }
+            is WorldEncounter.FlyFrenzy -> Unit
+            is WorldEncounter.FrogspawnDefence -> Unit
         }
         advanceNextQaEncounterRevealOrNext()
     }

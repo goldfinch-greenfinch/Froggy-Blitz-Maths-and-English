@@ -117,7 +117,9 @@ class DevSamplerTest {
         assertEquals(listOf(DevQaMode.CATEGORIES, DevQaMode.ENCOUNTERS, DevQaMode.VISUALS), DevQaMode.entries)
 
         val encounters = DevEncounterPreset.entries
-        assertEquals(8, encounters.size)
+        assertEquals(10, encounters.size)
+        assertTrue(DevEncounterPreset.FLY_FRENZY in encounters)
+        assertTrue(DevEncounterPreset.FROGSPAWN_DEFENCE in encounters)
         assertTrue(DevEncounterPreset.BIRTHDAY_BALLOON_POP in encounters)
         assertTrue(DevEncounterPreset.BIRTHDAY_BALLOON_POP.createFreshBirthday() != null)
         assertTrue(encounters.none { it.name.contains("PLINKO", ignoreCase = true) })

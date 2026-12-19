@@ -32,11 +32,13 @@ import com.example.domain.frog.FrogAccessory
 import com.example.domain.frog.FrogAppearanceUnlocks
 import com.example.domain.gamification.ChestLootItem
 import com.example.domain.gamification.DailyBonusClaimOutcome
+import com.example.domain.gamification.FlyFrenzyResult
 import com.example.domain.gamification.FrogBirthdayEngine
 import com.example.domain.gamification.FrogBirthdayGift
 import com.example.domain.gamification.FrogHopBonusPrize
 import com.example.domain.gamification.FrogHopStepOutcome
 import com.example.domain.gamification.FrogSkin
+import com.example.domain.gamification.FrogspawnDefenceResult
 import com.example.domain.gamification.LilyPadPrize
 import com.example.domain.gamification.PendingFrogBirthday
 import com.example.domain.gamification.PetCareAction
@@ -1833,6 +1835,138 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 } else {
                     showNextSetBonusOrLoadQuestion()
                 }
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    // === Fly Frenzy Mini-Game Handlers ===
+
+    fun playFlyCatchSound(starValue: Int) {
+        soundPlayer.playFlyCatch(starValue)
+    }
+
+    fun completeFlyFrenzy(result: FlyFrenzyResult) {
+        if (isEncounterActionInFlight) return
+        val profileId = _activeProfileId.value ?: return
+        val currentFly = _practiceState.value.pendingEncounter as? WorldEncounter.FlyFrenzy ?: return
+        if (currentFly.isFinished) return
+        isEncounterActionInFlight = true
+
+        viewModelScope.launch {
+            try {
+                if (result.totalStars > 0) {
+                    val applied = withContext(NonCancellable) {
+                        repository.applyMiniGameEncounterReward(
+                            profileId = profileId,
+                            starsEarned = result.totalStars,
+                            sourceLabel = "Fly Frenzy"
+                        )
+                    }
+                    if (applied != null) {
+                        enqueueUnlockedFoods(applied.newlyUnlockedFoods, "Fly Frenzy")
+                    }
+                    sessionStarsEarned += result.totalStars
+                    soundPlayer.playSlotWin(isBig = result.totalStars >= 12)
+                    emitStarBurst(result.totalStars, "+${result.totalStars} ★ Fly Feast!")
+                } else {
+                    soundPlayer.playSlotMiss()
+                }
+                _practiceState.update { state ->
+                    val active = state.pendingEncounter as? WorldEncounter.FlyFrenzy ?: return@update state
+                    state.copy(
+                        pendingEncounter = active.copy(
+                            isFinished = true,
+                            starsEarned = result.totalStars,
+                            fliesCaught = result.fliesCaught,
+                            caughtByType = result.caughtByType
+                        )
+                    )
+                }
+            } finally {
+                isEncounterActionInFlight = false
+            }
+        }
+    }
+
+    fun continueFromFlyFrenzy() {
+        if (isAdvancingTurn) return
+        if (_practiceState.value.pendingEncounter !is WorldEncounter.FlyFrenzy) return
+        isAdvancingTurn = true
+        soundPlayer.playTap()
+        viewModelScope.launch {
+            try {
+                showNextSetBonusOrLoadQuestion()
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    // === Frogspawn Defence Mini-Game Handlers ===
+
+    fun playPredatorRepelSound() {
+        soundPlayer.playPredatorRepel()
+    }
+
+    fun playSpawnEatenSound() {
+        soundPlayer.playSpawnEaten()
+    }
+
+    fun completeFrogspawnDefence(result: FrogspawnDefenceResult) {
+        if (isEncounterActionInFlight) return
+        val profileId = _activeProfileId.value ?: return
+        val currentDefence = _practiceState.value.pendingEncounter as? WorldEncounter.FrogspawnDefence ?: return
+        if (currentDefence.isFinished) return
+        isEncounterActionInFlight = true
+
+        viewModelScope.launch {
+            try {
+                if (result.totalGold > 0) {
+                    val applied = withContext(NonCancellable) {
+                        repository.applyMiniGameEncounterReward(
+                            profileId = profileId,
+                            starsEarned = result.totalGold,
+                            sourceLabel = "Pond Defence"
+                        )
+                    }
+                    if (applied != null) {
+                        enqueueUnlockedFoods(applied.newlyUnlockedFoods, "Pond Defence")
+                    }
+                    sessionStarsEarned += result.totalGold
+                    soundPlayer.playSlotWin(isBig = result.totalGold >= 14)
+                    emitStarBurst(result.totalGold, "+${result.totalGold} Gold Saved!")
+                } else {
+                    soundPlayer.playSlotMiss()
+                }
+                _practiceState.update { state ->
+                    val active = state.pendingEncounter as? WorldEncounter.FrogspawnDefence ?: return@update state
+                    state.copy(
+                        pendingEncounter = active.copy(
+                            isFinished = true,
+                            goldEarned = result.totalGold,
+                            survivingEggs = result.survivingEggs,
+                            totalEggs = result.totalEggs,
+                            predatorsRepelled = result.predatorsRepelled,
+                            survivingByType = result.survivingByType
+                        )
+                    )
+                }
+            } finally {
+                isEncounterActionInFlight = false
+            }
+        }
+    }
+
+    fun continueFromFrogspawnDefence() {
+        if (isAdvancingTurn) return
+        if (_practiceState.value.pendingEncounter !is WorldEncounter.FrogspawnDefence) return
+        isAdvancingTurn = true
+        soundPlayer.playTap()
+        viewModelScope.launch {
+            try {
+                showNextSetBonusOrLoadQuestion()
             } finally {
                 isAdvancingTurn = false
             }

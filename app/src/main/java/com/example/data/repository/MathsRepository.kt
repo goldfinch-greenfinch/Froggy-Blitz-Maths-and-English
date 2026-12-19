@@ -673,6 +673,39 @@ class MathsRepository(private val db: AppDatabase) {
         )
     }
 
+    suspend fun applyMiniGameEncounterReward(
+        profileId: Long,
+        starsEarned: Int,
+        sourceLabel: String
+    ): RewardApplyResult? = db.withTransaction {
+        val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
+        val safeStars = starsEarned.coerceAtLeast(0)
+        val now = System.currentTimeMillis()
+        val unlockedFoods = mutableListOf<PetFoodItem>()
+
+        // Strong mini-game runs can also forage a surprise pond pet treat!
+        val forageChance = when {
+            safeStars >= 16 -> 0.55f
+            safeStars >= 8 -> 0.30f
+            else -> 0f
+        }
+        val bonusFood = maybeUnlockBonusEncounterFood(
+            profileId = profileId,
+            chance = forageChance,
+            sourceLabel = sourceLabel,
+            maxRarity = if (safeStars >= 18) CollectibleRarity.EPIC else CollectibleRarity.RARE,
+            now = now
+        )
+        if (bonusFood != null) unlockedFoods.add(bonusFood)
+
+        val updatedProfile = profile.copy(stars = profile.stars + safeStars)
+        profileDao.updateProfile(updatedProfile)
+        RewardApplyResult(
+            profile = updatedProfile,
+            newlyUnlockedFoods = unlockedFoods
+        )
+    }
+
     suspend fun applyTadpoleWheelOutcome(
         profileId: Long,
         outcome: TadpoleWheelOutcome

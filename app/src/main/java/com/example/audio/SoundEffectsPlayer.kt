@@ -405,6 +405,26 @@ class SoundEffectsPlayer internal constructor(
         playSequence(FROG_HOP_SPLASH_NOTES)
     }
 
+    fun playFlyCatch(starValue: Int = 1) {
+        if (!_isEnabled) return
+        val notes = when {
+            starValue >= 4 -> FLY_CATCH_ROYAL_NOTES
+            starValue >= 2 -> FLY_CATCH_STRIPE_NOTES
+            else -> FLY_CATCH_COMMON_NOTES
+        }
+        playSequence(notes, dropIfBusy = true)
+    }
+
+    fun playPredatorRepel() {
+        if (!_isEnabled) return
+        playSequence(PREDATOR_REPEL_NOTES, dropIfBusy = true)
+    }
+
+    fun playSpawnEaten() {
+        if (!_isEnabled) return
+        playSequence(SPAWN_EATEN_NOTES)
+    }
+
     fun playWheelTick(pitchBoost: Double = 0.0) {
         if (!_isEnabled) return
         // Quantize pitch boost into 20 Hz steps so wheel ticks hit the PCM cache
@@ -1139,6 +1159,29 @@ class SoundEffectsPlayer internal constructor(
             ToneNote(360.0, 74, 0.48),
             ToneNote(240.0, 98, 0.45),
             ToneNote(175.0, 145, 0.42)
+        )
+        val FLY_CATCH_COMMON_NOTES = listOf(
+            ToneNote(310.0, 28, 0.42),
+            ToneNote(783.99, 68, 0.48)
+        )
+        val FLY_CATCH_STRIPE_NOTES = listOf(
+            ToneNote(340.0, 28, 0.44),
+            ToneNote(880.0, 56, 0.50),
+            ToneNote(1174.66, 86, 0.54)
+        )
+        val FLY_CATCH_ROYAL_NOTES = listOf(
+            ToneNote(392.0, 28, 0.48),
+            ToneNote(987.77, 56, 0.54),
+            ToneNote(1318.51, 66, 0.58),
+            ToneNote(1567.98, 125, 0.62)
+        )
+        val PREDATOR_REPEL_NOTES = listOf(
+            ToneNote(460.0, 34, 0.46),
+            ToneNote(680.0, 62, 0.50)
+        )
+        val SPAWN_EATEN_NOTES = listOf(
+            ToneNote(320.0, 58, 0.48),
+            ToneNote(210.0, 95, 0.46)
         )
         val SET_BONUS_FANFARE_NOTES = listOf(
             ToneNote(523.25, 88, 0.54),

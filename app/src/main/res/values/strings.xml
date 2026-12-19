@@ -105,4 +105,18 @@
     <string name="daily_bonus_title">Daily Pond Bonus</string>
     <string name="daily_bonus_subtitle_ready">Tick off today to collect your reward and grow your streak!</string>
     <string name="daily_bonus_subtitle_done">Today is ticked off! Hop back tomorrow for your next reward.</string>
+    <string name="fly_frenzy_badge">SURPRISE MINI-GAME • FLY FRENZY!</string>
+    <string name="fly_frenzy_title">Snap the Buzzing Flies!</string>
+    <string name="fly_frenzy_intro_hint">Tap the speedy black flies before they zoom away to feed your frog and earn Stars!</string>
+    <string name="fly_frenzy_start_cta">Start Catching!</string>
+    <string name="fly_frenzy_time_up">Time\'s Up! Tasty Feast!</string>
+    <string name="fly_frenzy_none_caught">Those flies were speedy! Better luck next time!</string>
+    <string name="fly_frenzy_continue">Keep Hopping</string>
+    <string name="frogspawn_badge">SURPRISE MINI-GAME • POND DEFENCE!</string>
+    <string name="frogspawn_title">Protect the Frogspawn!</string>
+    <string name="frogspawn_intro_hint">Tap incoming pond predators to splash them away! Every surviving frogspawn awards Gold!</string>
+    <string name="frogspawn_start_cta">Defend the Pond!</string>
+    <string name="frogspawn_time_up">Pond Safe! Frogspawn Saved!</string>
+    <string name="frogspawn_all_eaten">Oh no! The predators gobbled the spawn!</string>
+    <string name="frogspawn_continue">Keep Hopping</string>
 </resources>

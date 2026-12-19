@@ -104,6 +104,8 @@ import com.example.ui.viewmodel.PracticeUiState
 import com.example.domain.frog.AccessoryCatalog
 import com.example.domain.frog.EquippedAccessories
 import com.example.domain.frog.FrogAppearance
+import com.example.domain.gamification.FlyFrenzyResult
+import com.example.domain.gamification.FrogspawnDefenceResult
 import com.example.domain.gamification.PondBiome
 import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.domain.gamification.SlotOutcome
@@ -114,8 +116,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import com.example.ui.components.FlyFrenzyEncounterOverlay
 import com.example.ui.components.FrogBirthdayOverlay
 import com.example.ui.components.FrogRewardUnlockedOverlay
+import com.example.ui.components.FrogspawnDefenceEncounterOverlay
 import com.example.ui.components.LilyPadEmblemIcon
 import com.example.ui.components.LuckyLilyPadEncounterOverlay
 import com.example.ui.components.PetFoodUnlockedOverlay
@@ -176,6 +180,13 @@ fun PracticeScreen(
     onWheelTick: (Double) -> Unit = {},
     onTadpoleWheelRevealComplete: (TadpoleWheelOutcome) -> Unit = {},
     onContinueFromTadpoleWheel: () -> Unit = {},
+    onFlyCaughtSound: (Int) -> Unit = {},
+    onFinishFlyFrenzy: (FlyFrenzyResult) -> Unit = {},
+    onContinueFromFlyFrenzy: () -> Unit = {},
+    onPredatorRepelSound: () -> Unit = {},
+    onSpawnEatenSound: () -> Unit = {},
+    onFinishFrogspawnDefence: (FrogspawnDefenceResult) -> Unit = {},
+    onContinueFromFrogspawnDefence: () -> Unit = {},
     onStampSlamSound: (Int) -> Unit = {},
     onDismissStampReveal: () -> Unit = {},
     onPetUnlockedSound: (Int) -> Unit = {},
@@ -207,6 +218,12 @@ fun PracticeScreen(
             }
             is WorldEncounter.TadpoleWheel -> {
                 if (encounter.isRevealComplete) onContinueFromTadpoleWheel()
+            }
+            is WorldEncounter.FlyFrenzy -> {
+                if (encounter.isFinished) onContinueFromFlyFrenzy()
+            }
+            is WorldEncounter.FrogspawnDefence -> {
+                if (encounter.isFinished) onContinueFromFrogspawnDefence()
             }
             null -> Unit
         }
@@ -698,6 +715,25 @@ fun PracticeScreen(
                             onWheelTick = onWheelTick,
                             onRevealComplete = onTadpoleWheelRevealComplete,
                             onContinue = onContinueFromTadpoleWheel
+                        )
+                    }
+                    is WorldEncounter.FlyFrenzy -> {
+                        FlyFrenzyEncounterOverlay(
+                            encounter = enc,
+                            frogAppearance = frogAppearance,
+                            equippedAccessories = equippedAccessories,
+                            onFlyCaughtSound = onFlyCaughtSound,
+                            onFinish = onFinishFlyFrenzy,
+                            onContinue = onContinueFromFlyFrenzy
+                        )
+                    }
+                    is WorldEncounter.FrogspawnDefence -> {
+                        FrogspawnDefenceEncounterOverlay(
+                            encounter = enc,
+                            onPredatorRepelSound = onPredatorRepelSound,
+                            onSpawnEatenSound = onSpawnEatenSound,
+                            onFinish = onFinishFrogspawnDefence,
+                            onContinue = onContinueFromFrogspawnDefence
                         )
                     }
                     null -> Unit
