@@ -32,8 +32,11 @@
     <string name="home_start">Hop &amp; Play</string>
     <string name="home_stats">My Frog Pond</string>
     <string name="home_stamp_book">Stamp Book</string>
-    <string name="home_maths_age">Maths Age</string>
-    <string name="home_english_age">English Age</string>
+    <string name="home_maths_age">Frog Maths Age</string>
+    <string name="home_english_age">Frog English Age</string>
+    <string name="home_frog_learning_age">Frog Learning Age</string>
+    <string name="home_next_birthday_countdown">%1$d mo to %2$s Birthday!</string>
+    <string name="home_max_birthday_reached">Grand 11+ Birthday Frog!</string>
     <string name="home_switch_profile">Switch frog</string>
     <string name="practice_finish">Finish</string>
     <string name="practice_check">Check</string>

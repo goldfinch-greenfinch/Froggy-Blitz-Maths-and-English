@@ -1,6 +1,6 @@
 {
   "name": "Froggy Blitz",
-  "description": "Adaptive offline UK primary Maths and English learning game for ages 4–11 with custom frogs, stamp collecting, and pond rewards.",
+  "description": "Adaptive offline UK primary Maths and English game where you grow your frog's learning age, celebrate Frog Birthdays with Balloon Pop gifts, and collect pond rewards.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

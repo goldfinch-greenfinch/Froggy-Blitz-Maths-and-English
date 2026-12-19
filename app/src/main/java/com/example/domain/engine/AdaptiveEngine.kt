@@ -42,6 +42,58 @@ object AdaptiveEngine {
     const val MIN_QUESTIONS_FOR_MASTERY = 4
 
     /**
+     * Computes the frog's overall Learning Age in months from its Maths & English learning ages.
+     */
+    fun computeFrogLearningAgeMonths(mathsAgeMonths: Int, englishAgeMonths: Int): Int {
+        val avg = (mathsAgeMonths + englishAgeMonths) / 2
+        return avg.coerceIn(MIN_MATHS_AGE_MONTHS, MAX_MATHS_AGE_MONTHS)
+    }
+
+    /** Whole years old for the frog's current learning age (4..11). */
+    fun frogAgeYears(frogAgeMonths: Int): Int =
+        (frogAgeMonths.coerceIn(MIN_MATHS_AGE_MONTHS, MAX_MATHS_AGE_MONTHS)) / 12
+
+    /** The next whole birthday year the frog is growing toward, or null once age 11 is reached. */
+    fun nextBirthdayYear(frogAgeMonths: Int): Int? {
+        val currentYears = frogAgeYears(frogAgeMonths)
+        val maxWholeYear = MAX_MATHS_AGE_MONTHS / 12 // 11
+        return if (currentYears < maxWholeYear) currentYears + 1 else null
+    }
+
+    /** Months of growth remaining until the frog's next birthday (0 when already at max whole year). */
+    fun monthsUntilNextBirthday(frogAgeMonths: Int): Int {
+        val nextYear = nextBirthdayYear(frogAgeMonths) ?: return 0
+        val clamped = frogAgeMonths.coerceIn(MIN_MATHS_AGE_MONTHS, MAX_MATHS_AGE_MONTHS)
+        return ((nextYear * 12) - clamped).coerceAtLeast(0)
+    }
+
+    /**
+     * Progress fraction (0f..1f) through the current frog year toward the next birthday.
+     * At age 4y 6m (54m, halfway through year 4), progress is 0.5f; at 5y 0m (60m), resets to 0.0f.
+     * At the top birthday tier (11y+), stays full (1f).
+     */
+    fun birthdayProgressFraction(frogAgeMonths: Int): Float {
+        val clamped = frogAgeMonths.coerceIn(MIN_MATHS_AGE_MONTHS, MAX_MATHS_AGE_MONTHS)
+        if (nextBirthdayYear(clamped) == null) return 1f
+        return ((clamped % 12) / 12f).coerceIn(0f, 1f)
+    }
+
+    /**
+     * Returns newly reached whole-year birthday milestones strictly above [previousHighestAgeCelebrated],
+     * within 5..11 years old. Because [previousHighestAgeCelebrated] is monotonically persisted,
+     * each birthday year is celebrated and gifted once per frog.
+     */
+    fun evaluateBirthdayMilestones(
+        previousHighestAgeCelebrated: Int,
+        newFrogAgeMonths: Int
+    ): List<Int> {
+        val newWholeYears = frogAgeYears(newFrogAgeMonths)
+        val floorAge = maxOf(4, previousHighestAgeCelebrated)
+        if (newWholeYears <= floorAge) return emptyList()
+        return ((floorAge + 1)..newWholeYears).filter { it in 5..11 }
+    }
+
+    /**
      * Unified cross-curriculum difficulty rank for a category at a given mastery score (0..100).
      * Combines each category's calibrated `baseDifficultyRank` (0.0 for Reception roots .. 6.28 for Year 6 Mean)
      * with its per-level slope (`levelSlope`), so:

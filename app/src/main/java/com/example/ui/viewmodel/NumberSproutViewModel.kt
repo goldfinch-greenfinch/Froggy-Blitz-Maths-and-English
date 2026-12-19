@@ -32,10 +32,13 @@ import com.example.domain.frog.FrogAccessory
 import com.example.domain.frog.FrogAppearanceUnlocks
 import com.example.domain.gamification.ChestLootItem
 import com.example.domain.gamification.DailyBonusClaimOutcome
+import com.example.domain.gamification.FrogBirthdayEngine
+import com.example.domain.gamification.FrogBirthdayGift
 import com.example.domain.gamification.FrogHopBonusPrize
 import com.example.domain.gamification.FrogHopStepOutcome
 import com.example.domain.gamification.FrogSkin
 import com.example.domain.gamification.LilyPadPrize
+import com.example.domain.gamification.PendingFrogBirthday
 import com.example.domain.gamification.PetCareAction
 import com.example.domain.gamification.PetFoodItem
 import com.example.domain.gamification.PondBiome
@@ -185,6 +188,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
     private val sessionCategoryAttempts = mutableMapOf<String, Pair<Int, Int>>() // answered to correct
     private val sessionAchievementsEarned = mutableListOf<AchievementDefinition>()
     private val pendingAchievementQueue = ArrayDeque<AchievementDefinition>()
+    private val pendingBirthdayQueue = ArrayDeque<PendingFrogBirthday>()
+    private val sessionCelebratedBirthdays = mutableListOf<Int>()
     private val persistenceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var autoAdvanceJob: Job? = null
     private var evaluateTurnJob: Job? = null
@@ -246,6 +251,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         _lastDailyBonusOutcome.value = null
         pendingFoodUnlockQueue.clear()
         pendingFrogRewardQueue.clear()
+        pendingBirthdayQueue.clear()
+        sessionCelebratedBirthdays.clear()
         _practiceState.value = PracticeUiState()
     }
 
@@ -361,6 +368,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 sessionCategoryAttempts.clear()
                 sessionAchievementsEarned.clear()
                 pendingAchievementQueue.clear()
+                pendingBirthdayQueue.clear()
+                sessionCelebratedBirthdays.clear()
                 isEvaluatingAnswer = false
                 isAdvancingTurn = false
                 isEncounterActionInFlight = false
@@ -504,7 +513,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
             state.pendingPetReveal == null &&
             state.pendingFoodUnlock == null &&
             state.pendingFrogReward == null &&
-            state.pendingSetBonus == null
+            state.pendingSetBonus == null &&
+            state.pendingBirthday == null
 
     private fun assembleSelectedTiles(question: MathQuestion, indices: List<Int>): String {
         val tokens = indices.mapNotNull { question.tilePool.getOrNull(it) }
@@ -673,9 +683,47 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 startMathsAgeMonths = sessionStartMathsAgeMonths,
                 newMathsAgeMonths = newSubjectAge
             )
-            val achievementStarsEarned = newlyEarned.size * AccessoryCatalog.STARS_PER_ACHIEVEMENT
+
+            // Evaluate Frog Learning Age birthday milestones (turning 5..11 years old!)
+            val nextMathsAge = if (activeSubject == Subject.ENGLISH) profile.mathsAgeMonths else newSubjectAge
+            val nextEnglishAge = if (activeSubject == Subject.ENGLISH) newSubjectAge else profile.englishAgeMonths
+            val newFrogAgeMonths = AdaptiveEngine.computeFrogLearningAgeMonths(nextMathsAge, nextEnglishAge)
+            val crossedBirthdayAges = AdaptiveEngine.evaluateBirthdayMilestones(
+                previousHighestAgeCelebrated = profile.highestBirthdayAgeCelebrated,
+                newFrogAgeMonths = newFrogAgeMonths
+            )
+            val newBirthdayAchievements = crossedBirthdayAges
+                .map { FrogBirthdayEngine.birthdayAchievementFor(it) }
+                .filter { it.id !in alreadyUnlocked }
+            val updatedHighestBirthday = maxOf(
+                profile.highestBirthdayAgeCelebrated,
+                crossedBirthdayAges.maxOrNull() ?: profile.highestBirthdayAgeCelebrated
+            )
+
+            val achievementStarsEarned =
+                (newlyEarned.size + newBirthdayAchievements.size) * AccessoryCatalog.STARS_PER_ACHIEVEMENT
             val totalTurnStars = levelStarsEarned + achievementStarsEarned
             sessionStarsEarned += totalTurnStars
+
+            if (crossedBirthdayAges.isNotEmpty()) {
+                val ownedAcc = profile.parsedOwnedAccessories()
+                val ownedStampIds = repository.getCollectedStamps(profileId).map { it.stampId }.toSet()
+                val ownedCollectibleIds = repository.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
+                val ownedFoodIds = repository.getUnlockedPetFoods(profileId).map { it.foodId }.toSet()
+                for (birthdayYear in crossedBirthdayAges) {
+                    sessionCelebratedBirthdays.add(birthdayYear)
+                    pendingBirthdayQueue.addLast(
+                        FrogBirthdayEngine.createPendingBirthday(
+                            ageYears = birthdayYear,
+                            ownedAccessoryIds = ownedAcc,
+                            ownedStampIds = ownedStampIds,
+                            ownedCollectibleIds = ownedCollectibleIds,
+                            ownedFoodIds = ownedFoodIds,
+                            levelsCompleted = newLevelsCompleted
+                        )
+                    )
+                }
+            }
 
             // Trigger Shop offer before the next level on every 10th completed level!
             if (isCorrect && newLevelsCompleted > 0 && newLevelsCompleted % AccessoryCatalog.LEVELS_PER_SHOP_OFFER == 0) {
@@ -713,7 +761,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                     englishCompositeScore = newSubjectComposite,
                     englishAgeMonths = newSubjectAge,
                     stars = profile.stars + totalTurnStars,
-                    levelsCompleted = newLevelsCompleted
+                    levelsCompleted = newLevelsCompleted,
+                    highestBirthdayAgeCelebrated = updatedHighestBirthday
                 )
             } else {
                 profile.copy(
@@ -723,7 +772,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                     compositeScore = newSubjectComposite,
                     mathsAgeMonths = newSubjectAge,
                     stars = profile.stars + totalTurnStars,
-                    levelsCompleted = newLevelsCompleted
+                    levelsCompleted = newLevelsCompleted,
+                    highestBirthdayAgeCelebrated = updatedHighestBirthday
                 )
             }
 
@@ -763,7 +813,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                     updatedProgress = outcome.updatedProgress,
                     attempt = attempt,
                     updatedProfile = updatedProfile,
-                    unlockedAchievementIds = newlyEarned.map { it.id },
+                    unlockedAchievementIds = (newlyEarned + newBirthdayAchievements).map { it.id },
                     categoryDiffs = diffEntities,
                     questionSignature = questionSig
                 )
@@ -817,6 +867,9 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
             }
             answeredTimestamps[questionSig] = now
 
+            for (ach in newBirthdayAchievements) {
+                sessionAchievementsEarned.add(ach)
+            }
             for (ach in newlyEarned) {
                 sessionAchievementsEarned.add(ach)
                 pendingAchievementQueue.addLast(ach)
@@ -911,14 +964,96 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    fun pickBirthdayGift(index: Int) {
+        if (isEncounterActionInFlight) return
+        val current = _practiceState.value.pendingBirthday ?: return
+        if (current.pickedIndex != null || index !in current.giftOptions.indices) return
+        soundPlayer.playBirthdayBalloonPop()
+        _practiceState.update { state ->
+            val bday = state.pendingBirthday ?: return@update state
+            state.copy(pendingBirthday = bday.copy(pickedIndex = index))
+        }
+    }
+
+    fun claimBirthdayGiftAndContinue(equipIfPossible: Boolean) {
+        if (isAdvancingTurn || isEncounterActionInFlight) return
+        val profileId = _activeProfileId.value ?: return
+        val birthday = _practiceState.value.pendingBirthday ?: return
+        val pickedGift = birthday.pickedGift ?: return
+        if (birthday.isClaimed) return
+
+        isAdvancingTurn = true
+        isEncounterActionInFlight = true
+        _practiceState.update { state ->
+            val bday = state.pendingBirthday ?: return@update state
+            state.copy(pendingBirthday = bday.copy(isClaimed = true))
+        }
+
+        viewModelScope.launch {
+            try {
+                val result = withContext(NonCancellable) {
+                    repository.applyBirthdayGift(
+                        profileId = profileId,
+                        gift = pickedGift,
+                        birthdayAgeYears = birthday.ageYears,
+                        equipIfPossible = equipIfPossible
+                    )
+                }
+                if (result != null) {
+                    enqueueCompletedSetBonuses(result.newlyCompletedSets)
+                }
+                when (pickedGift) {
+                    is FrogBirthdayGift.BonusBundle -> {
+                        sessionStarsEarned += pickedGift.stars
+                        emitStarBurst(pickedGift.stars, "+${pickedGift.stars} ★ Birthday Gift!")
+                        if (pickedGift.keys > 0) soundPlayer.playKeyCollect()
+                    }
+                    is FrogBirthdayGift.Stamp -> {
+                        soundPlayer.playStampPress(pickedGift.stamp.rarity.ordinal)
+                        if (pickedGift.duplicateBonusStars > 0) {
+                            sessionStarsEarned += pickedGift.duplicateBonusStars
+                            emitStarBurst(pickedGift.duplicateBonusStars, "+${pickedGift.duplicateBonusStars} ★ Foil!")
+                        }
+                    }
+                    is FrogBirthdayGift.Accessory -> {
+                        if (equipIfPossible) soundPlayer.playEquip() else soundPlayer.playShopBuy()
+                    }
+                    is FrogBirthdayGift.Collectible -> {
+                        soundPlayer.playPetUnlocked(pickedGift.item.rarity.ordinal)
+                    }
+                    is FrogBirthdayGift.PetFood -> {
+                        soundPlayer.playFoodUnlocked(pickedGift.food.rarity.ordinal)
+                    }
+                }
+                _practiceState.update { it.copy(pendingBirthday = null) }
+                advanceToNextOrAchievement()
+            } finally {
+                isEncounterActionInFlight = false
+                isAdvancingTurn = false
+            }
+        }
+    }
+
     private suspend fun advanceToNextOrAchievement() {
-        if (pendingAchievementQueue.isNotEmpty()) {
+        if (pendingBirthdayQueue.isNotEmpty()) {
+            val nextBirthday = pendingBirthdayQueue.removeFirst()
+            soundPlayer.playBirthdayFanfare()
+            emitStarBurst(AccessoryCatalog.STARS_PER_ACHIEVEMENT, "+5 ★ Birthday Trophy!")
+            _practiceState.update {
+                it.copy(
+                    feedback = AnswerFeedback.Idle,
+                    pendingAchievement = null,
+                    pendingBirthday = nextBirthday
+                )
+            }
+        } else if (pendingAchievementQueue.isNotEmpty()) {
             val nextAch = pendingAchievementQueue.removeFirst()
             soundPlayer.playAchievement()
             emitStarBurst(AccessoryCatalog.STARS_PER_ACHIEVEMENT, "+5 ★ Trophy!")
             _practiceState.update {
                 it.copy(
                     feedback = AnswerFeedback.Idle,
+                    pendingBirthday = null,
                     pendingAchievement = nextAch
                 )
             }
@@ -2141,6 +2276,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 pendingFoodUnlock = null,
                 pendingFrogReward = null,
                 pendingSetBonus = null,
+                pendingBirthday = null,
                 newlyUnlockedTopicNotice = unlockedNotice
             )
         }
@@ -2233,6 +2369,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 wheelOutcomeRevealed = false
                 pendingFoodUnlockQueue.clear()
                 pendingFrogRewardQueue.clear()
+                pendingBirthdayQueue.clear()
                 _practiceState.update {
                     it.copy(
                         isActive = false,
@@ -2243,7 +2380,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                         pendingPetReveal = null,
                         pendingFoodUnlock = null,
                         pendingFrogReward = null,
-                        pendingSetBonus = null
+                        pendingSetBonus = null,
+                        pendingBirthday = null
                     )
                 }
 
@@ -2305,7 +2443,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                     endMathsAgeMonths = endSubjectAge,
                     categoryDiffs = sortedDiffs,
                     achievementsEarned = sessionAchievementsEarned.toList(),
-                    starsEarnedInSession = sessionStarsEarned
+                    starsEarnedInSession = sessionStarsEarned,
+                    celebratedBirthdayAges = sessionCelebratedBirthdays.toList()
                 )
                 soundPlayer.playSessionFinish()
                 onFinished(true)

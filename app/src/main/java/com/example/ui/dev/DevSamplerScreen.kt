@@ -544,6 +544,8 @@ fun DevSamplerScreen(
                         onFrogRewardUnlockedSound = { samplerViewModel.qaFrogRewardUnlockedSound(it) },
                         onDismissStampReveal = { samplerViewModel.qaDismissStampReveal() },
                         onDismissRewardReveal = { samplerViewModel.qaDismissStampReveal() },
+                        onPickBirthdayGift = { samplerViewModel.qaPickBirthdayGift(it) },
+                        onClaimBirthdayGift = { samplerViewModel.qaClaimBirthdayGift() },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()

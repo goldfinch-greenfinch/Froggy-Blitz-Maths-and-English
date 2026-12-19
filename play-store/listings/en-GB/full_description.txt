@@ -1,11 +1,12 @@
 Froggy Blitz is a fast-paced, adaptive learning game built for UK primary-school children (Reception to Year 6, ages 4–11).
 
-Hop into quick-fire Maths Blitz and English Blitz rounds that automatically adapt to each child's level! Covering 74 UK primary curriculum topics across Maths and English, Froggy Blitz builds lasting confidence through visual diagrams, interactive phonics and sentence builders, on-device UK read-aloud audio, and playful pond rewards.
+Hop into quick-fire Maths Blitz and English Blitz rounds to grow your frog's learning age! Covering 82 UK primary curriculum topics across Maths and English, Froggy Blitz builds lasting confidence through visual diagrams, interactive phonics and sentence builders, on-device UK read-aloud audio, Frog Birthday parties, and playful pond rewards.
 
 KEY FEATURES
-• Adaptive Maths & English: Questions dynamically adjust across 34 Maths topics and 40 English topics (phonics, spelling, grammar, punctuation, vocabulary, and reading) to grow each child's Maths Age and English Age.
+• Grow Your Frog's Learning Age: Questions dynamically adapt across 42 Maths topics and 40 English topics (phonics, spelling, grammar, punctuation, vocabulary, and reading) to level up your frog's Maths Age, English Age, and overall Frog Learning Age.
+• Frog Birthdays & Birthday Balloon Pop: Every time your frog's learning age reaches a new whole year (ages 5–11), celebrate with a birthday cake, unlock a special Frog Birthday Trophy, and play the Birthday Balloon Pop mini-game to pop a mystery balloon for a surprise birthday gift!
 • Visual & Hands-On Learning: Crisp diagrams, phonics sound buttons, letter-tile scrambles, sentence builders, and optional offline UK read-aloud support.
 • Custom Frogs & Pond World: Create your own frog, spend earned stars in the Mystery Pond Shop, dress up in the Frog Wardrobe, and unlock pond pets, biomes, and rare frog skins.
-• Frog Stamp Book & Bonus Mini-Games: Earn surprise pond encounters (Lily-Pad Spinner, Sunken Treasure Chests, Lucky Lily Pads, Risk-or-Keep Frog Hop, and the Hot-Streak Tadpole Wheel) to collect 36 real and mythic frog stamps with an interactive croak soundboard.
-• Multiple Local Profiles: Ideal for siblings — each explorer gets their own custom frog, progress history, and clear parent-friendly stats.
+• Frog Stamp Book & Bonus Mini-Games: Earn surprise pond encounters (Lily-Pad Spinner, Sunken Treasure Chests, Lucky Lily Pads, Risk-or-Keep Frog Hop, and the Hot-Streak Tadpole Wheel) to collect 36 real and mythic amphibian stamps with an interactive croak soundboard.
+• Multiple Local Profiles: Ideal for siblings — each explorer gets their own custom frog, learning age milestones, and clear parent-friendly stats.
 • Built for Children & Privacy: 100% offline and on-device. No adverts, no tracking, no in-app purchases, and no account required.

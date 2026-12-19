@@ -20,10 +20,14 @@ import com.example.domain.curriculum.CurriculumRegistry
 import com.example.domain.curriculum.Subject
 import com.example.domain.engine.AdaptiveEngine
 import com.example.domain.frog.AccessoryCatalog
+import com.example.domain.frog.EquippedAccessories
 import com.example.domain.gamification.ChestLootItem
 import com.example.domain.gamification.ChestTier
 import com.example.domain.gamification.CollectibleRarity
+import com.example.domain.gamification.FrogBirthdayEngine
+import com.example.domain.gamification.FrogBirthdayGift
 import com.example.domain.gamification.FrogHopBonusPrize
+import com.example.domain.gamification.FrogSkin
 import com.example.domain.gamification.FrogStamp
 import com.example.domain.gamification.FrogStampCatalog
 import com.example.domain.gamification.LilyPadPrize
@@ -35,6 +39,7 @@ import com.example.domain.gamification.PetFoodItem
 import com.example.domain.gamification.PondBiome
 import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.domain.gamification.PondCollectibleItem
+import com.example.domain.gamification.PondCritter
 import com.example.domain.gamification.SlotOutcome
 import com.example.domain.gamification.StampSetBonusDefinition
 import com.example.domain.gamification.StampSetBonusEngine
@@ -135,12 +140,16 @@ class MathsRepository(private val db: AppDatabase) {
         val mathsAge = AdaptiveEngine.compositeToMathsAgeMonths(mathsComposite)
         val engComposite = AdaptiveEngine.computeCompositeScore(initialProgress, Subject.ENGLISH)
         val engAge = AdaptiveEngine.compositeToMathsAgeMonths(engComposite)
+        val initialFrogAgeYears = AdaptiveEngine.frogAgeYears(
+            AdaptiveEngine.computeFrogLearningAgeMonths(mathsAge, engAge)
+        )
         val finalized = provisionalProfile.copy(
             id = profileId,
             compositeScore = mathsComposite,
             mathsAgeMonths = mathsAge,
             englishCompositeScore = engComposite,
-            englishAgeMonths = engAge
+            englishAgeMonths = engAge,
+            highestBirthdayAgeCelebrated = maxOf(4, initialFrogAgeYears)
         )
         profileDao.updateProfile(finalized)
         finalized
@@ -698,6 +707,96 @@ class MathsRepository(private val db: AppDatabase) {
         )
         if (bonusFood != null) unlockedFoods.add(bonusFood)
 
+        val (finalProfile, completedSets) = if (grantedStamp) {
+            evaluateAndApplyStampSetBonuses(baseUpdated, now)
+        } else {
+            baseUpdated to emptyList()
+        }
+        profileDao.updateProfile(finalProfile)
+        RewardApplyResult(
+            profile = finalProfile,
+            newlyCompletedSets = completedSets,
+            newlyUnlockedCollectibles = unlockedCollectibles,
+            newlyUnlockedFoods = unlockedFoods
+        )
+    }
+
+    /**
+     * Atomically awards the randomly picked free Frog Birthday gift from the Birthday Balloon Pop
+     * mini-game and optionally equips an unlocked accessory, skin, biome, or pond pet right away.
+     */
+    suspend fun applyBirthdayGift(
+        profileId: Long,
+        gift: FrogBirthdayGift,
+        birthdayAgeYears: Int,
+        equipIfPossible: Boolean = false
+    ): RewardApplyResult? = db.withTransaction {
+        val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
+        val now = System.currentTimeMillis()
+        val sourceLabel = "${FrogBirthdayEngine.ordinalAge(birthdayAgeYears)} Frog Birthday Gift"
+
+        var addedStars = 0
+        var addedKeys = 0
+        var grantedStamp = false
+        val ownedAcc = AccessoryCatalog.parseOwnedIds(profile.ownedAccessoryIds).toMutableSet()
+        var equippedAcc = EquippedAccessories.deserialize(profile.equippedAccessories)
+        var equippedSkinId = profile.equippedSkinId
+        var equippedBiomeId = profile.equippedBiomeId
+        val equippedCritters = PondCollectibleCatalog.parseEquippedCritterIds(profile.equippedCritterIds).toMutableList()
+        val unlockedCollectibles = mutableListOf<PondCollectibleItem>()
+        val unlockedFoods = mutableListOf<PetFoodItem>()
+
+        when (gift) {
+            is FrogBirthdayGift.Accessory -> {
+                ownedAcc.add(gift.accessory.id)
+                if (equipIfPossible) {
+                    equippedAcc = equippedAcc.withEquipped(gift.accessory)
+                }
+            }
+            is FrogBirthdayGift.Collectible -> {
+                insertUnlockedCollectible(profileId, gift.item, now)
+                unlockedCollectibles.add(gift.item)
+                if (equipIfPossible) {
+                    when (val item = gift.item) {
+                        is FrogSkin -> equippedSkinId = item.id
+                        is PondBiome -> equippedBiomeId = item.id
+                        is PondCritter -> {
+                            if (item.id !in equippedCritters) {
+                                if (equippedCritters.size >= PondCollectibleCatalog.MAX_EQUIPPED_CRITTERS) {
+                                    equippedCritters.removeAt(0)
+                                }
+                                equippedCritters.add(item.id)
+                            }
+                        }
+                    }
+                }
+            }
+            is FrogBirthdayGift.PetFood -> {
+                if (insertUnlockedPetFoodIfNew(profileId, gift.food, sourceLabel, now)) {
+                    unlockedFoods.add(gift.food)
+                }
+            }
+            is FrogBirthdayGift.Stamp -> {
+                grantedStamp = true
+                upsertCollectedStamp(profileId, gift.stamp.id, now)
+                addedStars += gift.duplicateBonusStars
+            }
+            is FrogBirthdayGift.BonusBundle -> {
+                addedStars += gift.stars.coerceAtLeast(0)
+                addedKeys += gift.keys.coerceAtLeast(0)
+            }
+        }
+
+        val baseUpdated = profile.copy(
+            stars = profile.stars + addedStars,
+            keys = profile.keys + addedKeys,
+            ownedAccessoryIds = AccessoryCatalog.serializeOwnedIds(ownedAcc),
+            equippedAccessories = equippedAcc.serialize(),
+            equippedSkinId = equippedSkinId,
+            equippedBiomeId = equippedBiomeId,
+            equippedCritterIds = PondCollectibleCatalog.serializeEquippedCritterIds(equippedCritters),
+            highestBirthdayAgeCelebrated = maxOf(profile.highestBirthdayAgeCelebrated, birthdayAgeYears)
+        )
         val (finalProfile, completedSets) = if (grantedStamp) {
             evaluateAndApplyStampSetBonuses(baseUpdated, now)
         } else {

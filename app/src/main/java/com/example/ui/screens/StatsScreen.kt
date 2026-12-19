@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
@@ -77,8 +78,10 @@ import com.example.data.local.CategoryProgressEntity
 import com.example.data.local.ChildProfileEntity
 import com.example.data.local.SessionRecordEntity
 import com.example.data.local.UnlockedAchievementEntity
+import com.example.data.local.frogLearningAgeMonths
 import com.example.data.local.parsedEquippedAccessories
 import com.example.data.local.resolvedFrogAppearance
+import com.example.domain.gamification.FrogBirthdayEngine
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -103,6 +106,8 @@ import com.example.ui.theme.SkyCerulean
 import com.example.ui.theme.SproutEmerald
 import com.example.ui.theme.SproutEmeraldSoft
 import com.example.ui.theme.SunnyAmber
+import com.example.ui.theme.SunnyAmberOnSoft
+import com.example.ui.theme.SunnyAmberSoft
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -208,7 +213,12 @@ fun StatsScreen(
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Subject Switcher: Maths (34) | English (34)
+                // Overall Frog Learning Age & Birthday Milestones Card
+                item {
+                    FrogLearningAgeBirthdayCard(profile = profile)
+                }
+
+                // Subject Switcher: Maths | English
                 item {
                     SubjectStatsSegmentedBar(
                         selected = selectedSubject,
@@ -584,7 +594,7 @@ private fun SubjectAgeHeroCard(
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = if (isEnglish) "English Age" else "Maths Age",
+                            text = if (isEnglish) "Frog English Age" else "Frog Maths Age",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -645,6 +655,132 @@ private fun SubjectAgeHeroCard(
                     QuickKpi("Accuracy", "$subjectAccuracy%")
                     QuickKpi("Best Streak", "${profile.bestStreak}")
                     QuickKpi("Mastered", "$masteredCount/$totalCategories")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FrogLearningAgeBirthdayCard(profile: ChildProfileEntity) {
+    val frogAgeMonths = profile.frogLearningAgeMonths()
+    val nextBirthday = AdaptiveEngine.nextBirthdayYear(frogAgeMonths)
+    val monthsLeft = AdaptiveEngine.monthsUntilNextBirthday(frogAgeMonths)
+    val progress = AdaptiveEngine.birthdayProgressFraction(frogAgeMonths)
+    val frogAgeYears = AdaptiveEngine.frogAgeYears(frogAgeMonths)
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("stats_frog_learning_age_card"),
+        shape = RoundedCornerShape(26.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.8.dp, Color(0xFFFF5E8E).copy(alpha = 0.50f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Cake,
+                            contentDescription = "Frog Learning Age",
+                            tint = Color(0xFFE03E78),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "${profile.name}'s Learning Age",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFFD81B60)
+                        )
+                    }
+                    Text(
+                        text = AdaptiveEngine.formatMathsAge(frogAgeMonths),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.testTag("stats_frog_learning_age_text")
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = SunnyAmberSoft,
+                    border = BorderStroke(1.dp, SunnyAmber.copy(alpha = 0.7f))
+                ) {
+                    Text(
+                        text = if (nextBirthday != null) {
+                            "$monthsLeft mo to ${FrogBirthdayEngine.ordinalAge(nextBirthday)} B-Day!"
+                        } else {
+                            "Age 11+ Legend!"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = SunnyAmberOnSoft,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+            }
+
+            WaterRippleProgressBar(
+                progress = progress,
+                fillColor = Color(0xFFE03E78),
+                secondaryFillColor = SunnyAmber,
+                height = 10.dp,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Text(
+                text = "Every new year unlocks a Frog Birthday Trophy + Birthday Balloon Pop free gift!",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            // Birthday Year Milestone Badges (Age 5..11)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FrogBirthdayEngine.BIRTHDAY_YEARS.forEach { year ->
+                    val reached = year <= maxOf(profile.highestBirthdayAgeCelebrated, frogAgeYears)
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (reached) SunnyAmberSoft else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        border = BorderStroke(
+                            width = 1.2.dp,
+                            color = if (reached) SunnyAmber else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = if (reached) "🎂" else "🔒",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                            Text(
+                                text = "${year}y",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (reached) SunnyAmberOnSoft else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
         }

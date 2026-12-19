@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Replay
@@ -50,10 +51,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.ChildProfileEntity
+import com.example.data.local.frogLearningAgeMonths
 import com.example.data.local.parsedEquippedAccessories
 import com.example.data.local.resolvedFrogAppearance
 import com.example.domain.curriculum.Subject
 import com.example.domain.engine.AdaptiveEngine
+import com.example.domain.gamification.FrogBirthdayEngine
 import com.example.ui.components.AmphibianPondBackdrop
 import com.example.ui.components.AmphibianSectionHeader
 import com.example.ui.components.FrogTrophyBadgeThumbnail
@@ -268,10 +271,13 @@ fun SessionSummaryScreen(
                     }
                 }
 
-                // Maths Age Card with delta
+                // Frog Learning Age Card with delta & Birthday countdown
                 item {
                     val isEnglish = summary.subject == Subject.ENGLISH
                     val subjectAccent = if (isEnglish) BerryPlum else SproutEmerald
+                    val overallFrogAgeMonths = profile.frogLearningAgeMonths()
+                    val nextBirthday = AdaptiveEngine.nextBirthdayYear(overallFrogAgeMonths)
+                    val monthsToBirthday = AdaptiveEngine.monthsUntilNextBirthday(overallFrogAgeMonths)
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(24.dp),
@@ -279,59 +285,98 @@ fun SessionSummaryScreen(
                         border = BorderStroke(1.5.dp, subjectAccent.copy(alpha = 0.45f)),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .lilyPadCornerWatermark(tint = subjectAccent, alpha = 0.065f, topRight = true, scaleFraction = 0.44f)
                                 .padding(18.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column {
-                                Text(
-                                    text = if (isEnglish) "Current English Age" else "Current Maths Age",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = if (isEnglish) BerryPlum else MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = AdaptiveEngine.formatMathsAge(summary.endMathsAgeMonths),
-                                    style = MaterialTheme.typography.headlineLarge
-                                )
-                            }
-                            if (ageDeltaMonths != 0) {
-                                val up = ageDeltaMonths > 0
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = if (up) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = if (isEnglish) "${profile.name}'s Frog English Age" else "${profile.name}'s Frog Maths Age",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (isEnglish) BerryPlum else MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = AdaptiveEngine.formatMathsAge(summary.endMathsAgeMonths),
+                                        style = MaterialTheme.typography.headlineLarge
+                                    )
+                                }
+                                if (ageDeltaMonths != 0) {
+                                    val up = ageDeltaMonths > 0
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = if (up) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
                                     ) {
-                                        Icon(
-                                            imageVector = if (up) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown,
-                                            contentDescription = null,
-                                            tint = if (up) SproutEmerald else GentleCoral,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = if (up) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown,
+                                                contentDescription = null,
+                                                tint = if (up) SproutEmerald else GentleCoral,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "${if (up) "+" else ""}$ageDeltaMonths mos",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = if (up) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = MaterialTheme.colorScheme.surfaceVariant
+                                    ) {
                                         Text(
-                                            text = "${if (up) "+" else ""}$ageDeltaMonths mos",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = if (up) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer
+                                            text = "Steady",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                         )
                                     }
                                 }
-                            } else {
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = MaterialTheme.colorScheme.surfaceVariant
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xFFFFF0F6),
+                                border = BorderStroke(1.dp, Color(0xFFFF5E8E).copy(alpha = 0.45f))
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Cake,
+                                        contentDescription = "Frog Learning Age",
+                                        tint = Color(0xFFD81B60),
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                     Text(
-                                        text = "Steady",
+                                        text = if (summary.celebratedBirthdayAges.isNotEmpty()) {
+                                            val latest = summary.celebratedBirthdayAges.max()
+                                            "Celebrated ${FrogBirthdayEngine.ordinalAge(latest)} Frog Birthday today! Overall Frog Age: ${AdaptiveEngine.formatMathsAgeShort(overallFrogAgeMonths)}"
+                                        } else if (nextBirthday != null) {
+                                            "Frog Learning Age: ${AdaptiveEngine.formatMathsAgeShort(overallFrogAgeMonths)} • $monthsToBirthday mo to ${FrogBirthdayEngine.ordinalAge(nextBirthday)} Birthday!"
+                                        } else {
+                                            "Frog Learning Age: ${AdaptiveEngine.formatMathsAgeShort(overallFrogAgeMonths)} • Age 11+ Legend!"
+                                        },
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF9B1145)
                                     )
                                 }
                             }

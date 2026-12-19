@@ -951,10 +951,17 @@ object CurriculumRegistry {
         AchievementDefinition("first_mastery", "Lily Pad Master!", "Reached full mastery in a curriculum topic!", "lily_master"),
         AchievementDefinition("mastery_3", "Triple Toad Champion", "Mastered 3 whole curriculum topics!", "toad_champ"),
         AchievementDefinition("century_club", "100 Ribbits Club!", "Solved 100 questions across Froggy Blitz!", "ribbit_100"),
-        AchievementDefinition("age_up", "Giant Frog Leap!", "Your Subject Age leaped even higher!", "frog_leap"),
+        AchievementDefinition("age_up", "Giant Frog Leap!", "Your frog's learning age leaped even higher!", "frog_leap"),
         AchievementDefinition("dual_explorer", "All-Rounder Frog!", "Practised both Maths Blitz and English Blitz!", "dual_frog"),
         AchievementDefinition("eng_word_wizard", "Storybook Frog!", "Explored 5 different UK English topics!", "story_frog"),
-        AchievementDefinition("eng_first_mastery", "Grammar & Word Master!", "Reached full mastery in an English topic!", "word_master")
+        AchievementDefinition("eng_first_mastery", "Grammar & Word Master!", "Reached full mastery in an English topic!", "word_master"),
+        AchievementDefinition("frog_birthday_5", "5th Frog Birthday!", "Your frog's learning age turned 5 years old!", "birthday_5"),
+        AchievementDefinition("frog_birthday_6", "6th Frog Birthday!", "Your frog's learning age turned 6 years old!", "birthday_6"),
+        AchievementDefinition("frog_birthday_7", "7th Frog Birthday!", "Your frog's learning age turned 7 years old!", "birthday_7"),
+        AchievementDefinition("frog_birthday_8", "8th Frog Birthday!", "Your frog's learning age turned 8 years old!", "birthday_8"),
+        AchievementDefinition("frog_birthday_9", "9th Frog Birthday!", "Your frog's learning age turned 9 years old!", "birthday_9"),
+        AchievementDefinition("frog_birthday_10", "10th Frog Birthday!", "Double digits! Your frog's learning age hit 10!", "birthday_10"),
+        AchievementDefinition("frog_birthday_11", "11th Frog Birthday!", "Grand Lagoon Legend! Your frog turned 11!", "birthday_11")
     )
 
     private val achievementsById: Map<String, AchievementDefinition> =

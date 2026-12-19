@@ -43,10 +43,13 @@ import com.example.R
 import com.example.domain.frog.EquippedAccessories
 import com.example.domain.frog.FrogAppearance
 import com.example.domain.gamification.ChestTier
+import com.example.domain.gamification.FrogBirthdayEngine
+import com.example.domain.gamification.PendingFrogBirthday
 import com.example.domain.gamification.SlotOutcome
 import com.example.domain.gamification.TadpoleWheelOutcome
 import com.example.domain.gamification.WorldEncounter
 import com.example.domain.gamification.WorldEncounterEngine
+import com.example.ui.components.FrogBirthdayOverlay
 import com.example.ui.components.FrogRewardUnlockedOverlay
 import com.example.ui.components.LuckyLilyPadEncounterOverlay
 import com.example.ui.components.PendingFoodUnlockReveal
@@ -118,6 +121,11 @@ enum class DevEncounterPreset(
         title = "Tadpole Wheel of Fortune",
         subtitle = "15-streak celebratory prize wheel",
         badgeTag = "WHEEL"
+    ),
+    BIRTHDAY_BALLOON_POP(
+        title = "Frog Birthday Balloon Pop",
+        subtitle = "New-year Frog Birthday party + random free gift game",
+        badgeTag = "BIRTHDAY"
     );
 
     fun createFreshEncounter(): WorldEncounter = when (this) {
@@ -130,7 +138,18 @@ enum class DevEncounterPreset(
         )
         RISK_OR_KEEP_HOP -> WorldEncounter.RiskOrKeepHop()
         TADPOLE_WHEEL -> WorldEncounter.TadpoleWheel(streakMilestone = 15)
+        BIRTHDAY_BALLOON_POP -> WorldEncounter.SlotMachine()
     }
+
+    fun createFreshBirthday(): PendingFrogBirthday? = if (this == BIRTHDAY_BALLOON_POP) {
+        FrogBirthdayEngine.createPendingBirthday(
+            ageYears = 6,
+            ownedAccessoryIds = emptySet(),
+            ownedStampIds = emptySet(),
+            ownedCollectibleIds = emptySet(),
+            ownedFoodIds = emptySet()
+        )
+    } else null
 }
 
 data class DevEncounterUiState(
@@ -138,6 +157,7 @@ data class DevEncounterUiState(
     val instanceId: Int = 0,
     val encounter: WorldEncounter = DevEncounterPreset.entries.first().createFreshEncounter(),
     val simulatedKeys: Int = 0,
+    val pendingBirthday: PendingFrogBirthday? = null,
     val pendingStampReveal: PendingStampReveal? = null,
     val pendingPetReveal: PendingPetReveal? = null,
     val pendingFoodUnlock: PendingFoodUnlockReveal? = null,
@@ -174,10 +194,12 @@ fun DevEncounterCyclerHost(
     onFrogRewardUnlockedSound: (Int) -> Unit = {},
     onDismissStampReveal: () -> Unit,
     onDismissRewardReveal: () -> Unit = onDismissStampReveal,
+    onPickBirthdayGift: (Int) -> Unit = {},
+    onClaimBirthdayGift: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val preset = state.currentPreset
-    val isChest = state.encounter is WorldEncounter.TreasureChest
+    val isChest = preset != DevEncounterPreset.BIRTHDAY_BALLOON_POP && state.encounter is WorldEncounter.TreasureChest
 
     Column(
         modifier = modifier.fillMaxSize(),
@@ -319,7 +341,20 @@ fun DevEncounterCyclerHost(
             val petReveal = state.pendingPetReveal
             val foodReveal = state.pendingFoodUnlock
             val frogRewardReveal = state.pendingFrogReward
+            val birthdayReveal = state.pendingBirthday
             when {
+                birthdayReveal != null -> {
+                    key("bday_${state.instanceId}_${birthdayReveal.ageYears}") {
+                        FrogBirthdayOverlay(
+                            birthday = birthdayReveal,
+                            frogName = "Sprout",
+                            frogAppearance = FrogAppearance.starterPresets.first().second,
+                            equippedAccessories = EquippedAccessories.EMPTY,
+                            onPickGift = onPickBirthdayGift,
+                            onClaimGift = onClaimBirthdayGift
+                        )
+                    }
+                }
                 stampReveal != null -> {
                     key("stamp_${state.instanceId}_${stampReveal.stamp.id}") {
                         StampBookAddAnimationOverlay(

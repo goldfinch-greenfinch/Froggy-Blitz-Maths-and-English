@@ -4,6 +4,7 @@ import com.example.domain.curriculum.AchievementDefinition
 import com.example.domain.curriculum.Subject
 import com.example.domain.engine.SelectionReason
 import com.example.domain.frog.FrogAccessory
+import com.example.domain.gamification.PendingFrogBirthday
 import com.example.domain.gamification.StampSetBonusDefinition
 import com.example.domain.gamification.WorldEncounter
 import com.example.domain.model.MathQuestion
@@ -56,6 +57,7 @@ data class PracticeUiState(
     val pendingFoodUnlock: PendingFoodUnlockReveal? = null,
     val pendingFrogReward: PendingFrogRewardReveal? = null,
     val pendingSetBonus: StampSetBonusDefinition? = null,
+    val pendingBirthday: PendingFrogBirthday? = null,
     val newlyUnlockedTopicNotice: String? = null
 )
 
@@ -82,5 +84,6 @@ data class SessionSummaryUiState(
     val endMathsAgeMonths: Int,
     val categoryDiffs: List<CategoryDiffUi>,
     val achievementsEarned: List<AchievementDefinition>,
-    val starsEarnedInSession: Int = 0
+    val starsEarnedInSession: Int = 0,
+    val celebratedBirthdayAges: List<Int> = emptyList()
 )

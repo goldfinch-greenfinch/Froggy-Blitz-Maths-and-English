@@ -107,6 +107,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import com.example.ui.components.FrogBirthdayOverlay
 import com.example.ui.components.FrogRewardUnlockedOverlay
 import com.example.ui.components.LilyPadEmblemIcon
 import com.example.ui.components.LuckyLilyPadEncounterOverlay
@@ -130,6 +131,7 @@ fun PracticeScreen(
     soundEnabled: Boolean,
     isSpeaking: Boolean,
     playerKeys: Int = 0,
+    frogName: String = "Your Frog",
     activeBiome: PondBiome = PondCollectibleCatalog.biomes.first(),
     frogAppearance: FrogAppearance = FrogAppearance.starterPresets.first().second,
     equippedAccessories: EquippedAccessories = EquippedAccessories.EMPTY,
@@ -175,6 +177,8 @@ fun PracticeScreen(
     onFrogRewardUnlockedSound: (Int) -> Unit = {},
     onDismissFrogReward: (Boolean) -> Unit = {},
     onDismissSetBonus: () -> Unit = {},
+    onPickBirthdayGift: (Int) -> Unit = {},
+    onClaimBirthdayGift: (Boolean) -> Unit = {},
     onToggleSound: () -> Unit,
     onFinishSession: () -> Unit
 ) {
@@ -204,6 +208,12 @@ fun PracticeScreen(
     BackHandler(enabled = state.pendingFoodUnlock != null, onBack = onDismissFoodUnlock)
     BackHandler(enabled = state.pendingFrogReward != null) { onDismissFrogReward(false) }
     BackHandler(enabled = state.pendingSetBonus != null, onBack = onDismissSetBonus)
+    BackHandler(enabled = state.pendingBirthday != null) {
+        val bday = state.pendingBirthday
+        if (bday != null && bday.pickedIndex != null && !bday.isClaimed) {
+            onClaimBirthdayGift(false)
+        }
+    }
 
     PondBiomeBackdrop(
         biome = activeBiome,
@@ -718,6 +728,24 @@ fun PracticeScreen(
                     StampSetBonusCelebrationOverlay(
                         bonus = bonus,
                         onContinue = onDismissSetBonus
+                    )
+                }
+            }
+
+            // Frog Learning Age Birthday Party, Special Achievement & Balloon Pop Free Gift Mini-Game!
+            AnimatedVisibility(
+                visible = state.pendingBirthday != null,
+                enter = fadeIn(tween(240)) + scaleIn(spring(dampingRatio = 0.72f, stiffness = 280f)),
+                exit = fadeOut(tween(180))
+            ) {
+                state.pendingBirthday?.let { birthday ->
+                    FrogBirthdayOverlay(
+                        birthday = birthday,
+                        frogName = frogName,
+                        frogAppearance = frogAppearance,
+                        equippedAccessories = equippedAccessories,
+                        onPickGift = onPickBirthdayGift,
+                        onClaimGift = onClaimBirthdayGift
                     )
                 }
             }

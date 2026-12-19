@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Star
@@ -66,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.ChildProfileEntity
+import com.example.data.local.frogLearningAgeMonths
 import com.example.data.local.parsedEquippedAccessories
 import com.example.data.local.resolvedFrogAppearance
 import com.example.domain.engine.AdaptiveEngine
@@ -619,7 +621,35 @@ private fun ProfileCard(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Compact Maths & English Age badges
+                // Frog Learning Age pill + compact Maths & English sub-badges
+                val frogAgeMonths = profile.frogLearningAgeMonths()
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xFFFFE5EE),
+                    border = BorderStroke(1.dp, Color(0xFFFF5E8E).copy(alpha = 0.55f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Cake,
+                            contentDescription = "Frog Learning Age",
+                            tint = Color(0xFFD81B60),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "Frog Age ${AdaptiveEngine.formatMathsAgeShort(frogAgeMonths)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF9B1145)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically

@@ -420,6 +420,16 @@ class SoundEffectsPlayer internal constructor(
         playSequence(SET_BONUS_FANFARE_NOTES)
     }
 
+    fun playBirthdayFanfare() {
+        if (!_isEnabled) return
+        playSequence(BIRTHDAY_FANFARE_NOTES)
+    }
+
+    fun playBirthdayBalloonPop() {
+        if (!_isEnabled) return
+        playSequence(BIRTHDAY_BALLOON_POP_NOTES)
+    }
+
     fun playPetFeed() {
         if (!_isEnabled) return
         playFoley(FOLEY_PET_CRUNCH) { synthesizePetCrunchPcm() }
@@ -1154,6 +1164,20 @@ class SoundEffectsPlayer internal constructor(
             ToneNote(1046.50, 92, 0.62),
             ToneNote(1318.51, 102, 0.64),
             ToneNote(1567.98, 255, 0.68)
+        )
+        val BIRTHDAY_FANFARE_NOTES = listOf(
+            ToneNote(523.25, 95, 0.54),  // C5
+            ToneNote(523.25, 75, 0.52),  // C5
+            ToneNote(587.33, 145, 0.56), // D5
+            ToneNote(523.25, 145, 0.58), // C5
+            ToneNote(698.46, 155, 0.62), // F5
+            ToneNote(659.25, 275, 0.65)  // E5
+        )
+        val BIRTHDAY_BALLOON_POP_NOTES = listOf(
+            ToneNote(260.0, 38, 0.62),   // crisp balloon pop thump
+            ToneNote(880.0, 62, 0.54),
+            ToneNote(1174.66, 78, 0.58),
+            ToneNote(1567.98, 175, 0.64)
         )
         const val FOLEY_PET_CRUNCH = "foley_pet_crunch"
         const val FOLEY_PET_CUDDLE = "foley_pet_cuddle"

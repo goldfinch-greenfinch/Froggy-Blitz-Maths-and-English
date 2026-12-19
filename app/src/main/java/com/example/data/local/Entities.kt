@@ -38,8 +38,12 @@ data class ChildProfileEntity(
     val equippedSkinId: String = "",
     val dailyBonusStreak: Int = 0,
     val lastDailyBonusDate: String = "",
-    val totalDailyBonusesClaimed: Int = 0
+    val totalDailyBonusesClaimed: Int = 0,
+    val highestBirthdayAgeCelebrated: Int = 4
 )
+
+fun ChildProfileEntity.frogLearningAgeMonths(): Int =
+    com.example.domain.engine.AdaptiveEngine.computeFrogLearningAgeMonths(mathsAgeMonths, englishAgeMonths)
 
 fun ChildProfileEntity.parsedOwnedAccessories(): Set<String> =
     AccessoryCatalog.parseOwnedIds(ownedAccessoryIds)

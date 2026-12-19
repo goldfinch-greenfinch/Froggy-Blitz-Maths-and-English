@@ -466,6 +466,7 @@ fun NumberSproutApp(
                     soundEnabled = activeProfile?.soundEnabled ?: true,
                     isSpeaking = isSpeaking,
                     playerKeys = activeProfile?.keys ?: 0,
+                    frogName = activeProfile?.name ?: "Your Frog",
                     activeBiome = activeBiome,
                     frogAppearance = hudFrogAppearance ?: FrogAppearance.starterPresets.first().second,
                     equippedAccessories = hudEquippedAccessories,
@@ -517,6 +518,8 @@ fun NumberSproutApp(
                     onFrogRewardUnlockedSound = { viewModel.playFrogRewardUnlockedSound(it) },
                     onDismissFrogReward = { equipNow -> viewModel.dismissFrogRewardReveal(equipNow) },
                     onDismissSetBonus = { viewModel.dismissSetBonusCelebration() },
+                    onPickBirthdayGift = { index -> viewModel.pickBirthdayGift(index) },
+                    onClaimBirthdayGift = { equipIfPossible -> viewModel.claimBirthdayGiftAndContinue(equipIfPossible) },
                     onToggleSound = { viewModel.toggleSound() },
                     onFinishSession = {
                         viewModel.finishPracticeSession { hasSummary ->

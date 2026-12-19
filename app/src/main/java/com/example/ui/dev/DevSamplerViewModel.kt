@@ -136,16 +136,21 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
         val safeIdx = ((index % presets.size) + presets.size) % presets.size
         soundPlayer.playTap()
         clearQaRewardQueues()
+        val preset = presets[safeIdx]
         _encounterState.update { current ->
             current.copy(
                 currentIndex = safeIdx,
                 instanceId = current.instanceId + 1,
-                encounter = presets[safeIdx].createFreshEncounter(),
+                encounter = preset.createFreshEncounter(),
+                pendingBirthday = preset.createFreshBirthday(),
                 pendingStampReveal = null,
                 pendingPetReveal = null,
                 pendingFoodUnlock = null,
                 pendingFrogReward = null
             )
+        }
+        if (preset == DevEncounterPreset.BIRTHDAY_BALLOON_POP) {
+            soundPlayer.playBirthdayFanfare()
         }
     }
 
@@ -157,6 +162,21 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
         selectEncounterIndex(_encounterState.value.currentIndex - 1)
     }
 
+    fun qaPickBirthdayGift(index: Int) {
+        val current = _encounterState.value.pendingBirthday ?: return
+        if (current.pickedIndex != null || index !in current.giftOptions.indices) return
+        soundPlayer.playBirthdayBalloonPop()
+        _encounterState.update { state ->
+            val bday = state.pendingBirthday ?: return@update state
+            state.copy(pendingBirthday = bday.copy(pickedIndex = index))
+        }
+    }
+
+    fun qaClaimBirthdayGift() {
+        soundPlayer.playTap()
+        resetCurrentEncounter()
+    }
+
     fun resetCurrentEncounter() {
         soundPlayer.playTap()
         clearQaRewardQueues()
@@ -164,6 +184,7 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
             it.copy(
                 instanceId = it.instanceId + 1,
                 encounter = it.currentPreset.createFreshEncounter(),
+                pendingBirthday = it.currentPreset.createFreshBirthday(),
                 pendingStampReveal = null,
                 pendingPetReveal = null,
                 pendingFoodUnlock = null,

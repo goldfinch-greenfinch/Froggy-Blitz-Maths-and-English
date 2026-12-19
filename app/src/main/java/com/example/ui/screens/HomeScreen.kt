@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CheckCircle
@@ -76,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.CategoryProgressEntity
 import com.example.data.local.ChildProfileEntity
+import com.example.data.local.frogLearningAgeMonths
 import com.example.data.local.parsedEquippedAccessories
 import com.example.data.local.parsedEquippedCritterIds
 import com.example.data.local.parsedOwnedAccessories
@@ -83,6 +85,7 @@ import com.example.data.local.resolvedActiveBiome
 import com.example.data.local.resolvedFrogAppearance
 import com.example.domain.curriculum.CurriculumRegistry
 import com.example.domain.curriculum.Subject
+import com.example.domain.gamification.FrogBirthdayEngine
 import com.example.domain.engine.AdaptiveEngine
 import com.example.domain.frog.AccessoryCatalog
 import com.example.domain.frog.FrogAppearance
@@ -461,6 +464,83 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
+                    // Frog Learning Age & Next Birthday Countdown Pill
+                    val frogAgeMonths = profile.frogLearningAgeMonths()
+                    val nextBirthday = AdaptiveEngine.nextBirthdayYear(frogAgeMonths)
+                    val monthsToBirthday = AdaptiveEngine.monthsUntilNextBirthday(frogAgeMonths)
+                    val birthdayProgress = AdaptiveEngine.birthdayProgressFraction(frogAgeMonths)
+                    Surface(
+                        onClick = onOpenStats,
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                        border = BorderStroke(1.4.dp, SunnyAmber.copy(alpha = 0.72f)),
+                        shadowElevation = 2.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("home_frog_learning_age_card")
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Cake,
+                                        contentDescription = stringResource(R.string.home_frog_learning_age),
+                                        tint = Color(0xFFE03E78),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = "Frog Learning Age: ${AdaptiveEngine.formatMathsAgeShort(frogAgeMonths)}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.testTag("home_frog_learning_age_text")
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = SunnyAmberSoft
+                                ) {
+                                    Text(
+                                        text = if (nextBirthday != null) {
+                                            stringResource(
+                                                R.string.home_next_birthday_countdown,
+                                                monthsToBirthday,
+                                                FrogBirthdayEngine.ordinalAge(nextBirthday)
+                                            )
+                                        } else {
+                                            stringResource(R.string.home_max_birthday_reached)
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = SunnyAmberOnSoft,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            WaterRippleProgressBar(
+                                progress = birthdayProgress,
+                                fillColor = Color(0xFFE03E78),
+                                secondaryFillColor = SunnyAmber,
+                                height = 8.dp,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
                     // Action Pills Row: Customise Frog + Daily Bonus Streak
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -815,7 +895,7 @@ private fun SubjectPlayCard(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = "Age $ageValue",
+                                    text = "Frog Age $ageValue",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = accentColor,
