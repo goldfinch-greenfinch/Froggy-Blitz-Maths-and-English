@@ -1,10 +1,12 @@
 package com.example.domain.generator.english
 
+import com.example.domain.generator.DifficultyPhasing
 import com.example.domain.generator.english.EnglishGenHelpers.audioSpellingQuestion
 import com.example.domain.generator.english.EnglishGenHelpers.letterScrambleQuestion
 import com.example.domain.generator.english.EnglishGenHelpers.missingLettersQuestion
 import com.example.domain.generator.english.EnglishGenHelpers.nextId
 import com.example.domain.generator.english.EnglishGenHelpers.pick
+import com.example.domain.generator.english.EnglishGenHelpers.pickPhased
 import com.example.domain.generator.english.EnglishGenHelpers.sentenceBuilderQuestion
 import com.example.domain.generator.english.EnglishGenHelpers.tapWordQuestion
 import com.example.domain.generator.english.EnglishGenHelpers.uniqueChoices
@@ -135,13 +137,14 @@ object EnglishPhonicsGenerators {
         val filtered = when {
             maxTier <= 1 -> items
             maxTier == 2 -> when {
-                scale < 0.45 -> items.filter { tierOf(it) == 1 }
-                else -> items
+                scale < 0.38 -> items.filter { tierOf(it) == 1 }
+                scale < 0.68 -> items
+                else -> items.filter { tierOf(it) == 2 }
             }
             else -> when {
-                scale < 0.40 -> items.filter { tierOf(it) == 1 }
-                scale < 0.72 -> items.filter { tierOf(it) <= 2 }
-                else -> items.filter { tierOf(it) >= 2 }
+                scale < 0.38 -> items.filter { tierOf(it) == 1 }
+                scale < 0.68 -> items.filter { tierOf(it) <= 2 }
+                else -> items.filter { tierOf(it) == maxTier }
             }
         }
         return filtered.ifEmpty { items }
@@ -171,11 +174,7 @@ object EnglishPhonicsGenerators {
             )
         }
         2 -> {
-            val pool = when {
-                scale < 0.40 -> cvcItems.filter { it.phonicsTier == 1 }
-                scale < 0.72 -> cvcItems.filter { it.phonicsTier <= 2 }
-                else -> cvcItems
-            }
+            val pool = selectByPhonicsTier(cvcItems, scale) { it.phonicsTier }
             val item = pick(pool, rng)
             val vowelDistractors = if (item.phonicsTier == 1 && scale < 0.35) {
                 listOf("a", "i", "o", "e").filter { it != item.vowel }
@@ -227,7 +226,12 @@ object EnglishPhonicsGenerators {
             val pool = selectByPhonicsTier(blendItems, scale) { it.phonicsTier }
             val item = pick(pool, rng)
             val adjScale = phonicsScale(item.phonicsTier, 3, scale)
-            if (item.phonicsTier == 1 || rng.nextBoolean()) {
+            val useScramble = when {
+                item.phonicsTier == 1 -> false
+                scale >= 0.68 -> rng.nextDouble() < 0.65
+                else -> rng.nextBoolean()
+            }
+            if (!useScramble) {
                 missingLettersQuestion(
                     categoryId = "eng_letter_sounds", level = 5, scale = adjScale,
                     word = item.word, missingChunk = item.blend, distractorChunks = item.wrongBlends,
@@ -536,27 +540,24 @@ object EnglishPhonicsGenerators {
         }
     }
 
-    // 3. Syllables & Compound Words (Y1–Y2)
-    private val syllableStarter = listOf(
-        "cat" to 1, "dog" to 1, "frog" to 1, "pond" to 1, "sun" to 1, "book" to 1,
-        "hat" to 1, "bus" to 1, "lily" to 2, "apple" to 2, "panda" to 2, "happy" to 2,
-        "sunny" to 2, "puppy" to 2
-    )
-    private val syllableEasy = listOf(
-        "frog" to 1, "pond" to 1, "splash" to 1, "cloud" to 1, "book" to 1, "train" to 1,
-        "lily" to 2, "garden" to 2, "rabbit" to 2, "pencil" to 2, "apple" to 2, "rocket" to 2,
-        "sunset" to 2, "monkey" to 2, "window" to 2, "basket" to 2, "dragon" to 2, "carpet" to 2
+    // 3. Syllables & Compound Words (Y1–Y2) — developmentally ordered easy -> harder
+    private val syllableOneTwo = listOf(
+        "cat" to 1, "dog" to 1, "sun" to 1, "hat" to 1, "bus" to 1, "book" to 1,
+        "frog" to 1, "pond" to 1, "cloud" to 1, "train" to 1, "splash" to 1,
+        "lily" to 2, "apple" to 2, "panda" to 2, "happy" to 2, "sunny" to 2, "puppy" to 2,
+        "garden" to 2, "rabbit" to 2, "pencil" to 2, "rocket" to 2, "sunset" to 2,
+        "monkey" to 2, "window" to 2, "basket" to 2, "dragon" to 2, "carpet" to 2
     )
     private val syllableThreeFour = listOf(
-        "butterfly" to 3, "elephant" to 3, "dinosaur" to 3, "umbrella" to 3, "banana" to 3,
-        "wonderful" to 3, "kangaroo" to 3, "potato" to 3, "October" to 3, "tomorrow" to 3,
-        "caterpillar" to 4, "watermelon" to 4, "alligator" to 4, "helicopter" to 4,
+        "banana" to 3, "potato" to 3, "umbrella" to 3, "elephant" to 3, "dinosaur" to 3,
+        "butterfly" to 3, "kangaroo" to 3, "October" to 3, "tomorrow" to 3, "wonderful" to 3,
+        "watermelon" to 4, "alligator" to 4, "caterpillar" to 4, "helicopter" to 4,
         "cauliflower" to 4, "television" to 4
     )
     private val syllableChallenge = listOf(
-        "hippopotamus" to 5, "electricity" to 5, "imagination" to 5, "university" to 5,
-        "unbelievable" to 5, "refrigerator" to 5, "alligator" to 4, "helicopter" to 4,
-        "caterpillar" to 4, "watermelon" to 4, "opportunity" to 5, "anniversary" to 5
+        "watermelon" to 4, "alligator" to 4, "helicopter" to 4, "caterpillar" to 4,
+        "hippopotamus" to 5, "university" to 5, "electricity" to 5, "imagination" to 5,
+        "unbelievable" to 5, "refrigerator" to 5, "opportunity" to 5, "anniversary" to 5
     )
 
     private data class CompoundItem(
@@ -567,40 +568,42 @@ object EnglishPhonicsGenerators {
         val wrongSeconds: List<String> // Guaranteed NOT to form another valid compound word with `first`
     )
 
+    // Ordered from short high-frequency transparent compounds -> longer multi-syllable compounds
     private val compoundWords = listOf(
         CompoundItem("sun", "flower", "sunflower", "A tall yellow garden plant", listOf("brush", "shelf", "fish")),
         CompoundItem("foot", "ball", "football", "A round ball kicked on a pitch", listOf("fly", "cake", "berry")),
         CompoundItem("rain", "bow", "rainbow", "A colourful arch in the sky", listOf("cake", "shelf", "brush")),
-        CompoundItem("butter", "fly", "butterfly", "An insect with patterned wings", listOf("man", "shelf", "room")),
-        CompoundItem("tooth", "brush", "toothbrush", "Keeps your teeth sparkling clean", listOf("flower", "bow", "bird")),
         CompoundItem("cup", "cake", "cupcake", "A small frosted sweet treat", listOf("fish", "fly", "ground")),
-        CompoundItem("star", "fish", "starfish", "A five-armed sea creature", listOf("brush", "berry", "room")),
         CompoundItem("snow", "man", "snowman", "A winter figure with a carrot nose", listOf("cake", "shelf", "bird")),
-        CompoundItem("book", "shelf", "bookshelf", "Holds rows of stories on a wall", listOf("fly", "berry", "bow")),
-        CompoundItem("play", "ground", "playground", "Where children run at breaktime", listOf("berry", "fish", "brush")),
-        CompoundItem("lady", "bird", "ladybird", "A tiny red beetle with black spots", listOf("shelf", "cake", "bow")),
-        CompoundItem("jelly", "fish", "jellyfish", "A wobbly glowing sea creature", listOf("room", "ground", "brush")),
+        CompoundItem("pop", "corn", "popcorn", "A crunchy cinema snack", listOf("shelf", "bird", "ground")),
         CompoundItem("bed", "room", "bedroom", "The cosy room where you sleep", listOf("fly", "bow", "berry")),
-        CompoundItem("black", "berry", "blackberry", "A dark purple hedgerow fruit", listOf("shelf", "cake", "ground")),
         CompoundItem("pan", "cake", "pancake", "A flat breakfast treat with syrup", listOf("fish", "bird", "brush")),
+        CompoundItem("star", "fish", "starfish", "A five-armed sea creature", listOf("brush", "berry", "room")),
+        CompoundItem("lady", "bird", "ladybird", "A tiny red beetle with black spots", listOf("shelf", "cake", "bow")),
+        CompoundItem("book", "shelf", "bookshelf", "Holds rows of stories on a wall", listOf("fly", "berry", "bow")),
         CompoundItem("moon", "light", "moonlight", "The silvery glow at night", listOf("berry", "brush", "shelf")),
-        CompoundItem("fire", "fighter", "firefighter", "A brave hero who puts out flames", listOf("berry", "cake", "fish")),
-        CompoundItem("pop", "corn", "popcorn", "A crunchy cinema snack", listOf("shelf", "bird", "ground"))
+        CompoundItem("tooth", "brush", "toothbrush", "Keeps your teeth sparkling clean", listOf("flower", "bow", "bird")),
+        CompoundItem("butter", "fly", "butterfly", "An insect with patterned wings", listOf("man", "shelf", "room")),
+        CompoundItem("jelly", "fish", "jellyfish", "A wobbly glowing sea creature", listOf("room", "ground", "brush")),
+        CompoundItem("play", "ground", "playground", "Where children run at breaktime", listOf("berry", "fish", "brush")),
+        CompoundItem("black", "berry", "blackberry", "A dark purple hedgerow fruit", listOf("shelf", "cake", "ground")),
+        CompoundItem("fire", "fighter", "firefighter", "A brave hero who puts out flames", listOf("berry", "cake", "fish"))
     )
 
+    // Ordered from short concrete sentences -> slightly longer/inflected sentences
     private val compoundTapSentences = listOf(
+        Triple("We built a huge snowman in the garden.", "snowman", "'snowman' is made from 'snow' + 'man'."),
+        Triple("Sam kicked the football across the field.", "football", "'football' is made from 'foot' + 'ball'."),
         Triple("A bright rainbow arched over the hills.", "rainbow", "'rainbow' is a compound word made from 'rain' + 'bow'."),
         Triple("Maya planted a tall sunflower by the fence.", "sunflower", "'sunflower' is made from 'sun' + 'flower'."),
-        Triple("We built a huge snowman in the garden.", "snowman", "'snowman' is made from 'snow' + 'man'."),
         Triple("A spotted ladybird landed on my sleeve.", "ladybird", "'ladybird' is made from 'lady' + 'bird'."),
-        Triple("Remember to pack your toothbrush for camp.", "toothbrush", "'toothbrush' is made from 'tooth' + 'brush'."),
-        Triple("Sam kicked the football across the field.", "football", "'football' is made from 'foot' + 'ball'."),
-        Triple("An orange butterfly fluttered past the rose.", "butterfly", "'butterfly' is made from 'butter' + 'fly'."),
-        Triple("Dad arranged the novels on the bookshelf.", "bookshelf", "'bookshelf' is made from 'book' + 'shelf'."),
-        Triple("We spotted a purple starfish in the rockpool.", "starfish", "'starfish' is made from 'star' + 'fish'."),
-        Triple("Fresh pancakes smelled lovely at breakfast.", "pancakes", "'pancakes' comes from the compound word 'pan' + 'cake'."),
         Triple("The silver moonlight shone on the lake.", "moonlight", "'moonlight' is made from 'moon' + 'light'."),
-        Triple("Everyone shared warm popcorn during the film.", "popcorn", "'popcorn' is made from 'pop' + 'corn'.")
+        Triple("Remember to pack your toothbrush for camp.", "toothbrush", "'toothbrush' is made from 'tooth' + 'brush'."),
+        Triple("Dad arranged the novels on the bookshelf.", "bookshelf", "'bookshelf' is made from 'book' + 'shelf'."),
+        Triple("An orange butterfly fluttered past the rose.", "butterfly", "'butterfly' is made from 'butter' + 'fly'."),
+        Triple("We spotted a purple starfish in the rockpool.", "starfish", "'starfish' is made from 'star' + 'fish'."),
+        Triple("Everyone shared warm popcorn during the film.", "popcorn", "'popcorn' is made from 'pop' + 'corn'."),
+        Triple("Fresh pancakes smelled lovely at breakfast.", "pancakes", "'pancakes' comes from the compound word 'pan' + 'cake'.")
     )
 
     private fun buildWrongCompoundSplits(item: CompoundItem): List<String> {
@@ -622,12 +625,13 @@ object EnglishPhonicsGenerators {
 
     fun generateSyllablesCompounds(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
         1 -> {
-            val (word, count) = pick(if (scale < 0.45) syllableStarter else syllableEasy, rng)
+            val picked = pickPhased(syllableOneTwo, scale, rng)
+            val (word, count) = picked.value
             MathQuestion(
                 id = nextId("eng_syllables_compounds"),
                 categoryId = "eng_syllables_compounds",
                 level = 1,
-                relativeScale = scale,
+                relativeScale = picked.scale,
                 prompt = "Clap the beats! How many syllables are in this word?",
                 englishVisual = EnglishVisual.SyllableBeatsDiagram(word = word),
                 inputMode = InputMode.MULTIPLE_CHOICE,
@@ -640,12 +644,13 @@ object EnglishPhonicsGenerators {
             )
         }
         2 -> {
-            val (word, count) = pick(syllableThreeFour, rng)
+            val picked = pickPhased(syllableThreeFour, scale, rng)
+            val (word, count) = picked.value
             MathQuestion(
                 id = nextId("eng_syllables_compounds"),
                 categoryId = "eng_syllables_compounds",
                 level = 2,
-                relativeScale = scale,
+                relativeScale = picked.scale,
                 prompt = "How many syllable beats are in this longer word?",
                 englishVisual = EnglishVisual.SyllableBeatsDiagram(word = word),
                 inputMode = InputMode.MULTIPLE_CHOICE,
@@ -658,12 +663,13 @@ object EnglishPhonicsGenerators {
             )
         }
         3 -> {
-            val item = pick(compoundWords, rng)
+            val picked = pickPhased(compoundWords, scale, rng)
+            val item = picked.value
             MathQuestion(
                 id = nextId("eng_syllables_compounds"),
                 categoryId = "eng_syllables_compounds",
                 level = 3,
-                relativeScale = scale,
+                relativeScale = picked.scale,
                 prompt = "Join two words to make a compound word!",
                 englishVisual = EnglishVisual.WordPartsDiagram(
                     parts = listOf(item.first to "Word 1", "?" to "Word 2"),
@@ -677,14 +683,15 @@ object EnglishPhonicsGenerators {
             )
         }
         4 -> {
-            val item = pick(compoundWords, rng)
+            val picked = pickPhased(compoundWords, scale, rng)
+            val item = picked.value
             val correct = "${item.first} + ${item.second}"
             val wrongPairs = buildWrongCompoundSplits(item)
             MathQuestion(
                 id = nextId("eng_syllables_compounds"),
                 categoryId = "eng_syllables_compounds",
                 level = 4,
-                relativeScale = scale,
+                relativeScale = picked.scale,
                 prompt = "Which two root words make the compound word '${item.full}'?",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = item.full, badgeLabel = "SPLIT compound word"),
                 inputMode = InputMode.MULTIPLE_CHOICE,
@@ -696,12 +703,13 @@ object EnglishPhonicsGenerators {
             )
         }
         else -> {
-            if (rng.nextBoolean()) {
-                val (sentence, target, exp) = pick(compoundTapSentences, rng)
+            if (DifficultyPhasing.pickTier2(scale, rng) == 0) {
+                val picked = pickPhased(compoundTapSentences, scale, rng)
+                val (sentence, target, exp) = picked.value
                 tapWordQuestion(
                     categoryId = "eng_syllables_compounds",
                     level = 5,
-                    scale = scale,
+                    scale = DifficultyPhasing.calibratedScale(0.20 + picked.index.toDouble() / compoundTapSentences.size * 0.30, scale),
                     prompt = "Tap the COMPOUND WORD in this sentence!",
                     sentence = sentence,
                     targetWord = target,
@@ -709,12 +717,13 @@ object EnglishPhonicsGenerators {
                     actionCue = "Tap the COMPOUND WORD"
                 )
             } else {
-                val (word, count) = pick(syllableChallenge, rng)
+                val picked = pickPhased(syllableChallenge, scale, rng)
+                val (word, count) = picked.value
                 MathQuestion(
                     id = nextId("eng_syllables_compounds"),
                     categoryId = "eng_syllables_compounds",
                     level = 5,
-                    relativeScale = scale,
+                    relativeScale = DifficultyPhasing.calibratedScale(0.55 + picked.index.toDouble() / syllableChallenge.size * 0.42, scale),
                     prompt = "Challenge word! How many syllables are in '$word'?",
                     englishVisual = EnglishVisual.SyllableBeatsDiagram(word = word),
                     inputMode = InputMode.MULTIPLE_CHOICE,
@@ -739,98 +748,99 @@ object EnglishPhonicsGenerators {
         val missingIndex: Int? = null
     )
 
+    // Ordered short high-frequency -> longer/more irregular tricky words
     private val y1HighFreq = listOf(
-        TrickyWord("said", "ai", listOf("e", "ay", "ea"), "Past tense of 'say'", "Mum said dinner is ready."),
-        TrickyWord("they", "ey", listOf("ay", "ai", "ee"), "More than one person", "They played in the park."),
+        TrickyWord("the", "th", listOf("f", "d", "sh"), "Points to a specific thing", "The pond sparkled in the sunshine."),
+        TrickyWord("do", "o", listOf("oo", "u", "ew"), "Carry out an action", "What shall we do after lunch?"),
+        TrickyWord("of", "f", listOf("v", "ff", "ve"), "Belonging to or made from", "A cup of warm cocoa tastes lovely."),
+        TrickyWord("she", "e", listOf("ee", "ea", "y"), "Refers to a girl or woman", "She painted a cheerful rainbow."),
+        TrickyWord("his", "s", listOf("z", "ss", "ce"), "Belonging to a boy or man", "Sam hung his scarf on the peg."),
+        TrickyWord("has", "s", listOf("z", "ss", "ce"), "Owns or holds something", "That frog has bright golden eyes."),
         TrickyWord("was", "a", listOf("o", "u", "e"), "Past tense of 'is'", "It was a sunny morning."),
         TrickyWord("you", "ou", listOf("oo", "ew", "u"), "Talking directly to a friend", "Are you ready to hop?"),
         TrickyWord("are", "ar", listOf("or", "er", "ir"), "Used with 'we' or 'they'", "We are going to school."),
+        TrickyWord("ask", "a", listOf("ar", "o", "u"), "Put a question to someone", "Ask your teacher if you need help.", missingIndex = 0),
+        TrickyWord("one", "o", listOf("w", "u", "a"), "The number 1", "I have one bright green frog.", missingIndex = 0),
+        TrickyWord("said", "ai", listOf("e", "ay", "ea"), "Past tense of 'say'", "Mum said dinner is ready."),
+        TrickyWord("says", "ay", listOf("e", "ai", "ey"), "Speaks out loud", "The sign says keep left."),
         TrickyWord("come", "o", listOf("u", "a", "e"), "Move towards someone", "Please come inside now."),
         TrickyWord("some", "o", listOf("u", "a", "e"), "A few of something", "Would you like some grapes?"),
+        TrickyWord("they", "ey", listOf("ay", "ai", "ee"), "More than one person", "They played in the park."),
         TrickyWord("here", "ere", listOf("ear", "air", "eer"), "In this very spot", "Put your coat right here."),
         TrickyWord("were", "ere", listOf("ur", "ir", "ear"), "Past tense of 'are'", "We were excited for playtime."),
         TrickyWord("your", "our", listOf("or", "ore", "ur"), "Belonging to you", "Don't forget your reading book."),
-        TrickyWord("says", "ay", listOf("e", "ai", "ey"), "Speaks out loud", "The sign says keep left."),
-        TrickyWord("there", "ere", listOf("air", "ear", "are"), "Over in that place", "Look over there by the tree."),
-        TrickyWord("one", "o", listOf("w", "u", "a"), "The number 1", "I have one bright green frog.", missingIndex = 0),
-        TrickyWord("ask", "a", listOf("ar", "o", "u"), "Put a question to someone", "Ask your teacher if you need help.", missingIndex = 0),
-        TrickyWord("of", "f", listOf("v", "ff", "ve"), "Belonging to or made from", "A cup of warm cocoa tastes lovely."),
-        TrickyWord("his", "s", listOf("z", "ss", "ce"), "Belonging to a boy or man", "Sam hung his scarf on the peg."),
-        TrickyWord("has", "s", listOf("z", "ss", "ce"), "Owns or holds something", "That frog has bright golden eyes."),
-        TrickyWord("the", "th", listOf("f", "d", "sh"), "Points to a specific thing", "The pond sparkled in the sunshine."),
-        TrickyWord("do", "o", listOf("oo", "u", "ew"), "Carry out an action", "What shall we do after lunch?"),
-        TrickyWord("she", "e", listOf("ee", "ea", "y"), "Refers to a girl or woman", "She painted a cheerful rainbow.")
+        TrickyWord("there", "ere", listOf("air", "ear", "are"), "Over in that place", "Look over there by the tree.")
     )
 
     private val y1Exceptions = listOf(
-        TrickyWord("friend", "ie", listOf("ei", "ee", "ea"), "Someone you love playing with", "Sam is my best friend."),
-        TrickyWord("school", "ch", listOf("k", "ck", "sh"), "Where we learn every day", "We walk to school together."),
-        TrickyWord("where", "wh", listOf("w", "h", "th"), "Question word for a place", "Where did my shoe go?"),
-        TrickyWord("once", "ce", listOf("se", "s", "ss"), "Just one single time", "Once upon a time, a frog leaped."),
-        TrickyWord("house", "ou", listOf("ow", "oo", "aw"), "A building people live in", "Our house has a green door."),
-        TrickyWord("today", "to", listOf("tu", "too", "ta"), "This very day", "Today is sports day at school."),
-        TrickyWord("love", "o", listOf("u", "a", "e"), "Care deeply for someone", "I love reading storybooks."),
-        TrickyWord("push", "u", listOf("oo", "o", "ou"), "Opposite of pull", "Push the swing gently."),
-        TrickyWord("pull", "u", listOf("oo", "o", "ou"), "Tug something towards you", "Pull the red ribbon carefully."),
-        TrickyWord("full", "u", listOf("oo", "o", "ou"), "Holding as much as possible", "The jug is full of cold water."),
+        TrickyWord("by", "y", listOf("i", "ie", "igh"), "Next to or beside", "Sit by the cosy fire."),
+        TrickyWord("my", "y", listOf("i", "ie", "igh"), "Belonging to me", "That is my favourite storybook."),
         TrickyWord("our", "ou", listOf("ow", "aw", "oo"), "Belonging to us", "Our class grew tall sunflowers."),
         TrickyWord("put", "u", listOf("oo", "o", "ou"), "Place something down", "Put your boots by the mat."),
-        TrickyWord("by", "y", listOf("i", "ie", "igh"), "Next to or beside", "Sit by the cosy fire."),
-        TrickyWord("my", "y", listOf("i", "ie", "igh"), "Belonging to me", "That is my favourite storybook.")
+        TrickyWord("full", "u", listOf("oo", "o", "ou"), "Holding as much as possible", "The jug is full of cold water."),
+        TrickyWord("pull", "u", listOf("oo", "o", "ou"), "Tug something towards you", "Pull the red ribbon carefully."),
+        TrickyWord("push", "u", listOf("oo", "o", "ou"), "Opposite of pull", "Push the swing gently."),
+        TrickyWord("love", "o", listOf("u", "a", "e"), "Care deeply for someone", "I love reading storybooks."),
+        TrickyWord("today", "to", listOf("tu", "too", "ta"), "This very day", "Today is sports day at school."),
+        TrickyWord("house", "ou", listOf("ow", "oo", "aw"), "A building people live in", "Our house has a green door."),
+        TrickyWord("once", "ce", listOf("se", "s", "ss"), "Just one single time", "Once upon a time, a frog leaped."),
+        TrickyWord("where", "wh", listOf("w", "h", "th"), "Question word for a place", "Where did my shoe go?"),
+        TrickyWord("school", "ch", listOf("k", "ck", "sh"), "Where we learn every day", "We walk to school together."),
+        TrickyWord("friend", "ie", listOf("ei", "ee", "ea"), "Someone you love playing with", "Sam is my best friend.")
     )
 
     private val y2CoreExceptions = listOf(
-        TrickyWord("because", "au", listOf("o", "aw", "ou"), "Gives a reason why", "We took umbrellas because it rained."),
-        TrickyWord("people", "eo", listOf("ee", "ea", "ie"), "Men, women, and children", "Lots of people visited the zoo."),
-        TrickyWord("water", "a", listOf("o", "aw", "or"), "Clear drink from the tap", "Frogs love splashing in cool water."),
-        TrickyWord("again", "ai", listOf("e", "ay", "ea"), "One more time", "Let's play that game again!"),
-        TrickyWord("would", "oul", listOf("oo", "ow", "ul"), "Polite word: 'I ___ like...'", "Would you like a biscuit?"),
-        TrickyWord("could", "oul", listOf("oo", "ow", "ul"), "Past tense of 'can'", "We could see the rainbow clearly."),
-        TrickyWord("should", "oul", listOf("oo", "ow", "ul"), "What is best to do", "You should brush your teeth."),
-        TrickyWord("every", "er", listOf("r", "ar", "ir"), "Each and every one", "Every frog hopped onto a lily pad."),
-        TrickyWord("great", "ea", listOf("ay", "ai", "ee"), "Wonderful or very big", "We had a great afternoon at the park."),
-        TrickyWord("break", "ea", listOf("ay", "ai", "ee"), "A short rest or to snap", "Playtime is our morning break."),
         TrickyWord("find", "i", listOf("igh", "ie", "y"), "Discover something lost", "Help me find my green pencil."),
         TrickyWord("kind", "i", listOf("igh", "ie", "y"), "Friendly and caring", "It is kind to share your toys."),
-        TrickyWord("behind", "i", listOf("igh", "ie", "y"), "At the back of something", "The cat hid behind the sofa."),
-        TrickyWord("children", "dr", listOf("jr", "tr", "ch"), "Young boys and girls", "The children sang in assembly."),
+        TrickyWord("wild", "i", listOf("igh", "ie", "y"), "Living free in nature", "Wild poppies grew beside the footpath."),
         TrickyWord("door", "oo", listOf("or", "aw", "oa"), "Opens to let you into a room", "Please shut the classroom door gently."),
         TrickyWord("floor", "oo", listOf("or", "aw", "oa"), "The surface you walk on indoors", "Sit criss-cross on the carpet floor."),
         TrickyWord("poor", "oo", listOf("or", "aw", "oa"), "Having very little money or unlucky", "The poor hedgehog lost its cosy nest."),
-        TrickyWord("wild", "i", listOf("igh", "ie", "y"), "Living free in nature", "Wild poppies grew beside the footpath."),
         TrickyWord("most", "o", listOf("oa", "ow", "oe"), "Nearly all of something", "Most pupils brought their wellies."),
-        TrickyWord("only", "o", listOf("oa", "ow", "oe"), "Just one and no more", "There is only one biscuit left!", missingIndex = 0),
         TrickyWord("both", "o", listOf("oa", "ow", "oe"), "The two of them together", "Both twins wore matching blue coats."),
-        TrickyWord("after", "a", listOf("ar", "o", "u"), "Following later in time", "We read stories after lunch.", missingIndex = 0),
-        TrickyWord("father", "a", listOf("ar", "o", "u"), "A dad", "My father baked warm cheese scones."),
+        TrickyWord("only", "o", listOf("oa", "ow", "oe"), "Just one and no more", "There is only one biscuit left!", missingIndex = 0),
         TrickyWord("grass", "ss", listOf("s", "ce", "se"), "Green blades covering a lawn", "Dew sparkled on the morning grass."),
-        TrickyWord("plant", "a", listOf("ar", "o", "u"), "A living flower, bush, or tree", "Water the classroom plant every Friday.")
+        TrickyWord("plant", "a", listOf("ar", "o", "u"), "A living flower, bush, or tree", "Water the classroom plant every Friday."),
+        TrickyWord("after", "a", listOf("ar", "o", "u"), "Following later in time", "We read stories after lunch.", missingIndex = 0),
+        TrickyWord("water", "a", listOf("o", "aw", "or"), "Clear drink from the tap", "Frogs love splashing in cool water."),
+        TrickyWord("again", "ai", listOf("e", "ay", "ea"), "One more time", "Let's play that game again!"),
+        TrickyWord("great", "ea", listOf("ay", "ai", "ee"), "Wonderful or very big", "We had a great afternoon at the park."),
+        TrickyWord("break", "ea", listOf("ay", "ai", "ee"), "A short rest or to snap", "Playtime is our morning break."),
+        TrickyWord("every", "er", listOf("r", "ar", "ir"), "Each and every one", "Every frog hopped onto a lily pad."),
+        TrickyWord("father", "a", listOf("ar", "o", "u"), "A dad", "My father baked warm cheese scones."),
+        TrickyWord("behind", "i", listOf("igh", "ie", "y"), "At the back of something", "The cat hid behind the sofa."),
+        TrickyWord("would", "oul", listOf("oo", "ow", "ul"), "Polite word: 'I ___ like...'", "Would you like a biscuit?"),
+        TrickyWord("could", "oul", listOf("oo", "ow", "ul"), "Past tense of 'can'", "We could see the rainbow clearly."),
+        TrickyWord("should", "oul", listOf("oo", "ow", "ul"), "What is best to do", "You should brush your teeth."),
+        TrickyWord("people", "eo", listOf("ee", "ea", "ie"), "Men, women, and children", "Lots of people visited the zoo."),
+        TrickyWord("because", "au", listOf("o", "aw", "ou"), "Gives a reason why", "We took umbrellas because it rained."),
+        TrickyWord("children", "dr", listOf("jr", "tr", "ch"), "Young boys and girls", "The children sang in assembly.")
     )
 
     private val y2TrickyExceptions = listOf(
-        TrickyWord("beautiful", "eau", listOf("eu", "ew", "oo"), "Very lovely to look at", "What a beautiful sunset over the pond!"),
-        TrickyWord("climb", "mb", listOf("m", "mp", "mn"), "Go up a ladder or tree", "Squirrels climb high into oak trees."),
-        TrickyWord("clothes", "th", listOf("s", "z", "d"), "What you wear each day", "Pack warm clothes for the trip."),
-        TrickyWord("sugar", "s", listOf("sh", "ch", "ss"), "Sweet white grains for baking", "Add a spoonful of sugar to the cake.", missingIndex = 0),
-        TrickyWord("whole", "wh", listOf("h", "w", "ho"), "All of something, not a part", "We ate the whole apple pie."),
-        TrickyWord("improve", "o", listOf("oo", "u", "ou"), "Make something even better", "Practice helps you improve every day."),
-        TrickyWord("pretty", "e", listOf("i", "ee", "ea"), "Nice and pleasant to see", "Daisies look pretty in the grass."),
-        TrickyWord("money", "ey", listOf("y", "ee", "ay"), "Coins and notes in a purse", "Save your pocket money carefully."),
-        TrickyWord("busy", "u", listOf("i", "e", "o"), "Having lots to do", "Bees are very busy in summer."),
-        TrickyWord("parents", "ar", listOf("air", "ear", "er"), "Mum and Dad", "Parents came to watch the school play."),
-        TrickyWord("steak", "ea", listOf("ay", "ai", "ee"), "A slice of meat or fish", "Dad grilled a tasty salmon steak."),
-        TrickyWord("prove", "o", listOf("oo", "u", "ou"), "Show that something is true", "Can you prove your answer is right?"),
+        TrickyWord("who", "wh", listOf("h", "w", "ho"), "Question word for a person", "Who left their green jumper in the hall?"),
+        TrickyWord("eye", "ye", listOf("igh", "ie", "i"), "Organ you use to see", "A robin kept a sharp eye on the worm."),
+        TrickyWord("any", "a", listOf("e", "ai", "ea"), "One or some at all", "Are there any strawberries left?", missingIndex = 0),
+        TrickyWord("many", "a", listOf("e", "ai", "ea"), "A large number of things", "Many birds nest in the tall hedgerow."),
+        TrickyWord("even", "e", listOf("ee", "ea", "ie"), "Level, or used for emphasis", "Even the smallest frog cleared the log.", missingIndex = 0),
         TrickyWord("half", "lf", listOf("f", "ff", "rf"), "One of two equal parts", "Cut the orange in half."),
         TrickyWord("hour", "ho", listOf("o", "ow", "ou"), "Sixty minutes of time", "The train journey took one hour."),
         TrickyWord("move", "o", listOf("oo", "u", "ou"), "Change position or place", "Watch the bright frog move swiftly!"),
         TrickyWord("sure", "s", listOf("sh", "ch", "ss"), "Completely certain", "Are you sure you packed your PE kit?", missingIndex = 0),
-        TrickyWord("eye", "ye", listOf("igh", "ie", "i"), "Organ you use to see", "A robin kept a sharp eye on the worm."),
-        TrickyWord("who", "wh", listOf("h", "w", "ho"), "Question word for a person", "Who left their green jumper in the hall?"),
-        TrickyWord("any", "a", listOf("e", "ai", "ea"), "One or some at all", "Are there any strawberries left?", missingIndex = 0),
-        TrickyWord("many", "a", listOf("e", "ai", "ea"), "A large number of things", "Many birds nest in the tall hedgerow."),
+        TrickyWord("busy", "u", listOf("i", "e", "o"), "Having lots to do", "Bees are very busy in summer."),
+        TrickyWord("prove", "o", listOf("oo", "u", "ou"), "Show that something is true", "Can you prove your answer is right?"),
+        TrickyWord("climb", "mb", listOf("m", "mp", "mn"), "Go up a ladder or tree", "Squirrels climb high into oak trees."),
+        TrickyWord("sugar", "s", listOf("sh", "ch", "ss"), "Sweet white grains for baking", "Add a spoonful of sugar to the cake.", missingIndex = 0),
+        TrickyWord("whole", "wh", listOf("h", "w", "ho"), "All of something, not a part", "We ate the whole apple pie."),
+        TrickyWord("money", "ey", listOf("y", "ee", "ay"), "Coins and notes in a purse", "Save your pocket money carefully."),
+        TrickyWord("steak", "ea", listOf("ay", "ai", "ee"), "A slice of meat or fish", "Dad grilled a tasty salmon steak."),
+        TrickyWord("pretty", "e", listOf("i", "ee", "ea"), "Nice and pleasant to see", "Daisies look pretty in the grass."),
+        TrickyWord("parents", "ar", listOf("air", "ear", "er"), "Mum and Dad", "Parents came to watch the school play."),
+        TrickyWord("improve", "o", listOf("oo", "u", "ou"), "Make something even better", "Practice helps you improve every day."),
+        TrickyWord("clothes", "th", listOf("s", "z", "d"), "What you wear each day", "Pack warm clothes for the trip."),
         TrickyWord("everybody", "er", listOf("r", "ar", "ir"), "Every single person", "Everybody cheered at the finish line."),
-        TrickyWord("even", "e", listOf("ee", "ea", "ie"), "Level, or used for emphasis", "Even the smallest frog cleared the log.", missingIndex = 0),
-        TrickyWord("Christmas", "Ch", listOf("K", "C", "Sh"), "A winter festival in December", "We sang festive carols at Christmas.", missingIndex = 0)
+        TrickyWord("Christmas", "Ch", listOf("K", "C", "Sh"), "A winter festival in December", "We sang festive carols at Christmas.", missingIndex = 0),
+        TrickyWord("beautiful", "eau", listOf("eu", "ew", "oo"), "Very lovely to look at", "What a beautiful sunset over the pond!")
     )
 
     fun generateCommonExceptions(level: Int, scale: Double, rng: Random): MathQuestion {
@@ -841,23 +851,24 @@ object EnglishPhonicsGenerators {
             4 -> y2TrickyExceptions
             else -> y1Exceptions + y2CoreExceptions + y2TrickyExceptions
         }
-        val item = pick(pool, rng)
-        val styleRoll = rng.nextInt(3)
+        val picked = pickPhased(pool, scale, rng)
+        val item = picked.value
+        val modeTier = DifficultyPhasing.pickTier3(scale, rng)
         return when {
-            level == 5 && styleRoll == 0 && item.word.length <= 8 -> audioSpellingQuestion(
-                categoryId = "eng_common_exceptions", level = level, scale = scale,
+            level == 5 && modeTier == 2 && item.word.length <= 8 -> audioSpellingQuestion(
+                categoryId = "eng_common_exceptions", level = level, scale = picked.scale,
                 word = item.word, clue = item.clue, sentence = item.sentence,
                 explanation = "Common exception word: '${item.word}' (${item.clue}).",
                 extraTiles = 2, rng = rng
             )
-            styleRoll == 1 && item.word.length in 3..7 -> letterScrambleQuestion(
-                categoryId = "eng_common_exceptions", level = level, scale = scale,
+            modeTier >= 1 && item.word.length in 3..7 -> letterScrambleQuestion(
+                categoryId = "eng_common_exceptions", level = level, scale = picked.scale,
                 word = item.word, clue = item.clue, sentence = item.sentence,
                 explanation = "Well spotted! It is spelled '${item.word}'.",
                 autoSpeak = true, rng = rng
             )
             else -> missingLettersQuestion(
-                categoryId = "eng_common_exceptions", level = level, scale = scale,
+                categoryId = "eng_common_exceptions", level = level, scale = picked.scale,
                 word = item.word, missingChunk = item.missing, distractorChunks = item.wrongChunks,
                 clue = item.clue, sentence = item.sentence,
                 explanation = "Tricky word rule: '${item.word}' is spelled with '${item.missing}'.",
@@ -917,25 +928,26 @@ object EnglishPhonicsGenerators {
         val distractors: List<String>
     )
 
+    // Ordered from wide 1st/2nd-letter spans -> tight 2nd/3rd-letter spans
     private val dictionaryGuides = listOf(
-        GuideWordItem("bridge", "butter", "brush", listOf("apple", "castle", "banana")),
-        GuideWordItem("castle", "cloud", "cheek", listOf("camel", "crown", "daisy")),
-        GuideWordItem("dragon", "duck", "dream", listOf("daisy", "eagle", "dance")),
-        GuideWordItem("forest", "frog", "fox", listOf("feather", "garden", "flower")),
+        GuideWordItem("island", "jacket", "ivy", listOf("igloo", "jelly", "jungle")),
+        GuideWordItem("noodle", "otter", "oak", listOf("needle", "owl", "panda")),
+        GuideWordItem("acorn", "apple", "ant", listOf("abacus", "apron", "badge")),
         GuideWordItem("garden", "goat", "giant", listOf("frog", "goose", "grape")),
+        GuideWordItem("forest", "frog", "fox", listOf("feather", "garden", "flower")),
         GuideWordItem("magnet", "melon", "map", listOf("magic", "mirror", "mouse")),
         GuideWordItem("planet", "pond", "plum", listOf("pencil", "prince", "puppy")),
-        GuideWordItem("acorn", "apple", "ant", listOf("abacus", "apron", "badge")),
-        GuideWordItem("baker", "berry", "bench", listOf("bagel", "bicycle", "boat")),
-        GuideWordItem("candle", "chest", "carrot", listOf("camel", "cloud", "crown")),
-        GuideWordItem("hammer", "honey", "hedgehog", listOf("habit", "horse", "house")),
-        GuideWordItem("island", "jacket", "ivy", listOf("igloo", "jelly", "jungle")),
-        GuideWordItem("kettle", "koala", "kite", listOf("kayak", "ladder", "lemon")),
-        GuideWordItem("ladder", "lemon", "lantern", listOf("label", "leopard", "lizard")),
-        GuideWordItem("noodle", "otter", "oak", listOf("needle", "owl", "panda")),
+        GuideWordItem("dragon", "duck", "dream", listOf("daisy", "eagle", "dance")),
+        GuideWordItem("table", "tiger", "teapot", listOf("syrup", "toast", "train")),
         GuideWordItem("rabbit", "river", "rainbow", listOf("quilt", "robin", "rocket")),
+        GuideWordItem("kettle", "koala", "kite", listOf("kayak", "ladder", "lemon")),
+        GuideWordItem("hammer", "honey", "hedgehog", listOf("habit", "horse", "house")),
+        GuideWordItem("baker", "berry", "bench", listOf("bagel", "bicycle", "boat")),
+        GuideWordItem("ladder", "lemon", "lantern", listOf("label", "leopard", "lizard")),
         GuideWordItem("sandal", "shell", "scarf", listOf("salad", "ship", "snake")),
-        GuideWordItem("table", "tiger", "teapot", listOf("syrup", "toast", "train"))
+        GuideWordItem("candle", "chest", "carrot", listOf("camel", "cloud", "crown")),
+        GuideWordItem("castle", "cloud", "cheek", listOf("camel", "crown", "daisy")),
+        GuideWordItem("bridge", "butter", "brush", listOf("apple", "castle", "banana"))
     )
 
     private fun pickDistinctFirstLetterWords(count: Int, rng: Random): List<String> {
@@ -1052,12 +1064,13 @@ object EnglishPhonicsGenerators {
             )
         }
         else -> {
-            val g = pick(dictionaryGuides, rng)
+            val picked = pickPhased(dictionaryGuides, scale, rng)
+            val g = picked.value
             MathQuestion(
                 id = nextId("eng_alphabet_order"),
                 categoryId = "eng_alphabet_order",
                 level = 5,
-                relativeScale = scale,
+                relativeScale = picked.scale,
                 prompt = "Which word belongs on this dictionary page?",
                 englishVisual = EnglishVisual.HighlightQuoteCard(
                     text = "${g.guideStart}  —  ${g.guideEnd}",

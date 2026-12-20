@@ -1,5 +1,6 @@
 package com.example.domain.generator.english
 
+import com.example.domain.generator.DifficultyPhasing
 import com.example.domain.model.EnglishVisual
 import com.example.domain.model.InputMode
 import com.example.domain.model.MathQuestion
@@ -7,13 +8,25 @@ import java.util.UUID
 import kotlin.random.Random
 
 /**
- * Shared builders & deterministic helpers for all 34 UK Primary English generators.
+ * Shared builders & deterministic helpers for all 40 UK Primary English generators.
  */
 object EnglishGenHelpers {
 
     fun nextId(prefix: String): String = "${prefix}_${UUID.randomUUID().toString().take(8)}"
 
     fun <T> pick(items: List<T>, rng: Random): T = items[rng.nextInt(items.size)]
+
+    /**
+     * Picks an item from a developmentally ordered list (easy -> challenging)
+     * using [DifficultyPhasing.pickOrdered] and returns both item and calibrated scale.
+     */
+    fun <T> pickPhased(
+        orderedItems: List<T>,
+        scale: Double,
+        rng: Random,
+        minWindowSize: Int = 4
+    ): DifficultyPhasing.PhasedPick<T> =
+        DifficultyPhasing.pickOrdered(orderedItems, scale, rng, minWindowSize)
 
     fun uniqueChoices(correct: String, distractors: List<String>, count: Int = 4, rng: Random): List<String> {
         val cleanCorrect = correct.trim()

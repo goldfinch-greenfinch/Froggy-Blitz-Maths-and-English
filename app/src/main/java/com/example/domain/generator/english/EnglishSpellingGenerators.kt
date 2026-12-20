@@ -1,11 +1,13 @@
 package com.example.domain.generator.english
 
+import com.example.domain.generator.DifficultyPhasing
 import com.example.domain.generator.english.EnglishGenHelpers.audioSpellingQuestion
 import com.example.domain.generator.english.EnglishGenHelpers.clozeMcqQuestion
 import com.example.domain.generator.english.EnglishGenHelpers.letterScrambleQuestion
 import com.example.domain.generator.english.EnglishGenHelpers.missingLettersQuestion
 import com.example.domain.generator.english.EnglishGenHelpers.nextId
 import com.example.domain.generator.english.EnglishGenHelpers.pick
+import com.example.domain.generator.english.EnglishGenHelpers.pickPhased
 import com.example.domain.generator.english.EnglishGenHelpers.tapWordQuestion
 import com.example.domain.generator.english.EnglishGenHelpers.uniqueChoices
 import com.example.domain.model.EnglishVisual
@@ -20,70 +22,75 @@ object EnglishSpellingGenerators {
 
     // 6. Plurals & Verb Endings (-s, -es, -ies, -ed, -ing)
     private data class InflectItem(val base: String, val form: String, val distractors: List<String>, val rule: String)
+    // Ordered developmentally: simple -s -> familiar -es -> 3rd-person verb -es
     private val pluralSEs = listOf(
+        InflectItem("frog", "frogs", listOf("froges", "frogies", "froggs"), "Most nouns just add -s."),
+        InflectItem("book", "books", listOf("bookes", "bookies", "bookss"), "Most nouns just add -s."),
         InflectItem("box", "boxes", listOf("boxs", "boxies", "boxses"), "Words ending in -x add -es."),
-        InflectItem("bush", "bushes", listOf("bushs", "bushies", "bushess"), "Words ending in -sh add -es."),
-        InflectItem("bench", "benches", listOf("benchs", "benchies", "benchess"), "Words ending in -ch add -es."),
         InflectItem("bus", "buses", listOf("buss", "busies", "busess"), "Words ending in -s add -es."),
         InflectItem("fox", "foxes", listOf("foxs", "foxies", "foxses"), "Words ending in -x add -es."),
-        InflectItem("frog", "frogs", listOf("froges", "frogies", "froggs"), "Most nouns just add -s."),
-        InflectItem("glass", "glasses", listOf("glasss", "glasies", "glassies"), "Words ending in -ss add -es."),
+        InflectItem("bush", "bushes", listOf("bushs", "bushies", "bushess"), "Words ending in -sh add -es."),
         InflectItem("dish", "dishes", listOf("dishs", "dishies", "dishess"), "Words ending in -sh add -es."),
+        InflectItem("bench", "benches", listOf("benchs", "benchies", "benchess"), "Words ending in -ch add -es."),
         InflectItem("watch", "watches", listOf("watchs", "watchies", "watchess"), "Words ending in -ch add -es."),
-        InflectItem("book", "books", listOf("bookes", "bookies", "bookss"), "Most nouns just add -s."),
+        InflectItem("glass", "glasses", listOf("glasss", "glasies", "glassies"), "Words ending in -ss add -es."),
         InflectItem("he + catch", "catches", listOf("catchs", "catchies", "catchess"), "3rd-person verbs ending in -ch add -es!"),
         InflectItem("she + wash", "washes", listOf("washs", "washies", "washess"), "3rd-person verbs ending in -sh add -es!"),
         InflectItem("it + buzz", "buzzes", listOf("buzzs", "buzies", "buzzess"), "3rd-person verbs ending in -zz add -es!")
     )
+    // Ordered consonant+y (-ies) -> vowel+y contrast (-s)
     private val pluralIes = listOf(
         InflectItem("baby", "babies", listOf("babys", "babyes", "babeys"), "Consonant + y changes to -ies."),
-        InflectItem("story", "stories", listOf("storys", "storyes", "storeis"), "Consonant + y changes to -ies."),
         InflectItem("puppy", "puppies", listOf("puppys", "puppyes", "pupies"), "Consonant + y changes to -ies."),
-        InflectItem("city", "cities", listOf("citys", "cityes", "citties"), "Consonant + y changes to -ies."),
         InflectItem("berry", "berries", listOf("berrys", "berryes", "beries"), "Consonant + y changes to -ies."),
-        InflectItem("monkey", "monkeys", listOf("monkies", "monkeyes", "monkeies"), "Vowel + y just adds -s!"),
+        InflectItem("story", "stories", listOf("storys", "storyes", "storeis"), "Consonant + y changes to -ies."),
+        InflectItem("city", "cities", listOf("citys", "cityes", "citties"), "Consonant + y changes to -ies."),
         InflectItem("penny", "pennies", listOf("pennys", "pennyes", "penies"), "Consonant + y changes to -ies."),
-        InflectItem("donkey", "donkeys", listOf("donkies", "donkeyes", "donkeies"), "Vowel + y just adds -s!"),
         InflectItem("butterfly", "butterflies", listOf("butterflys", "butterflyes", "butterfleis"), "Consonant + y changes to -ies."),
-        InflectItem("key", "keys", listOf("keies", "keyes", "kies"), "Vowel + y just adds -s!")
+        InflectItem("key", "keys", listOf("keies", "keyes", "kies"), "Vowel + y just adds -s!"),
+        InflectItem("monkey", "monkeys", listOf("monkies", "monkeyes", "monkeies"), "Vowel + y just adds -s!"),
+        InflectItem("donkey", "donkeys", listOf("donkies", "donkeyes", "donkeies"), "Vowel + y just adds -s!")
     )
+    // Ordered simple -d -> clear drop-e -ing -> confusable pairs (hoped/hopped, shining/shinning)
     private val dropEIngEd = listOf(
-        InflectItem("bake + ing", "baking", listOf("bakeing", "bakking", "bakng"), "Drop the silent 'e' before adding -ing."),
-        InflectItem("smile + ing", "smiling", listOf("smileing", "smilling", "smyleing"), "Drop the silent 'e' before adding -ing."),
+        InflectItem("wave + ed", "waved", listOf("waveed", "wavved", "wavd"), "Drop the silent 'e' and add -ed: waved."),
+        InflectItem("race + ed", "raced", listOf("raceed", "racced", "racd"), "Just add -d to verbs ending in silent 'e'."),
         InflectItem("dance + ed", "danced", listOf("danceed", "dancced", "dancd"), "Just add -d when a word ends in silent 'e'."),
         InflectItem("make + ing", "making", listOf("makeing", "makking", "makng"), "Drop the silent 'e' before adding -ing."),
-        InflectItem("hope + ed", "hoped", listOf("hopeed", "hopped", "hopd"), "Drop the silent 'e' and add -ed (not hopped!)."),
+        InflectItem("bake + ing", "baking", listOf("bakeing", "bakking", "bakng"), "Drop the silent 'e' before adding -ing."),
+        InflectItem("smile + ing", "smiling", listOf("smileing", "smilling", "smyleing"), "Drop the silent 'e' before adding -ing."),
         InflectItem("ride + ing", "riding", listOf("rideing", "ridding", "ryding"), "Drop the silent 'e' before adding -ing."),
+        InflectItem("hope + ed", "hoped", listOf("hopeed", "hopped", "hopd"), "Drop the silent 'e' and add -ed (not hopped!)."),
         InflectItem("shine + ing", "shining", listOf("shineing", "shinning", "shynning"), "Drop the silent 'e' before adding -ing."),
-        InflectItem("wave + ed", "waved", listOf("waveed", "wavved", "wavd"), "Drop the silent 'e' and add -ed: waved."),
-        InflectItem("write + ing", "writing", listOf("writeing", "writting", "writng"), "Drop the silent 'e' before adding -ing."),
-        InflectItem("race + ed", "raced", listOf("raceed", "racced", "racd"), "Just add -d to verbs ending in silent 'e'.")
+        InflectItem("write + ing", "writing", listOf("writeing", "writting", "writng"), "Drop the silent 'e' before adding -ing.")
     )
+    // Ordered simple CVC doubling -> CCVC blend doubling
     private val doubleConsonant = listOf(
         InflectItem("hop + ing", "hopping", listOf("hoping", "hopeing", "hoppng"), "Short vowel + 1 consonant: double the p!"),
         InflectItem("run + ing", "running", listOf("runing", "runng", "runneing"), "Short vowel + 1 consonant: double the n!"),
+        InflectItem("pat + ed", "patted", listOf("pated", "patd", "pateed"), "Short vowel + 1 consonant: double the t!"),
+        InflectItem("dig + ing", "digging", listOf("diging", "digeing", "diggng"), "Short vowel + 1 consonant: double the g!"),
         InflectItem("stop + ed", "stopped", listOf("stoped", "stopt", "stopeed"), "Short vowel + 1 consonant: double the p!"),
         InflectItem("clap + ed", "clapped", listOf("claped", "clapt", "clapeed"), "Short vowel + 1 consonant: double the p!"),
         InflectItem("swim + ing", "swimming", listOf("swiming", "swimeing", "swimmng"), "Short vowel + 1 consonant: double the m!"),
-        InflectItem("plan + ed", "planned", listOf("planed", "plant", "plannd"), "Short vowel + 1 consonant: double the n!"),
         InflectItem("skip + ing", "skipping", listOf("skiping", "skipeing", "skippng"), "Short vowel + 1 consonant: double the p!"),
         InflectItem("drop + ed", "dropped", listOf("droped", "dropt", "dropeed"), "Short vowel + 1 consonant: double the p!"),
-        InflectItem("pat + ed", "patted", listOf("pated", "patd", "pateed"), "Short vowel + 1 consonant: double the t!"),
-        InflectItem("dig + ing", "digging", listOf("diging", "digeing", "diggng"), "Short vowel + 1 consonant: double the g!")
+        InflectItem("plan + ed", "planned", listOf("planed", "plant", "plannd"), "Short vowel + 1 consonant: double the n!")
     )
+    // Ordered -f/-fe -> -ves -> vowel-change irregulars -> zero/irregular plurals
     private val irregularPlurals = listOf(
-        InflectItem("child", "children", listOf("childs", "childes", "childrens"), "'child' has the irregular plural 'children'."),
-        InflectItem("mouse", "mice", listOf("mouses", "mices", "mousies"), "'mouse' becomes 'mice' in the plural."),
-        InflectItem("wolf", "wolves", listOf("wolfs", "wolfes", "wolvies"), "Words ending in -f often change to -ves."),
         InflectItem("leaf", "leaves", listOf("leafs", "leafes", "leavs"), "Change -f to -ves: leaf → leaves."),
-        InflectItem("tooth", "teeth", listOf("tooths", "toothes", "teeths"), "'tooth' has the irregular plural 'teeth'."),
-        InflectItem("sheep", "sheep", listOf("sheeps", "sheepes", "shoop"), "'sheep' stays the same in the plural!"),
-        InflectItem("knife", "knives", listOf("knifes", "knifves", "knive"), "Change -fe to -ves: knife → knives."),
-        InflectItem("foot", "feet", listOf("foots", "footes", "feets"), "'foot' has the irregular plural 'feet'."),
-        InflectItem("goose", "geese", listOf("gooses", "geeses", "goosies"), "'goose' becomes 'geese' in the plural."),
+        InflectItem("wolf", "wolves", listOf("wolfs", "wolfes", "wolvies"), "Words ending in -f often change to -ves."),
         InflectItem("loaf", "loaves", listOf("loafs", "loafes", "loavs"), "Change -f to -ves: loaf → loaves."),
         InflectItem("shelf", "shelves", listOf("shelfs", "shelfes", "shelvs"), "Change -f to -ves: shelf → shelves."),
-        InflectItem("person", "people", listOf("persons", "peoples", "persones"), "'person' usually becomes 'people' in the plural.")
+        InflectItem("knife", "knives", listOf("knifes", "knifves", "knive"), "Change -fe to -ves: knife → knives."),
+        InflectItem("foot", "feet", listOf("foots", "footes", "feets"), "'foot' has the irregular plural 'feet'."),
+        InflectItem("tooth", "teeth", listOf("tooths", "toothes", "teeths"), "'tooth' has the irregular plural 'teeth'."),
+        InflectItem("goose", "geese", listOf("gooses", "geeses", "goosies"), "'goose' becomes 'geese' in the plural."),
+        InflectItem("mouse", "mice", listOf("mouses", "mices", "mousies"), "'mouse' becomes 'mice' in the plural."),
+        InflectItem("child", "children", listOf("childs", "childes", "childrens"), "'child' has the irregular plural 'children'."),
+        InflectItem("person", "people", listOf("persons", "peoples", "persones"), "'person' usually becomes 'people' in the plural."),
+        InflectItem("sheep", "sheep", listOf("sheeps", "sheepes", "shoop"), "'sheep' stays the same in the plural!")
     )
 
     fun generatePluralsInflections(level: Int, scale: Double, rng: Random): MathQuestion {
@@ -94,7 +101,8 @@ object EnglishSpellingGenerators {
             4 -> "Watch the short vowel! Choose the right spelling:" to doubleConsonant
             else -> "Choose the correct plural for this tricky noun!" to irregularPlurals
         }
-        val item = pick(list, rng)
+        val picked = pickPhased(list, scale, rng)
+        val item = picked.value
         val isVerbForm = level in 3..4 || item.base.contains(" + ")
         val prompt = if (level == 1 && isVerbForm) "What is the correct verb ending?" else basePrompt
         val cue = if (isVerbForm) "Add VERB ENDING" else "Make PLURAL"
@@ -102,7 +110,7 @@ object EnglishSpellingGenerators {
             id = nextId("eng_plurals_inflections"),
             categoryId = "eng_plurals_inflections",
             level = level,
-            relativeScale = scale,
+            relativeScale = picked.scale,
             prompt = prompt,
             englishVisual = EnglishVisual.HighlightQuoteCard(
                 text = item.base,
@@ -126,59 +134,63 @@ object EnglishSpellingGenerators {
         val wrongMeanings: List<String>,
         val ruleNote: String = ""
     )
+    // Ordered developmentally: transparent un- -> dis-
     private val prefixL1 = listOf(
         PrefixItem("un", "happy", "unhappy", "not happy", listOf("dis", "re", "pre"), listOf("happy again", "very happy", "before being happy")),
         PrefixItem("un", "kind", "unkind", "not kind", listOf("dis", "mis", "sub"), listOf("kind again", "under kind", "between kind")),
+        PrefixItem("un", "fair", "unfair", "not fair", listOf("dis", "re", "mis"), listOf("fair again", "fair beforehand", "very fair")),
         PrefixItem("un", "lock", "unlock", "open a lock", listOf("dis", "re", "in"), listOf("lock twice", "lock wrongly", "lock beforehand")),
         PrefixItem("un", "tie", "untie", "undo a knot", listOf("dis", "re", "mis"), listOf("tie again", "tie too tightly", "tie beforehand")),
+        PrefixItem("dis", "like", "dislike", "not like something", listOf("un", "re", "pre"), listOf("like again", "like beforehand", "like deeply")),
         PrefixItem("dis", "agree", "disagree", "not agree", listOf("un", "re", "pre"), listOf("agree again", "agree before", "agree quietly")),
-        PrefixItem("dis", "appear", "disappear", "vanish from sight", listOf("un", "mis", "im"), listOf("appear again", "appear slowly", "appear underneath")),
         PrefixItem("dis", "obey", "disobey", "refuse to obey", listOf("un", "re", "il"), listOf("obey again", "obey quickly", "obey before")),
-        PrefixItem("dis", "honest", "dishonest", "not truthful", listOf("un", "re", "pre"), listOf("very honest", "honest again", "honest before")),
-        PrefixItem("un", "fair", "unfair", "not fair", listOf("dis", "re", "mis"), listOf("fair again", "fair beforehand", "very fair")),
-        PrefixItem("dis", "like", "dislike", "not like something", listOf("un", "re", "pre"), listOf("like again", "like beforehand", "like deeply"))
+        PrefixItem("dis", "appear", "disappear", "vanish from sight", listOf("un", "mis", "im"), listOf("appear again", "appear slowly", "appear underneath")),
+        PrefixItem("dis", "honest", "dishonest", "not truthful", listOf("un", "re", "pre"), listOf("very honest", "honest again", "honest before"))
     )
+    // Ordered developmentally: re- -> pre- -> mis- -> de- (de- sits in indices 8..11 so mid scale hits it)
     private val prefixL2 = listOf(
-        PrefixItem("mis", "behave", "misbehave", "behave badly", listOf("re", "pre", "un"), listOf("behave again", "behave beforehand", "behave underneath")),
-        PrefixItem("mis", "spell", "misspell", "spell wrongly", listOf("dis", "pre", "sub"), listOf("spell again", "spell beforehand", "spell loudly")),
-        PrefixItem("mis", "place", "misplace", "put in the wrong place", listOf("re", "pre", "sub"), listOf("place neatly again", "place underneath", "place beforehand")),
-        PrefixItem("re", "build", "rebuild", "build again", listOf("mis", "dis", "un"), listOf("build wrongly", "tear down", "build underneath")),
         PrefixItem("re", "play", "replay", "play again", listOf("mis", "un", "in"), listOf("play badly", "stop playing", "play beforehand")),
+        PrefixItem("re", "build", "rebuild", "build again", listOf("mis", "dis", "un"), listOf("build wrongly", "tear down", "build underneath")),
         PrefixItem("re", "write", "rewrite", "write again", listOf("mis", "dis", "pre"), listOf("write wrongly", "write before", "stop writing")),
         PrefixItem("pre", "heat", "preheat", "heat before baking", listOf("re", "mis", "dis"), listOf("heat again later", "cool down", "heat wrongly")),
         PrefixItem("pre", "view", "preview", "see before it opens", listOf("mis", "un", "dis"), listOf("see wrongly", "see again", "hide from view")),
+        PrefixItem("mis", "place", "misplace", "put in the wrong place", listOf("re", "pre", "sub"), listOf("place neatly again", "place underneath", "place beforehand")),
+        PrefixItem("mis", "spell", "misspell", "spell wrongly", listOf("dis", "pre", "sub"), listOf("spell again", "spell beforehand", "spell loudly")),
+        PrefixItem("mis", "behave", "misbehave", "behave badly", listOf("re", "pre", "un"), listOf("behave again", "behave beforehand", "behave underneath")),
         // Year 5 statutory verb prefix: de-
         PrefixItem("de", "frost", "defrost", "remove frost or ice from frozen food", listOf("re", "mis", "pre"), listOf("freeze again", "freeze beforehand", "freeze wrongly")),
         PrefixItem("de", "flate", "deflate", "let air out so something shrinks", listOf("re", "mis", "pre"), listOf("blow up again", "pump beforehand", "burst loudly")),
         PrefixItem("de", "code", "decode", "crack a secret code into plain words", listOf("mis", "pre", "sub"), listOf("hide in code again", "write code wrongly", "code underneath")),
         PrefixItem("de", "compose", "decompose", "rot and break down naturally", listOf("re", "pre", "mis"), listOf("compose music again", "compose beforehand", "compose wrongly"))
     )
+    // Ordered developmentally: in- -> im- -> il-/ir- assimilation rules
     private val prefixL3 = listOf(
+        PrefixItem("in", "correct", "incorrect", "not correct", listOf("im", "il", "ir"), listOf("correct again", "before correcting", "underneath"), "Use in- before most other consonants."),
+        PrefixItem("in", "visible", "invisible", "unable to be seen", listOf("im", "il", "ir"), listOf("seen again", "seen beforehand", "seen underneath"), "Use in- before roots starting with v."),
+        PrefixItem("im", "polite", "impolite", "rude or not polite", listOf("in", "il", "ir"), listOf("polite again", "beforehand", "extra polite"), "Use im- before roots starting with p."),
         PrefixItem("im", "possible", "impossible", "not possible", listOf("in", "il", "ir"), listOf("possible again", "beforehand", "underneath"), "Use im- before roots starting with p or m."),
         PrefixItem("im", "patient", "impatient", "not patient", listOf("in", "il", "ir"), listOf("patient again", "very patient", "between patients"), "Use im- before roots starting with p."),
         PrefixItem("im", "mature", "immature", "not fully grown or mature", listOf("in", "il", "ir"), listOf("grown again", "written by yourself", "under the ground"), "Use im- before roots starting with m."),
         PrefixItem("il", "legal", "illegal", "against the law", listOf("in", "im", "ir"), listOf("legal again", "before the law", "under the law"), "Use il- before roots starting with l."),
         PrefixItem("il", "logical", "illogical", "not making logical sense", listOf("in", "im", "ir"), listOf("logical again", "between logic", "before logic"), "Use il- before roots starting with l."),
         PrefixItem("ir", "regular", "irregular", "not following a regular pattern", listOf("in", "im", "il"), listOf("regular again", "under a pattern", "before a pattern"), "Use ir- before roots starting with r."),
-        PrefixItem("ir", "responsible", "irresponsible", "not acting responsibly", listOf("in", "im", "il"), listOf("responsible again", "between people", "beforehand"), "Use ir- before roots starting with r."),
-        PrefixItem("in", "correct", "incorrect", "not correct", listOf("im", "il", "ir"), listOf("correct again", "before correcting", "underneath"), "Use in- before most other consonants."),
-        PrefixItem("in", "visible", "invisible", "unable to be seen", listOf("im", "il", "ir"), listOf("seen again", "seen beforehand", "seen underneath"), "Use in- before roots starting with v."),
-        PrefixItem("im", "polite", "impolite", "rude or not polite", listOf("in", "il", "ir"), listOf("polite again", "beforehand", "extra polite"), "Use im- before roots starting with p.")
+        PrefixItem("ir", "responsible", "irresponsible", "not acting responsibly", listOf("in", "im", "il"), listOf("responsible again", "between people", "beforehand"), "Use ir- before roots starting with r.")
     )
+    // Ordered developmentally: super-/sub- -> over- -> inter-/anti-/auto-
     private val prefixL4 = listOf(
-        PrefixItem("sub", "marine", "submarine", "a vessel that goes under the sea", listOf("super", "inter", "auto"), listOf("above the clouds", "between two seas", "driving by itself")),
-        PrefixItem("inter", "national", "international", "between different nations", listOf("sub", "auto", "anti"), listOf("under a nation", "written by yourself", "against a nation")),
-        PrefixItem("super", "market", "supermarket", "an extra-large food shop", listOf("sub", "anti", "inter"), listOf("under a market", "against a market", "before a market")),
-        PrefixItem("auto", "biography", "autobiography", "a life story written by yourself", listOf("sub", "inter", "anti"), listOf("written under the sea", "between two stories", "against a story")),
-        PrefixItem("anti", "clockwise", "anticlockwise", "turning the opposite way to clock hands", listOf("auto", "sub", "super"), listOf("turning under a clock", "turning by itself", "between two clocks")),
-        PrefixItem("sub", "heading", "subheading", "a smaller title beneath a main heading", listOf("inter", "auto", "anti"), listOf("a title written by yourself", "against a heading", "above every heading")),
-        PrefixItem("inter", "act", "interact", "act or communicate with each other", listOf("sub", "auto", "anti"), listOf("act underneath", "refuse to act", "act before")),
         PrefixItem("super", "hero", "superhero", "a hero with extraordinary powers", listOf("sub", "anti", "inter"), listOf("under a hero", "against a hero", "between heroes")),
+        PrefixItem("super", "market", "supermarket", "an extra-large food shop", listOf("sub", "anti", "inter"), listOf("under a market", "against a market", "before a market")),
+        PrefixItem("sub", "marine", "submarine", "a vessel that goes under the sea", listOf("super", "inter", "auto"), listOf("above the clouds", "between two seas", "driving by itself")),
+        PrefixItem("sub", "heading", "subheading", "a smaller title beneath a main heading", listOf("inter", "auto", "anti"), listOf("a title written by yourself", "against a heading", "above every heading")),
         // Year 5 statutory verb prefix: over-
-        PrefixItem("over", "react", "overreact", "react far too strongly to something", listOf("sub", "anti", "auto"), listOf("react underneath", "refuse to react", "react by itself")),
         PrefixItem("over", "cook", "overcook", "cook food for too long", listOf("sub", "inter", "anti"), listOf("cook underneath", "cook between meals", "cook against rules")),
         PrefixItem("over", "turn", "overturn", "tip or flip completely upside down", listOf("sub", "auto", "anti"), listOf("turn underneath", "turn by itself", "turn before")),
-        PrefixItem("over", "hear", "overhear", "hear someone talking by chance", listOf("sub", "anti", "inter"), listOf("hear underneath", "refuse to hear", "hear by yourself"))
+        PrefixItem("over", "hear", "overhear", "hear someone talking by chance", listOf("sub", "anti", "inter"), listOf("hear underneath", "refuse to hear", "hear by yourself")),
+        PrefixItem("over", "react", "overreact", "react far too strongly to something", listOf("sub", "anti", "auto"), listOf("react underneath", "refuse to react", "react by itself")),
+        PrefixItem("inter", "act", "interact", "act or communicate with each other", listOf("sub", "auto", "anti"), listOf("act underneath", "refuse to act", "act before")),
+        PrefixItem("inter", "national", "international", "between different nations", listOf("sub", "auto", "anti"), listOf("under a nation", "written by yourself", "against a nation")),
+        PrefixItem("anti", "clockwise", "anticlockwise", "turning the opposite way to clock hands", listOf("auto", "sub", "super"), listOf("turning under a clock", "turning by itself", "between two clocks")),
+        PrefixItem("auto", "biography", "autobiography", "a life story written by yourself", listOf("sub", "inter", "anti"), listOf("written under the sea", "between two stories", "against a story"))
     )
 
     fun generatePrefixes(level: Int, scale: Double, rng: Random): MathQuestion {
@@ -189,14 +201,15 @@ object EnglishSpellingGenerators {
             4 -> prefixL4
             else -> prefixL2 + prefixL3 + prefixL4
         }
-        val item = pick(pool, rng)
+        val picked = pickPhased(pool, scale, rng)
+        val item = picked.value
         val noteSuffix = if (item.ruleNote.isNotBlank()) " ${item.ruleNote}" else ""
-        return if (level == 5 && rng.nextBoolean()) {
+        return if (level == 5 && DifficultyPhasing.pickTier2(scale, rng) == 1) {
             MathQuestion(
                 id = nextId("eng_prefixes"),
                 categoryId = "eng_prefixes",
                 level = 5,
-                relativeScale = scale,
+                relativeScale = picked.scale,
                 prompt = "What does '${item.result}' mean?",
                 englishVisual = EnglishVisual.WordPartsDiagram(
                     parts = listOf("${item.prefix}-" to "Prefix", item.root to "Root")
@@ -213,7 +226,7 @@ object EnglishSpellingGenerators {
                 id = nextId("eng_prefixes"),
                 categoryId = "eng_prefixes",
                 level = level,
-                relativeScale = scale,
+                relativeScale = picked.scale,
                 prompt = "Add the right prefix to mean '${item.meaning}'!",
                 englishVisual = EnglishVisual.WordPartsDiagram(
                     parts = listOf("?-" to "Prefix", item.root to "Root"),
@@ -239,74 +252,74 @@ object EnglishSpellingGenerators {
         val hideSuffixInVisual: Boolean = true
     )
     private val suffixL1 = listOf(
-        SuffixItem("care", "ful", "careful", listOf("carefull", "carful", "carefel"), "Full of care", "The suffix -ful only has one 'l'!"),
-        SuffixItem("kind", "ness", "kindness", listOf("kindnes", "kindniss", "kindnass"), "Being kind", "Add -ness directly to the root 'kind'."),
-        SuffixItem("enjoy", "ment", "enjoyment", listOf("enjoymant", "enjoiment", "enjoymnt"), "Feeling of fun", "Add -ment directly to 'enjoy'."),
-        SuffixItem("hope", "less", "hopeless", listOf("hopless", "hopeles", "hopeliss"), "Without hope", "Keep the silent 'e' before a consonant suffix (-less)."),
         SuffixItem("play", "ful", "playful", listOf("playfull", "plaiful", "playfel"), "Full of play", "The suffix -ful always has one 'l'."),
         SuffixItem("help", "ful", "helpful", listOf("helpfull", "helphul", "helpfel"), "Ready to help", "The suffix -ful always has just one 'l'."),
+        SuffixItem("kind", "ness", "kindness", listOf("kindnes", "kindniss", "kindnass"), "Being kind", "Add -ness directly to the root 'kind'."),
         SuffixItem("dark", "ness", "darkness", listOf("darknes", "darkniss", "darknass"), "No light at all", "Add -ness directly to 'dark'."),
-        SuffixItem("amaze", "ment", "amazement", listOf("amazment", "amazemant", "amaisment"), "Great wonder", "Keep the silent 'e' before consonant suffix -ment."),
         SuffixItem("fear", "less", "fearless", listOf("fearles", "fearliss", "feirless"), "Without any fear", "Add -less directly to the root 'fear'."),
-        SuffixItem("move", "ment", "movement", listOf("movment", "movemant", "moovment"), "The act of moving", "Keep the silent 'e' before consonant suffix -ment.")
+        SuffixItem("enjoy", "ment", "enjoyment", listOf("enjoymant", "enjoiment", "enjoymnt"), "Feeling of fun", "Add -ment directly to 'enjoy'."),
+        SuffixItem("care", "ful", "careful", listOf("carefull", "carful", "carefel"), "Full of care", "The suffix -ful only has one 'l'!"),
+        SuffixItem("hope", "less", "hopeless", listOf("hopless", "hopeles", "hopeliss"), "Without hope", "Keep the silent 'e' before a consonant suffix (-less)."),
+        SuffixItem("move", "ment", "movement", listOf("movment", "movemant", "moovment"), "The act of moving", "Keep the silent 'e' before consonant suffix -ment."),
+        SuffixItem("amaze", "ment", "amazement", listOf("amazment", "amazemant", "amaisment"), "Great wonder", "Keep the silent 'e' before consonant suffix -ment.")
     )
     private val suffixL2 = listOf(
-        SuffixItem("happy", "ly", "happily", listOf("happyly", "happilly", "hapily"), "In a happy way", "Change 'y' to 'i' before adding -ly!", hideSuffixInVisual = false),
-        SuffixItem("big", "est", "biggest", listOf("bigest", "biggist", "biggst"), "The most big", "Double the 'g' after a short vowel: biggest.", hideSuffixInVisual = false),
-        SuffixItem("gentle", "ly", "gently", listOf("gentlely", "gentlly", "gentlyy"), "In a gentle way", "Drop -le and add -ly: gentle → gently.", hideSuffixInVisual = false),
         SuffixItem("brave", "er", "braver", listOf("braveer", "bravver", "bravir"), "More brave", "Drop silent 'e' before adding -er.", hideSuffixInVisual = false),
-        SuffixItem("angry", "ly", "angrily", listOf("angryly", "angrilly", "angrely"), "In an angry way", "Change 'y' to 'i' before adding -ly.", hideSuffixInVisual = false),
+        SuffixItem("big", "est", "biggest", listOf("bigest", "biggist", "biggst"), "The most big", "Double the 'g' after a short vowel: biggest.", hideSuffixInVisual = false),
         SuffixItem("hot", "est", "hottest", listOf("hotest", "hottist", "hotst"), "The most hot", "Short vowel + 1 consonant: double the 't' in hottest!", hideSuffixInVisual = false),
+        SuffixItem("happy", "ly", "happily", listOf("happyly", "happilly", "hapily"), "In a happy way", "Change 'y' to 'i' before adding -ly!", hideSuffixInVisual = false),
         SuffixItem("sunny", "er", "sunnier", listOf("sunnyer", "sunner", "sunyier"), "More sunny", "Change 'y' to 'i' before adding -er: sunnier.", hideSuffixInVisual = false),
+        SuffixItem("angry", "ly", "angrily", listOf("angryly", "angrilly", "angrely"), "In an angry way", "Change 'y' to 'i' before adding -ly.", hideSuffixInVisual = false),
+        SuffixItem("heavy", "est", "heaviest", listOf("heavyest", "heavest", "hevyest"), "Weighing the very most", "Change 'y' to 'i' before adding -est: heaviest.", hideSuffixInVisual = false),
         SuffixItem("simple", "ly", "simply", listOf("simplely", "simplly", "simpley"), "In a simple way", "Drop -le and add -ly: simple → simply.", hideSuffixInVisual = false),
+        SuffixItem("gentle", "ly", "gently", listOf("gentlely", "gentlly", "gentlyy"), "In a gentle way", "Drop -le and add -ly: gentle → gently.", hideSuffixInVisual = false),
         // Year 3/4 statutory -ic -> -ically pattern
         SuffixItem("basic", "ally", "basically", listOf("basicly", "basicaly", "baseically"), "In a simple, basic way", "Words ending in -ic add -ally: basic → basically!", hideSuffixInVisual = false),
         SuffixItem("frantic", "ally", "frantically", listOf("franticly", "franticaly", "frantickly"), "In a rushed, panicked way", "Words ending in -ic add -ally: frantic → frantically!", hideSuffixInVisual = false),
-        SuffixItem("dramatic", "ally", "dramatically", listOf("dramaticly", "dramaticaly", "dramatickly"), "In a sudden, dramatic way", "Words ending in -ic add -ally: dramatic → dramatically!", hideSuffixInVisual = false),
-        SuffixItem("heavy", "est", "heaviest", listOf("heavyest", "heavest", "hevyest"), "Weighing the very most", "Change 'y' to 'i' before adding -est: heaviest.", hideSuffixInVisual = false)
+        SuffixItem("dramatic", "ally", "dramatically", listOf("dramaticly", "dramaticaly", "dramatickly"), "In a sudden, dramatic way", "Words ending in -ic add -ally: dramatic → dramatically!", hideSuffixInVisual = false)
     )
     private val suffixL3 = listOf(
         SuffixItem("invent", "tion", "invention", listOf("invension", "invencian", "invenssion"), "Something newly invented", "Root ends in 't', so use -tion!"),
+        SuffixItem("educate", "tion", "education", listOf("educasion", "educacian", "educassion"), "Learning at school", "Root ends in 'te', so use -tion!"),
         SuffixItem("magic", "cian", "magician", listOf("magition", "magision", "magission"), "Performs magic tricks", "Jobs & roots ending in 'c' use -cian!"),
         SuffixItem("music", "cian", "musician", listOf("musition", "musision", "musission"), "Plays musical instruments", "Jobs & roots ending in 'c' use -cian!"),
-        SuffixItem("explode", "sion", "explosion", listOf("explotion", "explocian", "explossion"), "A loud blast", "Root ends in 'd'/'de', so use -sion!"),
-        SuffixItem("discuss", "ssion", "discussion", listOf("discution", "discucian", "discusion"), "A thoughtful talk", "Root ends in 'ss', so use -ssion!"),
-        SuffixItem("educate", "tion", "education", listOf("educasion", "educacian", "educassion"), "Learning at school", "Root ends in 'te', so use -tion!"),
         SuffixItem("electric", "cian", "electrician", listOf("electrition", "electrision", "electrission"), "Fixes electrical wiring", "Job ending in 'c' uses -cian!"),
+        SuffixItem("explode", "sion", "explosion", listOf("explotion", "explocian", "explossion"), "A loud blast", "Root ends in 'd'/'de', so use -sion!"),
         SuffixItem("divide", "sion", "division", listOf("divition", "divician", "divission"), "Sharing into equal parts", "Root ends in 'de', so use -sion!"),
+        SuffixItem("discuss", "ssion", "discussion", listOf("discution", "discucian", "discusion"), "A thoughtful talk", "Root ends in 'ss', so use -ssion!"),
         // Year 3/4 statutory -ation suffix (verb -> noun)
         SuffixItem("inform", "ation", "information", listOf("informasion", "informashion", "informetion"), "Useful facts about a topic", "Add -ation to turn the verb 'inform' into a noun!"),
         SuffixItem("adore", "ation", "adoration", listOf("adoreation", "adorasion", "adoratione"), "Deep love and admiration", "Drop silent 'e' before adding -ation: adore → adoration!"),
-        SuffixItem("prepare", "ation", "preparation", listOf("prepareation", "preparasion", "preperation"), "Getting ready in advance", "Drop silent 'e' and add -ation: prepare → preparation!"),
-        SuffixItem("sense", "ation", "sensation", listOf("senseation", "sensasion", "sensatione"), "A physical feeling or huge excitement", "Drop silent 'e' and add -ation: sense → sensation!")
+        SuffixItem("sense", "ation", "sensation", listOf("senseation", "sensasion", "sensatione"), "A physical feeling or huge excitement", "Drop silent 'e' and add -ation: sense → sensation!"),
+        SuffixItem("prepare", "ation", "preparation", listOf("prepareation", "preparasion", "preperation"), "Getting ready in advance", "Drop silent 'e' and add -ation: prepare → preparation!")
     )
     private val suffixL4 = listOf(
-        SuffixItem("fame", "ous", "famous", listOf("fameous", "famious", "famuss"), "Well known by many", "Drop silent 'e' before adding -ous."),
         SuffixItem("danger", "ous", "dangerous", listOf("dangerus", "dangerious", "dangeros"), "Full of danger", "Add -ous to turn 'danger' into an adjective."),
-        SuffixItem("courage", "ous", "courageous", listOf("couragous", "couragious", "courageus"), "Very brave", "Keep the 'e' after soft 'g' so it stays soft!"),
-        SuffixItem("space", "ious", "spacious", listOf("spatious", "spaceous", "spacus"), "With lots of room", "Root 'space' takes -cious!"),
-        SuffixItem("caution", "tious", "cautious", listOf("caucious", "cautous", "cauteous"), "Very careful", "Linked to 'caution', so use -tious!"),
         SuffixItem("poison", "ous", "poisonous", listOf("poisonus", "poisonious", "poisenous"), "Containing poison", "Add -ous directly to 'poison'."),
+        SuffixItem("fame", "ous", "famous", listOf("fameous", "famious", "famuss"), "Well known by many", "Drop silent 'e' before adding -ous."),
         SuffixItem("mystery", "ious", "mysterious", listOf("mysteryous", "mysterous", "mystereous"), "Full of mystery", "Change 'y' to 'i' before adding -ous: mysterious."),
-        SuffixItem("ambition", "tious", "ambitious", listOf("ambicious", "ambitous", "ambiteous"), "Keen to achieve big goals", "Linked to 'ambition', so use -tious!"),
         SuffixItem("humour", "ous", "humorous", listOf("humourous", "humerous", "humorus"), "Funny and entertaining", "Drop the 'u' from 'humour' before adding -ous: humorous!"),
-        SuffixItem("grace", "ious", "gracious", listOf("gratious", "graceous", "grasious"), "Kind, polite, and dignified", "Root 'grace' ends in 'ce', so use -cious: gracious!")
+        SuffixItem("space", "ious", "spacious", listOf("spatious", "spaceous", "spacus"), "With lots of room", "Root 'space' takes -cious!"),
+        SuffixItem("grace", "ious", "gracious", listOf("gratious", "graceous", "grasious"), "Kind, polite, and dignified", "Root 'grace' ends in 'ce', so use -cious: gracious!"),
+        SuffixItem("caution", "tious", "cautious", listOf("caucious", "cautous", "cauteous"), "Very careful", "Linked to 'caution', so use -tious!"),
+        SuffixItem("ambition", "tious", "ambitious", listOf("ambicious", "ambitous", "ambiteous"), "Keen to achieve big goals", "Linked to 'ambition', so use -tious!"),
+        SuffixItem("courage", "ous", "courageous", listOf("couragous", "couragious", "courageus"), "Very brave", "Keep the 'e' after soft 'g' so it stays soft!")
     )
     private val suffixL5 = listOf(
+        SuffixItem("comfort", "able", "comfortable", listOf("comfortible", "comfertable", "comfortabal"), "Cosy and relaxing", "Full root word 'comfort' takes -able."),
+        SuffixItem("depend", "able", "dependable", listOf("dependible", "dependabal", "dependebel"), "Reliable and trustworthy", "Full root word 'depend' takes -able."),
         SuffixItem("adore", "able", "adorable", listOf("adorible", "adoreable", "adorabal"), "Easy to love", "We can say 'adoration', so it uses -able!"),
         SuffixItem("possib-", "ible", "possible", listOf("possable", "posible", "possibel"), "Able to happen", "'possible' takes -ible (no standalone root word)."),
-        SuffixItem("depend", "able", "dependable", listOf("dependible", "dependabal", "dependebel"), "Reliable and trustworthy", "Full root word 'depend' takes -able."),
-        SuffixItem("differ", "ence", "difference", listOf("differance", "diference", "differense"), "How things differ", "Linked to 'different', so use -ence!"),
-        SuffixItem("assist", "ance", "assistance", listOf("assistence", "asistance", "assistans"), "Helpful support", "Linked to 'assistant', so use -ance!"),
         SuffixItem("incred-", "ible", "incredible", listOf("incredable", "incredibel", "incredibul"), "Hard to believe", "'incredible' takes -ible."),
-        SuffixItem("comfort", "able", "comfortable", listOf("comfortible", "comfertable", "comfortabal"), "Cosy and relaxing", "Full root word 'comfort' takes -able."),
+        SuffixItem("assist", "ance", "assistance", listOf("assistence", "asistance", "assistans"), "Helpful support", "Linked to 'assistant', so use -ance!"),
+        SuffixItem("differ", "ence", "difference", listOf("differance", "diference", "differense"), "How things differ", "Linked to 'different', so use -ence!"),
         SuffixItem("confident", "ence", "confidence", listOf("confidance", "confidense", "confedence"), "Believing in yourself", "Linked to 'confident', so use -ence!"),
+        SuffixItem("obedient", "ence", "obedience", listOf("obediance", "obediense", "obedeance"), "Following instructions carefully", "Linked to 'obedient' (-ent), so use -ence: obedience!"),
         // Year 5/6 statutory -ably/-ibly and -ancy/-ency
         SuffixItem("adorable", "ably", "adorably", listOf("adoribly", "adorabley", "adorabely"), "In an adorable way", "Change -able to -ably: adorable → adorably!"),
         SuffixItem("sensible", "ibly", "sensibly", listOf("sensably", "sensiblely", "sensebly"), "In a wise, sensible way", "Change -ible to -ibly: sensible → sensibly!"),
         SuffixItem("hesitant", "ancy", "hesitancy", listOf("hesitency", "hesitansy", "hesitancey"), "Pausing because you feel unsure", "Linked to 'hesitant' (-ant), so use -ancy: hesitancy!"),
-        SuffixItem("frequent", "ency", "frequency", listOf("frequancy", "frequensy", "frequencey"), "How often something happens", "Linked to 'frequent' (-ent), so use -ency: frequency!"),
-        SuffixItem("obedient", "ence", "obedience", listOf("obediance", "obediense", "obedeance"), "Following instructions carefully", "Linked to 'obedient' (-ent), so use -ence: obedience!")
+        SuffixItem("frequent", "ency", "frequency", listOf("frequancy", "frequensy", "frequencey"), "How often something happens", "Linked to 'frequent' (-ent), so use -ency: frequency!")
     )
 
     fun generateSuffixes(level: Int, scale: Double, rng: Random): MathQuestion {
@@ -317,13 +330,14 @@ object EnglishSpellingGenerators {
             4 -> suffixL4
             else -> suffixL5
         }
-        val item = pick(pool, rng)
+        val picked = pickPhased(pool, scale, rng)
+        val item = picked.value
         val suffixTile = if (item.hideSuffixInVisual) "-?" else "-${item.suffix}"
         return MathQuestion(
             id = nextId("eng_suffixes"),
             categoryId = "eng_suffixes",
             level = level,
-            relativeScale = scale,
+            relativeScale = picked.scale,
             prompt = "Choose the correctly spelled word with its suffix!",
             englishVisual = EnglishVisual.WordPartsDiagram(
                 parts = listOf(item.root to "Root", suffixTile to "Suffix"),
@@ -419,11 +433,12 @@ object EnglishSpellingGenerators {
             4 -> homophonesL4
             else -> homophonesL5
         }
-        val item = pick(pool, rng)
+        val picked = pickPhased(pool, scale, rng)
+        val item = picked.value
         return clozeMcqQuestion(
             categoryId = "eng_homophones",
             level = level,
-            scale = scale,
+            scale = picked.scale,
             prompt = "Choose the right homophone to fit the sentence!",
             beforeBlank = item.before,
             afterBlank = item.after,
@@ -445,84 +460,92 @@ object EnglishSpellingGenerators {
         val rule: String,
         val missingIndex: Int? = null
     )
+    // Ordered developmentally: common kn- -> wr- -> rarer gn-
     private val silentL1 = listOf(
-        SilentItem("knight", "kn", listOf("n", "gn", "wr"), "A medieval warrior in shining armour", "Silent 'k' before 'n': knight.", 0),
-        SilentItem("write", "wr", listOf("r", "kn", "wh"), "Put words on paper with a pen", "Silent 'w' before 'r': write.", 0),
-        SilentItem("gnome", "gn", listOf("n", "kn", "mn"), "A tiny bearded garden statue", "Silent 'g' before 'n': gnome.", 0),
-        SilentItem("wrist", "wr", listOf("r", "wh", "kn"), "Joint between your hand and arm", "Silent 'w' before 'r': wrist.", 0),
+        SilentItem("knee", "kn", listOf("n", "gn", "wr"), "The joint in the middle of your leg", "Silent 'k' before 'n': knee.", 0),
         SilentItem("knock", "kn", listOf("n", "gn", "ck"), "Tap on a front door", "Silent 'k' before 'n': knock.", 0),
         SilentItem("knife", "kn", listOf("n", "gn", "wr"), "Used to spread butter on toast", "Silent 'k' before 'n': knife.", 0),
-        SilentItem("knee", "kn", listOf("n", "gn", "wr"), "The joint in the middle of your leg", "Silent 'k' before 'n': knee.", 0),
+        SilentItem("knight", "kn", listOf("n", "gn", "wr"), "A medieval warrior in shining armour", "Silent 'k' before 'n': knight.", 0),
         SilentItem("wrap", "wr", listOf("r", "kn", "wh"), "Cover a birthday present in paper", "Silent 'w' before 'r': wrap.", 0),
-        SilentItem("gnat", "gn", listOf("n", "kn", "wr"), "A tiny buzzing flying insect", "Silent 'g' before 'n': gnat.", 0)
+        SilentItem("write", "wr", listOf("r", "kn", "wh"), "Put words on paper with a pen", "Silent 'w' before 'r': write.", 0),
+        SilentItem("wrist", "wr", listOf("r", "wh", "kn"), "Joint between your hand and arm", "Silent 'w' before 'r': wrist.", 0),
+        SilentItem("gnat", "gn", listOf("n", "kn", "wr"), "A tiny buzzing flying insect", "Silent 'g' before 'n': gnat.", 0),
+        SilentItem("gnome", "gn", listOf("n", "kn", "mn"), "A tiny bearded garden statue", "Silent 'g' before 'n': gnome.", 0)
     )
+    // Ordered developmentally: final -mb -> -lk / -stle -> silent s/n (island, autumn)
     private val silentL2 = listOf(
         SilentItem("lamb", "mb", listOf("m", "mp", "mn"), "A baby sheep in spring", "Silent 'b' after 'm': lamb."),
         SilentItem("thumb", "mb", listOf("m", "mp", "mn"), "Short wide digit on your hand", "Silent 'b' after 'm': thumb."),
+        SilentItem("crumb", "mb", listOf("m", "mp", "mn"), "A tiny piece of fallen toast", "Silent 'b' after 'm': crumb."),
+        SilentItem("chalk", "lk", listOf("k", "ck", "rk"), "White stick used on a blackboard", "Silent 'l' before 'k' in 'chalk'."),
+        SilentItem("listen", "st", listOf("s", "ss", "zt"), "Pay close attention with your ears", "Silent 't' in 'listen'."),
         SilentItem("castle", "st", listOf("s", "ss", "sc"), "A stone fortress with turrets", "Silent 't' in '-stle': castle."),
         SilentItem("whistle", "st", listOf("s", "ss", "zt"), "The referee blows this", "Silent 't' in '-stle': whistle."),
         SilentItem("island", "sl", listOf("l", "ll", "zl"), "Land completely surrounded by sea", "Silent 's' in 'island'."),
-        SilentItem("autumn", "mn", listOf("m", "n", "mb"), "The season when leaves turn golden", "Silent 'n' after 'm': autumn."),
-        SilentItem("crumb", "mb", listOf("m", "mp", "mn"), "A tiny piece of fallen toast", "Silent 'b' after 'm': crumb."),
-        SilentItem("listen", "st", listOf("s", "ss", "zt"), "Pay close attention with your ears", "Silent 't' in 'listen'."),
-        SilentItem("chalk", "lk", listOf("k", "ck", "rk"), "White stick used on a blackboard", "Silent 'l' before 'k' in 'chalk'.")
+        SilentItem("autumn", "mn", listOf("m", "n", "mb"), "The season when leaves turn golden", "Silent 'n' after 'm': autumn.")
     )
+    // Ordered developmentally: core 'ie' rule -> 'ei' after 'c' (ending with silent-p receipt)
     private val ieEiRule = listOf(
-        SilentItem("receive", "ei", listOf("ie", "ee", "ea"), "Be given a parcel or letter", "'i' before 'e' except after 'c' (when sound is 'ee'): receive."),
-        SilentItem("ceiling", "ei", listOf("ie", "ee", "ea"), "The top inside surface of a room", "'i' before 'e' except after 'c': ceiling."),
-        SilentItem("believe", "ie", listOf("ei", "ee", "ea"), "Think that something is true", "'i' before 'e' (no 'c' before it): believe."),
-        SilentItem("deceive", "ei", listOf("ie", "ee", "ea"), "Trick someone into believing a lie", "After 'c', use 'ei': deceive."),
+        SilentItem("thief", "ie", listOf("ei", "ee", "ea"), "Someone who steals things", "'i' before 'e' (no 'c' before it): thief."),
         SilentItem("chief", "ie", listOf("ei", "ee", "ea"), "The leader of a group", "'i' before 'e': chief."),
         SilentItem("shield", "ie", listOf("ei", "ee", "ea"), "Held by a knight for protection", "'i' before 'e': shield."),
-        SilentItem("receipt", "ei", listOf("ie", "ee", "ea"), "Paper slip showing what you paid", "After 'c', use 'ei': receipt."),
-        SilentItem("thief", "ie", listOf("ei", "ee", "ea"), "Someone who steals things", "'i' before 'e' (no 'c' before it): thief.")
+        SilentItem("believe", "ie", listOf("ei", "ee", "ea"), "Think that something is true", "'i' before 'e' (no 'c' before it): believe."),
+        SilentItem("ceiling", "ei", listOf("ie", "ee", "ea"), "The top inside surface of a room", "'i' before 'e' except after 'c': ceiling."),
+        SilentItem("receive", "ei", listOf("ie", "ee", "ea"), "Be given a parcel or letter", "'i' before 'e' except after 'c' (when sound is 'ee'): receive."),
+        SilentItem("deceive", "ei", listOf("ie", "ee", "ea"), "Trick someone into believing a lie", "After 'c', use 'ei': deceive."),
+        SilentItem("receipt", "ei", listOf("ie", "ee", "ea"), "Paper slip showing what you paid", "After 'c', use 'ei': receipt.")
     )
+    // Ordered developmentally: high-frequency bought/through/enough -> less frequent cough/dough/plough
     private val oughPatterns = listOf(
-        Triple("tough", "rhymes with 'puff'", listOf("rhymes with 'go'", "rhymes with 'blue'", "rhymes with 'off'")),
-        Triple("though", "rhymes with 'go'", listOf("rhymes with 'puff'", "rhymes with 'blue'", "rhymes with 'off'")),
-        Triple("through", "rhymes with 'blue'", listOf("rhymes with 'go'", "rhymes with 'puff'", "rhymes with 'caught'")),
-        Triple("cough", "rhymes with 'off'", listOf("rhymes with 'go'", "rhymes with 'blue'", "rhymes with 'puff'")),
         Triple("bought", "rhymes with 'caught'", listOf("rhymes with 'go'", "rhymes with 'blue'", "rhymes with 'puff'")),
-        Triple("plough", "rhymes with 'cow'", listOf("rhymes with 'go'", "rhymes with 'off'", "rhymes with 'blue'")),
+        Triple("through", "rhymes with 'blue'", listOf("rhymes with 'go'", "rhymes with 'puff'", "rhymes with 'caught'")),
         Triple("enough", "rhymes with 'puff'", listOf("rhymes with 'go'", "rhymes with 'blue'", "rhymes with 'cow'")),
-        Triple("dough", "rhymes with 'go'", listOf("rhymes with 'off'", "rhymes with 'puff'", "rhymes with 'cow'"))
+        Triple("though", "rhymes with 'go'", listOf("rhymes with 'puff'", "rhymes with 'blue'", "rhymes with 'off'")),
+        Triple("tough", "rhymes with 'puff'", listOf("rhymes with 'go'", "rhymes with 'blue'", "rhymes with 'off'")),
+        Triple("cough", "rhymes with 'off'", listOf("rhymes with 'go'", "rhymes with 'blue'", "rhymes with 'puff'")),
+        Triple("dough", "rhymes with 'go'", listOf("rhymes with 'off'", "rhymes with 'puff'", "rhymes with 'cow'")),
+        Triple("plough", "rhymes with 'cow'", listOf("rhymes with 'go'", "rhymes with 'off'", "rhymes with 'blue'"))
     )
+    // Ordered developmentally: shorter everyday words -> classic Y5-6 unstressed-vowel traps
     private val unstressedVowels = listOf(
+        SilentItem("family", "i", listOf("e", "a", "u"), "Parents, siblings, and relatives", "Say 'fam-i-ly' to remember the middle 'i'!", missingIndex = 3),
+        SilentItem("memory", "o", listOf("e", "a", "u"), "Something you remember from the past", "Say 'mem-o-ry' to remember the middle 'o'!", missingIndex = 3),
         SilentItem("library", "ra", listOf("er", "re", "ru"), "A quiet building full of books", "Say 'lib-ra-ry' clearly to remember the 'a'!"),
-        SilentItem("separate", "ar", listOf("er", "ir", "ur"), "Keep two things apart", "Remember: there is 'a rat' inside sep-a-rat-e!"),
+        SilentItem("interest", "er", listOf("r", "ar", "or"), "Curiosity about a topic", "Remember the unstressed 'e' in in-ter-est."),
         SilentItem("different", "er", listOf("r", "ar", "ir"), "Not the same as another", "Remember the unstressed 'e' in diff-er-ent."),
         SilentItem("chocolate", "o", listOf("u", "a", "e"), "A delicious cocoa treat", "Say 'choc-o-late' to remember the middle 'o'!", missingIndex = 4),
         SilentItem("vegetable", "e", listOf("a", "i", "u"), "Carrots, peas, and broccoli", "Remember: veg-e-table has a middle 'e'!", missingIndex = 3),
-        SilentItem("interest", "er", listOf("r", "ar", "or"), "Curiosity about a topic", "Remember the unstressed 'e' in in-ter-est."),
-        SilentItem("family", "i", listOf("e", "a", "u"), "Parents, siblings, and relatives", "Say 'fam-i-ly' to remember the middle 'i'!", missingIndex = 3),
-        SilentItem("memory", "o", listOf("e", "a", "u"), "Something you remember from the past", "Say 'mem-o-ry' to remember the middle 'o'!", missingIndex = 3)
+        SilentItem("separate", "ar", listOf("er", "ir", "ur"), "Keep two things apart", "Remember: there is 'a rat' inside sep-a-rat-e!")
     )
 
     fun generateSilentLetters(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
         1, 2, 3, 5 -> {
-            val item = pick(
+            val picked = pickPhased(
                 when (level) {
                     1 -> silentL1
                     2 -> silentL2
                     3 -> ieEiRule
                     else -> unstressedVowels
                 },
+                scale,
                 rng
             )
+            val item = picked.value
             missingLettersQuestion(
-                categoryId = "eng_silent_letters", level = level, scale = scale,
+                categoryId = "eng_silent_letters", level = level, scale = picked.scale,
                 word = item.word, missingChunk = item.missing, distractorChunks = item.wrong,
                 clue = item.clue, sentence = "Listen to the word ${item.word}.",
                 explanation = item.rule, autoSpeak = true, missingIndex = item.missingIndex, rng = rng
             )
         }
         else -> {
-            val (word, correctRhyme, wrongRhymes) = pick(oughPatterns, rng)
+            val picked = pickPhased(oughPatterns, scale, rng)
+            val (word, correctRhyme, wrongRhymes) = picked.value
             MathQuestion(
                 id = nextId("eng_silent_letters"),
                 categoryId = "eng_silent_letters",
                 level = 4,
-                relativeScale = scale,
+                relativeScale = picked.scale,
                 prompt = "'-ough' makes many sounds! How does '$word' sound?",
                 englishVisual = EnglishVisual.HighlightQuoteCard(
                     text = word,
@@ -657,6 +680,9 @@ object EnglishSpellingGenerators {
         StatutoryWord("weight", "eigh", listOf("ai", "ay", "ei"), listOf("wait", "wieght", "weigt"), "How heavy something is", "Check the weight of the flour on the scales.")
     )
 
+    private fun List<StatutoryWord>.orderedByComplexity(): List<StatutoryWord> =
+        sortedBy { it.word.length * 2 + it.missing.length + if (it.tip.isNotBlank()) 2 else 0 }
+
     fun generateStatutoryY34(level: Int, scale: Double, rng: Random): MathQuestion {
         val pool = when (level) {
             1 -> y34L1
@@ -664,25 +690,26 @@ object EnglishSpellingGenerators {
             3 -> y34L3
             4 -> y34L4
             else -> y34L1 + y34L2 + y34L3 + y34L4
-        }
-        val item = pick(pool, rng)
-        val roll = rng.nextInt(4)
+        }.orderedByComplexity()
+        val picked = pickPhased(pool, scale, rng)
+        val item = picked.value
+        val modeTier = DifficultyPhasing.pickTier3(scale, rng)
         return when {
-            roll == 0 -> missingLettersQuestion(
-                categoryId = "eng_statutory_y34", level = level, scale = scale,
+            modeTier == 0 && rng.nextDouble() < 0.72 -> missingLettersQuestion(
+                categoryId = "eng_statutory_y34", level = level, scale = picked.scale,
                 word = item.word, missingChunk = item.missing, distractorChunks = item.wrongChunks,
                 clue = item.clue, sentence = item.sentence,
                 explanation = "Year 3/4 statutory word: '${item.word}'.",
                 autoSpeak = true, missingIndex = item.missingIndex, rng = rng
             )
-            roll == 1 && item.word.length <= 8 -> letterScrambleQuestion(
-                categoryId = "eng_statutory_y34", level = level, scale = scale,
+            modeTier == 1 && item.word.length <= 8 && rng.nextBoolean() -> letterScrambleQuestion(
+                categoryId = "eng_statutory_y34", level = level, scale = picked.scale,
                 word = item.word, clue = item.clue, sentence = item.sentence,
                 explanation = "Year 3/4 spelling: '${item.word}'.",
                 autoSpeak = true, rng = rng
             )
-            roll == 2 && item.word.length <= 8 -> audioSpellingQuestion(
-                categoryId = "eng_statutory_y34", level = level, scale = scale,
+            modeTier == 2 && item.word.length <= 8 && rng.nextDouble() < 0.65 -> audioSpellingQuestion(
+                categoryId = "eng_statutory_y34", level = level, scale = picked.scale,
                 word = item.word, clue = item.clue, sentence = item.sentence,
                 explanation = "Year 3/4 statutory word: '${item.word}'.",
                 extraTiles = 2, rng = rng
@@ -691,7 +718,7 @@ object EnglishSpellingGenerators {
                 id = nextId("eng_statutory_y34"),
                 categoryId = "eng_statutory_y34",
                 level = level,
-                relativeScale = scale,
+                relativeScale = picked.scale,
                 prompt = "Spot the correctly spelled Year 3/4 word!",
                 englishVisual = EnglishVisual.HighlightQuoteCard(
                     text = item.clue,
@@ -834,12 +861,19 @@ object EnglishSpellingGenerators {
     )
 
     fun generateStatutoryY56(level: Int, scale: Double, rng: Random): MathQuestion {
-        if (level == 5 && rng.nextInt(3) == 0) {
-            val (sentence, mistake, rule) = pick(satsErrorSentences, rng)
+        val satsChance = when {
+            level != 5 -> 0.0
+            scale < 0.36 -> 0.0
+            scale < 0.68 -> 0.30
+            else -> 0.50
+        }
+        if (satsChance > 0.0 && rng.nextDouble() < satsChance) {
+            val pickedErr = pickPhased(satsErrorSentences, scale, rng)
+            val (sentence, mistake, rule) = pickedErr.value
             return tapWordQuestion(
                 categoryId = "eng_statutory_y56",
                 level = 5,
-                scale = scale,
+                scale = pickedErr.scale,
                 prompt = "SATs Proofread! Tap the misspelled word in this sentence.",
                 sentence = sentence,
                 targetWord = mistake,
@@ -853,20 +887,21 @@ object EnglishSpellingGenerators {
             3 -> y56L3
             4 -> y56L4
             else -> y56L1 + y56L2 + y56L3 + y56L4
-        }
-        val item = pick(pool, rng)
+        }.orderedByComplexity()
+        val picked = pickPhased(pool, scale, rng)
+        val item = picked.value
         val tipSuffix = if (item.tip.isNotBlank()) " ${item.tip}" else ""
-        val roll = rng.nextInt(3)
+        val modeTier = DifficultyPhasing.pickTier3(scale, rng)
         return when {
-            roll == 0 -> missingLettersQuestion(
-                categoryId = "eng_statutory_y56", level = level, scale = scale,
+            modeTier == 0 && rng.nextDouble() < 0.75 -> missingLettersQuestion(
+                categoryId = "eng_statutory_y56", level = level, scale = picked.scale,
                 word = item.word, missingChunk = item.missing, distractorChunks = item.wrongChunks,
                 clue = item.clue, sentence = item.sentence,
                 explanation = "Year 5/6 statutory word: '${item.word}' — ${item.clue}.$tipSuffix",
                 autoSpeak = true, missingIndex = item.missingIndex, rng = rng
             )
-            roll == 1 && item.word.length <= 8 -> audioSpellingQuestion(
-                categoryId = "eng_statutory_y56", level = level, scale = scale,
+            modeTier == 2 && item.word.length <= 8 && rng.nextDouble() < 0.60 -> audioSpellingQuestion(
+                categoryId = "eng_statutory_y56", level = level, scale = picked.scale,
                 word = item.word, clue = item.clue, sentence = item.sentence,
                 explanation = "Year 5/6 spelling: '${item.word}'.$tipSuffix",
                 extraTiles = 2, rng = rng
@@ -875,7 +910,7 @@ object EnglishSpellingGenerators {
                 id = nextId("eng_statutory_y56"),
                 categoryId = "eng_statutory_y56",
                 level = level,
-                relativeScale = scale,
+                relativeScale = picked.scale,
                 prompt = "Choose the exact Year 5/6 UK spelling!",
                 englishVisual = EnglishVisual.HighlightQuoteCard(
                     text = item.clue,

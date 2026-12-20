@@ -32,13 +32,9 @@ object LowerExtraGenerators {
 
         return when (level) {
             1 -> {
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
                 val idx = rng.nextInt(days.size)
-                val mode = when {
-                    targetScale < 0.38 -> if (rng.nextFloat() < 0.7f) 0 else 2
-                    targetScale < 0.68 -> rng.nextInt(3)
-                    else -> rng.nextInt(1, 4)
-                }
-                when (mode) {
+                when (tier) {
                     0 -> {
                         val correct = days[(idx + 1) % 7]
                         val distractors = days.filter { it != correct }.shuffled(rng).take(3)
@@ -46,7 +42,7 @@ object LowerExtraGenerators {
                             id = id,
                             categoryId = "calendar_dates",
                             level = 1,
-                            relativeScale = 0.28,
+                            relativeScale = DifficultyPhasing.calibratedScale(0.18 + (if (idx == 6) 0.10 else 0.0), targetScale),
                             prompt = "Which day comes right AFTER ${days[idx]}?",
                             inputMode = InputMode.MULTIPLE_CHOICE,
                             correctAnswer = correct,
@@ -55,146 +51,216 @@ object LowerExtraGenerators {
                         )
                     }
                     1 -> {
-                        val correct = days[(idx + 6) % 7]
-                        val distractors = days.filter { it != correct }.shuffled(rng).take(3)
-                        MathQuestion(
-                            id = id,
-                            categoryId = "calendar_dates",
-                            level = 1,
-                            relativeScale = 0.56,
-                            prompt = "Which day comes just BEFORE ${days[idx]}?",
-                            inputMode = InputMode.MULTIPLE_CHOICE,
-                            correctAnswer = correct,
-                            choices = (distractors + correct).shuffled(rng),
-                            explanation = "$correct comes just before ${days[idx]}."
-                        )
-                    }
-                    2 -> {
-                        val nextTwo = days[(idx + 2) % 7]
-                        val correct = days[(idx + 1) % 7]
-                        val distractors = days.filter { it != correct }.shuffled(rng).take(3)
-                        MathQuestion(
-                            id = id,
-                            categoryId = "calendar_dates",
-                            level = 1,
-                            relativeScale = 0.44,
-                            prompt = "Which day sits right between ${days[idx]} and $nextTwo?",
-                            inputMode = InputMode.MULTIPLE_CHOICE,
-                            correctAnswer = correct,
-                            choices = (distractors + correct).shuffled(rng),
-                            explanation = "${days[idx]}, $correct, $nextTwo."
-                        )
+                        if (rng.nextBoolean()) {
+                            val nextTwo = days[(idx + 2) % 7]
+                            val correct = days[(idx + 1) % 7]
+                            val distractors = days.filter { it != correct }.shuffled(rng).take(3)
+                            MathQuestion(
+                                id = id,
+                                categoryId = "calendar_dates",
+                                level = 1,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.48, targetScale),
+                                prompt = "Which day sits right between ${days[idx]} and $nextTwo?",
+                                inputMode = InputMode.MULTIPLE_CHOICE,
+                                correctAnswer = correct,
+                                choices = (distractors + correct).shuffled(rng),
+                                explanation = "${days[idx]}, $correct, $nextTwo."
+                            )
+                        } else {
+                            val correct = days[(idx + 6) % 7]
+                            val distractors = days.filter { it != correct }.shuffled(rng).take(3)
+                            MathQuestion(
+                                id = id,
+                                categoryId = "calendar_dates",
+                                level = 1,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.56, targetScale),
+                                prompt = "Which day comes just BEFORE ${days[idx]}?",
+                                inputMode = InputMode.MULTIPLE_CHOICE,
+                                correctAnswer = correct,
+                                choices = (distractors + correct).shuffled(rng),
+                                explanation = "$correct comes just before ${days[idx]}."
+                            )
+                        }
                     }
                     else -> {
-                        val correct = days[(idx + 2) % 7]
+                        val jump = if (rng.nextBoolean()) 2 else 3
+                        val correct = days[(idx + jump) % 7]
                         val distractors = days.filter { it != correct }.shuffled(rng).take(3)
                         MathQuestion(
                             id = id,
                             categoryId = "calendar_dates",
                             level = 1,
-                            relativeScale = 0.72,
-                            prompt = "Today is ${days[idx]}. What day will it be in 2 days' time?",
+                            relativeScale = DifficultyPhasing.calibratedScale(0.76 + (jump - 2) * 0.12, targetScale),
+                            prompt = "Today is ${days[idx]}. What day will it be in $jump days' time?",
                             inputMode = InputMode.MULTIPLE_CHOICE,
                             correctAnswer = correct,
                             choices = (distractors + correct).shuffled(rng),
-                            explanation = "2 days after ${days[idx]} is $correct."
+                            explanation = "$jump days after ${days[idx]} is $correct."
                         )
                     }
                 }
             }
             2 -> {
-                val roll = rng.nextInt(100)
-                when {
-                    roll < 34 -> {
-                        // UK Seasons by month
-                        val monthName = months[rng.nextInt(months.size)].first
-                        val correct = monthSeasons.getValue(monthName)
-                        MathQuestion(
-                            id = id,
-                            categoryId = "calendar_dates",
-                            level = 2,
-                            relativeScale = 0.54,
-                            prompt = "Which UK season is $monthName in?",
-                            inputMode = InputMode.MULTIPLE_CHOICE,
-                            correctAnswer = correct,
-                            choices = seasons.shuffled(rng),
-                            explanation = "In the UK, $monthName is in $correct."
-                        )
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                when (tier) {
+                    0 -> {
+                        when (rng.nextInt(3)) {
+                            0 -> {
+                                // Core calendar facts
+                                when (rng.nextInt(3)) {
+                                    0 -> MathQuestion(
+                                        id = id,
+                                        categoryId = "calendar_dates",
+                                        level = 2,
+                                        relativeScale = DifficultyPhasing.calibratedScale(0.16, targetScale),
+                                        prompt = "How many days are there in 1 full week?",
+                                        inputMode = InputMode.NUMBER_PAD,
+                                        correctAnswer = "7",
+                                        unitSuffix = "days",
+                                        explanation = "Every week has 7 days (Monday to Sunday)."
+                                    )
+                                    1 -> MathQuestion(
+                                        id = id,
+                                        categoryId = "calendar_dates",
+                                        level = 2,
+                                        relativeScale = DifficultyPhasing.calibratedScale(0.20, targetScale),
+                                        prompt = "How many months are there in 1 year?",
+                                        inputMode = InputMode.NUMBER_PAD,
+                                        correctAnswer = "12",
+                                        unitSuffix = "months",
+                                        explanation = "There are 12 months in a year, from January to December."
+                                    )
+                                    else -> MathQuestion(
+                                        id = id,
+                                        categoryId = "calendar_dates",
+                                        level = 2,
+                                        relativeScale = DifficultyPhasing.calibratedScale(0.18, targetScale),
+                                        prompt = "How many seasons are there in 1 year?",
+                                        inputMode = InputMode.NUMBER_PAD,
+                                        correctAnswer = "4",
+                                        unitSuffix = "seasons",
+                                        explanation = "There are 4 seasons: Spring, Summer, Autumn, and Winter."
+                                    )
+                                }
+                            }
+                            1 -> {
+                                val sIdx = rng.nextInt(seasons.size)
+                                val correct = seasons[(sIdx + 1) % 4]
+                                MathQuestion(
+                                    id = id,
+                                    categoryId = "calendar_dates",
+                                    level = 2,
+                                    relativeScale = DifficultyPhasing.calibratedScale(0.24, targetScale),
+                                    prompt = "Which season comes right AFTER ${seasons[sIdx]}?",
+                                    inputMode = InputMode.MULTIPLE_CHOICE,
+                                    correctAnswer = correct,
+                                    choices = seasons.shuffled(rng),
+                                    explanation = "The UK seasons go Spring → Summer → Autumn → Winter, so $correct comes after ${seasons[sIdx]}."
+                                )
+                            }
+                            else -> {
+                                val idx = rng.nextInt(0, 10)
+                                val correct = months[idx + 1].first
+                                val distractors = months.map { it.first }.filter { it != correct }.shuffled(rng).take(3)
+                                MathQuestion(
+                                    id = id,
+                                    categoryId = "calendar_dates",
+                                    level = 2,
+                                    relativeScale = DifficultyPhasing.calibratedScale(0.28, targetScale),
+                                    prompt = "Which month comes right AFTER ${months[idx].first}?",
+                                    inputMode = InputMode.MULTIPLE_CHOICE,
+                                    correctAnswer = correct,
+                                    choices = (distractors + correct).shuffled(rng),
+                                    explanation = "$correct follows ${months[idx].first}."
+                                )
+                            }
+                        }
                     }
-                    roll < 54 -> {
-                        // Next or previous season
-                        val sIdx = rng.nextInt(seasons.size)
-                        val askBefore = targetScale > 0.55 && rng.nextBoolean()
-                        val correct = seasons[(sIdx + if (askBefore) 3 else 1) % 4]
-                        MathQuestion(
-                            id = id,
-                            categoryId = "calendar_dates",
-                            level = 2,
-                            relativeScale = if (askBefore) 0.56 else 0.36,
-                            prompt = if (askBefore) "Which season comes just BEFORE ${seasons[sIdx]}?"
-                            else "Which season comes right AFTER ${seasons[sIdx]}?",
-                            inputMode = InputMode.MULTIPLE_CHOICE,
-                            correctAnswer = correct,
-                            choices = seasons.shuffled(rng),
-                            explanation = "The UK seasons go Spring → Summer → Autumn → Winter, so the answer is $correct."
-                        )
-                    }
-                    roll < 90 -> {
-                        // Month after or before
-                        val idx = rng.nextInt(months.size)
-                        val askBefore = targetScale > 0.50 && rng.nextBoolean()
-                        val targetIdx = if (askBefore) (idx + 11) % 12 else (idx + 1) % 12
-                        val correct = months[targetIdx].first
-                        val distractors = months.map { it.first }.filter { it != correct }.shuffled(rng).take(3)
-                        MathQuestion(
-                            id = id,
-                            categoryId = "calendar_dates",
-                            level = 2,
-                            relativeScale = if (askBefore) 0.64 else 0.44,
-                            prompt = if (askBefore) "Which month comes just BEFORE ${months[idx].first}?"
-                            else "Which month comes right AFTER ${months[idx].first}?",
-                            inputMode = InputMode.MULTIPLE_CHOICE,
-                            correctAnswer = correct,
-                            choices = (distractors + correct).shuffled(rng),
-                            explanation = if (askBefore) "$correct comes before ${months[idx].first}."
-                            else "$correct follows ${months[idx].first}."
-                        )
+                    1 -> {
+                        if (rng.nextInt(100) < 55) {
+                            val monthName = months[rng.nextInt(months.size)].first
+                            val correct = monthSeasons.getValue(monthName)
+                            MathQuestion(
+                                id = id,
+                                categoryId = "calendar_dates",
+                                level = 2,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.52, targetScale),
+                                prompt = "Which UK season is $monthName in?",
+                                inputMode = InputMode.MULTIPLE_CHOICE,
+                                correctAnswer = correct,
+                                choices = seasons.shuffled(rng),
+                                explanation = "In the UK, $monthName is in $correct."
+                            )
+                        } else {
+                            val idx = rng.nextInt(months.size)
+                            val askBefore = rng.nextBoolean()
+                            val targetIdx = if (askBefore) (idx + 11) % 12 else (idx + 1) % 12
+                            val correct = months[targetIdx].first
+                            val distractors = months.map { it.first }.filter { it != correct }.shuffled(rng).take(3)
+                            MathQuestion(
+                                id = id,
+                                categoryId = "calendar_dates",
+                                level = 2,
+                                relativeScale = DifficultyPhasing.calibratedScale(if (askBefore) 0.58 else 0.46, targetScale),
+                                prompt = if (askBefore) "Which month comes just BEFORE ${months[idx].first}?"
+                                else "Which month comes right AFTER ${months[idx].first}?",
+                                inputMode = InputMode.MULTIPLE_CHOICE,
+                                correctAnswer = correct,
+                                choices = (distractors + correct).shuffled(rng),
+                                explanation = if (askBefore) "$correct comes before ${months[idx].first}."
+                                else "$correct follows ${months[idx].first}."
+                            )
+                        }
                     }
                     else -> {
                         when (rng.nextInt(3)) {
-                            0 -> MathQuestion(
-                                id = id,
-                                categoryId = "calendar_dates",
-                                level = 2,
-                                relativeScale = 0.34,
-                                prompt = "How many days are there in 1 full week?",
-                                inputMode = InputMode.NUMBER_PAD,
-                                correctAnswer = "7",
-                                unitSuffix = "days",
-                                explanation = "Every week has 7 days (Monday to Sunday)."
-                            )
-                            1 -> MathQuestion(
-                                id = id,
-                                categoryId = "calendar_dates",
-                                level = 2,
-                                relativeScale = 0.38,
-                                prompt = "How many months are there in 1 year?",
-                                inputMode = InputMode.NUMBER_PAD,
-                                correctAnswer = "12",
-                                unitSuffix = "months",
-                                explanation = "There are 12 months in a year, from January to December."
-                            )
-                            else -> MathQuestion(
-                                id = id,
-                                categoryId = "calendar_dates",
-                                level = 2,
-                                relativeScale = 0.32,
-                                prompt = "How many seasons are there in 1 year?",
-                                inputMode = InputMode.NUMBER_PAD,
-                                correctAnswer = "4",
-                                unitSuffix = "seasons",
-                                explanation = "There are 4 seasons: Spring, Summer, Autumn, and Winter."
-                            )
+                            0 -> {
+                                val trickyMonths = listOf("March", "May", "September", "November", "February", "December")
+                                val monthName = trickyMonths[rng.nextInt(trickyMonths.size)]
+                                val correct = monthSeasons.getValue(monthName)
+                                MathQuestion(
+                                    id = id,
+                                    categoryId = "calendar_dates",
+                                    level = 2,
+                                    relativeScale = DifficultyPhasing.calibratedScale(0.78, targetScale),
+                                    prompt = "Which UK season is $monthName in?",
+                                    inputMode = InputMode.MULTIPLE_CHOICE,
+                                    correctAnswer = correct,
+                                    choices = seasons.shuffled(rng),
+                                    explanation = "In the UK, $monthName is in $correct."
+                                )
+                            }
+                            1 -> {
+                                val sIdx = rng.nextInt(seasons.size)
+                                val correct = seasons[(sIdx + 3) % 4]
+                                MathQuestion(
+                                    id = id,
+                                    categoryId = "calendar_dates",
+                                    level = 2,
+                                    relativeScale = DifficultyPhasing.calibratedScale(0.74, targetScale),
+                                    prompt = "Which season comes just BEFORE ${seasons[sIdx]}?",
+                                    inputMode = InputMode.MULTIPLE_CHOICE,
+                                    correctAnswer = correct,
+                                    choices = seasons.shuffled(rng),
+                                    explanation = "The UK seasons go Spring → Summer → Autumn → Winter, so $correct comes before ${seasons[sIdx]}."
+                                )
+                            }
+                            else -> {
+                                val idx = rng.nextInt(months.size)
+                                val correct = months[(idx + 11) % 12].first
+                                val distractors = months.map { it.first }.filter { it != correct }.shuffled(rng).take(3)
+                                MathQuestion(
+                                    id = id,
+                                    categoryId = "calendar_dates",
+                                    level = 2,
+                                    relativeScale = DifficultyPhasing.calibratedScale(0.84, targetScale),
+                                    prompt = "Which month comes just BEFORE ${months[idx].first}?",
+                                    inputMode = InputMode.MULTIPLE_CHOICE,
+                                    correctAnswer = correct,
+                                    choices = (distractors + correct).shuffled(rng),
+                                    explanation = "$correct comes just before ${months[idx].first}."
+                                )
+                            }
                         }
                     }
                 }
@@ -202,14 +268,10 @@ object LowerExtraGenerators {
             3 -> {
                 val month = months[rng.nextInt(months.size)]
                 val startDow = rng.nextInt(7)
-                val mode = when {
-                    targetScale < 0.45 -> 0
-                    targetScale < 0.72 -> if (rng.nextBoolean()) 0 else 1
-                    else -> rng.nextInt(3)
-                }
-                when (mode) {
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                when (tier) {
                     0 -> {
-                        val targetDay = rng.nextInt(1, month.second + 1)
+                        val targetDay = DifficultyPhasing.phasedInt(1, 20, targetScale, rng)
                         val dowIdx = (startDow + targetDay - 1) % 7
                         val correct = days[dowIdx]
                         val distractors = days.filter { it != correct }.shuffled(rng).take(3)
@@ -217,7 +279,7 @@ object LowerExtraGenerators {
                             id = id,
                             categoryId = "calendar_dates",
                             level = 3,
-                            relativeScale = 0.42,
+                            relativeScale = DifficultyPhasing.calibratedScale(0.22, targetScale),
                             prompt = "Look at the calendar. What day of the week is the ${ordinal(targetDay)}?",
                             visual = QuestionVisual.CalendarDiagram(month.first, startDow, month.second, targetDay),
                             inputMode = InputMode.MULTIPLE_CHOICE,
@@ -233,7 +295,7 @@ object LowerExtraGenerators {
                             id = id,
                             categoryId = "calendar_dates",
                             level = 3,
-                            relativeScale = 0.64,
+                            relativeScale = DifficultyPhasing.calibratedScale(0.54, targetScale),
                             prompt = "What date is exactly 1 week AFTER the ${ordinal(targetDay)}?",
                             visual = QuestionVisual.CalendarDiagram(month.first, startDow, month.second, targetDay),
                             inputMode = InputMode.NUMBER_PAD,
@@ -242,44 +304,70 @@ object LowerExtraGenerators {
                         )
                     }
                     else -> {
-                        val targetDay = rng.nextInt(8, month.second + 1)
-                        val ans = targetDay - 7
-                        MathQuestion(
-                            id = id,
-                            categoryId = "calendar_dates",
-                            level = 3,
-                            relativeScale = 0.72,
-                            prompt = "What date was exactly 1 week BEFORE the ${ordinal(targetDay)}?",
-                            visual = QuestionVisual.CalendarDiagram(month.first, startDow, month.second, targetDay),
-                            inputMode = InputMode.NUMBER_PAD,
-                            correctAnswer = ans.toString(),
-                            explanation = "Subtracting 1 week (7 days) from $targetDay gives the ${ordinal(ans)}."
-                        )
+                        if (rng.nextBoolean()) {
+                            val targetDay = rng.nextInt(8, month.second + 1)
+                            val ans = targetDay - 7
+                            MathQuestion(
+                                id = id,
+                                categoryId = "calendar_dates",
+                                level = 3,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.80, targetScale),
+                                prompt = "What date was exactly 1 week BEFORE the ${ordinal(targetDay)}?",
+                                visual = QuestionVisual.CalendarDiagram(month.first, startDow, month.second, targetDay),
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = ans.toString(),
+                                explanation = "Subtracting 1 week (7 days) from $targetDay gives the ${ordinal(ans)}."
+                            )
+                        } else {
+                            val targetDay = rng.nextInt(1, month.second - 13)
+                            val ans = targetDay + 14
+                            MathQuestion(
+                                id = id,
+                                categoryId = "calendar_dates",
+                                level = 3,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.88, targetScale),
+                                prompt = "What date is exactly 2 weeks AFTER the ${ordinal(targetDay)}?",
+                                visual = QuestionVisual.CalendarDiagram(month.first, startDow, month.second, targetDay),
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = ans.toString(),
+                                explanation = "Adding 2 weeks (14 days) to $targetDay gives the ${ordinal(ans)}."
+                            )
+                        }
                     }
                 }
             }
             4 -> {
-                val roll = rng.nextInt(100)
-                when {
-                    roll < 52 -> {
-                        val month = months[rng.nextInt(months.size)]
-                        val askLeap = month.first == "February" && targetScale > 0.55 && rng.nextBoolean()
-                        val ans = if (askLeap) 29 else month.second
-                        MathQuestion(
-                            id = id,
-                            categoryId = "calendar_dates",
-                            level = 4,
-                            relativeScale = if (askLeap) 0.76 else 0.54,
-                            prompt = if (askLeap) "How many days does February have in a LEAP year?"
-                            else "How many days are there in ${month.first}?",
-                            inputMode = InputMode.MULTIPLE_CHOICE,
-                            correctAnswer = ans.toString(),
-                            choices = listOf("28", "29", "30", "31"),
-                            explanation = if (askLeap) "February has 29 days in a leap year."
-                            else "${month.first} has $ans days."
-                        )
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                when (tier) {
+                    0 -> {
+                        if (rng.nextInt(5) == 0) {
+                            MathQuestion(
+                                id = id,
+                                categoryId = "calendar_dates",
+                                level = 4,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.24, targetScale),
+                                prompt = "How many days are in a normal (non-leap) year?",
+                                inputMode = InputMode.MULTIPLE_CHOICE,
+                                correctAnswer = "365",
+                                choices = listOf("360", "364", "365", "366"),
+                                explanation = "A normal year has 365 days."
+                            )
+                        } else {
+                            val month = months[rng.nextInt(months.size)]
+                            MathQuestion(
+                                id = id,
+                                categoryId = "calendar_dates",
+                                level = 4,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.22 + if (month.second == 30) 0.10 else 0.0, targetScale),
+                                prompt = "How many days are there in ${month.first}?",
+                                inputMode = InputMode.MULTIPLE_CHOICE,
+                                correctAnswer = month.second.toString(),
+                                choices = listOf("28", "29", "30", "31"),
+                                explanation = "${month.first} has ${month.second} days."
+                            )
+                        }
                     }
-                    roll < 86 -> {
+                    1 -> {
                         val askThirty = rng.nextBoolean()
                         val thirtyMonths = months.filter { it.second == 30 }.map { it.first }
                         val thirtyOneMonths = months.filter { it.second == 31 }.map { it.first }
@@ -292,7 +380,7 @@ object LowerExtraGenerators {
                             id = id,
                             categoryId = "calendar_dates",
                             level = 4,
-                            relativeScale = 0.68,
+                            relativeScale = DifficultyPhasing.calibratedScale(0.56, targetScale),
                             prompt = if (askThirty) "Which of these months has exactly 30 days?"
                             else "Which of these months has 31 days?",
                             inputMode = InputMode.MULTIPLE_CHOICE,
@@ -303,97 +391,151 @@ object LowerExtraGenerators {
                         )
                     }
                     else -> {
-                        val leapYear = rng.nextBoolean()
-                        val ans = if (leapYear) 366 else 365
-                        MathQuestion(
-                            id = id,
-                            categoryId = "calendar_dates",
-                            level = 4,
-                            relativeScale = if (leapYear) 0.80 else 0.62,
-                            prompt = if (leapYear) "How many days are in a LEAP year?"
-                            else "How many days are in a normal (non-leap) year?",
-                            inputMode = InputMode.MULTIPLE_CHOICE,
-                            correctAnswer = ans.toString(),
-                            choices = listOf("360", "364", "365", "366"),
-                            explanation = if (leapYear) "A leap year has an extra day in February, making 366 days."
-                            else "A normal year has 365 days."
-                        )
+                        when (rng.nextInt(3)) {
+                            0 -> MathQuestion(
+                                id = id,
+                                categoryId = "calendar_dates",
+                                level = 4,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.84, targetScale),
+                                prompt = "How many days does February have in a LEAP year?",
+                                inputMode = InputMode.MULTIPLE_CHOICE,
+                                correctAnswer = "29",
+                                choices = listOf("28", "29", "30", "31"),
+                                explanation = "February has 29 days in a leap year."
+                            )
+                            1 -> MathQuestion(
+                                id = id,
+                                categoryId = "calendar_dates",
+                                level = 4,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.88, targetScale),
+                                prompt = "How many days are in a LEAP year?",
+                                inputMode = InputMode.MULTIPLE_CHOICE,
+                                correctAnswer = "366",
+                                choices = listOf("360", "364", "365", "366"),
+                                explanation = "A leap year has an extra day in February, making 366 days."
+                            )
+                            else -> {
+                                val thirtyMonths = months.filter { it.second == 30 }.map { it.first }
+                                val correct = thirtyMonths[rng.nextInt(thirtyMonths.size)]
+                                val distractors = months.filter { it.second != 30 }.map { it.first }.shuffled(rng).take(3)
+                                MathQuestion(
+                                    id = id,
+                                    categoryId = "calendar_dates",
+                                    level = 4,
+                                    relativeScale = DifficultyPhasing.calibratedScale(0.78, targetScale),
+                                    prompt = "Which of these months has exactly 30 days?",
+                                    inputMode = InputMode.MULTIPLE_CHOICE,
+                                    correctAnswer = correct,
+                                    choices = (distractors + correct).shuffled(rng),
+                                    explanation = "30 days hath September, April, June, and November — so $correct has 30 days."
+                                )
+                            }
+                        }
                     }
                 }
             }
             else -> {
-                val mode = when {
-                    targetScale < 0.45 -> rng.nextInt(2)
-                    else -> rng.nextInt(4)
-                }
-                when (mode) {
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                when (tier) {
                     0 -> {
-                        val weeks = rng.nextInt(2, 13)
-                        val ans = weeks * 7
-                        MathQuestion(
-                            id = id,
-                            categoryId = "calendar_dates",
-                            level = 5,
-                            relativeScale = (0.42 + weeks * 0.04).coerceAtMost(0.90),
-                            prompt = "How many days are there in $weeks weeks?",
-                            inputMode = InputMode.NUMBER_PAD,
-                            correctAnswer = ans.toString(),
-                            unitSuffix = "days",
-                            explanation = "$weeks × 7 days = $ans days."
-                        )
+                        val weeks = DifficultyPhasing.phasedInt(2, 6, targetScale, rng)
+                        if (rng.nextBoolean()) {
+                            val ans = weeks * 7
+                            MathQuestion(
+                                id = id,
+                                categoryId = "calendar_dates",
+                                level = 5,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.18 + (weeks - 2) * 0.04, targetScale),
+                                prompt = "How many days are there in $weeks weeks?",
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = ans.toString(),
+                                unitSuffix = "days",
+                                explanation = "$weeks × 7 days = $ans days."
+                            )
+                        } else {
+                            val totalDays = weeks * 7
+                            MathQuestion(
+                                id = id,
+                                categoryId = "calendar_dates",
+                                level = 5,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.24 + (weeks - 2) * 0.04, targetScale),
+                                prompt = "How many full weeks is $totalDays days?",
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = weeks.toString(),
+                                unitSuffix = "weeks",
+                                explanation = "$totalDays ÷ 7 = $weeks weeks."
+                            )
+                        }
                     }
                     1 -> {
-                        val weeks = rng.nextInt(2, 13)
-                        val totalDays = weeks * 7
-                        MathQuestion(
-                            id = id,
-                            categoryId = "calendar_dates",
-                            level = 5,
-                            relativeScale = (0.48 + weeks * 0.035).coerceAtMost(0.90),
-                            prompt = "How many full weeks is $totalDays days?",
-                            inputMode = InputMode.NUMBER_PAD,
-                            correctAnswer = weeks.toString(),
-                            unitSuffix = "weeks",
-                            explanation = "$totalDays ÷ 7 = $weeks weeks."
-                        )
-                    }
-                    2 -> {
-                        val weeks = rng.nextInt(2, 8)
-                        val extraDays = rng.nextInt(1, 7)
-                        val ans = weeks * 7 + extraDays
-                        val dayWord = if (extraDays == 1) "day" else "days"
-                        MathQuestion(
-                            id = id,
-                            categoryId = "calendar_dates",
-                            level = 5,
-                            relativeScale = 0.78,
-                            prompt = "How many days altogether in $weeks weeks and $extraDays $dayWord?",
-                            inputMode = InputMode.NUMBER_PAD,
-                            correctAnswer = ans.toString(),
-                            unitSuffix = "days",
-                            explanation = "$weeks × 7 = ${weeks * 7}, plus $extraDays = $ans days."
-                        )
+                        if (rng.nextBoolean()) {
+                            val weeks = rng.nextInt(5, 11)
+                            val totalDays = weeks * 7
+                            MathQuestion(
+                                id = id,
+                                categoryId = "calendar_dates",
+                                level = 5,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.52, targetScale),
+                                prompt = "How many full weeks is $totalDays days?",
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = weeks.toString(),
+                                unitSuffix = "weeks",
+                                explanation = "$totalDays ÷ 7 = $weeks weeks."
+                            )
+                        } else {
+                            val longMonths = months.filter { it.second >= 30 }
+                            val month = longMonths[rng.nextInt(longMonths.size)]
+                            val startDay = rng.nextInt(2, 16)
+                            val gap = rng.nextInt(6, 15)
+                            val endDay = startDay + gap
+                            val events = listOf("A holiday", "A school camp", "A book festival", "A frog-watching trip")
+                            val event = events[rng.nextInt(events.size)]
+                            MathQuestion(
+                                id = id,
+                                categoryId = "calendar_dates",
+                                level = 5,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.58, targetScale),
+                                prompt = "$event starts on ${ordinal(startDay)} ${month.first} and ends on ${ordinal(endDay)} ${month.first}. How many days later is that?",
+                                visual = QuestionVisual.CalendarDiagram(month.first, rng.nextInt(7), month.second, startDay),
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = gap.toString(),
+                                unitSuffix = "days",
+                                explanation = "$endDay − $startDay = $gap days."
+                            )
+                        }
                     }
                     else -> {
-                        val longMonths = months.filter { it.second >= 30 }
-                        val month = longMonths[rng.nextInt(longMonths.size)]
-                        val startDay = rng.nextInt(2, 16)
-                        val gap = rng.nextInt(6, month.second - startDay + 1)
-                        val endDay = startDay + gap
-                        val events = listOf("A holiday", "A school camp", "A book festival", "A frog-watching trip")
-                        val event = events[rng.nextInt(events.size)]
-                        MathQuestion(
-                            id = id,
-                            categoryId = "calendar_dates",
-                            level = 5,
-                            relativeScale = 0.74,
-                            prompt = "$event starts on ${ordinal(startDay)} ${month.first} and ends on ${ordinal(endDay)} ${month.first}. How many days later is that?",
-                            visual = QuestionVisual.CalendarDiagram(month.first, rng.nextInt(7), month.second, startDay),
-                            inputMode = InputMode.NUMBER_PAD,
-                            correctAnswer = gap.toString(),
-                            unitSuffix = "days",
-                            explanation = "$endDay − $startDay = $gap days."
-                        )
+                        if (rng.nextInt(3) < 2) {
+                            val weeks = rng.nextInt(3, 10)
+                            val extraDays = rng.nextInt(1, 7)
+                            val ans = weeks * 7 + extraDays
+                            val dayWord = if (extraDays == 1) "day" else "days"
+                            MathQuestion(
+                                id = id,
+                                categoryId = "calendar_dates",
+                                level = 5,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.84, targetScale),
+                                prompt = "How many days altogether in $weeks weeks and $extraDays $dayWord?",
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = ans.toString(),
+                                unitSuffix = "days",
+                                explanation = "$weeks × 7 = ${weeks * 7}, plus $extraDays = $ans days."
+                            )
+                        } else {
+                            val weeks = rng.nextInt(8, 13)
+                            val ans = weeks * 7
+                            MathQuestion(
+                                id = id,
+                                categoryId = "calendar_dates",
+                                level = 5,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.78, targetScale),
+                                prompt = "How many days are there in $weeks weeks?",
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = ans.toString(),
+                                unitSuffix = "days",
+                                explanation = "$weeks × 7 days = $ans days."
+                            )
+                        }
                     }
                 }
             }
@@ -405,22 +547,25 @@ object LowerExtraGenerators {
         val id = UUID.randomUUID().toString()
         return when (level) {
             1 -> {
-                val maxMl = if (targetScale < 0.45) {
-                    listOf(500, 600)[rng.nextInt(2)]
-                } else {
-                    listOf(500, 600, 800, 1000)[rng.nextInt(4)]
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                val maxMl = when (tier) {
+                    0 -> listOf(400, 500)[rng.nextInt(2)]
+                    1 -> listOf(600, 800)[rng.nextInt(2)]
+                    else -> listOf(800, 1000)[rng.nextInt(2)]
                 }
-                val ml = rng.nextInt(1, maxMl / 100 + 1) * 100
+                val maxSteps = maxMl / 100
+                val ml = DifficultyPhasing.phasedInt(1, maxSteps, targetScale, rng) * 100
                 val prompts = listOf(
                     "How much water is in the measuring jug?",
                     "How many millilitres of liquid are in this jug?",
                     "Read the volume shown on the measuring jug."
                 )
+                val fraction = (tier * 0.35 + (ml.toDouble() / 1000.0) * 0.25).coerceIn(0.10, 0.95)
                 MathQuestion(
                     id = id,
                     categoryId = "capacity_jugs",
                     level = 1,
-                    relativeScale = (0.22 + (maxMl / 1000.0) * 0.28).coerceAtMost(0.55),
+                    relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                     prompt = prompts[rng.nextInt(prompts.size)],
                     visual = QuestionVisual.BeakerDiagram(maxMl = maxMl, stepMl = 100, filledMl = ml, minorStepMl = 100),
                     inputMode = InputMode.NUMBER_PAD,
@@ -430,24 +575,31 @@ object LowerExtraGenerators {
                 )
             }
             2 -> {
-                val maxMl = if (targetScale < 0.50) {
-                    listOf(400, 500)[rng.nextInt(2)]
-                } else {
-                    listOf(500, 600, 700)[rng.nextInt(3)]
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                val maxMl = when (tier) {
+                    0 -> listOf(300, 400)[rng.nextInt(2)]
+                    1 -> listOf(400, 500)[rng.nextInt(2)]
+                    else -> listOf(600, 700, 800)[rng.nextInt(3)]
                 }
                 val maxTicks = maxMl / 50
-                val ticks = if (rng.nextFloat() < 0.72f) {
-                    val oddTicks = (1..maxTicks).filter { it % 2 == 1 }
-                    oddTicks[rng.nextInt(oddTicks.size)]
-                } else {
-                    rng.nextInt(1, maxTicks + 1)
+                val ticks = when (tier) {
+                    0 -> rng.nextInt(1, maxTicks)
+                    else -> {
+                        val oddTicks = (1..maxTicks).filter { it % 2 == 1 }
+                        oddTicks[rng.nextInt(oddTicks.size)]
+                    }
                 }
                 val ml = ticks * 50
+                val fraction = when (tier) {
+                    0 -> if (ml % 100 == 0) 0.16 else 0.30
+                    1 -> 0.56
+                    else -> 0.84
+                }
                 MathQuestion(
                     id = id,
                     categoryId = "capacity_jugs",
                     level = 2,
-                    relativeScale = if (ml % 100 != 0) 0.60 else 0.36,
+                    relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                     prompt = "Each unlabelled mark is halfway between 100s (50 ml). How much liquid is in the jug?",
                     visual = QuestionVisual.BeakerDiagram(maxMl = maxMl, stepMl = 100, filledMl = ml, minorStepMl = 50),
                     inputMode = InputMode.NUMBER_PAD,
@@ -457,24 +609,39 @@ object LowerExtraGenerators {
                 )
             }
             3 -> {
-                val maxMl = listOf(300, 400, 500)[rng.nextInt(3)]
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                val maxMl = when (tier) {
+                    0 -> listOf(200, 300)[rng.nextInt(2)]
+                    1 -> listOf(300, 400)[rng.nextInt(2)]
+                    else -> listOf(400, 500)[rng.nextInt(2)]
+                }
                 val maxTicks = maxMl / 25
-                val ticks = if (rng.nextFloat() < 0.75f) {
-                    val quarterTicks = (1 until maxTicks).filter { it % 4 != 0 }
-                    quarterTicks[rng.nextInt(quarterTicks.size)]
-                } else {
-                    rng.nextInt(2, maxTicks)
+                val ticks = when (tier) {
+                    0 -> {
+                        val easyTicks = (1 until maxTicks).filter { it % 2 == 0 || it <= 3 }
+                        easyTicks[rng.nextInt(easyTicks.size)]
+                    }
+                    1 -> {
+                        val quarterTicks = (1 until maxTicks).filter { it % 4 != 0 }
+                        quarterTicks[rng.nextInt(quarterTicks.size)]
+                    }
+                    else -> {
+                        val oddQuarterTicks = (3 until maxTicks).filter { it % 2 == 1 }
+                        oddQuarterTicks[rng.nextInt(oddQuarterTicks.size)]
+                    }
                 }
                 val ml = ticks * 25
+                val fraction = when {
+                    tier == 0 && ml % 50 == 0 -> 0.22
+                    tier == 0 -> 0.34
+                    tier == 1 -> 0.58
+                    else -> 0.86
+                }
                 MathQuestion(
                     id = id,
                     categoryId = "capacity_jugs",
                     level = 3,
-                    relativeScale = when {
-                        ml % 100 == 0 -> 0.42
-                        ml % 50 == 0 -> 0.60
-                        else -> 0.80
-                    },
+                    relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                     prompt = "What volume (in ml) is shown in this jug?",
                     visual = QuestionVisual.BeakerDiagram(maxMl = maxMl, stepMl = 100, filledMl = ml, minorStepMl = 25),
                     inputMode = InputMode.NUMBER_PAD,
@@ -484,129 +651,188 @@ object LowerExtraGenerators {
                 )
             }
             4 -> {
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
                 val toMl = rng.nextBoolean()
-                if (toMl) {
-                    val easyLitres = listOf(
-                        "1" to 1000, "2" to 2000, "3" to 3000, "4" to 4000, "5" to 5000,
-                        "6" to 6000, "7" to 7000, "8" to 8000, "0.5" to 500, "1.5" to 1500, "2.5" to 2500
-                    )
-                    val trickyLitres = listOf(
-                        "0.25" to 250, "0.75" to 750, "1.25" to 1250, "1.75" to 1750,
-                        "2.25" to 2250, "3.5" to 3500, "4.5" to 4500, "0.2" to 200,
-                        "0.4" to 400, "0.6" to 600, "0.8" to 800, "1.2" to 1200,
-                        "1.8" to 1800, "2.4" to 2400
-                    )
-                    val pool = if (targetScale < 0.48) easyLitres else easyLitres + trickyLitres
-                    val (lStr, ml) = pool[rng.nextInt(pool.size)]
-                    val unitWord = if (lStr == "1") "litre" else "litres"
-                    MathQuestion(
-                        id = id,
-                        categoryId = "capacity_jugs",
-                        level = 4,
-                        relativeScale = if (lStr.contains(".")) 0.72 else 0.42,
-                        prompt = "Convert litres to millilitres",
-                        expression = "$lStr $unitWord = ? ml",
-                        inputMode = InputMode.NUMBER_PAD,
-                        correctAnswer = ml.toString(),
-                        unitSuffix = "ml",
-                        explanation = "1 litre = 1,000 ml, so $lStr $unitWord = $ml ml."
-                    )
-                } else {
-                    val useDecimal = targetScale >= 0.55 && rng.nextBoolean()
-                    if (!useDecimal) {
+                when (tier) {
+                    0 -> {
                         val litres = rng.nextInt(1, 10)
                         val ml = litres * 1000
-                        MathQuestion(
-                            id = id,
-                            categoryId = "capacity_jugs",
-                            level = 4,
-                            relativeScale = 0.46,
-                            prompt = "Convert millilitres to litres",
-                            expression = "$ml ml = ? litres",
-                            inputMode = InputMode.NUMBER_PAD,
-                            correctAnswer = litres.toString(),
-                            unitSuffix = "l",
-                            explanation = "Divide by 1,000: $ml ml = $litres ${if (litres == 1) "litre" else "litres"}."
+                        val unitWord = if (litres == 1) "litre" else "litres"
+                        if (toMl) {
+                            MathQuestion(
+                                id = id,
+                                categoryId = "capacity_jugs",
+                                level = 4,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.20, targetScale),
+                                prompt = "Convert litres to millilitres",
+                                expression = "$litres $unitWord = ? ml",
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = ml.toString(),
+                                unitSuffix = "ml",
+                                explanation = "1 litre = 1,000 ml, so $litres $unitWord = $ml ml."
+                            )
+                        } else {
+                            MathQuestion(
+                                id = id,
+                                categoryId = "capacity_jugs",
+                                level = 4,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.26, targetScale),
+                                prompt = "Convert millilitres to litres",
+                                expression = "$ml ml = ? litres",
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = litres.toString(),
+                                unitSuffix = "l",
+                                explanation = "Divide by 1,000: $ml ml = $litres $unitWord."
+                            )
+                        }
+                    }
+                    1 -> {
+                        val halfPairs = listOf(
+                            "0.5" to 500, "1.5" to 1500, "2.5" to 2500, "3.5" to 3500,
+                            "4.5" to 4500, "5.5" to 5500, "6.5" to 6500
                         )
-                    } else {
-                        val decPairs = listOf(
-                            500 to "0.5", 1500 to "1.5", 2500 to "2.5", 3500 to "3.5", 4500 to "4.5",
-                            250 to "0.25", 750 to "0.75", 1250 to "1.25", 1750 to "1.75",
-                            1200 to "1.2", 1800 to "1.8", 2400 to "2.4"
+                        val (lStr, ml) = halfPairs[rng.nextInt(halfPairs.size)]
+                        if (toMl) {
+                            MathQuestion(
+                                id = id,
+                                categoryId = "capacity_jugs",
+                                level = 4,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.52, targetScale),
+                                prompt = "Convert litres to millilitres",
+                                expression = "$lStr litres = ? ml",
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = ml.toString(),
+                                unitSuffix = "ml",
+                                explanation = "1 litre = 1,000 ml, so $lStr litres = $ml ml."
+                            )
+                        } else {
+                            MathQuestion(
+                                id = id,
+                                categoryId = "capacity_jugs",
+                                level = 4,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.58, targetScale),
+                                prompt = "Convert millilitres to litres (use a decimal point)",
+                                expression = "$ml ml = ? litres",
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = lStr,
+                                allowDecimal = true,
+                                unitSuffix = "l",
+                                explanation = "$ml ÷ 1,000 = $lStr litres."
+                            )
+                        }
+                    }
+                    else -> {
+                        val trickyPairs = listOf(
+                            "0.25" to 250, "0.75" to 750, "1.25" to 1250, "1.75" to 1750,
+                            "2.25" to 2250, "0.2" to 200, "0.4" to 400, "0.6" to 600,
+                            "0.8" to 800, "1.2" to 1200, "1.8" to 1800, "2.4" to 2400
                         )
-                        val (ml, lStr) = decPairs[rng.nextInt(decPairs.size)]
-                        MathQuestion(
-                            id = id,
-                            categoryId = "capacity_jugs",
-                            level = 4,
-                            relativeScale = 0.78,
-                            prompt = "Convert millilitres to litres (use a decimal point)",
-                            expression = "$ml ml = ? litres",
-                            inputMode = InputMode.NUMBER_PAD,
-                            correctAnswer = lStr,
-                            allowDecimal = true,
-                            unitSuffix = "l",
-                            explanation = "$ml ÷ 1,000 = $lStr litres."
-                        )
+                        val (lStr, ml) = trickyPairs[rng.nextInt(trickyPairs.size)]
+                        if (toMl) {
+                            MathQuestion(
+                                id = id,
+                                categoryId = "capacity_jugs",
+                                level = 4,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.80, targetScale),
+                                prompt = "Convert litres to millilitres",
+                                expression = "$lStr litres = ? ml",
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = ml.toString(),
+                                unitSuffix = "ml",
+                                explanation = "1 litre = 1,000 ml, so $lStr litres = $ml ml."
+                            )
+                        } else {
+                            MathQuestion(
+                                id = id,
+                                categoryId = "capacity_jugs",
+                                level = 4,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.88, targetScale),
+                                prompt = "Convert millilitres to litres (use a decimal point)",
+                                expression = "$ml ml = ? litres",
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = lStr,
+                                allowDecimal = true,
+                                unitSuffix = "l",
+                                explanation = "$ml ÷ 1,000 = $lStr litres."
+                            )
+                        }
                     }
                 }
             }
             else -> {
-                val mode = rng.nextInt(4)
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
                 val drinks = listOf("apple juice", "lemonade", "water", "orange squash")
                 val drink = drinks[rng.nextInt(drinks.size)]
-                when (mode) {
+                when (tier) {
                     0 -> {
-                        val startMl = rng.nextInt(10, 21) * 50 // 500..1000 in 50ml steps
-                        val maxPourSteps = (startMl - 100) / 50
-                        val pourMl = rng.nextInt(2, maxPourSteps + 1) * 50
-                        val left = startMl - pourMl
-                        MathQuestion(
-                            id = id,
-                            categoryId = "capacity_jugs",
-                            level = 5,
-                            relativeScale = 0.74,
-                            prompt = "A jug holds $startMl ml of $drink. You pour out $pourMl ml into a glass. How much is left?",
-                            visual = QuestionVisual.BeakerDiagram(maxMl = 1000, stepMl = 200, filledMl = startMl, minorStepMl = 50),
-                            inputMode = InputMode.NUMBER_PAD,
-                            correctAnswer = left.toString(),
-                            unitSuffix = "ml",
-                            explanation = "$startMl ml − $pourMl ml = $left ml remaining."
-                        )
+                        if (rng.nextBoolean()) {
+                            val startMl = rng.nextInt(2, 6) * 100
+                            val addMl = rng.nextInt(1, (1000 - startMl) / 100 + 1) * 100
+                            val total = startMl + addMl
+                            MathQuestion(
+                                id = id,
+                                categoryId = "capacity_jugs",
+                                level = 5,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.22, targetScale),
+                                prompt = "A jug has $startMl ml of $drink. You pour in $addMl ml more. How much is in the jug now?",
+                                visual = QuestionVisual.BeakerDiagram(maxMl = 1000, stepMl = 200, filledMl = startMl, minorStepMl = 50),
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = total.toString(),
+                                unitSuffix = "ml",
+                                explanation = "$startMl ml + $addMl ml = $total ml."
+                            )
+                        } else {
+                            val startMl = rng.nextInt(5, 10) * 100
+                            val pourMl = rng.nextInt(1, startMl / 100) * 100
+                            val left = startMl - pourMl
+                            MathQuestion(
+                                id = id,
+                                categoryId = "capacity_jugs",
+                                level = 5,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.28, targetScale),
+                                prompt = "A jug holds $startMl ml of $drink. You pour out $pourMl ml into a glass. How much is left?",
+                                visual = QuestionVisual.BeakerDiagram(maxMl = 1000, stepMl = 200, filledMl = startMl, minorStepMl = 50),
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = left.toString(),
+                                unitSuffix = "ml",
+                                explanation = "$startMl ml − $pourMl ml = $left ml remaining."
+                            )
+                        }
                     }
                     1 -> {
-                        val startMl = rng.nextInt(3, 13) * 50 // 150..600
-                        val maxAddSteps = (1000 - startMl) / 50
-                        val addMl = rng.nextInt(2, maxAddSteps + 1) * 50
-                        val total = startMl + addMl
-                        MathQuestion(
-                            id = id,
-                            categoryId = "capacity_jugs",
-                            level = 5,
-                            relativeScale = 0.70,
-                            prompt = "A jug has $startMl ml of $drink. You pour in $addMl ml more. How much is in the jug now?",
-                            visual = QuestionVisual.BeakerDiagram(maxMl = 1000, stepMl = 200, filledMl = startMl, minorStepMl = 50),
-                            inputMode = InputMode.NUMBER_PAD,
-                            correctAnswer = total.toString(),
-                            unitSuffix = "ml",
-                            explanation = "$startMl ml + $addMl ml = $total ml."
-                        )
-                    }
-                    2 -> {
-                        val startMl = rng.nextInt(3, 19) * 50 // 150..900
-                        val needed = 1000 - startMl
-                        MathQuestion(
-                            id = id,
-                            categoryId = "capacity_jugs",
-                            level = 5,
-                            relativeScale = 0.78,
-                            prompt = "This 1-litre jug holds $startMl ml of $drink. How many more ml are needed to fill it to 1 litre?",
-                            visual = QuestionVisual.BeakerDiagram(maxMl = 1000, stepMl = 200, filledMl = startMl, minorStepMl = 50),
-                            inputMode = InputMode.NUMBER_PAD,
-                            correctAnswer = needed.toString(),
-                            unitSuffix = "ml",
-                            explanation = "1 litre = 1,000 ml. 1,000 ml − $startMl ml = $needed ml."
-                        )
+                        if (rng.nextBoolean()) {
+                            val startMl = rng.nextInt(10, 20) * 50
+                            val maxPourSteps = (startMl - 100) / 50
+                            val pourMl = rng.nextInt(3, maxPourSteps + 1) * 50
+                            val left = startMl - pourMl
+                            MathQuestion(
+                                id = id,
+                                categoryId = "capacity_jugs",
+                                level = 5,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.54, targetScale),
+                                prompt = "A jug holds $startMl ml of $drink. You pour out $pourMl ml into a glass. How much is left?",
+                                visual = QuestionVisual.BeakerDiagram(maxMl = 1000, stepMl = 200, filledMl = startMl, minorStepMl = 50),
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = left.toString(),
+                                unitSuffix = "ml",
+                                explanation = "$startMl ml − $pourMl ml = $left ml remaining."
+                            )
+                        } else {
+                            val startMl = rng.nextInt(3, 19) * 50
+                            val needed = 1000 - startMl
+                            MathQuestion(
+                                id = id,
+                                categoryId = "capacity_jugs",
+                                level = 5,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.60, targetScale),
+                                prompt = "This 1-litre jug holds $startMl ml of $drink. How many more ml are needed to fill it to 1 litre?",
+                                visual = QuestionVisual.BeakerDiagram(maxMl = 1000, stepMl = 200, filledMl = startMl, minorStepMl = 50),
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = needed.toString(),
+                                unitSuffix = "ml",
+                                explanation = "1 litre = 1,000 ml. 1,000 ml − $startMl ml = $needed ml."
+                            )
+                        }
                     }
                     else -> {
                         val options = listOf(
@@ -615,12 +841,13 @@ object LowerExtraGenerators {
                             Triple(4, 150, 600), Triple(4, 200, 800), Triple(4, 250, 1000),
                             Triple(5, 100, 500), Triple(5, 150, 750), Triple(5, 200, 1000)
                         )
-                        val (cups, perCup, totalMl) = options[rng.nextInt(options.size)]
+                        val pick = DifficultyPhasing.pickOrdered(options, targetScale, rng)
+                        val (cups, perCup, totalMl) = pick.value
                         MathQuestion(
                             id = id,
                             categoryId = "capacity_jugs",
                             level = 5,
-                            relativeScale = 0.84,
+                            relativeScale = DifficultyPhasing.calibratedScale(0.84, targetScale),
                             prompt = "$totalMl ml of $drink is shared equally into $cups glasses. How many ml go in each glass?",
                             visual = QuestionVisual.BeakerDiagram(maxMl = 1000, stepMl = 200, filledMl = totalMl, minorStepMl = 50),
                             inputMode = InputMode.NUMBER_PAD,
@@ -644,6 +871,7 @@ object LowerExtraGenerators {
         )
         return when (level) {
             1 -> {
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
                 val easyTurns = listOf(
                     Triple(90, "Quarter turn", "A quarter turn is 1 of 4 equal turns (a right angle, 90°)."),
                     Triple(180, "Half turn", "A half turn turns you to face the opposite way (180°).")
@@ -652,17 +880,25 @@ object LowerExtraGenerators {
                     Triple(270, "Three-quarter turn", "A three-quarter turn is 3 quarter turns (270°)."),
                     Triple(360, "Full turn", "A full turn brings you right back to the start (360°).")
                 )
-                val pool = if (targetScale < 0.42) easyTurns else easyTurns + harderTurns
-                val (deg, label, exp) = pool[rng.nextInt(pool.size)]
+                val (deg, label, exp) = when (tier) {
+                    0 -> easyTurns[rng.nextInt(easyTurns.size)]
+                    1 -> (easyTurns + harderTurns)[rng.nextInt(4)]
+                    else -> harderTurns[rng.nextInt(harderTurns.size)]
+                }
                 val startDeg = fourDirs[rng.nextInt(4)].first
-                val cw = if (deg == 360 || targetScale < 0.35) true else rng.nextBoolean()
+                val cw = if (deg == 360 || tier == 0) true else rng.nextBoolean()
                 val signedDeg = if (cw) deg else -deg
                 val choices = listOf("Quarter turn", "Half turn", "Three-quarter turn", "Full turn")
+                val fraction = when (tier) {
+                    0 -> if (deg == 90) 0.18 else 0.28
+                    1 -> 0.54
+                    else -> if (cw) 0.78 else 0.88
+                }
                 MathQuestion(
                     id = id,
                     categoryId = "turns_compass",
                     level = 1,
-                    relativeScale = if (deg == 90 || deg == 180) 0.30 else 0.58,
+                    relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                     prompt = "What size turn is shown on the compass?",
                     visual = QuestionVisual.CompassDiagram(
                         showEightPoints = false,
@@ -678,11 +914,8 @@ object LowerExtraGenerators {
             }
             2 -> {
                 val start = fourDirs[rng.nextInt(4)]
-                val mode = when {
-                    targetScale < 0.42 -> if (rng.nextFloat() < 0.6f) 0 else 2
-                    else -> rng.nextInt(3)
-                }
-                when (mode) {
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                when (tier) {
                     0 -> {
                         val endDeg = (start.first + 90) % 360
                         val ans = fourDirs.first { it.first == endDeg }.second
@@ -690,7 +923,7 @@ object LowerExtraGenerators {
                             id = id,
                             categoryId = "turns_compass",
                             level = 2,
-                            relativeScale = 0.36,
+                            relativeScale = DifficultyPhasing.calibratedScale(0.22, targetScale),
                             prompt = "You face ${start.second} and make a quarter turn clockwise. Which way do you face now?",
                             visual = QuestionVisual.CompassDiagram(showEightPoints = false, startDirectionDeg = start.first, turnDeg = 90, showTurnArc = true),
                             inputMode = InputMode.MULTIPLE_CHOICE,
@@ -700,22 +933,6 @@ object LowerExtraGenerators {
                         )
                     }
                     1 -> {
-                        val endDeg = (start.first + 270) % 360
-                        val ans = fourDirs.first { it.first == endDeg }.second
-                        MathQuestion(
-                            id = id,
-                            categoryId = "turns_compass",
-                            level = 2,
-                            relativeScale = 0.58,
-                            prompt = "You face ${start.second} and make a quarter turn anticlockwise. Which way do you face now?",
-                            visual = QuestionVisual.CompassDiagram(showEightPoints = false, startDirectionDeg = start.first, turnDeg = -90, showTurnArc = true),
-                            inputMode = InputMode.MULTIPLE_CHOICE,
-                            correctAnswer = ans,
-                            choices = fourDirs.map { it.second },
-                            explanation = "A quarter turn anticlockwise from ${start.second} faces $ans."
-                        )
-                    }
-                    else -> {
                         val endDeg = (start.first + 180) % 360
                         val ans = fourDirs.first { it.first == endDeg }.second
                         val askOpposite = rng.nextBoolean()
@@ -723,7 +940,7 @@ object LowerExtraGenerators {
                             id = id,
                             categoryId = "turns_compass",
                             level = 2,
-                            relativeScale = 0.42,
+                            relativeScale = DifficultyPhasing.calibratedScale(0.50, targetScale),
                             prompt = if (askOpposite) "Which compass point is directly OPPOSITE to ${start.second}?"
                             else "You face ${start.second} and make a half turn. Which way do you face now?",
                             visual = QuestionVisual.CompassDiagram(
@@ -738,14 +955,31 @@ object LowerExtraGenerators {
                             explanation = "Directly opposite ${start.second} (a half turn) is $ans."
                         )
                     }
+                    else -> {
+                        val endDeg = (start.first + 270) % 360
+                        val ans = fourDirs.first { it.first == endDeg }.second
+                        MathQuestion(
+                            id = id,
+                            categoryId = "turns_compass",
+                            level = 2,
+                            relativeScale = DifficultyPhasing.calibratedScale(0.82, targetScale),
+                            prompt = "You face ${start.second} and make a quarter turn anticlockwise. Which way do you face now?",
+                            visual = QuestionVisual.CompassDiagram(showEightPoints = false, startDirectionDeg = start.first, turnDeg = -90, showTurnArc = true),
+                            inputMode = InputMode.MULTIPLE_CHOICE,
+                            correctAnswer = ans,
+                            choices = fourDirs.map { it.second },
+                            explanation = "A quarter turn anticlockwise from ${start.second} faces $ans."
+                        )
+                    }
                 }
             }
             3 -> {
                 val start = fourDirs[rng.nextInt(4)]
-                val cw = rng.nextBoolean()
-                val steps = when {
-                    targetScale < 0.42 -> listOf(1, 2)[rng.nextInt(2)]
-                    else -> listOf(1, 2, 3)[rng.nextInt(3)]
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                val (steps, cw) = when (tier) {
+                    0 -> listOf(1 to true, 2 to true)[rng.nextInt(2)]
+                    1 -> listOf(1 to false, 2 to false, 3 to true)[rng.nextInt(3)]
+                    else -> 3 to rng.nextBoolean()
                 }
                 val delta = (if (cw) 90 else -90) * steps
                 val endDeg = ((start.first + delta) % 360 + 360) % 360
@@ -756,11 +990,16 @@ object LowerExtraGenerators {
                     else -> "three-quarter turn"
                 }
                 val dirWord = if (cw) "clockwise" else "anticlockwise"
+                val fraction = when (tier) {
+                    0 -> if (steps == 1) 0.20 else 0.30
+                    1 -> 0.56
+                    else -> if (cw) 0.80 else 0.90
+                }
                 MathQuestion(
                     id = id,
                     categoryId = "turns_compass",
                     level = 3,
-                    relativeScale = when (steps) { 1 -> 0.44; 2 -> 0.56; else -> 0.74 },
+                    relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                     prompt = "Start facing ${start.second}. Turn a $turnWord $dirWord. Where are you facing?",
                     visual = QuestionVisual.CompassDiagram(showEightPoints = false, startDirectionDeg = start.first, turnDeg = 0, showTurnArc = false),
                     inputMode = InputMode.MULTIPLE_CHOICE,
@@ -770,27 +1009,41 @@ object LowerExtraGenerators {
                 )
             }
             4 -> {
-                val easierMode = targetScale < 0.48
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
                 val start = eightDirs[rng.nextInt(8)]
-                val cw = if (easierMode) rng.nextFloat() < 0.7f else rng.nextBoolean()
-                val stepDeg = if (easierMode) listOf(45, 90)[rng.nextInt(2)] else listOf(45, 90, 135)[rng.nextInt(3)]
+                val cw = when (tier) {
+                    0 -> true
+                    1 -> rng.nextBoolean()
+                    else -> rng.nextFloat() < 0.35f
+                }
+                val stepDeg = when (tier) {
+                    0 -> listOf(45, 90)[rng.nextInt(2)]
+                    1 -> listOf(45, 90, 135)[rng.nextInt(3)]
+                    else -> listOf(90, 135, 180)[rng.nextInt(3)]
+                }
+                val showArc = tier == 0 || (tier == 1 && rng.nextBoolean())
                 val delta = if (cw) stepDeg else -stepDeg
                 val endDeg = ((start.first + delta) % 360 + 360) % 360
                 val ans = eightDirs.first { it.first == endDeg }.second
                 val distractors = eightDirs.map { it.second }.filter { it != ans }.shuffled(rng).take(3)
                 val dirWord = if (cw) "clockwise" else "anticlockwise"
                 val turnPhrase = if (stepDeg == 90) "90° (a right-angle turn)" else "${stepDeg}°"
+                val fraction = when (tier) {
+                    0 -> 0.24
+                    1 -> 0.56
+                    else -> 0.86
+                }
                 MathQuestion(
                     id = id,
                     categoryId = "turns_compass",
                     level = 4,
-                    relativeScale = if (easierMode) 0.50 else 0.78,
+                    relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                     prompt = "You face ${start.second} on the 8-point compass and turn $turnPhrase $dirWord. Which point do you face?",
                     visual = QuestionVisual.CompassDiagram(
                         showEightPoints = true,
                         startDirectionDeg = start.first,
-                        turnDeg = if (easierMode) delta else 0,
-                        showTurnArc = easierMode
+                        turnDeg = if (showArc) delta else 0,
+                        showTurnArc = showArc
                     ),
                     inputMode = InputMode.MULTIPLE_CHOICE,
                     correctAnswer = ans,
@@ -799,25 +1052,30 @@ object LowerExtraGenerators {
                 )
             }
             else -> {
-                val easierDegrees = targetScale < 0.48
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
                 val startIdx = rng.nextInt(8)
-                val stepCount = if (easierDegrees) {
-                    listOf(1, 2, 3, 4)[rng.nextInt(4)]
-                } else {
-                    rng.nextInt(1, 8)
+                val stepCount = when (tier) {
+                    0 -> rng.nextInt(1, 5) // 45..180
+                    1 -> rng.nextInt(2, 7) // 90..270
+                    else -> rng.nextInt(4, 8) // 180..315
                 }
-                val cw = if (easierDegrees) true else rng.nextBoolean()
+                val cw = when (tier) {
+                    0 -> true
+                    1 -> rng.nextBoolean()
+                    else -> rng.nextFloat() < 0.35f
+                }
                 val deg = stepCount * 45
                 val endIdx = if (cw) (startIdx + stepCount) % 8 else (startIdx + 8 - stepCount) % 8
                 val startName = eightDirs[startIdx].second
                 val endName = eightDirs[endIdx].second
                 val dirWord = if (cw) "clockwise" else "anticlockwise"
                 val signedDeg = if (cw) deg else -deg
+                val fraction = ((stepCount - 1) / 6.0 * 0.65 + (if (cw) 0.0 else 0.20) + tier * 0.08).coerceIn(0.12, 0.96)
                 MathQuestion(
                     id = id,
                     categoryId = "turns_compass",
                     level = 5,
-                    relativeScale = (0.48 + stepCount * 0.065 + if (cw) 0.0 else 0.06).coerceAtMost(0.95),
+                    relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                     prompt = "How many degrees $dirWord do you turn to go from $startName to $endName?",
                     visual = QuestionVisual.CompassDiagram(
                         showEightPoints = true,
@@ -839,26 +1097,33 @@ object LowerExtraGenerators {
         val id = UUID.randomUUID().toString()
         return when (level) {
             1 -> {
-                val step = listOf(2, 5, 10)[rng.nextInt(3)]
-                val offMultiple = targetScale >= 0.65 && rng.nextBoolean()
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                val (step, offMultiple) = when (tier) {
+                    0 -> listOf(10, 5)[rng.nextInt(2)] to false
+                    1 -> listOf(2, 5, 10)[rng.nextInt(3)] to false
+                    else -> listOf(2, 5, 10)[rng.nextInt(3)] to true
+                }
                 val start = if (offMultiple) {
-                    rng.nextInt(1, 20)
+                    var s = rng.nextInt(1, 20)
+                    if (s % step == 0) s += 1
+                    s
                 } else {
-                    rng.nextInt(1, 11) * step
+                    DifficultyPhasing.phasedInt(1, 10, targetScale, rng) * step
                 }
                 val seq = (0..4).map { start + it * step }
                 val ans = seq.last()
                 val items = seq.dropLast(1).map { it.toString() } + "?"
+                val fraction = when {
+                    offMultiple -> 0.84
+                    tier == 0 && step == 10 -> 0.16
+                    tier == 0 -> 0.28
+                    else -> 0.54
+                }
                 MathQuestion(
                     id = id,
                     categoryId = "number_sequences",
                     level = 1,
-                    relativeScale = when {
-                        offMultiple -> 0.68
-                        step == 10 -> 0.25
-                        step == 5 -> 0.42
-                        else -> 0.55
-                    },
+                    relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                     prompt = "What comes next in this pattern?",
                     visual = QuestionVisual.SequenceTilesDiagram(items = items, highlightIndex = 4),
                     inputMode = InputMode.NUMBER_PAD,
@@ -867,20 +1132,26 @@ object LowerExtraGenerators {
                 )
             }
             2 -> {
-                val step = if (targetScale < 0.60) {
-                    listOf(2, 5, 10)[rng.nextInt(3)]
-                } else {
-                    listOf(2, 3, 4, 5, 10)[rng.nextInt(5)]
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                val step = when (tier) {
+                    0 -> listOf(10, 5)[rng.nextInt(2)]
+                    1 -> listOf(2, 5, 10)[rng.nextInt(3)]
+                    else -> listOf(3, 4)[rng.nextInt(2)]
                 }
-                val start = rng.nextInt(5, 15) * step
+                val start = DifficultyPhasing.phasedInt(5, 14, targetScale, rng) * step
                 val seq = (0..4).map { start - it * step }
                 val ans = seq.last()
                 val items = seq.dropLast(1).map { it.toString() } + "?"
+                val fraction = when (tier) {
+                    0 -> if (step == 10) 0.18 else 0.28
+                    1 -> 0.52
+                    else -> if (step == 3) 0.80 else 0.88
+                }
                 MathQuestion(
                     id = id,
                     categoryId = "number_sequences",
                     level = 2,
-                    relativeScale = if (step == 3 || step == 4) 0.68 else 0.50,
+                    relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                     prompt = "Count backwards! What is the next number?",
                     visual = QuestionVisual.SequenceTilesDiagram(items = items, highlightIndex = 4),
                     inputMode = InputMode.NUMBER_PAD,
@@ -889,23 +1160,33 @@ object LowerExtraGenerators {
                 )
             }
             3 -> {
-                val step = listOf(3, 4, 6, 7, 8, 9)[rng.nextInt(6)]
-                val descending = targetScale >= 0.62 && rng.nextBoolean()
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                val step = when (tier) {
+                    0 -> listOf(3, 4)[rng.nextInt(2)]
+                    1 -> listOf(6, 7, 8, 9)[rng.nextInt(4)]
+                    else -> listOf(3, 4, 6, 7, 8, 9)[rng.nextInt(6)]
+                }
+                val descending = tier == 2
                 val seq = if (descending) {
                     val start = step * 5 + rng.nextInt(2, 22)
                     (0..4).map { start - it * step }
                 } else {
-                    val start = rng.nextInt(2, 26)
+                    val start = DifficultyPhasing.phasedInt(2, 24, targetScale, rng)
                     (0..4).map { start + it * step }
                 }
-                val missingIdx = rng.nextInt(1, 4)
+                val missingIdx = if (tier == 0) rng.nextInt(2, 4) else rng.nextInt(1, 4)
                 val ans = seq[missingIdx]
                 val items = seq.mapIndexed { idx, v -> if (idx == missingIdx) "?" else v.toString() }
+                val fraction = when (tier) {
+                    0 -> 0.22
+                    1 -> 0.56
+                    else -> 0.86
+                }
                 MathQuestion(
                     id = id,
                     categoryId = "number_sequences",
                     level = 3,
-                    relativeScale = (0.48 + step * 0.04 + if (descending) 0.08 else 0.0).coerceAtMost(0.90),
+                    relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                     prompt = "Find the missing number in the sequence!",
                     visual = QuestionVisual.SequenceTilesDiagram(items = items, highlightIndex = missingIdx),
                     inputMode = InputMode.NUMBER_PAD,
@@ -915,9 +1196,29 @@ object LowerExtraGenerators {
                 )
             }
             4 -> {
-                when (rng.nextInt(3)) {
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                when (tier) {
                     0 -> {
-                        val start = rng.nextInt(1, 13)
+                        val step = listOf(25, 50, 100, 200, 250)[rng.nextInt(5)]
+                        val start = rng.nextInt(1, 7) * step
+                        val seq = (0..4).map { start + it * step }
+                        val missingIdx = rng.nextInt(2, 5)
+                        val ans = seq[missingIdx]
+                        val items = seq.mapIndexed { idx, v -> if (idx == missingIdx) "?" else v.toString() }
+                        MathQuestion(
+                            id = id,
+                            categoryId = "number_sequences",
+                            level = 4,
+                            relativeScale = DifficultyPhasing.calibratedScale(0.24, targetScale),
+                            prompt = "Fill the gap in this big-step sequence!",
+                            visual = QuestionVisual.SequenceTilesDiagram(items = items, highlightIndex = missingIdx),
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = ans.toString(),
+                            explanation = "The sequence goes up in steps of $step, giving $ans."
+                        )
+                    }
+                    1 -> {
+                        val start = rng.nextInt(1, 10)
                         val seq = listOf(start, start * 2, start * 4, start * 8, start * 16)
                         val ans = seq[4]
                         val items = seq.dropLast(1).map { it.toString() } + "?"
@@ -925,7 +1226,7 @@ object LowerExtraGenerators {
                             id = id,
                             categoryId = "number_sequences",
                             level = 4,
-                            relativeScale = 0.72,
+                            relativeScale = DifficultyPhasing.calibratedScale(0.56, targetScale),
                             prompt = "Spot the doubling rule! What comes next?",
                             visual = QuestionVisual.SequenceTilesDiagram(items = items, highlightIndex = 4),
                             inputMode = InputMode.NUMBER_PAD,
@@ -933,7 +1234,7 @@ object LowerExtraGenerators {
                             explanation = "Each number doubles (× 2): ${seq[3]} × 2 = $ans."
                         )
                     }
-                    1 -> {
+                    else -> {
                         val endVal = rng.nextInt(2, 13)
                         val seq = listOf(endVal * 16, endVal * 8, endVal * 4, endVal * 2, endVal)
                         val ans = seq[4]
@@ -942,7 +1243,7 @@ object LowerExtraGenerators {
                             id = id,
                             categoryId = "number_sequences",
                             level = 4,
-                            relativeScale = 0.76,
+                            relativeScale = DifficultyPhasing.calibratedScale(0.84, targetScale),
                             prompt = "Spot the halving rule! What comes next?",
                             visual = QuestionVisual.SequenceTilesDiagram(items = items, highlightIndex = 4),
                             inputMode = InputMode.NUMBER_PAD,
@@ -950,51 +1251,30 @@ object LowerExtraGenerators {
                             explanation = "Each number halves (÷ 2): ${seq[3]} ÷ 2 = $ans."
                         )
                     }
-                    else -> {
-                        val step = listOf(25, 50, 100, 200, 250)[rng.nextInt(5)]
-                        val start = rng.nextInt(1, 7) * step
-                        val seq = (0..4).map { start + it * step }
-                        val missingIdx = rng.nextInt(1, 5)
-                        val ans = seq[missingIdx]
-                        val items = seq.mapIndexed { idx, v -> if (idx == missingIdx) "?" else v.toString() }
-                        MathQuestion(
-                            id = id,
-                            categoryId = "number_sequences",
-                            level = 4,
-                            relativeScale = 0.62,
-                            prompt = "Fill the gap in this big-step sequence!",
-                            visual = QuestionVisual.SequenceTilesDiagram(items = items, highlightIndex = missingIdx),
-                            inputMode = InputMode.NUMBER_PAD,
-                            correctAnswer = ans.toString(),
-                            explanation = "The sequence goes up in steps of $step, giving $ans."
-                        )
-                    }
                 }
             }
             else -> {
-                when (rng.nextInt(3)) {
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                when (tier) {
                     0 -> {
-                        // Growing difference pattern: +m, +2m, +3m, +4m
-                        val mult = if (targetScale < 0.45) 1 else rng.nextInt(1, 4)
-                        val start = rng.nextInt(1, 21)
+                        val start = rng.nextInt(1, 16)
                         val seq = mutableListOf(start)
-                        for (i in 1..4) seq += seq.last() + i * mult
+                        for (i in 1..4) seq += seq.last() + i
                         val ans = seq.last()
                         val items = seq.dropLast(1).map { it.toString() } + "?"
                         MathQuestion(
                             id = id,
                             categoryId = "number_sequences",
                             level = 5,
-                            relativeScale = (0.76 + mult * 0.05).coerceAtMost(0.94),
+                            relativeScale = DifficultyPhasing.calibratedScale(0.24, targetScale),
                             prompt = "The gap grows every step! What comes next?",
                             visual = QuestionVisual.SequenceTilesDiagram(items = items, highlightIndex = 4),
                             inputMode = InputMode.NUMBER_PAD,
                             correctAnswer = ans.toString(),
-                            explanation = "The jumps grow by +$mult each time (+$mult, +${2 * mult}, +${3 * mult}, +${4 * mult}), giving $ans."
+                            explanation = "The jumps grow by +1 each time (+1, +2, +3, +4), giving $ans."
                         )
                     }
                     1 -> {
-                        // Fibonacci-style: add previous two numbers
                         val a = rng.nextInt(1, 8)
                         val b = rng.nextInt(1, 9)
                         val c = a + b
@@ -1005,7 +1285,7 @@ object LowerExtraGenerators {
                             id = id,
                             categoryId = "number_sequences",
                             level = 5,
-                            relativeScale = 0.86,
+                            relativeScale = DifficultyPhasing.calibratedScale(0.56, targetScale),
                             prompt = "Each number is the sum of the two before it. What comes next?",
                             visual = QuestionVisual.SequenceTilesDiagram(items = items, highlightIndex = 4),
                             inputMode = InputMode.NUMBER_PAD,
@@ -1014,23 +1294,42 @@ object LowerExtraGenerators {
                         )
                     }
                     else -> {
-                        // Multiply by 2 then add 1
-                        val start = rng.nextInt(1, 8)
-                        val seq = mutableListOf(start)
-                        repeat(4) { seq += seq.last() * 2 + 1 }
-                        val ans = seq.last()
-                        val items = seq.dropLast(1).map { it.toString() } + "?"
-                        MathQuestion(
-                            id = id,
-                            categoryId = "number_sequences",
-                            level = 5,
-                            relativeScale = 0.90,
-                            prompt = "Rule: double and add 1! What comes next?",
-                            visual = QuestionVisual.SequenceTilesDiagram(items = items, highlightIndex = 4),
-                            inputMode = InputMode.NUMBER_PAD,
-                            correctAnswer = ans.toString(),
-                            explanation = "Double ${seq[3]} (= ${seq[3] * 2}) and add 1 to get $ans."
-                        )
+                        if (rng.nextBoolean()) {
+                            val start = rng.nextInt(1, 8)
+                            val seq = mutableListOf(start)
+                            repeat(4) { seq += seq.last() * 2 + 1 }
+                            val ans = seq.last()
+                            val items = seq.dropLast(1).map { it.toString() } + "?"
+                            MathQuestion(
+                                id = id,
+                                categoryId = "number_sequences",
+                                level = 5,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.88, targetScale),
+                                prompt = "Rule: double and add 1! What comes next?",
+                                visual = QuestionVisual.SequenceTilesDiagram(items = items, highlightIndex = 4),
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = ans.toString(),
+                                explanation = "Double ${seq[3]} (= ${seq[3] * 2}) and add 1 to get $ans."
+                            )
+                        } else {
+                            val mult = listOf(2, 3)[rng.nextInt(2)]
+                            val start = rng.nextInt(2, 21)
+                            val seq = mutableListOf(start)
+                            for (i in 1..4) seq += seq.last() + i * mult
+                            val ans = seq.last()
+                            val items = seq.dropLast(1).map { it.toString() } + "?"
+                            MathQuestion(
+                                id = id,
+                                categoryId = "number_sequences",
+                                level = 5,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.82, targetScale),
+                                prompt = "The gap grows every step! What comes next?",
+                                visual = QuestionVisual.SequenceTilesDiagram(items = items, highlightIndex = 4),
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = ans.toString(),
+                                explanation = "The jumps grow by +$mult each time (+$mult, +${2 * mult}, +${3 * mult}, +${4 * mult}), giving $ans."
+                            )
+                        }
                     }
                 }
             }
@@ -1042,8 +1341,11 @@ object LowerExtraGenerators {
         val id = UUID.randomUUID().toString()
         return when (level) {
             1 -> {
-                val base = listOf(3, 4, 6, 7, 8, 9, 11, 12)[rng.nextInt(8)]
-                val correct = base * rng.nextInt(2, 13)
+                val orderedBases = listOf(3, 4, 11, 6, 8, 9, 7, 12)
+                val pick = DifficultyPhasing.pickOrdered(orderedBases, targetScale, rng, minWindowSize = 3)
+                val base = pick.value
+                val mult = DifficultyPhasing.phasedInt(2, 12, targetScale, rng)
+                val correct = base * mult
                 val distractors = mutableSetOf<Int>()
                 while (distractors.size < 3) {
                     val cand = rng.nextInt(base * 2, base * 12 + 5)
@@ -1053,22 +1355,24 @@ object LowerExtraGenerators {
                     id = id,
                     categoryId = "factors_primes",
                     level = 1,
-                    relativeScale = if (base in listOf(3, 4, 11)) 0.35 else 0.52,
+                    relativeScale = pick.scale,
                     prompt = "Which of these numbers is a multiple of $base?",
                     inputMode = InputMode.MULTIPLE_CHOICE,
                     correctAnswer = correct.toString(),
                     choices = (distractors + correct).shuffled(rng).map { it.toString() },
-                    explanation = "$correct is in the ${base}× table ($base × ${correct / base} = $correct)."
+                    explanation = "$correct is in the ${base}× table ($base × $mult = $correct)."
                 )
             }
             2 -> {
-                val targets = listOf(
-                    12, 14, 15, 16, 18, 20, 21, 24, 27, 28, 30,
-                    32, 35, 36, 40, 42, 45, 48, 50, 54, 56, 60
-                )
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                val targets = when (tier) {
+                    0 -> listOf(12, 14, 15, 16, 18, 20, 21, 24)
+                    1 -> listOf(24, 27, 28, 30, 32, 35, 36, 40, 42, 45, 48)
+                    else -> listOf(36, 40, 42, 45, 48, 50, 54, 56, 60)
+                }
                 val n = targets[rng.nextInt(targets.size)]
                 val factors = (2 until n).filter { n % it == 0 }
-                val askNotFactor = targetScale >= 0.65 && factors.size >= 3 && rng.nextFloat() < 0.35f
+                val askNotFactor = tier == 2 && factors.size >= 3 && rng.nextFloat() < 0.70f
                 if (askNotFactor) {
                     val pickedFactors = factors.shuffled(rng).take(3)
                     val nonFactors = (3..15).filter { n % it != 0 && it < n }
@@ -1077,7 +1381,7 @@ object LowerExtraGenerators {
                         id = id,
                         categoryId = "factors_primes",
                         level = 2,
-                        relativeScale = 0.68,
+                        relativeScale = DifficultyPhasing.calibratedScale(0.86, targetScale),
                         prompt = "Which number is NOT a factor of $n?",
                         inputMode = InputMode.MULTIPLE_CHOICE,
                         correctAnswer = correct.toString(),
@@ -1087,11 +1391,16 @@ object LowerExtraGenerators {
                 } else {
                     val correct = factors[rng.nextInt(factors.size)]
                     val nonFactors = (2..18).filter { n % it != 0 && it < n }.shuffled(rng).take(3)
+                    val fraction = when (tier) {
+                        0 -> 0.22
+                        1 -> 0.54
+                        else -> 0.78
+                    }
                     MathQuestion(
                         id = id,
                         categoryId = "factors_primes",
                         level = 2,
-                        relativeScale = 0.50,
+                        relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                         prompt = "Which number is a factor of $n?",
                         inputMode = InputMode.MULTIPLE_CHOICE,
                         correctAnswer = correct.toString(),
@@ -1101,10 +1410,17 @@ object LowerExtraGenerators {
                 }
             }
             3 -> {
-                val coprimePairs = listOf(
-                    2 to 3, 2 to 5, 3 to 4, 3 to 5, 4 to 5, 2 to 7, 3 to 7, 5 to 6
-                )
-                val hcfRange = if (targetScale < 0.48) (2..8) else (3..15)
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                val coprimePairs = when (tier) {
+                    0 -> listOf(2 to 3, 2 to 5, 3 to 4, 3 to 5)
+                    1 -> listOf(2 to 3, 2 to 5, 3 to 4, 3 to 5, 4 to 5, 2 to 7)
+                    else -> listOf(3 to 4, 3 to 5, 4 to 5, 2 to 7, 3 to 7, 5 to 6)
+                }
+                val hcfRange = when (tier) {
+                    0 -> 2..5
+                    1 -> 4..9
+                    else -> 6..15
+                }
                 var a = 12
                 var b = 18
                 var hcf = 6
@@ -1120,11 +1436,12 @@ object LowerExtraGenerators {
                         return@repeat
                     }
                 }
+                val fraction = (tier * 0.34 + ((hcf - 2).coerceAtLeast(0) / 13.0) * 0.28).coerceIn(0.14, 0.94)
                 MathQuestion(
                     id = id,
                     categoryId = "factors_primes",
                     level = 3,
-                    relativeScale = (0.55 + hcf * 0.025).coerceAtMost(0.88),
+                    relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                     prompt = "What is the Highest Common Factor (HCF) of $a and $b?",
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = hcf.toString(),
@@ -1132,21 +1449,19 @@ object LowerExtraGenerators {
                 )
             }
             4 -> {
-                val easyPairs = listOf(
-                    3 to 4, 4 to 6, 3 to 5, 4 to 5, 2 to 7, 3 to 7, 5 to 6, 4 to 10, 6 to 9, 6 to 8
+                val orderedPairs = listOf(
+                    3 to 4, 4 to 6, 2 to 7, 3 to 5, 6 to 9, 4 to 5, 4 to 10, 3 to 7, 6 to 8,
+                    3 to 8, 8 to 12, 4 to 7, 4 to 14, 5 to 6, 6 to 10, 6 to 15,
+                    5 to 7, 4 to 9, 9 to 12, 5 to 8, 8 to 10, 6 to 7, 5 to 9, 9 to 15, 10 to 12, 12 to 15
                 )
-                val harderPairs = listOf(
-                    3 to 8, 4 to 7, 4 to 9, 5 to 7, 5 to 8, 5 to 9, 6 to 7, 6 to 10,
-                    6 to 15, 8 to 10, 8 to 12, 9 to 12, 9 to 15, 10 to 12, 12 to 15, 4 to 14
-                )
-                val pool = if (targetScale < 0.48) easyPairs else easyPairs + harderPairs
-                val (a, b) = pool[rng.nextInt(pool.size)]
+                val pick = DifficultyPhasing.pickOrdered(orderedPairs, targetScale, rng)
+                val (a, b) = pick.value
                 val lcm = (a * b) / gcd(a, b)
                 MathQuestion(
                     id = id,
                     categoryId = "factors_primes",
                     level = 4,
-                    relativeScale = (0.55 + lcm * 0.006).coerceAtMost(0.90),
+                    relativeScale = pick.scale,
                     prompt = "What is the Lowest Common Multiple (LCM) of $a and $b?",
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = lcm.toString(),
@@ -1158,50 +1473,26 @@ object LowerExtraGenerators {
                 val hardPrimes = listOf(31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97)
                 val easyComposites = listOf(9, 15, 21, 25, 27, 33, 35, 39, 45, 49)
                 val hardComposites = listOf(51, 55, 57, 63, 65, 69, 75, 77, 81, 85, 87, 91, 93, 95)
+                val factorComposites = listOf(
+                    14 to listOf(2, 7), 15 to listOf(3, 5), 18 to listOf(2, 3),
+                    21 to listOf(3, 7), 22 to listOf(2, 11), 26 to listOf(2, 13),
+                    28 to listOf(2, 7), 30 to listOf(2, 3, 5), 33 to listOf(3, 11),
+                    34 to listOf(2, 17), 35 to listOf(5, 7), 39 to listOf(3, 13),
+                    42 to listOf(2, 3, 7), 44 to listOf(2, 11), 45 to listOf(3, 5),
+                    50 to listOf(2, 5), 55 to listOf(5, 11), 60 to listOf(2, 3, 5),
+                    66 to listOf(2, 3, 11), 70 to listOf(2, 5, 7)
+                )
 
-                val primePool = if (targetScale < 0.45) easyPrimes else easyPrimes + hardPrimes
-                val compPool = if (targetScale < 0.45) easyComposites else easyComposites + hardComposites
-
-                val roll = rng.nextInt(10)
-                when {
-                    roll < 4 -> {
-                        // UK Y5 Prime Factors!
-                        val factorComposites = listOf(
-                            14 to listOf(2, 7), 15 to listOf(3, 5), 18 to listOf(2, 3),
-                            21 to listOf(3, 7), 22 to listOf(2, 11), 26 to listOf(2, 13),
-                            28 to listOf(2, 7), 30 to listOf(2, 3, 5), 33 to listOf(3, 11),
-                            34 to listOf(2, 17), 35 to listOf(5, 7), 39 to listOf(3, 13),
-                            42 to listOf(2, 3, 7), 44 to listOf(2, 11), 45 to listOf(3, 5),
-                            50 to listOf(2, 5), 55 to listOf(5, 11), 60 to listOf(2, 3, 5),
-                            66 to listOf(2, 3, 11), 70 to listOf(2, 5, 7)
-                        )
-                        val (targetN, primeFactors) = factorComposites[rng.nextInt(factorComposites.size)]
-                        val correct = primeFactors[rng.nextInt(primeFactors.size)]
-                        val allCandidateDistractors = (listOf(4, 6, 8, 9, 10, 12, 14, 15) + easyPrimes)
-                            .filter { it !in primeFactors && it < targetN }
-                            .distinct()
-                            .shuffled(rng)
-                            .take(3)
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                when (tier) {
+                    0 -> {
+                        val correct = easyPrimes[rng.nextInt(easyPrimes.size)]
+                        val distractors = easyComposites.shuffled(rng).take(3)
                         MathQuestion(
                             id = id,
                             categoryId = "factors_primes",
                             level = 5,
-                            relativeScale = 0.84,
-                            prompt = "Which of these is a PRIME FACTOR of $targetN?",
-                            inputMode = InputMode.MULTIPLE_CHOICE,
-                            correctAnswer = correct.toString(),
-                            choices = (allCandidateDistractors + correct).shuffled(rng).map { it.toString() },
-                            explanation = "$correct is both a prime number and divides $targetN evenly ($correct × ${targetN / correct} = $targetN)."
-                        )
-                    }
-                    roll < 7 -> {
-                        val correct = primePool[rng.nextInt(primePool.size)]
-                        val distractors = compPool.shuffled(rng).take(3)
-                        MathQuestion(
-                            id = id,
-                            categoryId = "factors_primes",
-                            level = 5,
-                            relativeScale = if (correct > 30) 0.88 else 0.68,
+                            relativeScale = DifficultyPhasing.calibratedScale(0.22, targetScale),
                             prompt = "Which of these is a PRIME number?",
                             inputMode = InputMode.MULTIPLE_CHOICE,
                             correctAnswer = correct.toString(),
@@ -1209,21 +1500,81 @@ object LowerExtraGenerators {
                             explanation = "$correct only has two factors: 1 and itself."
                         )
                     }
+                    1 -> {
+                        if (rng.nextFloat() < 0.60f) {
+                            val pick = DifficultyPhasing.pickOrdered(factorComposites, targetScale, rng)
+                            val (targetN, primeFactors) = pick.value
+                            val correct = primeFactors[rng.nextInt(primeFactors.size)]
+                            val allCandidateDistractors = (listOf(4, 6, 8, 9, 10, 12, 14, 15) + easyPrimes)
+                                .filter { it !in primeFactors && it < targetN }
+                                .distinct()
+                                .shuffled(rng)
+                                .take(3)
+                            MathQuestion(
+                                id = id,
+                                categoryId = "factors_primes",
+                                level = 5,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.56, targetScale),
+                                prompt = "Which of these is a PRIME FACTOR of $targetN?",
+                                inputMode = InputMode.MULTIPLE_CHOICE,
+                                correctAnswer = correct.toString(),
+                                choices = (allCandidateDistractors + correct).shuffled(rng).map { it.toString() },
+                                explanation = "$correct is both a prime number and divides $targetN evenly ($correct × ${targetN / correct} = $targetN)."
+                            )
+                        } else {
+                            val primePool = easyPrimes + hardPrimes.take(6)
+                            val correct = primePool[rng.nextInt(primePool.size)]
+                            val distractors = (easyComposites + hardComposites.take(5)).shuffled(rng).take(3)
+                            MathQuestion(
+                                id = id,
+                                categoryId = "factors_primes",
+                                level = 5,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.50, targetScale),
+                                prompt = "Which of these is a PRIME number?",
+                                inputMode = InputMode.MULTIPLE_CHOICE,
+                                correctAnswer = correct.toString(),
+                                choices = (distractors + correct).shuffled(rng).map { it.toString() },
+                                explanation = "$correct only has two factors: 1 and itself."
+                            )
+                        }
+                    }
                     else -> {
-                        val correct = compPool[rng.nextInt(compPool.size)]
-                        val distractors = primePool.shuffled(rng).take(3)
-                        val factor = (2..correct / 2).first { correct % it == 0 }
-                        MathQuestion(
-                            id = id,
-                            categoryId = "factors_primes",
-                            level = 5,
-                            relativeScale = 0.86,
-                            prompt = "Which of these is NOT a prime number?",
-                            inputMode = InputMode.MULTIPLE_CHOICE,
-                            correctAnswer = correct.toString(),
-                            choices = (distractors + correct).shuffled(rng).map { it.toString() },
-                            explanation = "$correct is composite because $factor × ${correct / factor} = $correct."
-                        )
+                        if (rng.nextFloat() < 0.55f) {
+                            val correct = hardComposites[rng.nextInt(hardComposites.size)]
+                            val distractors = hardPrimes.shuffled(rng).take(3)
+                            val factor = (2..correct / 2).first { correct % it == 0 }
+                            MathQuestion(
+                                id = id,
+                                categoryId = "factors_primes",
+                                level = 5,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.88, targetScale),
+                                prompt = "Which of these is NOT a prime number?",
+                                inputMode = InputMode.MULTIPLE_CHOICE,
+                                correctAnswer = correct.toString(),
+                                choices = (distractors + correct).shuffled(rng).map { it.toString() },
+                                explanation = "$correct is composite because $factor × ${correct / factor} = $correct."
+                            )
+                        } else {
+                            val pick = DifficultyPhasing.pickOrdered(factorComposites, targetScale, rng)
+                            val (targetN, primeFactors) = pick.value
+                            val correct = primeFactors[rng.nextInt(primeFactors.size)]
+                            val allCandidateDistractors = (listOf(4, 6, 8, 9, 10, 12, 14, 15) + easyPrimes)
+                                .filter { it !in primeFactors && it < targetN }
+                                .distinct()
+                                .shuffled(rng)
+                                .take(3)
+                            MathQuestion(
+                                id = id,
+                                categoryId = "factors_primes",
+                                level = 5,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.82, targetScale),
+                                prompt = "Which of these is a PRIME FACTOR of $targetN?",
+                                inputMode = InputMode.MULTIPLE_CHOICE,
+                                correctAnswer = correct.toString(),
+                                choices = (allCandidateDistractors + correct).shuffled(rng).map { it.toString() },
+                                explanation = "$correct is both a prime number and divides $targetN evenly ($correct × ${targetN / correct} = $targetN)."
+                            )
+                        }
                     }
                 }
             }
@@ -1235,14 +1586,23 @@ object LowerExtraGenerators {
         val id = UUID.randomUUID().toString()
         return when (level) {
             1 -> {
-                val mult = if (targetScale > 0.5) 100 else 10
-                val n = rng.nextInt(4, 89)
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                val (mult, n) = when (tier) {
+                    0 -> 10 to DifficultyPhasing.phasedInt(4, 39, targetScale, rng)
+                    1 -> if (rng.nextBoolean()) 10 to rng.nextInt(25, 89) else 100 to rng.nextInt(4, 30)
+                    else -> 100 to DifficultyPhasing.phasedInt(12, 89, targetScale, rng)
+                }
                 val ans = n * mult
+                val fraction = when (tier) {
+                    0 -> 0.20
+                    1 -> 0.52
+                    else -> 0.84
+                }
                 MathQuestion(
                     id = id,
                     categoryId = "powers_of_ten",
                     level = 1,
-                    relativeScale = if (mult == 10) 0.30 else 0.48,
+                    relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                     prompt = "Shift the digits to multiply!",
                     expression = "$n × $mult = ?",
                     inputMode = InputMode.NUMBER_PAD,
@@ -1251,14 +1611,23 @@ object LowerExtraGenerators {
                 )
             }
             2 -> {
-                val div = if (targetScale > 0.5) 100 else 10
-                val ans = rng.nextInt(3, 85)
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                val (div, ans) = when (tier) {
+                    0 -> 10 to DifficultyPhasing.phasedInt(3, 35, targetScale, rng)
+                    1 -> if (rng.nextBoolean()) 10 to rng.nextInt(20, 85) else 100 to rng.nextInt(3, 30)
+                    else -> 100 to DifficultyPhasing.phasedInt(12, 85, targetScale, rng)
+                }
                 val n = ans * div
+                val fraction = when (tier) {
+                    0 -> 0.20
+                    1 -> 0.52
+                    else -> 0.84
+                }
                 MathQuestion(
                     id = id,
                     categoryId = "powers_of_ten",
                     level = 2,
-                    relativeScale = if (div == 10) 0.38 else 0.56,
+                    relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                     prompt = "Shift the digits to divide!",
                     expression = "$n ÷ $div = ?",
                     inputMode = InputMode.NUMBER_PAD,
@@ -1267,15 +1636,21 @@ object LowerExtraGenerators {
                 )
             }
             3 -> {
-                val multiply = rng.nextBoolean()
-                val base = rng.nextInt(2, 65)
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                val multiply = when (tier) {
+                    0 -> true
+                    1 -> rng.nextBoolean()
+                    else -> rng.nextFloat() < 0.30f
+                }
+                val base = DifficultyPhasing.phasedInt(2, 65, targetScale, rng)
                 if (multiply) {
                     val ans = base * 1000
+                    val fraction = (tier * 0.30 + (base / 65.0) * 0.25).coerceIn(0.14, 0.90)
                     MathQuestion(
                         id = id,
                         categoryId = "powers_of_ten",
                         level = 3,
-                        relativeScale = 0.58,
+                        relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                         prompt = "Multiply by 1,000",
                         expression = "$base × 1000 = ?",
                         inputMode = InputMode.NUMBER_PAD,
@@ -1284,11 +1659,12 @@ object LowerExtraGenerators {
                     )
                 } else {
                     val n = base * 1000
+                    val fraction = (tier * 0.32 + (base / 65.0) * 0.26).coerceIn(0.24, 0.94)
                     MathQuestion(
                         id = id,
                         categoryId = "powers_of_ten",
                         level = 3,
-                        relativeScale = 0.62,
+                        relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                         prompt = "Divide by 1,000",
                         expression = "$n ÷ 1000 = ?",
                         inputMode = InputMode.NUMBER_PAD,
@@ -1298,12 +1674,8 @@ object LowerExtraGenerators {
                 }
             }
             4 -> {
-                val mode = when {
-                    targetScale < 0.38 -> 0
-                    targetScale < 0.68 -> 1
-                    else -> 2
-                }
-                when (mode) {
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                when (tier) {
                     0 -> {
                         val tenths = rng.nextInt(12, 98).let { if (it % 10 == 0) it + 3 else it }
                         val decStr = "${tenths / 10}.${tenths % 10}"
@@ -1311,7 +1683,7 @@ object LowerExtraGenerators {
                             id = id,
                             categoryId = "powers_of_ten",
                             level = 4,
-                            relativeScale = 0.66,
+                            relativeScale = DifficultyPhasing.calibratedScale(0.24, targetScale),
                             prompt = "Multiply the decimal by 10",
                             expression = "$decStr × 10 = ?",
                             inputMode = InputMode.NUMBER_PAD,
@@ -1326,7 +1698,7 @@ object LowerExtraGenerators {
                             id = id,
                             categoryId = "powers_of_ten",
                             level = 4,
-                            relativeScale = 0.78,
+                            relativeScale = DifficultyPhasing.calibratedScale(0.56, targetScale),
                             prompt = "Multiply the decimal by 100",
                             expression = "$decStr × 100 = ?",
                             inputMode = InputMode.NUMBER_PAD,
@@ -1335,14 +1707,13 @@ object LowerExtraGenerators {
                         )
                     }
                     else -> {
-                        // UK Y5/Y6 decimals × 1,000
                         val thousandths = rng.nextInt(115, 3495).let { if (it % 10 == 0) it + 5 else it }
                         val decStr = "${thousandths / 1000}.${(thousandths % 1000).toString().padStart(3, '0').trimEnd('0')}"
                         MathQuestion(
                             id = id,
                             categoryId = "powers_of_ten",
                             level = 4,
-                            relativeScale = 0.88,
+                            relativeScale = DifficultyPhasing.calibratedScale(0.88, targetScale),
                             prompt = "Multiply the decimal by 1,000",
                             expression = "$decStr × 1000 = ?",
                             inputMode = InputMode.NUMBER_PAD,
@@ -1353,12 +1724,8 @@ object LowerExtraGenerators {
                 }
             }
             else -> {
-                val mode = when {
-                    targetScale < 0.35 -> 0
-                    targetScale < 0.62 -> if (rng.nextBoolean()) 0 else 1
-                    else -> rng.nextInt(1, 5)
-                }
-                when (mode) {
+                val tier = DifficultyPhasing.pickTier3(targetScale, rng)
+                when (tier) {
                     0 -> {
                         val n = rng.nextInt(12, 98).let { if (it % 10 == 0) it + 4 else it }
                         val ans = "${n / 10}.${n % 10}"
@@ -1366,7 +1733,7 @@ object LowerExtraGenerators {
                             id = id,
                             categoryId = "powers_of_ten",
                             level = 5,
-                            relativeScale = 0.72,
+                            relativeScale = DifficultyPhasing.calibratedScale(0.22, targetScale),
                             prompt = "Divide by 10 (use a decimal point)",
                             expression = "$n ÷ 10 = ?",
                             inputMode = InputMode.NUMBER_PAD,
@@ -1376,71 +1743,72 @@ object LowerExtraGenerators {
                         )
                     }
                     1 -> {
-                        val n = rng.nextInt(11, 99).let { if (it % 10 == 0) it + 7 else it }
-                        val ans = "0.${n.toString().padStart(2, '0')}"
-                        MathQuestion(
-                            id = id,
-                            categoryId = "powers_of_ten",
-                            level = 5,
-                            relativeScale = 0.84,
-                            prompt = "Divide by 100 (use a decimal point)",
-                            expression = "$n ÷ 100 = ?",
-                            inputMode = InputMode.NUMBER_PAD,
-                            correctAnswer = ans,
-                            allowDecimal = true,
-                            explanation = "$n ÷ 100 shifts digits 2 places right to make $ans."
-                        )
-                    }
-                    2 -> {
-                        val n = rng.nextInt(112, 899).let { if (it % 10 == 0) it + 3 else it }
-                        val ans = "${n / 100}.${(n % 100).toString().padStart(2, '0')}"
-                        MathQuestion(
-                            id = id,
-                            categoryId = "powers_of_ten",
-                            level = 5,
-                            relativeScale = 0.88,
-                            prompt = "Divide by 100 (use a decimal point)",
-                            expression = "$n ÷ 100 = ?",
-                            inputMode = InputMode.NUMBER_PAD,
-                            correctAnswer = ans,
-                            allowDecimal = true,
-                            explanation = "$n ÷ 100 shifts digits 2 places right to make $ans."
-                        )
-                    }
-                    3 -> {
-                        val tenths = rng.nextInt(12, 98).let { if (it % 10 == 0) it + 6 else it }
-                        val decStr = "${tenths / 10}.${tenths % 10}"
-                        val ans = "0.$tenths"
-                        MathQuestion(
-                            id = id,
-                            categoryId = "powers_of_ten",
-                            level = 5,
-                            relativeScale = 0.90,
-                            prompt = "Divide the decimal by 10",
-                            expression = "$decStr ÷ 10 = ?",
-                            inputMode = InputMode.NUMBER_PAD,
-                            correctAnswer = ans,
-                            allowDecimal = true,
-                            explanation = "Shifting $decStr one place right gives $ans."
-                        )
+                        if (rng.nextBoolean()) {
+                            val n = rng.nextInt(11, 99).let { if (it % 10 == 0) it + 7 else it }
+                            val ans = "0.${n.toString().padStart(2, '0')}"
+                            MathQuestion(
+                                id = id,
+                                categoryId = "powers_of_ten",
+                                level = 5,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.54, targetScale),
+                                prompt = "Divide by 100 (use a decimal point)",
+                                expression = "$n ÷ 100 = ?",
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = ans,
+                                allowDecimal = true,
+                                explanation = "$n ÷ 100 shifts digits 2 places right to make $ans."
+                            )
+                        } else {
+                            val n = rng.nextInt(112, 899).let { if (it % 10 == 0) it + 3 else it }
+                            val ans = "${n / 100}.${(n % 100).toString().padStart(2, '0')}"
+                            MathQuestion(
+                                id = id,
+                                categoryId = "powers_of_ten",
+                                level = 5,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.60, targetScale),
+                                prompt = "Divide by 100 (use a decimal point)",
+                                expression = "$n ÷ 100 = ?",
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = ans,
+                                allowDecimal = true,
+                                explanation = "$n ÷ 100 shifts digits 2 places right to make $ans."
+                            )
+                        }
                     }
                     else -> {
-                        // UK Y5/Y6 divide by 1,000 giving clean decimals
-                        val n = rng.nextInt(12, 985).let { if (it % 10 == 0) it + 5 else it }
-                        val fracStr = n.toString().padStart(3, '0').trimEnd('0')
-                        val ans = "0.$fracStr"
-                        MathQuestion(
-                            id = id,
-                            categoryId = "powers_of_ten",
-                            level = 5,
-                            relativeScale = 0.94,
-                            prompt = "Divide by 1,000 (use a decimal point)",
-                            expression = "$n ÷ 1000 = ?",
-                            inputMode = InputMode.NUMBER_PAD,
-                            correctAnswer = ans,
-                            allowDecimal = true,
-                            explanation = "$n ÷ 1,000 shifts digits 3 places right to make $ans."
-                        )
+                        if (rng.nextFloat() < 0.65f) {
+                            val n = rng.nextInt(12, 985).let { if (it % 10 == 0) it + 5 else it }
+                            val fracStr = n.toString().padStart(3, '0').trimEnd('0')
+                            val ans = "0.$fracStr"
+                            MathQuestion(
+                                id = id,
+                                categoryId = "powers_of_ten",
+                                level = 5,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.90, targetScale),
+                                prompt = "Divide by 1,000 (use a decimal point)",
+                                expression = "$n ÷ 1000 = ?",
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = ans,
+                                allowDecimal = true,
+                                explanation = "$n ÷ 1,000 shifts digits 3 places right to make $ans."
+                            )
+                        } else {
+                            val tenths = rng.nextInt(12, 98).let { if (it % 10 == 0) it + 6 else it }
+                            val decStr = "${tenths / 10}.${tenths % 10}"
+                            val ans = "0.$tenths"
+                            MathQuestion(
+                                id = id,
+                                categoryId = "powers_of_ten",
+                                level = 5,
+                                relativeScale = DifficultyPhasing.calibratedScale(0.84, targetScale),
+                                prompt = "Divide the decimal by 10",
+                                expression = "$decStr ÷ 10 = ?",
+                                inputMode = InputMode.NUMBER_PAD,
+                                correctAnswer = ans,
+                                allowDecimal = true,
+                                explanation = "Shifting $decStr one place right gives $ans."
+                            )
+                        }
                     }
                 }
             }

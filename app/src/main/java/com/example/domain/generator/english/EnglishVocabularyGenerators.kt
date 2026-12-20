@@ -2,7 +2,7 @@ package com.example.domain.generator.english
 
 import com.example.domain.generator.english.EnglishGenHelpers.clozeMcqQuestion
 import com.example.domain.generator.english.EnglishGenHelpers.nextId
-import com.example.domain.generator.english.EnglishGenHelpers.pick
+import com.example.domain.generator.english.EnglishGenHelpers.pickPhased
 import com.example.domain.generator.english.EnglishGenHelpers.tapWordQuestion
 import com.example.domain.generator.english.EnglishGenHelpers.uniqueChoices
 import com.example.domain.model.EnglishVisual
@@ -76,32 +76,32 @@ object EnglishVocabularyGenerators {
         Triple("They climbed a steep hill.", "steep", "'steep' is an adjective — it describes the hill."),
         Triple("A cheerful robin sang.", "cheerful", "'cheerful' is an adjective — it describes the robin.")
     )
-    // Strictly ONE proper noun per sentence, never at index 0
+    // Strictly ONE proper noun per sentence, never at index 0; ordered people/cities -> days/months -> rivers/mountains
     private val properNounItems = listOf(
-        Triple("Yesterday we visited London.", "London", "'London' is a proper noun — the specific name of a city."),
         Triple("My cousin Priya loves reading.", "Priya", "'Priya' is a proper noun — a specific person's name."),
+        Triple("My best friend Noah enjoys chess.", "Noah", "'Noah' is a proper noun — a specific person's name."),
+        Triple("Our hamster Barnaby eats carrots.", "Barnaby", "'Barnaby' is a proper noun — a pet's specific name."),
+        Triple("Yesterday we visited London.", "London", "'London' is a proper noun — the specific name of a city."),
         Triple("A wide river flows past York.", "York", "'York' is a proper noun — the name of a specific city."),
         Triple("We go camping in Wales.", "Wales", "'Wales' is a proper noun — a specific country name."),
-        Triple("Our hamster Barnaby eats carrots.", "Barnaby", "'Barnaby' is a proper noun — a pet's specific name."),
-        Triple("Her birthday falls in October.", "October", "'October' is a proper noun — the name of a specific month."),
-        Triple("We practise swimming every Tuesday.", "Tuesday", "'Tuesday' is a proper noun — the name of a specific day."),
         Triple("My kind aunt lives in Cardiff.", "Cardiff", "'Cardiff' is a proper noun — the name of a specific city."),
+        Triple("We practise swimming every Tuesday.", "Tuesday", "'Tuesday' is a proper noun — the name of a specific day."),
+        Triple("Her birthday falls in October.", "October", "'October' is a proper noun — the name of a specific month."),
+        Triple("Our class celebrates harvest in September.", "September", "'September' is the specific name of a month."),
         Triple("We watched swans glide down the Thames.", "Thames", "'Thames' is a proper noun — the specific name of a river."),
-        Triple("The hikers climbed high up Snowdon.", "Snowdon", "'Snowdon' is a proper noun — the specific name of a mountain."),
-        Triple("Our class celebrates harvest in September.", "September", "'September' is a proper noun — the specific name of a month."),
-        Triple("My best friend Noah enjoys chess.", "Noah", "'Noah' is a proper noun — a specific person's name.")
+        Triple("The hikers climbed high up Snowdon.", "Snowdon", "'Snowdon' is a proper noun — the specific name of a mountain.")
     )
     private val nounOrVerbContext = listOf(
         Triple("Let's race to the big oak tree!", "race", "Verb"),
         Triple("Maya won the egg-and-spoon race.", "race", "Noun"),
-        Triple("Please water the thirsty tulips.", "water", "Verb"),
-        Triple("The cold pond water shimmered.", "water", "Noun"),
-        Triple("We will camp beside the river.", "camp", "Verb"),
-        Triple("Our muddy camp was cosy.", "camp", "Noun"),
         Triple("Always brush your teeth cleanly.", "brush", "Verb"),
         Triple("Hand me the wide paint brush.", "brush", "Noun"),
         Triple("Please lock the garden gate.", "lock", "Verb"),
         Triple("The rusty lock clicked shut.", "lock", "Noun"),
+        Triple("Please water the thirsty tulips.", "water", "Verb"),
+        Triple("The cold pond water shimmered.", "water", "Noun"),
+        Triple("We will camp beside the river.", "camp", "Verb"),
+        Triple("Our muddy camp was cosy.", "camp", "Noun"),
         Triple("We will plant lavender beside the path.", "plant", "Verb"),
         Triple("That potted plant needs fresh sunshine.", "plant", "Noun"),
         Triple("Please cook the soup on a gentle heat.", "cook", "Verb"),
@@ -110,28 +110,33 @@ object EnglishVocabularyGenerators {
 
     fun generateNounsVerbsAdj(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
         1 -> {
-            val (s, target, exp) = pick(if (scale < 0.45) nounSentencesEasy else nounSentences, rng)
-            tapWordQuestion("eng_nouns_verbs_adj", 1, scale, "Tap the NOUN (naming word) in this sentence!", s, target, exp, actionCue = "Tap the NOUN")
+            val picked = pickPhased(nounSentencesEasy + nounSentences, scale, rng)
+            val (s, target, exp) = picked.value
+            tapWordQuestion("eng_nouns_verbs_adj", 1, picked.scale, "Tap the NOUN (naming word) in this sentence!", s, target, exp, actionCue = "Tap the NOUN")
         }
         2 -> {
-            val (s, target, exp) = pick(if (scale < 0.45) verbSentencesEasy else verbSentences, rng)
-            tapWordQuestion("eng_nouns_verbs_adj", 2, scale, "Tap the VERB (doing word) in this sentence!", s, target, exp, actionCue = "Tap the VERB")
+            val picked = pickPhased(verbSentencesEasy + verbSentences, scale, rng)
+            val (s, target, exp) = picked.value
+            tapWordQuestion("eng_nouns_verbs_adj", 2, picked.scale, "Tap the VERB (doing word) in this sentence!", s, target, exp, actionCue = "Tap the VERB")
         }
         3 -> {
-            val (s, target, exp) = pick(if (scale < 0.45) adjSentencesEasy else adjSentences, rng)
-            tapWordQuestion("eng_nouns_verbs_adj", 3, scale, "Tap the ADJECTIVE (describing word)!", s, target, exp, actionCue = "Tap the ADJECTIVE")
+            val picked = pickPhased(adjSentencesEasy + adjSentences, scale, rng)
+            val (s, target, exp) = picked.value
+            tapWordQuestion("eng_nouns_verbs_adj", 3, picked.scale, "Tap the ADJECTIVE (describing word)!", s, target, exp, actionCue = "Tap the ADJECTIVE")
         }
         4 -> {
-            val (s, target, exp) = pick(properNounItems, rng)
-            tapWordQuestion("eng_nouns_verbs_adj", 4, scale, "Tap the PROPER NOUN (specific name with a capital)!", s, target, exp, actionCue = "Tap the PROPER NOUN")
+            val picked = pickPhased(properNounItems, scale, rng)
+            val (s, target, exp) = picked.value
+            tapWordQuestion("eng_nouns_verbs_adj", 4, picked.scale, "Tap the PROPER NOUN (specific name with a capital)!", s, target, exp, actionCue = "Tap the PROPER NOUN")
         }
         else -> {
-            val (s, word, wordClass) = pick(nounOrVerbContext, rng)
+            val picked = pickPhased(nounOrVerbContext, scale, rng)
+            val (s, word, wordClass) = picked.value
             MathQuestion(
                 id = nextId("eng_nouns_verbs_adj"),
                 categoryId = "eng_nouns_verbs_adj",
                 level = 5,
-                relativeScale = scale,
+                relativeScale = picked.scale,
                 prompt = "In this sentence, how is '$word' used?",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = s, highlightedSubstring = word, badgeLabel = "NOUN or VERB?"),
                 inputMode = InputMode.MULTIPLE_CHOICE,
@@ -182,50 +187,54 @@ object EnglishVocabularyGenerators {
         Triple("A narrow footpath winds through the bluebells.", "through", "'through' is a preposition showing movement/place."),
         Triple("The boat drifted beneath the stone arch.", "beneath", "'beneath' is a preposition showing position.")
     )
-    // Every preposition strictly precedes a noun phrase (not a clause)
+    // Every preposition strictly precedes a noun phrase (not a clause); ordered before/after -> during/until -> cause/throughout
     private val prepTimeCause = listOf(
         Triple("Wash your hands", "dinner.", "before" to listOf("under", "between", "beside")),
-        Triple("Everyone stayed quiet", "the assembly.", "during" to listOf("above", "underneath", "behind")),
-        Triple("The match was cancelled", "the heavy snow.", "because of" to listOf("above", "inside", "between")),
         Triple("We read a chapter", "bedtime.", "before" to listOf("inside", "under", "across")),
-        Triple("The bridge closed", "high winds.", "due to" to listOf("under", "behind", "beside")),
         Triple("We tidied the art room", "lunchtime.", "after" to listOf("under", "between", "above")),
+        Triple("Everyone stayed quiet", "the assembly.", "during" to listOf("above", "underneath", "behind")),
         Triple("The owl stayed awake", "midnight.", "until" to listOf("beside", "inside", "underneath")),
-        Triple("The picnic moved indoors", "the sudden downpour.", "because of" to listOf("behind", "between", "above")),
         Triple("The bakery has stood here", "1952.", "since" to listOf("under", "between", "above")),
+        Triple("The match was cancelled", "the heavy snow.", "because of" to listOf("above", "inside", "between")),
+        Triple("The picnic moved indoors", "the sudden downpour.", "because of" to listOf("behind", "between", "above")),
+        Triple("The bridge closed", "high winds.", "due to" to listOf("under", "behind", "beside")),
         Triple("We stayed cosy indoors", "the whole winter storm.", "throughout" to listOf("behind", "underneath", "beside"))
     )
     private val frontedAdverbials = listOf(
-        Triple("Without a sound, the owl swooped down.", "Without a sound", "Manner (how)"),
         Triple("Before sunrise, the baker lit the ovens.", "Before sunrise", "Time (when)"),
-        Triple("Deep inside the cave, crystals glittered.", "Deep inside the cave", "Place (where)"),
-        Triple("Every Saturday morning, we visit the market.", "Every Saturday morning", "Frequency (how often)"),
-        Triple("As quick as a flash, the frog snapped a fly.", "As quick as a flash", "Manner (how)"),
         Triple("After the match, the players shook hands.", "After the match", "Time (when)"),
-        Triple("At the top of the hill, a windmill turned.", "At the top of the hill", "Place (where)"),
         Triple("Once a week, our class visits the library.", "Once a week", "Frequency (how often)"),
+        Triple("Without a sound, the owl swooped down.", "Without a sound", "Manner (how)"),
+        Triple("Every Saturday morning, we visit the market.", "Every Saturday morning", "Frequency (how often)"),
+        Triple("Deep inside the cave, crystals glittered.", "Deep inside the cave", "Place (where)"),
         Triple("With tremendous care, Maya painted the miniature.", "With tremendous care", "Manner (how)"),
+        Triple("At the top of the hill, a windmill turned.", "At the top of the hill", "Place (where)"),
+        Triple("As quick as a flash, the frog snapped a fly.", "As quick as a flash", "Manner (how)"),
         Triple("Beneath the crumbling pier, crabs scuttled sideways.", "Beneath the crumbling pier", "Place (where)")
     )
 
     fun generateAdverbsPrepositions(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
         1 -> {
-            val (s, target, exp) = pick(lyAdverbs, rng)
-            tapWordQuestion("eng_adverbs_prepositions", 1, scale, "Tap the ADVERB telling us HOW the action happened!", s, target, exp, actionCue = "Tap the ADVERB")
+            val picked = pickPhased(lyAdverbs, scale, rng)
+            val (s, target, exp) = picked.value
+            tapWordQuestion("eng_adverbs_prepositions", 1, picked.scale, "Tap the ADVERB telling us HOW the action happened!", s, target, exp, actionCue = "Tap the ADVERB")
         }
         2 -> {
-            val (s, target, exp) = pick(timePlaceAdverbs, rng)
-            tapWordQuestion("eng_adverbs_prepositions", 2, scale, "Tap the ADVERB of time, place, or frequency!", s, target, exp, actionCue = "Tap the ADVERB")
+            val picked = pickPhased(timePlaceAdverbs, scale, rng)
+            val (s, target, exp) = picked.value
+            tapWordQuestion("eng_adverbs_prepositions", 2, picked.scale, "Tap the ADVERB of time, place, or frequency!", s, target, exp, actionCue = "Tap the ADVERB")
         }
         3 -> {
-            val (s, target, exp) = pick(prepPlace, rng)
-            tapWordQuestion("eng_adverbs_prepositions", 3, scale, "Tap the PREPOSITION showing where something is!", s, target, exp, actionCue = "Tap the PREPOSITION")
+            val picked = pickPhased(prepPlace, scale, rng)
+            val (s, target, exp) = picked.value
+            tapWordQuestion("eng_adverbs_prepositions", 3, picked.scale, "Tap the PREPOSITION showing where something is!", s, target, exp, actionCue = "Tap the PREPOSITION")
         }
         4 -> {
-            val (before, after, ansPair) = pick(prepTimeCause, rng)
+            val picked = pickPhased(prepTimeCause, scale, rng)
+            val (before, after, ansPair) = picked.value
             val (ans, dist) = ansPair
             clozeMcqQuestion(
-                "eng_adverbs_prepositions", 4, scale,
+                "eng_adverbs_prepositions", 4, picked.scale,
                 "Choose the preposition of time or cause!",
                 before, after, ans, dist,
                 "'$ans' links the noun phrase to show time or cause.",
@@ -234,12 +243,13 @@ object EnglishVocabularyGenerators {
             )
         }
         else -> {
-            val (s, fronted, kind) = pick(frontedAdverbials, rng)
+            val picked = pickPhased(frontedAdverbials, scale, rng)
+            val (s, fronted, kind) = picked.value
             MathQuestion(
                 id = nextId("eng_adverbs_prepositions"),
                 categoryId = "eng_adverbs_prepositions",
                 level = 5,
-                relativeScale = scale,
+                relativeScale = picked.scale,
                 prompt = "What type of fronted adverbial starts this sentence?",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = s, highlightedSubstring = fronted, badgeLabel = "Adverbial TYPE"),
                 inputMode = InputMode.MULTIPLE_CHOICE,
@@ -252,82 +262,87 @@ object EnglishVocabularyGenerators {
     }
 
     // 15. Pronouns & Determiners (Y3–Y5)
+    // Ordered subject pronouns -> object pronouns (us/them)
     private val personalPronouns = listOf(
         Triple("Mia dropped her scarf, so", "picked it up.", "she" to listOf("he", "they", "it")),
-        Triple("Tom and Leo raced until", "reached the gate.", "they" to listOf("he", "she", "it")),
-        Triple("The puppy wagged its tail when", "saw dinner.", "it" to listOf("they", "we", "she")),
-        Triple("Dad invited", "all to play rounders.", "us" to listOf("we", "they", "he")),
         Triple("Oliver forgot his coat, so", "borrowed a spare.", "he" to listOf("she", "they", "it")),
-        Triple("My sister and I baked pies and", "shared them.", "we" to listOf("us", "they", "he")),
+        Triple("The puppy wagged its tail when", "saw dinner.", "it" to listOf("they", "we", "she")),
         Triple("The robin saw the crumbs and", "hopped closer.", "it" to listOf("they", "we", "us")),
-        Triple("Grandad waved at", "from the train window.", "them" to listOf("they", "we", "he")),
+        Triple("Tom and Leo raced until", "reached the gate.", "they" to listOf("he", "she", "it")),
+        Triple("My sister and I baked pies and", "shared them.", "we" to listOf("us", "they", "he")),
         Triple("Priya lent her umbrella because", "carried two.", "she" to listOf("her", "they", "it")),
+        Triple("Dad invited", "all to play rounders.", "us" to listOf("we", "they", "he")),
+        Triple("Grandad waved at", "from the train window.", "them" to listOf("they", "we", "he")),
         Triple("Our team trained hard, so the coach praised", ".", "us" to listOf("we", "they", "she"))
     )
     private data class ArticleItem(val before: String, val after: String, val article: String, val rule: String)
+    // Ordered developmentally: clear vowel/consonant sounds -> silent-'h' & 'yoo'-sound exceptions
     private val aVsAnItems = listOf(
+        ArticleItem("Dad fixed", "bicycle in the shed.", "a", "'bicycle' starts with a consonant sound, so use 'a'."),
+        ArticleItem("I ate", "orange after football.", "an", "Use 'an' before a vowel sound: an orange."),
         ArticleItem("She carried", "umbrella in the rain.", "an", "Use 'an' before a vowel sound: an umbrella."),
         ArticleItem("We sketched", "elephant at the safari park.", "an", "Use 'an' before a vowel sound: an elephant."),
         ArticleItem("A diver spotted", "octopus near the reef.", "an", "Use 'an' before a vowel sound: an octopus."),
         ArticleItem("The journey took", "hour by train.", "an", "Silent 'h'! 'hour' begins with a vowel sound, so use 'an'."),
         ArticleItem("Sam is", "honest friend to everyone.", "an", "Silent 'h'! 'honest' starts with an 'o' sound, so use 'an'."),
         ArticleItem("The story featured", "unicorn in a forest.", "a", "Tricky! 'unicorn' starts with a 'yoo' consonant sound, so use 'a'!"),
-        ArticleItem("Her brother visits", "university in York.", "a", "'university' begins with a 'yoo' consonant sound, so use 'a'!"),
-        ArticleItem("Dad fixed", "bicycle in the shed.", "a", "'bicycle' starts with a consonant sound, so use 'a'."),
         ArticleItem("A compass is", "useful tool for hikers.", "a", "'useful' begins with a 'yoo' consonant sound, so use 'a'!"),
-        ArticleItem("I ate", "orange after football.", "an", "Use 'an' before a vowel sound: an orange.")
+        ArticleItem("Her brother visits", "university in York.", "a", "'university' begins with a 'yoo' consonant sound, so use 'a'!")
     )
     private val possessiveItems = listOf(
         Triple("That blue rucksack belongs to me — it is", ".", "mine" to listOf("my", "me", "I")),
-        Triple("These football boots belong to us — they are", ".", "ours" to listOf("our", "us", "we")),
-        Triple("This drawing belongs to Chloe — it is", ".", "hers" to listOf("her", "she", "his")),
-        Triple("The treehouse belongs to the twins — it is", ".", "theirs" to listOf("their", "they", "them")),
+        Triple("That shiny medal belongs to me — it is", ".", "mine" to listOf("my", "me", "ours")),
         Triple("That library book belongs to you — it is", ".", "yours" to listOf("your", "you", "you're")),
         Triple("The green cricket bat belongs to Leo — it is", ".", "his" to listOf("him", "he", "her")),
-        Triple("These cosy scarves belong to us — they are", ".", "ours" to listOf("our", "us", "theirs")),
-        Triple("That shiny medal belongs to me — it is", ".", "mine" to listOf("my", "me", "ours")),
+        Triple("This drawing belongs to Chloe — it is", ".", "hers" to listOf("her", "she", "his")),
         Triple("This yellow raincoat belongs to Maya — it is", ".", "hers" to listOf("her", "she", "theirs")),
+        Triple("These football boots belong to us — they are", ".", "ours" to listOf("our", "us", "we")),
+        Triple("These cosy scarves belong to us — they are", ".", "ours" to listOf("our", "us", "theirs")),
+        Triple("The treehouse belongs to the twins — it is", ".", "theirs" to listOf("their", "they", "them")),
         Triple("Those muddy wellies belong to the campers — they are", ".", "theirs" to listOf("their", "they", "ours"))
     )
-    // Strictly ONE determiner per sentence (no competing articles or possessives)
+    // Strictly ONE determiner per sentence; ordered possessive/number/demonstrative -> quantifiers
     private val determinerSentences = listOf(
-        Triple("Several eager ducks paddled past.", "Several", "'Several' is a quantifying determiner telling how many ducks."),
-        Triple("Those colourful kites soared high.", "Those", "'Those' is a demonstrative determiner specifying which kites."),
-        Triple("Every pupil cheered loudly.", "Every", "'Every' is a determiner introducing the noun 'pupil'."),
-        Triple("Three tiny tadpoles swam nearby.", "Three", "Numbers before nouns ('Three') act as determiners!"),
-        Triple("This ancient map shows buried gold.", "This", "'This' is a demonstrative determiner."),
-        Triple("Many cheerful robins sang sweetly.", "Many", "'Many' is a quantifying determiner introducing 'robins'."),
-        Triple("Both tall oaks swayed gently.", "Both", "'Both' is a determiner specifying the two oaks."),
-        Triple("Some crisp leaves tumbled down.", "Some", "'Some' is a quantifying determiner introducing 'leaves'."),
         Triple("My fluffy puppy bounded home.", "My", "'My' is a possessive determiner introducing 'puppy'."),
         Triple("Our brass compass pointed north.", "Our", "'Our' is a possessive determiner introducing 'compass'."),
-        Triple("Their wooden raft floated smoothly.", "Their", "'Their' is a possessive determiner introducing 'raft'.")
+        Triple("Three tiny tadpoles swam nearby.", "Three", "Numbers before nouns ('Three') act as determiners!"),
+        Triple("This ancient map shows buried gold.", "This", "'This' is a demonstrative determiner."),
+        Triple("Those colourful kites soared high.", "Those", "'Those' is a demonstrative determiner specifying which kites."),
+        Triple("Their wooden raft floated smoothly.", "Their", "'Their' is a possessive determiner introducing 'raft'."),
+        Triple("Some crisp leaves tumbled down.", "Some", "'Some' is a quantifying determiner introducing 'leaves'."),
+        Triple("Both tall oaks swayed gently.", "Both", "'Both' is a determiner specifying the two oaks."),
+        Triple("Many cheerful robins sang sweetly.", "Many", "'Many' is a quantifying determiner introducing 'robins'."),
+        Triple("Every pupil cheered loudly.", "Every", "'Every' is a determiner introducing the noun 'pupil'."),
+        Triple("Several eager ducks paddled past.", "Several", "'Several' is a quantifying determiner telling how many ducks.")
     )
+    // Ordered developmentally: who/which/that -> whose/where/when
     private val relativePronouns = listOf(
-        Triple("The scientist", "invented the telescope changed astronomy.", "who" to listOf("which", "whose", "what")),
-        Triple("The castle,", "stands on a rocky cliff, is 800 years old.", "which" to listOf("who", "whose", "whom")),
-        Triple("That is the boy", "brother plays violin in the orchestra.", "whose" to listOf("who", "which", "whom")),
         Triple("The baker", "made those warm scones won a prize.", "who" to listOf("which", "whose", "what")),
-        Triple("My coat,", "has deep pockets, keeps out the wind.", "which" to listOf("who", "whose", "whom")),
-        Triple("We thanked the neighbour", "dog found our missing ball.", "whose" to listOf("who", "which", "that")),
+        Triple("The scientist", "invented the telescope changed astronomy.", "who" to listOf("which", "whose", "what")),
         Triple("The book", "I borrowed from school was thrilling.", "that" to listOf("who", "whose", "whom")),
+        Triple("My coat,", "has deep pockets, keeps out the wind.", "which" to listOf("who", "whose", "whom")),
+        Triple("The castle,", "stands on a rocky cliff, is 800 years old.", "which" to listOf("who", "whose", "whom")),
         Triple("Our coach,", "trained in Wales, taught us new skills.", "who" to listOf("which", "whose", "what")),
+        Triple("That is the boy", "brother plays violin in the orchestra.", "whose" to listOf("who", "which", "whom")),
+        Triple("We thanked the neighbour", "dog found our missing ball.", "whose" to listOf("who", "which", "that")),
         Triple("We returned to the cove", "we discovered fossil shells.", "where" to listOf("who", "whose", "which")),
         Triple("I still remember the afternoon", "it snowed in May.", "when" to listOf("who", "whose", "which"))
     )
 
     fun generatePronounsDeterminers(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
         1 -> {
-            val (b, a, pair) = pick(personalPronouns, rng)
-            clozeMcqQuestion("eng_pronouns_determiners", 1, scale, "Choose the right pronoun to replace the noun!", b, a, pair.first, pair.second, "'${pair.first}' agrees with the noun it replaces.", "$b ${pair.first} $a", rng, actionCue = "Pick PRONOUN")
+            val picked = pickPhased(personalPronouns, scale, rng)
+            val (b, a, pair) = picked.value
+            clozeMcqQuestion("eng_pronouns_determiners", 1, picked.scale, "Choose the right pronoun to replace the noun!", b, a, pair.first, pair.second, "'${pair.first}' agrees with the noun it replaces.", "$b ${pair.first} $a", rng, actionCue = "Pick PRONOUN")
         }
         2 -> {
-            val item = pick(aVsAnItems, rng)
+            val picked = pickPhased(aVsAnItems, scale, rng)
+            val item = picked.value
             MathQuestion(
                 id = nextId("eng_pronouns_determiners"),
                 categoryId = "eng_pronouns_determiners",
                 level = 2,
-                relativeScale = scale,
+                relativeScale = picked.scale,
                 prompt = "Should this sentence use 'a' or 'an'?",
                 englishVisual = EnglishVisual.ClozeSentenceCard(
                     beforeBlank = item.before,
@@ -342,76 +357,80 @@ object EnglishVocabularyGenerators {
             )
         }
         3 -> {
-            val (b, a, pair) = pick(possessiveItems, rng)
-            clozeMcqQuestion("eng_pronouns_determiners", 3, scale, "Choose the possessive pronoun!", b, a, pair.first, pair.second, "'${pair.first}' stands alone as a possessive pronoun.", "$b ${pair.first}$a", rng, actionCue = "Pick PRONOUN")
+            val picked = pickPhased(possessiveItems, scale, rng)
+            val (b, a, pair) = picked.value
+            clozeMcqQuestion("eng_pronouns_determiners", 3, picked.scale, "Choose the possessive pronoun!", b, a, pair.first, pair.second, "'${pair.first}' stands alone as a possessive pronoun.", "$b ${pair.first}$a", rng, actionCue = "Pick PRONOUN")
         }
         4 -> {
-            val (s, target, exp) = pick(determinerSentences, rng)
-            tapWordQuestion("eng_pronouns_determiners", 4, scale, "Tap the DETERMINER that introduces the noun!", s, target, exp, actionCue = "Tap the DETERMINER")
+            val picked = pickPhased(determinerSentences, scale, rng)
+            val (s, target, exp) = picked.value
+            tapWordQuestion("eng_pronouns_determiners", 4, picked.scale, "Tap the DETERMINER that introduces the noun!", s, target, exp, actionCue = "Tap the DETERMINER")
         }
         else -> {
-            val (b, a, pair) = pick(relativePronouns, rng)
-            clozeMcqQuestion("eng_pronouns_determiners", 5, scale, "Complete the relative clause with the right relative pronoun!", b, a, pair.first, pair.second, "'${pair.first}' introduces this relative clause accurately.", "$b ${pair.first} $a", rng, actionCue = "Pick RELATIVE pronoun")
+            val picked = pickPhased(relativePronouns, scale, rng)
+            val (b, a, pair) = picked.value
+            clozeMcqQuestion("eng_pronouns_determiners", 5, picked.scale, "Complete the relative clause with the right relative pronoun!", b, a, pair.first, pair.second, "'${pair.first}' introduces this relative clause accurately.", "$b ${pair.first} $a", rng, actionCue = "Pick RELATIVE pronoun")
         }
     }
 
-    // 16. Synonyms & Antonyms (Y2–Y6)
+    // 16. Synonyms & Antonyms (Y2–Y6) — ordered everyday concrete -> Tier-2 academic vocabulary
     private val antonymsEasy = listOf(
         Triple("huge", "tiny", listOf("giant", "large", "tall")),
-        Triple("brave", "scared", listOf("bold", "strong", "kind")),
-        Triple("ancient", "modern", listOf("old", "dusty", "rusty")),
+        Triple("empty", "full", listOf("hollow", "blank", "bare")),
         Triple("noisy", "silent", listOf("loud", "busy", "bright")),
         Triple("rough", "smooth", listOf("bumpy", "sharp", "hard")),
-        Triple("empty", "full", listOf("hollow", "blank", "bare")),
+        Triple("brave", "scared", listOf("bold", "strong", "kind")),
+        Triple("polite", "rude", listOf("kind", "gentle", "friendly")),
         Triple("shallow", "deep", listOf("low", "flat", "narrow")),
-        Triple("polite", "rude", listOf("kind", "gentle", "friendly"))
+        Triple("ancient", "modern", listOf("old", "dusty", "rusty"))
     )
     private val synonymsEasy = listOf(
-        Triple("happy", "joyful", listOf("gloomy", "grumpy", "sleepy")),
-        Triple("fast", "rapid", listOf("sluggish", "gentle", "quiet")),
-        Triple("clever", "bright", listOf("silly", "sleepy", "slow")),
-        Triple("scared", "frightened", listOf("bold", "cheerful", "relaxed")),
+        Triple("begin", "start", listOf("finish", "stop", "close")),
         Triple("cold", "chilly", listOf("boiling", "warm", "sunny")),
         Triple("pretty", "lovely", listOf("ugly", "plain", "muddy")),
+        Triple("happy", "joyful", listOf("gloomy", "grumpy", "sleepy")),
         Triple("huge", "enormous", listOf("tiny", "short", "narrow")),
-        Triple("begin", "start", listOf("finish", "stop", "close"))
+        Triple("scared", "frightened", listOf("bold", "cheerful", "relaxed")),
+        Triple("clever", "bright", listOf("silly", "sleepy", "slow")),
+        Triple("fast", "rapid", listOf("sluggish", "gentle", "quiet"))
     )
     private val upgradeWords = listOf(
-        Triple("The explorer walked slowly up the steep mountain.", "walked slowly", "trudged" to listOf("sprinted", "whispered", "giggled")),
-        Triple("“Watch out for the puddle!” said Mum loudly.", "said Mum loudly", "warned Mum" to listOf("mumbled Mum", "tiptoed Mum", "slept Mum")),
-        Triple("A very big wave crashed over the harbour wall.", "very big", "colossal" to listOf("minute", "delicate", "fragile")),
-        Triple("The hungry fox looked closely at the chickens.", "looked closely", "peered" to listOf("ignored", "boasted", "wandered")),
         Triple("Sam ran very fast across the muddy pitch.", "ran very fast", "sprinted" to listOf("strolled", "crawled", "dawdled")),
-        Triple("The puppy ate its dinner very quickly.", "ate its dinner very quickly", "devoured its dinner" to listOf("nibbled its dinner", "ignored its dinner", "spilled its dinner")),
+        Triple("Mia felt very happy after winning the badge.", "very happy", "delighted" to listOf("miserable", "anxious", "weary")),
+        Triple("“Watch out for the puddle!” said Mum loudly.", "said Mum loudly", "warned Mum" to listOf("mumbled Mum", "tiptoed Mum", "slept Mum")),
         Triple("The old floorboards made a loud noise.", "made a loud noise", "creaked" to listOf("gleamed", "melted", "whispered")),
-        Triple("Mia felt very happy after winning the badge.", "very happy", "delighted" to listOf("miserable", "anxious", "weary"))
+        Triple("The hungry fox looked closely at the chickens.", "looked closely", "peered" to listOf("ignored", "boasted", "wandered")),
+        Triple("The puppy ate its dinner very quickly.", "ate its dinner very quickly", "devoured its dinner" to listOf("nibbled its dinner", "ignored its dinner", "spilled its dinner")),
+        Triple("The explorer walked slowly up the steep mountain.", "walked slowly", "trudged" to listOf("sprinted", "whispered", "giggled")),
+        Triple("A very big wave crashed over the harbour wall.", "very big", "colossal" to listOf("minute", "delicate", "fragile"))
     )
     private val academicPairs = listOf(
-        Triple("generous (antonym)", "selfish", listOf("kind", "helpful", "charitable")),
-        Triple("abundant (antonym)", "scarce", listOf("plentiful", "rich", "overflowing")),
         Triple("cautious (synonym)", "careful", listOf("reckless", "bold", "hasty")),
-        Triple("peculiar (synonym)", "unusual", listOf("ordinary", "common", "familiar")),
-        Triple("reluctant (synonym)", "unwilling", listOf("eager", "keen", "excited")),
+        Triple("generous (antonym)", "selfish", listOf("kind", "helpful", "charitable")),
         Triple("fragile (antonym)", "sturdy", listOf("delicate", "brittle", "weak")),
         Triple("vivid (synonym)", "bright", listOf("dull", "faded", "pale")),
+        Triple("peculiar (synonym)", "unusual", listOf("ordinary", "common", "familiar")),
+        Triple("reluctant (synonym)", "unwilling", listOf("eager", "keen", "excited")),
+        Triple("abundant (antonym)", "scarce", listOf("plentiful", "rich", "overflowing")),
         Triple("opaque (antonym)", "transparent", listOf("cloudy", "muddy", "shadowy"))
     )
     private val nuanceTriples = listOf(
-        Triple("warm → hot → ?", "scorching", listOf("chilly", "tepid", "breezy")),
-        Triple("annoyed → angry → ?", "furious", listOf("pleased", "calm", "bored")),
-        Triple("whisper → speak → ?", "bellow", listOf("mutter", "murmur", "sigh")),
-        Triple("damp → wet → ?", "drenched", listOf("arid", "parched", "dusty")),
         Triple("cool → cold → ?", "freezing", listOf("mild", "balmy", "cosy")),
-        Triple("pleased → happy → ?", "ecstatic", listOf("gloomy", "tired", "nervous")),
         Triple("walk → jog → ?", "sprint", listOf("amble", "stroll", "tiptoe")),
+        Triple("annoyed → angry → ?", "furious", listOf("pleased", "calm", "bored")),
+        Triple("warm → hot → ?", "scorching", listOf("chilly", "tepid", "breezy")),
+        Triple("damp → wet → ?", "drenched", listOf("arid", "parched", "dusty")),
+        Triple("whisper → speak → ?", "bellow", listOf("mutter", "murmur", "sigh")),
+        Triple("pleased → happy → ?", "ecstatic", listOf("gloomy", "tired", "nervous")),
         Triple("small → tiny → ?", "microscopic", listOf("gigantic", "towering", "massive"))
     )
 
     fun generateSynonymsAntonyms(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
         1 -> {
-            val (w, ans, dist) = pick(antonymsEasy, rng)
+            val picked = pickPhased(antonymsEasy, scale, rng)
+            val (w, ans, dist) = picked.value
             MathQuestion(
-                id = nextId("eng_synonyms_antonyms"), categoryId = "eng_synonyms_antonyms", level = 1, relativeScale = scale,
+                id = nextId("eng_synonyms_antonyms"), categoryId = "eng_synonyms_antonyms", level = 1, relativeScale = picked.scale,
                 prompt = "Pick the ANTONYM (opposite) of '$w'!",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = w, badgeLabel = "Find OPPOSITE"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
@@ -420,9 +439,10 @@ object EnglishVocabularyGenerators {
             )
         }
         2 -> {
-            val (w, ans, dist) = pick(synonymsEasy, rng)
+            val picked = pickPhased(synonymsEasy, scale, rng)
+            val (w, ans, dist) = picked.value
             MathQuestion(
-                id = nextId("eng_synonyms_antonyms"), categoryId = "eng_synonyms_antonyms", level = 2, relativeScale = scale,
+                id = nextId("eng_synonyms_antonyms"), categoryId = "eng_synonyms_antonyms", level = 2, relativeScale = picked.scale,
                 prompt = "Pick a SYNONYM (similar meaning) for '$w'!",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = w, badgeLabel = "Find SYNONYM"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
@@ -431,9 +451,10 @@ object EnglishVocabularyGenerators {
             )
         }
         3 -> {
-            val (s, boring, pair) = pick(upgradeWords, rng)
+            val picked = pickPhased(upgradeWords, scale, rng)
+            val (s, boring, pair) = picked.value
             MathQuestion(
-                id = nextId("eng_synonyms_antonyms"), categoryId = "eng_synonyms_antonyms", level = 3, relativeScale = scale,
+                id = nextId("eng_synonyms_antonyms"), categoryId = "eng_synonyms_antonyms", level = 3, relativeScale = picked.scale,
                 prompt = "Upgrade '$boring' with a more vivid word!",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = s, highlightedSubstring = boring, badgeLabel = "UPGRADE word"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = pair.first, choices = uniqueChoices(pair.first, pair.second, 4, rng),
@@ -442,12 +463,13 @@ object EnglishVocabularyGenerators {
             )
         }
         4 -> {
-            val (cue, ans, dist) = pick(academicPairs, rng)
+            val picked = pickPhased(academicPairs, scale, rng)
+            val (cue, ans, dist) = picked.value
             val isAnt = cue.contains("antonym")
             val word = cue.substringBefore(" (")
             val label = if (isAnt) "Find OPPOSITE" else "Find SYNONYM"
             MathQuestion(
-                id = nextId("eng_synonyms_antonyms"), categoryId = "eng_synonyms_antonyms", level = 4, relativeScale = scale,
+                id = nextId("eng_synonyms_antonyms"), categoryId = "eng_synonyms_antonyms", level = 4, relativeScale = picked.scale,
                 prompt = if (isAnt) "Choose the ANTONYM (opposite) of '$word'!" else "Choose the SYNONYM (same meaning) of '$word'!",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = word, badgeLabel = label),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
@@ -456,9 +478,10 @@ object EnglishVocabularyGenerators {
             )
         }
         else -> {
-            val (scaleText, ans, dist) = pick(nuanceTriples, rng)
+            val picked = pickPhased(nuanceTriples, scale, rng)
+            val (scaleText, ans, dist) = picked.value
             MathQuestion(
-                id = nextId("eng_synonyms_antonyms"), categoryId = "eng_synonyms_antonyms", level = 5, relativeScale = scale,
+                id = nextId("eng_synonyms_antonyms"), categoryId = "eng_synonyms_antonyms", level = 5, relativeScale = picked.scale,
                 prompt = "Complete the shade-of-meaning ladder with the strongest word!",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = scaleText, badgeLabel = "Pick STRONGEST word"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
@@ -468,48 +491,48 @@ object EnglishVocabularyGenerators {
         }
     }
 
-    // 17. Word Families & Etymology (Y3–Y6)
+    // 17. Word Families & Etymology (Y3–Y6) — ordered transparent English roots -> Latin/Greek roots
     private val sharedRoots = listOf(
-        Triple("solve, solution, dissolve, insoluble", "solve", listOf("solid", "sole", "silver")),
-        Triple("sign, signal, signature, design", "sign", listOf("sing", "sight", "sink")),
-        Triple("act, action, actor, reaction", "act", listOf("ache", "acre", "arch")),
         Triple("play, playful, replay, display", "play", listOf("plan", "plate", "plough")),
-        Triple("friend, friendly, friendship, unfriendly", "friend", listOf("fry", "fridge", "front")),
         Triple("help, helpful, helpless, helper", "help", listOf("held", "helmet", "hill")),
         Triple("care, careful, careless, caring", "care", listOf("cart", "card", "carve")),
-        Triple("cover, discover, uncover, recovery", "cover", listOf("cough", "corner", "clover"))
+        Triple("friend, friendly, friendship, unfriendly", "friend", listOf("fry", "fridge", "front")),
+        Triple("cover, discover, uncover, recovery", "cover", listOf("cough", "corner", "clover")),
+        Triple("act, action, actor, reaction", "act", listOf("ache", "acre", "arch")),
+        Triple("sign, signal, signature, design", "sign", listOf("sing", "sight", "sink")),
+        Triple("solve, solution, dissolve, insoluble", "solve", listOf("solid", "sole", "silver"))
     )
     private val oddWordOut = listOf(
-        Triple("Which word does NOT belong to the 'port' (carry) family?", "porridge", listOf("transport", "portable", "export")),
-        Triple("Which word does NOT belong to the 'sign' family?", "singing", listOf("signature", "signal", "design")),
-        Triple("Which word does NOT belong to the 'press' family?", "present", listOf("pressure", "express", "compress")),
-        Triple("Which word does NOT belong to the 'struct' (build) family?", "string", listOf("structure", "construct", "instruct")),
-        Triple("Which word does NOT belong to the 'spect' (look) family?", "spider", listOf("inspect", "spectator", "respect")),
         Triple("Which word does NOT belong to the 'act' family?", "acorn", listOf("action", "actor", "active")),
         Triple("Which word does NOT belong to the 'form' (shape) family?", "forest", listOf("transform", "uniform", "perform")),
-        Triple("Which word does NOT belong to the 'vis' (see) family?", "violin", listOf("visible", "vision", "visitor"))
+        Triple("Which word does NOT belong to the 'sign' family?", "singing", listOf("signature", "signal", "design")),
+        Triple("Which word does NOT belong to the 'press' family?", "present", listOf("pressure", "express", "compress")),
+        Triple("Which word does NOT belong to the 'port' (carry) family?", "porridge", listOf("transport", "portable", "export")),
+        Triple("Which word does NOT belong to the 'vis' (see) family?", "violin", listOf("visible", "vision", "visitor")),
+        Triple("Which word does NOT belong to the 'spect' (look) family?", "spider", listOf("inspect", "spectator", "respect")),
+        Triple("Which word does NOT belong to the 'struct' (build) family?", "string", listOf("structure", "construct", "instruct"))
     )
     private val latinGreekRoots = listOf(
+        Triple("cent (century, centimetre)", "hundred", listOf("ten", "thousand", "three")),
         Triple("aqua (aquarium, aquatic)", "water", listOf("fire", "light", "sound")),
         Triple("tele (telephone, telescope)", "far away", listOf("tiny", "inside", "fast")),
+        Triple("photo (photograph, photosynthesis)", "light", listOf("water", "sound", "heat")),
         Triple("bio (biology, biography)", "life", listOf("earth", "star", "stone")),
-        Triple("port (transport, portable)", "carry", listOf("write", "look", "heat")),
-        Triple("scrib / script (describe, postscript)", "write", listOf("speak", "swim", "cut")),
-        Triple("chron (chronological, synchronise)", "time", listOf("colour", "shape", "sound")),
         Triple("geo (geography, geology)", "earth", listOf("sky", "water", "wind")),
         Triple("phon (telephone, phonics)", "sound", listOf("light", "time", "shape")),
-        Triple("photo (photograph, photosynthesis)", "light", listOf("water", "sound", "heat")),
-        Triple("cent (century, centimetre)", "hundred", listOf("ten", "thousand", "three"))
+        Triple("port (transport, portable)", "carry", listOf("write", "look", "heat")),
+        Triple("scrib / script (describe, postscript)", "write", listOf("speak", "swim", "cut")),
+        Triple("chron (chronological, synchronise)", "time", listOf("colour", "shape", "sound"))
     )
     private val wordClassShifts = listOf(
-        Triple("Turn the verb 'create' into a NOUN:", "creation", listOf("creative", "creatively", "created")),
-        Triple("Turn the noun 'beauty' into an ADJECTIVE:", "beautiful", listOf("beautify", "beautifully", "beauties")),
-        Triple("Turn the adjective 'active' into a VERB:", "activate", listOf("activity", "actively", "action")),
-        Triple("Turn the verb 'decide' into a NOUN:", "decision", listOf("decisive", "decided", "deciding")),
-        Triple("Turn the noun 'danger' into an ADJECTIVE:", "dangerous", listOf("endanger", "dangerously", "dangers")),
-        Triple("Turn the verb 'invent' into a NOUN:", "invention", listOf("inventive", "invented", "inventing")),
-        Triple("Turn the adjective 'dark' into a NOUN:", "darkness", listOf("darken", "darkly", "darker")),
         Triple("Turn the noun 'friend' into an ADJECTIVE:", "friendly", listOf("friendship", "befriend", "friends")),
+        Triple("Turn the adjective 'dark' into a NOUN:", "darkness", listOf("darken", "darkly", "darker")),
+        Triple("Turn the noun 'danger' into an ADJECTIVE:", "dangerous", listOf("endanger", "dangerously", "dangers")),
+        Triple("Turn the noun 'beauty' into an ADJECTIVE:", "beautiful", listOf("beautify", "beautifully", "beauties")),
+        Triple("Turn the verb 'invent' into a NOUN:", "invention", listOf("inventive", "invented", "inventing")),
+        Triple("Turn the verb 'create' into a NOUN:", "creation", listOf("creative", "creatively", "created")),
+        Triple("Turn the verb 'decide' into a NOUN:", "decision", listOf("decisive", "decided", "deciding")),
+        Triple("Turn the adjective 'active' into a VERB:", "activate", listOf("activity", "actively", "action")),
         // Year 5 DfE Appendix 2: converting nouns/adjectives into verbs using -ate, -ise, -ify
         Triple("Turn the noun 'fossil' into a VERB (using -ise):", "fossilise", listOf("fossils", "fossilised", "fossiling")),
         Triple("Turn the adjective 'solid' into a VERB (using -ify):", "solidify", listOf("solidly", "solidity", "solids")),
@@ -517,21 +540,22 @@ object EnglishVocabularyGenerators {
         Triple("Turn the noun 'glory' into a VERB (using -ify):", "glorify", listOf("glorious", "gloriously", "glories"))
     )
     private val decodeFromRoots = listOf(
-        Triple("Using 'auto' (self) + 'graph' (write), what is an 'autograph'?", "Someone's own handwritten signature", listOf("A picture of a car", "A tall bar chart", "A fast train")),
-        Triple("Using 'micro' (tiny) + 'scope' (look), what is a 'microscope'?", "A tool for looking at tiny things", listOf("A tiny radio", "A map of stars", "A loud speaker")),
-        Triple("Using 'sub' (under) + 'terr' (earth), what does 'subterranean' mean?", "Underground", listOf("Above the clouds", "Inside a river", "Very ancient")),
         Triple("Using 'tri' (three) + 'cycle' (wheel), what does 'tricycle' mean?", "A vehicle with three wheels", listOf("A race on water", "Two bicycles joined", "A one-wheeled bike")),
         Triple("Using 'tele' (far) + 'scope' (look), what is a 'telescope'?", "An instrument for viewing distant stars", listOf("A magnifying glass for ants", "A musical horn", "A compass for maps")),
+        Triple("Using 'micro' (tiny) + 'scope' (look), what is a 'microscope'?", "A tool for looking at tiny things", listOf("A tiny radio", "A map of stars", "A loud speaker")),
+        Triple("Using 'therm' (heat) + 'meter' (measure), what is a 'thermometer'?", "A tool that measures temperature", listOf("A clock that chimes hourly", "A scale for weighing flour", "A ruler for maps")),
+        Triple("Using 'auto' (self) + 'graph' (write), what is an 'autograph'?", "Someone's own handwritten signature", listOf("A picture of a car", "A tall bar chart", "A fast train")),
         Triple("Using 'bio' (life) + 'graph' (write), what is a 'biography'?", "A written account of someone's life", listOf("A drawing of plants", "A list of rivers", "A poem about weather")),
         Triple("Using 'aqua' (water) + 'duct' (lead), what is an 'aqueduct'?", "A channel built to carry water", listOf("A wooden bridge for trains", "A diving helmet", "A weather vane")),
-        Triple("Using 'therm' (heat) + 'meter' (measure), what is a 'thermometer'?", "A tool that measures temperature", listOf("A clock that chimes hourly", "A scale for weighing flour", "A ruler for maps"))
+        Triple("Using 'sub' (under) + 'terr' (earth), what does 'subterranean' mean?", "Underground", listOf("Above the clouds", "Inside a river", "Very ancient"))
     )
 
     fun generateWordFamilies(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
         1 -> {
-            val (family, root, dist) = pick(sharedRoots, rng)
+            val picked = pickPhased(sharedRoots, scale, rng)
+            val (family, root, dist) = picked.value
             MathQuestion(
-                id = nextId("eng_word_families"), categoryId = "eng_word_families", level = 1, relativeScale = scale,
+                id = nextId("eng_word_families"), categoryId = "eng_word_families", level = 1, relativeScale = picked.scale,
                 prompt = "What is the shared root word in this word family?",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = family, badgeLabel = "Find ROOT word"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = root, choices = uniqueChoices(root, dist, 4, rng),
@@ -540,18 +564,20 @@ object EnglishVocabularyGenerators {
             )
         }
         2 -> {
-            val (prompt, odd, siblings) = pick(oddWordOut, rng)
+            val picked = pickPhased(oddWordOut, scale, rng)
+            val (prompt, odd, siblings) = picked.value
             MathQuestion(
-                id = nextId("eng_word_families"), categoryId = "eng_word_families", level = 2, relativeScale = scale,
+                id = nextId("eng_word_families"), categoryId = "eng_word_families", level = 2, relativeScale = picked.scale,
                 prompt = prompt,
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = odd, choices = uniqueChoices(odd, siblings, 4, rng),
                 explanation = "'$odd' looks similar at the start, but does not share the same root meaning!"
             )
         }
         3 -> {
-            val (rootHint, meaning, dist) = pick(latinGreekRoots, rng)
+            val picked = pickPhased(latinGreekRoots, scale, rng)
+            val (rootHint, meaning, dist) = picked.value
             MathQuestion(
-                id = nextId("eng_word_families"), categoryId = "eng_word_families", level = 3, relativeScale = scale,
+                id = nextId("eng_word_families"), categoryId = "eng_word_families", level = 3, relativeScale = picked.scale,
                 prompt = "What does this Latin or Greek root mean?",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = rootHint, badgeLabel = "Root MEANING"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = meaning, choices = uniqueChoices(meaning, dist, 4, rng),
@@ -560,18 +586,20 @@ object EnglishVocabularyGenerators {
             )
         }
         4 -> {
-            val (prompt, ans, dist) = pick(wordClassShifts, rng)
+            val picked = pickPhased(wordClassShifts, scale, rng)
+            val (prompt, ans, dist) = picked.value
             MathQuestion(
-                id = nextId("eng_word_families"), categoryId = "eng_word_families", level = 4, relativeScale = scale,
+                id = nextId("eng_word_families"), categoryId = "eng_word_families", level = 4, relativeScale = picked.scale,
                 prompt = prompt,
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "'$ans' is formed by adding a suffix to shift the word class."
             )
         }
         else -> {
-            val (prompt, ans, dist) = pick(decodeFromRoots, rng)
+            val picked = pickPhased(decodeFromRoots, scale, rng)
+            val (prompt, ans, dist) = picked.value
             MathQuestion(
-                id = nextId("eng_word_families"), categoryId = "eng_word_families", level = 5, relativeScale = scale,
+                id = nextId("eng_word_families"), categoryId = "eng_word_families", level = 5, relativeScale = picked.scale,
                 prompt = prompt,
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "Breaking unfamiliar words into Greek/Latin roots unlocks their meaning!"
@@ -582,31 +610,31 @@ object EnglishVocabularyGenerators {
     // 18. Similes, Metaphors & Figurative Language (Y4–Y6)
     private val similes = listOf(
         Triple("As brave as a", ".", "lion" to listOf("feather", "pebble", "cloud")),
+        Triple("Her hands were as cold as", ".", "ice" to listOf("toast", "sunshine", "lava")),
+        Triple("He was as quiet as a", "in the library.", "mouse" to listOf("trumpet", "drum", "storm")),
+        Triple("The gymnast was as light as a", ".", "feather" to listOf("boulder", "tractor", "whale")),
+        Triple("The sprinter shot off like a", ".", "rocket" to listOf("snail", "anchor", "pillow")),
         Triple("She swam like a", "through the pool.", "dolphin" to listOf("brick", "tree", "cushion")),
         Triple("The fresh snow sparkled like", ".", "diamonds" to listOf("mud", "thunder", "coal")),
-        Triple("He was as quiet as a", "in the library.", "mouse" to listOf("trumpet", "drum", "storm")),
-        Triple("The baby's cheek was as soft as", ".", "velvet" to listOf("gravel", "iron", "cactus")),
-        Triple("The sprinter shot off like a", ".", "rocket" to listOf("snail", "anchor", "pillow")),
-        Triple("Her hands were as cold as", ".", "ice" to listOf("toast", "sunshine", "lava")),
-        Triple("The gymnast was as light as a", ".", "feather" to listOf("boulder", "tractor", "whale"))
+        Triple("The baby's cheek was as soft as", ".", "velvet" to listOf("gravel", "iron", "cactus"))
     )
-    // Balanced mix of BOTH Metaphors and Similes for Level 2 ("Metaphors vs Similes")
+    // Balanced interleaved mix of Similes & Metaphors (simple -> poetic) so every difficulty band includes both
     private val metaphorsVsSimiles = listOf(
-        Triple("The classroom was a bustling beehive.", "Metaphor", "Says the classroom WAS a beehive directly (no 'like' or 'as')."),
-        Triple("A thick white blanket of snow covered the hills.", "Metaphor", "Calls the snow a 'blanket' directly — that's a metaphor!"),
-        Triple("His heart was a pounding drum before the race.", "Metaphor", "Compares heart to drum directly without 'like' or 'as'."),
-        Triple("The moon was a glowing silver coin in the sky.", "Metaphor", "Directly calls the moon a silver coin — a metaphor!"),
-        Triple("The river wound through the valley like a silver ribbon.", "Simile", "Uses 'like' to compare the river to a silver ribbon — a simile!"),
-        Triple("Her laughter was as bright as morning bells.", "Simile", "Uses 'as ... as' to make a comparison — that's a simile!"),
-        Triple("The frosty grass crunched like crisp biscuits.", "Simile", "Uses 'like' to compare frosty grass to biscuits — a simile!"),
         Triple("The kitten was as playful as a bouncing rubber ball.", "Simile", "Uses 'as ... as' — a classic simile!"),
-        Triple("Her voice was velvet in the quiet theatre.", "Metaphor", "Directly calls her voice 'velvet' without 'like' or 'as' — a metaphor!"),
-        Triple("The golden leaves drifted down like tiny parachutes.", "Simile", "Uses 'like' to compare leaves to parachutes — a simile!")
+        Triple("A thick white blanket of snow covered the hills.", "Metaphor", "Calls the snow a 'blanket' directly — that's a metaphor!"),
+        Triple("The frosty grass crunched like crisp biscuits.", "Simile", "Uses 'like' to compare frosty grass to biscuits — a simile!"),
+        Triple("The classroom was a bustling beehive.", "Metaphor", "Says the classroom WAS a beehive directly (no 'like' or 'as')."),
+        Triple("Her laughter was as bright as morning bells.", "Simile", "Uses 'as ... as' to make a comparison — that's a simile!"),
+        Triple("His heart was a pounding drum before the race.", "Metaphor", "Compares heart to drum directly without 'like' or 'as'."),
+        Triple("The river wound through the valley like a silver ribbon.", "Simile", "Uses 'like' to compare the river to a silver ribbon — a simile!"),
+        Triple("The moon was a glowing silver coin in the sky.", "Metaphor", "Directly calls the moon a silver coin — a metaphor!"),
+        Triple("The golden leaves drifted down like tiny parachutes.", "Simile", "Uses 'like' to compare leaves to parachutes — a simile!"),
+        Triple("Her voice was velvet in the quiet theatre.", "Metaphor", "Directly calls her voice 'velvet' without 'like' or 'as' — a metaphor!")
     )
     private val personifAllit = listOf(
-        Triple("The angry wind howled and rattled the shutters.", "Personification", "Gives the wind human feelings ('angry') and actions."),
-        Triple("Silver snakes slithered silently through the sand.", "Alliteration", "Repeats the 's' sound at the start of nearby words."),
         Triple("The daffodils danced happily in the spring breeze.", "Personification", "Daffodils cannot literally dance — that's personification!"),
+        Triple("Silver snakes slithered silently through the sand.", "Alliteration", "Repeats the 's' sound at the start of nearby words."),
+        Triple("The angry wind howled and rattled the shutters.", "Personification", "Gives the wind human feelings ('angry') and actions."),
         Triple("Busy bumblebees buzzed beside the bluebells.", "Alliteration", "Repeats the 'b' sound at the start of words."),
         Triple("The tired old engine coughed and groaned up the hill.", "Personification", "Gives the engine human actions ('coughed', 'groaned')."),
         Triple("Clever crabs crept carefully across the cove.", "Alliteration", "Repeats the 'c' sound across nearby words."),
@@ -616,39 +644,41 @@ object EnglishVocabularyGenerators {
         Triple("Playful puffins perched peacefully on the peak.", "Alliteration", "Repeats the 'p' sound at the start of nearby words.")
     )
     private val idioms = listOf(
-        Triple("Once in a blue moon", "Very rarely", listOf("Every Monday morning", "Only in winter", "Under the sea")),
-        Triple("Break a leg!", "Good luck!", listOf("Run very slowly", "Be careful on ice", "Take a long nap")),
-        Triple("Raining cats and dogs", "Raining very heavily", listOf("Pets playing outside", "A sunny afternoon", "Light misty drizzle")),
         Triple("Piece of cake", "Very easy to do", listOf("Time for a birthday", "Very difficult", "Missing a slice")),
-        Triple("Under the weather", "Feeling slightly unwell", listOf("Standing without a coat", "Watching clouds", "Flying a kite")),
+        Triple("Raining cats and dogs", "Raining very heavily", listOf("Pets playing outside", "A sunny afternoon", "Light misty drizzle")),
+        Triple("Break a leg!", "Good luck!", listOf("Run very slowly", "Be careful on ice", "Take a long nap")),
         Triple("Spill the beans", "Give away a secret", listOf("Drop your dinner", "Plant a garden", "Cook some soup")),
-        Triple("Hit the sack", "Go to bed and sleep", listOf("Tidy the shed", "Play football", "Carry a heavy bag")),
         Triple("Cost an arm and a leg", "Be very expensive", listOf("Be completely free", "Need a plaster", "Fit inside a pocket")),
-        Triple("Bite the bullet", "Face a tricky task bravely", listOf("Eat crunchy toast", "Drop a pebble", "Run away quickly")),
-        Triple("Let the cat out of the bag", "Reveal a surprise by mistake", listOf("Feed a hungry kitten", "Unpack a rucksack", "Open the front door"))
+        Triple("Let the cat out of the bag", "Reveal a surprise by mistake", listOf("Feed a hungry kitten", "Unpack a rucksack", "Open the front door")),
+        Triple("Hit the sack", "Go to bed and sleep", listOf("Tidy the shed", "Play football", "Carry a heavy bag")),
+        Triple("Under the weather", "Feeling slightly unwell", listOf("Standing without a coat", "Watching clouds", "Flying a kite")),
+        Triple("Once in a blue moon", "Very rarely", listOf("Every Monday morning", "Only in winter", "Under the sea")),
+        Triple("Bite the bullet", "Face a tricky task bravely", listOf("Eat crunchy toast", "Drop a pebble", "Run away quickly"))
     )
     private val literaryEffects = listOf(
         Triple("The fireworks went BANG and WHOOSH in the sky!", "Onomatopoeia", "Words that imitate real sounds (bang, whoosh, splash)."),
-        Triple("I have a million tonnes of homework tonight!", "Hyperbole", "Deliberate wild exaggeration for dramatic effect."),
         Triple("Her smile was as warm as summer sunshine.", "Simile", "Compares two things using 'as ... as' or 'like'."),
-        Triple("Time is a thief that steals the afternoon.", "Metaphor", "Directly calls time a thief without 'like' or 'as'."),
+        Triple("I have a million tonnes of homework tonight!", "Hyperbole", "Deliberate wild exaggeration for dramatic effect."),
         Triple("The sausages SIZZLED and POPPED in the pan.", "Onomatopoeia", "'Sizzled' and 'popped' imitate real sounds."),
-        Triple("My rucksack weighed a thousand kilograms!", "Hyperbole", "Extreme exaggeration for effect — that's hyperbole!"),
         Triple("The icy road shone like polished glass.", "Simile", "Uses 'like' to compare the road to polished glass."),
         Triple("The calm lake was a giant mirror beneath the peaks.", "Metaphor", "Directly calls the lake a mirror — a metaphor!"),
+        Triple("My rucksack weighed a thousand kilograms!", "Hyperbole", "Extreme exaggeration for effect — that's hyperbole!"),
         Triple("Dry twigs CRACKLED and SNAPPED underfoot.", "Onomatopoeia", "'Crackled' and 'snapped' imitate the real sound of twigs."),
-        Triple("I have told you a billion times to tie your laces!", "Hyperbole", "Wild exaggeration ('a billion times') for comic emphasis.")
+        Triple("I have told you a billion times to tie your laces!", "Hyperbole", "Wild exaggeration ('a billion times') for comic emphasis."),
+        Triple("Time is a thief that steals the afternoon.", "Metaphor", "Directly calls time a thief without 'like' or 'as'.")
     )
 
     fun generateFigurativeLanguage(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
         1 -> {
-            val (b, a, pair) = pick(similes, rng)
-            clozeMcqQuestion("eng_figurative_language", 1, scale, "Complete the simile!", b, a, pair.first, pair.second, "Similes compare two things using 'like' or 'as'.", "$b ${pair.first} $a", rng, actionCue = "Complete SIMILE")
+            val picked = pickPhased(similes, scale, rng)
+            val (b, a, pair) = picked.value
+            clozeMcqQuestion("eng_figurative_language", 1, picked.scale, "Complete the simile!", b, a, pair.first, pair.second, "Similes compare two things using 'like' or 'as'.", "$b ${pair.first} $a", rng, actionCue = "Complete SIMILE")
         }
         2 -> {
-            val (quote, ans, exp) = pick(metaphorsVsSimiles, rng)
+            val picked = pickPhased(metaphorsVsSimiles, scale, rng)
+            val (quote, ans, exp) = picked.value
             MathQuestion(
-                id = nextId("eng_figurative_language"), categoryId = "eng_figurative_language", level = 2, relativeScale = scale,
+                id = nextId("eng_figurative_language"), categoryId = "eng_figurative_language", level = 2, relativeScale = picked.scale,
                 prompt = "Is this line a METAPHOR or a SIMILE?",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = quote, badgeLabel = "METAPHOR or SIMILE?"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = ans,
@@ -658,9 +688,10 @@ object EnglishVocabularyGenerators {
             )
         }
         3 -> {
-            val (quote, ans, exp) = pick(personifAllit, rng)
+            val picked = pickPhased(personifAllit, scale, rng)
+            val (quote, ans, exp) = picked.value
             MathQuestion(
-                id = nextId("eng_figurative_language"), categoryId = "eng_figurative_language", level = 3, relativeScale = scale,
+                id = nextId("eng_figurative_language"), categoryId = "eng_figurative_language", level = 3, relativeScale = picked.scale,
                 prompt = "Spot the figurative technique!",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = quote, badgeLabel = "Spot TECHNIQUE"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = ans,
@@ -670,9 +701,10 @@ object EnglishVocabularyGenerators {
             )
         }
         4 -> {
-            val (idiom, meaning, dist) = pick(idioms, rng)
+            val picked = pickPhased(idioms, scale, rng)
+            val (idiom, meaning, dist) = picked.value
             MathQuestion(
-                id = nextId("eng_figurative_language"), categoryId = "eng_figurative_language", level = 4, relativeScale = scale,
+                id = nextId("eng_figurative_language"), categoryId = "eng_figurative_language", level = 4, relativeScale = picked.scale,
                 prompt = "What does this British idiom actually mean?",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = "“$idiom”", badgeLabel = "Idiom MEANING"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = meaning, choices = uniqueChoices(meaning, dist, 4, rng),
@@ -681,9 +713,10 @@ object EnglishVocabularyGenerators {
             )
         }
         else -> {
-            val (quote, ans, exp) = pick(literaryEffects, rng)
+            val picked = pickPhased(literaryEffects, scale, rng)
+            val (quote, ans, exp) = picked.value
             MathQuestion(
-                id = nextId("eng_figurative_language"), categoryId = "eng_figurative_language", level = 5, relativeScale = scale,
+                id = nextId("eng_figurative_language"), categoryId = "eng_figurative_language", level = 5, relativeScale = picked.scale,
                 prompt = "Identify the literary device used by the author!",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = quote, badgeLabel = "Spot DEVICE"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = ans,
@@ -697,81 +730,84 @@ object EnglishVocabularyGenerators {
     // 19. Formal vs Informal & Standard English (Y4–Y6)
     private val standardVerbs = listOf(
         Triple("We", "excited about the school trip.", "were" to listOf("was", "is", "be")),
-        Triple("I", "all of my maths homework already.", "did" to listOf("done", "doed", "doing")),
-        Triple("She has", "a wonderful dragon in art.", "drawn" to listOf("drew", "drawed", "drawing")),
-        Triple("They", "to the museum last week.", "went" to listOf("gone", "goed", "going")),
         Triple("You", "brilliant in the play!", "were" to listOf("was", "am", "be")),
+        Triple("Those puppies", "chasing autumn leaves.", "were" to listOf("was", "is", "be")),
+        Triple("I", "all of my maths homework already.", "did" to listOf("done", "doed", "doing")),
+        Triple("They", "to the museum last week.", "went" to listOf("gone", "goed", "going")),
         Triple("He", "a huge rainbow over the hill.", "saw" to listOf("seen", "seed", "seeing")),
-        Triple("We have", "three chapters of the novel.", "written" to listOf("wrote", "writ", "writing")),
-        Triple("Those puppies", "chasing autumn leaves.", "were" to listOf("was", "is", "be"))
+        Triple("She has", "a wonderful dragon in art.", "drawn" to listOf("drew", "drawed", "drawing")),
+        Triple("We have", "three chapters of the novel.", "written" to listOf("wrote", "writ", "writing"))
     )
     private val doubleNegatives = listOf(
         Triple("Choose the Standard English sentence:", "I haven't got any stickers left.", listOf("I haven't got no stickers left.", "I ain't got no stickers left.", "I don't have none stickers.")),
-        Triple("Choose the Standard English sentence:", "Nobody saw anything in the fog.", listOf("Nobody didn't see nothing in the fog.", "Nobody saw nothing in the fog.", "Anybody didn't see nothing.")),
-        Triple("Choose the Standard English sentence:", "She could hardly hear the whisper.", listOf("She couldn't hardly hear nothing.", "She didn't never hear nothing.", "She can't never hear no whisper.")),
         Triple("Choose the Standard English sentence:", "We didn't go anywhere on Sunday.", listOf("We didn't go nowhere on Sunday.", "We never went nowhere on Sunday.", "We didn't never go nowhere.")),
-        Triple("Choose the Standard English sentence:", "There wasn't anyone waiting at the gate.", listOf("There wasn't nobody waiting at the gate.", "There weren't nobody waiting at the gate.", "There wasn't no one not waiting.")),
-        Triple("Choose the Standard English sentence:", "He has never broken any rules.", listOf("He hasn't never broken no rules.", "He never broke no rules.", "He ain't broken no rules.")),
         Triple("Choose the Standard English sentence:", "I didn't tell anybody the secret.", listOf("I didn't tell nobody the secret.", "I never told nobody nothing.", "I ain't told nobody the secret.")),
-        Triple("Choose the Standard English sentence:", "We have scarcely any paint left.", listOf("We haven't scarcely got no paint left.", "We don't have no paint scarcely.", "We haven't got none paint left.")),
         Triple("Choose the Standard English sentence:", "She couldn't find her umbrella anywhere.", listOf("She couldn't find her umbrella nowhere.", "She couldn't never find no umbrella.", "She didn't find no umbrella nowhere.")),
-        Triple("Choose the Standard English sentence:", "Nothing can stop our team today.", listOf("Nothing can't stop our team today.", "Nothing won't never stop our team.", "Not nothing can't stop our team."))
+        Triple("Choose the Standard English sentence:", "There wasn't anyone waiting at the gate.", listOf("There wasn't nobody waiting at the gate.", "There weren't nobody waiting at the gate.", "There wasn't no one not waiting.")),
+        Triple("Choose the Standard English sentence:", "Nobody saw anything in the fog.", listOf("Nobody didn't see nothing in the fog.", "Nobody saw nothing in the fog.", "Anybody didn't see nothing.")),
+        Triple("Choose the Standard English sentence:", "He has never broken any rules.", listOf("He hasn't never broken no rules.", "He never broke no rules.", "He ain't broken no rules.")),
+        Triple("Choose the Standard English sentence:", "Nothing can stop our team today.", listOf("Nothing can't stop our team today.", "Nothing won't never stop our team.", "Not nothing can't stop our team.")),
+        Triple("Choose the Standard English sentence:", "She could hardly hear the whisper.", listOf("She couldn't hardly hear nothing.", "She didn't never hear nothing.", "She can't never hear no whisper.")),
+        Triple("Choose the Standard English sentence:", "We have scarcely any paint left.", listOf("We haven't scarcely got no paint left.", "We don't have no paint scarcely.", "We haven't got none paint left."))
     )
     private val formalVocab = listOf(
-        Triple("find out", "discover", listOf("chill out", "hang on", "bump into")),
-        Triple("ask for", "request", listOf("nag for", "bug for", "grab")),
-        Triple("tell", "inform", listOf("chat", "gossip", "blab")),
-        Triple("put off", "postpone", listOf("bin it", "skip", "chuck")),
-        Triple("get better", "recover", listOf("perk up", "bounce back", "chill")),
-        Triple("look into", "investigate", listOf("nose around", "snoop", "peek")),
         Triple("say sorry", "apologise", listOf("shrug", "mumble", "dodge")),
         Triple("give back", "return", listOf("chuck back", "swap", "drop")),
+        Triple("help out", "assist", listOf("pitch in", "chip in", "tag along")),
+        Triple("tell", "inform", listOf("chat", "gossip", "blab")),
+        Triple("ask for", "request", listOf("nag for", "bug for", "grab")),
+        Triple("find out", "discover", listOf("chill out", "hang on", "bump into")),
+        Triple("get better", "recover", listOf("perk up", "bounce back", "chill")),
         Triple("check out", "examine", listOf("peek at", "glance", "pop by")),
-        Triple("help out", "assist", listOf("pitch in", "chip in", "tag along"))
+        Triple("look into", "investigate", listOf("nose around", "snoop", "peek")),
+        Triple("put off", "postpone", listOf("bin it", "skip", "chuck"))
     )
     private val formalToneSentences = listOf(
-        Triple("Which sentence is written in the most FORMAL register?", "We would be most grateful if you could attend.", listOf("Come along if you fancy it!", "You're coming to the party, aren't you?", "Pop in later, it'll be awesome!")),
-        Triple("Which sentence is the most INFORMAL?", "Hang on — you're not leaving already, are you?", listOf("Please remain seated until the bell rings.", "Visitors are kindly requested to sign in.", "The headteacher will address the hall shortly.")),
-        Triple("Which closing suits a formal letter beginning 'Dear Sir or Madam'?", "Yours faithfully,", listOf("See ya soon!", "Lots of love,", "Catch you later,")),
-        Triple("Which sentence uses the most FORMAL tone for a school report?", "The experiment demonstrated a clear increase in speed.", listOf("The test totally showed it went way faster!", "Loads of stuff sped up like crazy, didn't it?", "It zoomed super quick in the end.")),
-        Triple("Which sentence uses an INFORMAL question tag?", "That match was exciting, wasn't it?", listOf("The match concluded at four o'clock.", "Spectators applauded the winning team.", "Both squads demonstrated admirable sportsmanship.")),
         Triple("Which greeting is most appropriate for a formal letter to Mrs Patel?", "Dear Mrs Patel,", listOf("Heya Patel!", "Hiya mate,", "What's up Mrs P,")),
-        Triple("Which closing suits a formal letter addressed to 'Dear Mr Evans'?", "Yours sincerely,", listOf("Yours faithfully,", "Cheers mate,", "Speak soon,")),
+        Triple("Which sentence is written in the most FORMAL register?", "We would be most grateful if you could attend.", listOf("Come along if you fancy it!", "You're coming to the party, aren't you?", "Pop in later, it'll be awesome!")),
+        Triple("Which sentence is the most INFORMAL?", "Fancy grabbing a quick snack after footie?", listOf("Refreshments will be served following the match.", "Pupils may collect their lunchboxes at noon.", "Please ensure water bottles are labelled clearly.")),
         Triple("Which sentence is written in the most FORMAL register?", "Passengers are kindly advised to stand clear of the doors.", listOf("Oi, step back from the doors right now!", "You'll move back from the doors, won't you?", "Don't lean on the doors, alright?")),
         Triple("Which sentence uses Standard English (formal) rather than slang?", "We observed several remarkable specimens in the pond.", listOf("We spotted loads of wicked pond creatures.", "There were bare cool bugs in the water.", "Me and Sam saw tons of ace stuff.")),
-        Triple("Which sentence is the most INFORMAL?", "Fancy grabbing a quick snack after footie?", listOf("Refreshments will be served following the match.", "Pupils may collect their lunchboxes at noon.", "Please ensure water bottles are labelled clearly."))
+        Triple("Which sentence uses the most FORMAL tone for a school report?", "The experiment demonstrated a clear increase in speed.", listOf("The test totally showed it went way faster!", "Loads of stuff sped up like crazy, didn't it?", "It zoomed super quick in the end.")),
+        Triple("Which sentence is the most INFORMAL?", "Hang on — you're not leaving already, are you?", listOf("Please remain seated until the bell rings.", "Visitors are kindly requested to sign in.", "The headteacher will address the hall shortly.")),
+        Triple("Which sentence uses an INFORMAL question tag?", "That match was exciting, wasn't it?", listOf("The match concluded at four o'clock.", "Spectators applauded the winning team.", "Both squads demonstrated admirable sportsmanship.")),
+        Triple("Which closing suits a formal letter beginning 'Dear Sir or Madam'?", "Yours faithfully,", listOf("See ya soon!", "Lots of love,", "Catch you later,")),
+        Triple("Which closing suits a formal letter addressed to 'Dear Mr Evans'?", "Yours sincerely,", listOf("Yours faithfully,", "Cheers mate,", "Speak soon,"))
     )
     private val subjunctiveItems = listOf(
         Triple("If I", "the headteacher, I would add a pond.", "were" to listOf("was", "am", "be")),
-        Triple("The council insists that every cyclist", "a helmet.", "wear" to listOf("wears", "wearing", "wore")),
+        Triple("I wish it", "sunny enough for a picnic today.", "were" to listOf("was", "is", "be")),
+        Triple("If the weather", "calmer, we would sail across.", "were" to listOf("was", "is", "are")),
         Triple("If she", "to arrive early, please welcome her.", "were" to listOf("was", "is", "are")),
         Triple("It is essential that he", "on time for the concert.", "be" to listOf("is", "was", "are")),
+        Triple("The council insists that every cyclist", "a helmet.", "wear" to listOf("wears", "wearing", "wore")),
         Triple("The captain demanded that the crew", "silent.", "remain" to listOf("remains", "remaining", "remained")),
-        Triple("I wish it", "sunny enough for a picnic today.", "were" to listOf("was", "is", "be")),
         Triple("The judge recommended that the winner", "a trophy.", "receive" to listOf("receives", "receiving", "received")),
-        Triple("If the weather", "calmer, we would sail across.", "were" to listOf("was", "is", "are")),
         Triple("The committee requested that she", "the opening speech.", "deliver" to listOf("delivers", "delivering", "delivered")),
         Triple("Were they", "arrive before dusk, light the lantern.", "to" to listOf("for", "at", "by"))
     )
 
     fun generateFormalInformal(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
         1 -> {
-            val (b, a, pair) = pick(standardVerbs, rng)
-            clozeMcqQuestion("eng_formal_informal", 1, scale, "Choose the Standard English verb!", b, a, pair.first, pair.second, "Standard English uses '${pair.first}' here.", "$b ${pair.first} $a", rng, actionCue = "Pick STANDARD verb")
+            val picked = pickPhased(standardVerbs, scale, rng)
+            val (b, a, pair) = picked.value
+            clozeMcqQuestion("eng_formal_informal", 1, picked.scale, "Choose the Standard English verb!", b, a, pair.first, pair.second, "Standard English uses '${pair.first}' here.", "$b ${pair.first} $a", rng, actionCue = "Pick STANDARD verb")
         }
         2 -> {
-            val (prompt, ans, dist) = pick(doubleNegatives, rng)
+            val picked = pickPhased(doubleNegatives, scale, rng)
+            val (prompt, ans, dist) = picked.value
             MathQuestion(
-                id = nextId("eng_formal_informal"), categoryId = "eng_formal_informal", level = 2, relativeScale = scale,
+                id = nextId("eng_formal_informal"), categoryId = "eng_formal_informal", level = 2, relativeScale = picked.scale,
                 prompt = prompt, inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "Avoid double negatives (like 'haven't got no') in Standard English!"
             )
         }
         3 -> {
-            val (informal, formal, dist) = pick(formalVocab, rng)
+            val picked = pickPhased(formalVocab, scale, rng)
+            val (informal, formal, dist) = picked.value
             MathQuestion(
-                id = nextId("eng_formal_informal"), categoryId = "eng_formal_informal", level = 3, relativeScale = scale,
+                id = nextId("eng_formal_informal"), categoryId = "eng_formal_informal", level = 3, relativeScale = picked.scale,
                 prompt = "Pick the FORMAL equivalent of '$informal'!",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = informal, badgeLabel = "Pick FORMAL word"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = formal, choices = uniqueChoices(formal, dist, 4, rng),
@@ -780,17 +816,19 @@ object EnglishVocabularyGenerators {
             )
         }
         4 -> {
-            val (prompt, ans, dist) = pick(formalToneSentences, rng)
+            val picked = pickPhased(formalToneSentences, scale, rng)
+            val (prompt, ans, dist) = picked.value
             MathQuestion(
-                id = nextId("eng_formal_informal"), categoryId = "eng_formal_informal", level = 4, relativeScale = scale,
+                id = nextId("eng_formal_informal"), categoryId = "eng_formal_informal", level = 4, relativeScale = picked.scale,
                 prompt = prompt, inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "Formal tone avoids contractions, slang, and casual question tags."
             )
         }
         else -> {
-            val (b, a, pair) = pick(subjunctiveItems, rng)
-            clozeMcqQuestion("eng_formal_informal", 5, scale, "Complete the formal SUBJUNCTIVE verb form (Year 6 SATs)!", b, a, pair.first, pair.second, "The formal subjunctive uses 'were' (for wishes/if) or the base verb ('be', 'wear').", "$b ${pair.first} $a", rng, actionCue = "Pick SUBJUNCTIVE")
+            val picked = pickPhased(subjunctiveItems, scale, rng)
+            val (b, a, pair) = picked.value
+            clozeMcqQuestion("eng_formal_informal", 5, picked.scale, "Complete the formal SUBJUNCTIVE verb form (Year 6 SATs)!", b, a, pair.first, pair.second, "The formal subjunctive uses 'were' (for wishes/if) or the base verb ('be', 'wear').", "$b ${pair.first} $a", rng, actionCue = "Pick SUBJUNCTIVE")
         }
     }
 }
