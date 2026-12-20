@@ -253,6 +253,13 @@ sealed interface WorldEncounter {
         val bestScore: Int = 0,
         val isNewHighScore: Boolean = false
     ) : WorldEncounter
+
+    data class SeasonalSurprise(
+        val season: SeasonalEvent,
+        val isOpened: Boolean = false,
+        val prize: SeasonalEncounterPrize? = null,
+        val festiveNote: String = ""
+    ) : WorldEncounter
 }
 
 object WorldEncounterEngine {
@@ -305,24 +312,54 @@ object WorldEncounterEngine {
             currentStreak % TADPOLE_WHEEL_STREAK_INTERVAL == 0
 
     /**
-     * Picks which random world encounter spawns across the 8 signature pond encounters:
+     * Picks which random world encounter spawns across the signature pond encounters.
+     *
+     * Outside holiday seasons ([SeasonalEvent.NONE]):
      * - 12% Pond Slot Machine
      * - 12% Lucky Lily-Pad Pick
      * - 11% Risk-or-Keep Frog Hop
      * - 12% Key-Locked Sunken Treasure Chest
-     * - 13% Fly Frenzy (fast fly-catching mini-game for stars)
-     * - 13% Frogspawn Defence (pond predator-tapping mini-game for gold)
-     * - 14% Tadpole Dash (3-lane pond stream gem runner for stars)
-     * - 13% Croak Chorus (4-frog musical memory chorus for stars)
+     * - 13% Fly Frenzy
+     * - 13% Frogspawn Defence
+     * - 14% Tadpole Dash
+     * - 13% Croak Chorus
+     *
+     * During an active UK seasonal event ([SeasonalEvent.isActiveHoliday]):
+     * - 10% Seasonal Surprise (strictly no more common than any other encounter!)
+     * - 11% each for Slot Machine, Lucky Lily-Pads, Risk-or-Keep Frog Hop,
+     *   Treasure Chest, Fly Frenzy, Frogspawn Defence
+     * - 12% each for Tadpole Dash and Croak Chorus
      */
     fun rollWorldEncounter(
         currentKeys: Int,
         ownedStampIds: Set<String>,
         rng: Random = Random.Default,
         ownedFoodIds: Set<String> = emptySet(),
-        ownedCritterIds: Set<String> = emptySet()
+        ownedCritterIds: Set<String> = emptySet(),
+        activeSeason: SeasonalEvent = SeasonalEvent.NONE
     ): WorldEncounter {
         val r = rng.nextInt(100)
+        if (activeSeason.isActiveHoliday) {
+            return when {
+                r < SeasonalEncounterEngine.SEASONAL_ENCOUNTER_WEIGHT_PERCENT ->
+                    WorldEncounter.SeasonalSurprise(season = activeSeason)
+                r < 21 -> WorldEncounter.SlotMachine()
+                r < 32 -> WorldEncounter.LuckyLilyPads(
+                    pads = generateLuckyLilyPads(
+                        ownedStampIds = ownedStampIds,
+                        rng = rng,
+                        ownedFoodIds = ownedFoodIds,
+                        ownedCritterIds = ownedCritterIds
+                    )
+                )
+                r < 43 -> WorldEncounter.RiskOrKeepHop()
+                r < 54 -> WorldEncounter.TreasureChest(tier = rollChestTier(currentKeys, rng))
+                r < 65 -> WorldEncounter.FlyFrenzy()
+                r < 76 -> WorldEncounter.FrogspawnDefence()
+                r < 88 -> WorldEncounter.TadpoleDash()
+                else -> WorldEncounter.CroakChorus()
+            }
+        }
         return when {
             r < 12 -> WorldEncounter.SlotMachine()
             r < 24 -> WorldEncounter.LuckyLilyPads(

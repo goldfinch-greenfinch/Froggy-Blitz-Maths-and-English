@@ -41,9 +41,11 @@ import com.example.domain.gamification.PetCareEngine
 import com.example.domain.gamification.PetCareSnapshot
 import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.domain.gamification.SeasonalCalendar
+import com.example.domain.gamification.StartupRouteDecision
 import com.example.ui.components.PersistentStarHudOverlay
 import com.example.ui.dev.DevEnvironment
 import com.example.ui.dev.DevSamplerScreen
+import com.example.ui.screens.DailyRewardScreen
 import com.example.ui.screens.FrogCreatorScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LoadingScreen
@@ -61,6 +63,7 @@ import com.example.ui.viewmodel.NumberSproutViewModel
 const val ROUTE_LOADING = "loading"
 const val ROUTE_PROFILES = "profiles"
 const val ROUTE_CREATE_FROG = "create_frog"
+const val ROUTE_DAILY_REWARD = "daily_reward"
 const val ROUTE_HOME = "home"
 const val ROUTE_PRACTICE = "practice"
 const val ROUTE_SUMMARY = "summary"
@@ -111,6 +114,7 @@ fun NumberSproutApp(
     val currentRoute = backStackEntry?.destination?.route
 
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
+    val profilesLoaded by viewModel.profilesLoaded.collectAsStateWithLifecycle()
     val liveActiveProfile by viewModel.activeProfile.collectAsStateWithLifecycle()
     val activeProfileSnapshot by viewModel.activeProfileSnapshot.collectAsStateWithLifecycle()
     val activeProfile = liveActiveProfile ?: activeProfileSnapshot
@@ -177,10 +181,28 @@ fun NumberSproutApp(
         ) {
             composable(ROUTE_LOADING) {
                 LoadingScreen(
+                    isReady = profilesLoaded,
                     onFinished = {
-                        navController.navigate(ROUTE_PROFILES) {
-                            popUpTo(ROUTE_LOADING) { inclusive = true }
-                            launchSingleTop = true
+                        when (val decision = DailyBonusEngine.resolveStartupRoute(profiles.map { it.id })) {
+                            is StartupRouteDecision.OpenDailyReward -> {
+                                viewModel.selectProfile(decision.profileId, playSound = false)
+                                navController.navigate(ROUTE_PROFILES) {
+                                    popUpTo(ROUTE_LOADING) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                                navController.navigate(ROUTE_HOME) {
+                                    launchSingleTop = true
+                                }
+                                navController.navigate(ROUTE_DAILY_REWARD) {
+                                    launchSingleTop = true
+                                }
+                            }
+                            StartupRouteDecision.OpenProfiles -> {
+                                navController.navigate(ROUTE_PROFILES) {
+                                    popUpTo(ROUTE_LOADING) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            }
                         }
                     }
                 )
@@ -192,6 +214,9 @@ fun NumberSproutApp(
                     onSelectProfile = { profileId ->
                         viewModel.selectProfile(profileId)
                         navController.navigate(ROUTE_HOME) {
+                            launchSingleTop = true
+                        }
+                        navController.navigate(ROUTE_DAILY_REWARD) {
                             launchSingleTop = true
                         }
                     },
@@ -251,9 +276,56 @@ fun NumberSproutApp(
                                 popUpTo(ROUTE_PROFILES) { inclusive = false }
                                 launchSingleTop = true
                             }
+                            navController.navigate(ROUTE_DAILY_REWARD) {
+                                launchSingleTop = true
+                            }
                         }
                     }
                 )
+            }
+
+            composable(ROUTE_DAILY_REWARD) {
+                val profile = activeProfile
+                if (profile != null) {
+                    val dailyBonusStatus = remember(
+                        profile.dailyBonusStreak,
+                        profile.lastDailyBonusDate,
+                        profile.totalDailyBonusesClaimed
+                    ) {
+                        DailyBonusEngine.evaluateStatus(
+                            dailyBonusStreak = profile.dailyBonusStreak,
+                            lastDailyBonusDate = profile.lastDailyBonusDate,
+                            totalDailyBonusesClaimed = profile.totalDailyBonusesClaimed
+                        )
+                    }
+                    DailyRewardScreen(
+                        profile = profile,
+                        status = dailyBonusStatus,
+                        activeSeason = activeSeason,
+                        claimOutcome = lastDailyBonusOutcome,
+                        onClaimToday = { viewModel.claimDailyBonus() },
+                        onContinueToPond = {
+                            viewModel.playTapSound()
+                            viewModel.dismissDailyBonusOutcome()
+                            val popped = navController.popBackStack(ROUTE_HOME, inclusive = false)
+                            if (!popped) {
+                                navController.navigate(ROUTE_HOME) { launchSingleTop = true }
+                            }
+                        },
+                        onSwitchProfile = {
+                            viewModel.playBackNavSound()
+                            viewModel.dismissDailyBonusOutcome()
+                            viewModel.clearActiveProfile()
+                            val popped = navController.popBackStack(ROUTE_PROFILES, inclusive = false)
+                            if (!popped) {
+                                navController.navigate(ROUTE_PROFILES) {
+                                    popUpTo(0) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            }
+                        }
+                    )
+                }
             }
 
             composable(ROUTE_HOME) {
@@ -293,6 +365,9 @@ fun NumberSproutApp(
                         dailyBonusClaimOutcome = lastDailyBonusOutcome,
                         onClaimDailyBonus = { viewModel.claimDailyBonus() },
                         onDismissDailyBonusOutcome = { viewModel.dismissDailyBonusOutcome() },
+                        onOpenDailyReward = {
+                            navController.navigate(ROUTE_DAILY_REWARD) { launchSingleTop = true }
+                        },
                         onStartMaths = {
                             viewModel.startPracticeSession(Subject.MATHS) {
                                 navController.navigate(ROUTE_PRACTICE) { launchSingleTop = true }
@@ -528,6 +603,8 @@ fun NumberSproutApp(
                     onChorusWrongSound = { viewModel.playWrongSound() },
                     onFinishCroakChorus = { viewModel.completeCroakChorus(it) },
                     onContinueFromCroakChorus = { viewModel.continueFromCroakChorus() },
+                    onOpenSeasonalSurprise = { viewModel.openSeasonalSurprise() },
+                    onContinueFromSeasonalSurprise = { viewModel.continueFromSeasonalSurprise() },
                     onStampSlamSound = { viewModel.playStampSlamSound(it) },
                     onDismissStampReveal = { viewModel.dismissPracticeStampReveal() },
                     onPetUnlockedSound = { viewModel.playPetUnlockedSound(it) },

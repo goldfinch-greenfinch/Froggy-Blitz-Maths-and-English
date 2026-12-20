@@ -49,6 +49,7 @@ import com.example.domain.gamification.FrogBirthdayEngine
 import com.example.domain.gamification.FrogspawnDefenceResult
 import com.example.domain.gamification.MiniGameId
 import com.example.domain.gamification.PendingFrogBirthday
+import com.example.domain.gamification.SeasonalEvent
 import com.example.domain.gamification.SlotOutcome
 import com.example.domain.gamification.TadpoleDashResult
 import com.example.domain.gamification.TadpoleWheelOutcome
@@ -67,6 +68,7 @@ import com.example.ui.components.PendingStampReveal
 import com.example.ui.components.PetFoodUnlockedOverlay
 import com.example.ui.components.PetUnlockedAnimationOverlay
 import com.example.ui.components.RiskOrKeepHopEncounterOverlay
+import com.example.ui.components.SeasonalSurpriseEncounterOverlay
 import com.example.ui.components.SlotMachineEncounterOverlay
 import com.example.ui.components.StampBookAddAnimationOverlay
 import com.example.ui.components.TadpoleDashEncounterOverlay
@@ -155,6 +157,31 @@ enum class DevEncounterPreset(
         title = "Frog Birthday Balloon Pop",
         subtitle = "New-year Frog Birthday party + random free gift game",
         badgeTag = "BIRTHDAY"
+    ),
+    SEASONAL_CHRISTMAS(
+        title = "Christmas Cracker",
+        subtitle = "Pull the festive British cracker for a BANG, frog joke & prize",
+        badgeTag = "XMAS"
+    ),
+    SEASONAL_EASTER(
+        title = "Easter Surprise Egg",
+        subtitle = "Crack open the painted spring egg for a meadow surprise",
+        badgeTag = "EASTER"
+    ),
+    SEASONAL_VALENTINES(
+        title = "Valentine's Love Letter",
+        subtitle = "Unseal the ruby wax heart for a rosy pond note & prize",
+        badgeTag = "LOVE"
+    ),
+    SEASONAL_HEART_AVERSARY(
+        title = "Heart-aversary Keepsake Box",
+        subtitle = "Untie the golden ribbon & lift the twin-heart keepsake lid",
+        badgeTag = "HEART"
+    ),
+    SEASONAL_HALLOWEEN(
+        title = "Trick-or-Treat Pumpkin",
+        subtitle = "Lift the glowing jack-o'-lantern lid for a spooky pond treat",
+        badgeTag = "SPOOKY"
     );
 
     fun createFreshEncounter(bestScore: Int = 0): WorldEncounter = when (this) {
@@ -172,6 +199,11 @@ enum class DevEncounterPreset(
         CROAK_CHORUS -> WorldEncounter.CroakChorus(bestScore = bestScore)
         TADPOLE_WHEEL -> WorldEncounter.TadpoleWheel(streakMilestone = 15)
         BIRTHDAY_BALLOON_POP -> WorldEncounter.SlotMachine()
+        SEASONAL_CHRISTMAS -> WorldEncounter.SeasonalSurprise(season = SeasonalEvent.CHRISTMAS)
+        SEASONAL_EASTER -> WorldEncounter.SeasonalSurprise(season = SeasonalEvent.EASTER)
+        SEASONAL_VALENTINES -> WorldEncounter.SeasonalSurprise(season = SeasonalEvent.VALENTINES)
+        SEASONAL_HEART_AVERSARY -> WorldEncounter.SeasonalSurprise(season = SeasonalEvent.HEART_AVERSARY)
+        SEASONAL_HALLOWEEN -> WorldEncounter.SeasonalSurprise(season = SeasonalEvent.HALLOWEEN)
     }
 
     fun miniGameIdOrNull(): MiniGameId? = when (this) {
@@ -240,6 +272,7 @@ fun DevEncounterCyclerHost(
     onChorusRoundClearSound: (Int) -> Unit = {},
     onChorusWrongSound: () -> Unit = {},
     onFinishCroakChorus: (CroakChorusResult) -> Unit = {},
+    onOpenSeasonalSurprise: () -> Unit = {},
     onEncounterContinue: () -> Unit,
     onStampSlamSound: (Int) -> Unit,
     onPetUnlockedSound: (Int) -> Unit = {},
@@ -530,6 +563,13 @@ fun DevEncounterCyclerHost(
                                 onContinue = onEncounterContinue
                             )
                         }
+                        is WorldEncounter.SeasonalSurprise -> {
+                            SeasonalSurpriseEncounterOverlay(
+                                encounter = enc,
+                                onOpenSurprise = onOpenSeasonalSurprise,
+                                onContinue = onEncounterContinue
+                            )
+                        }
                     }
                 }
             }
@@ -580,6 +620,11 @@ fun DevEncounterJumpDialog(
                         DevEncounterPreset.CHEST_ROYAL -> SunnyAmberSoft
                         DevEncounterPreset.SLOT_MACHINE,
                         DevEncounterPreset.TADPOLE_WHEEL -> BerryPlumSoft
+                        DevEncounterPreset.SEASONAL_CHRISTMAS -> Color(SeasonalEvent.CHRISTMAS.badgeBgHex)
+                        DevEncounterPreset.SEASONAL_EASTER -> Color(SeasonalEvent.EASTER.badgeBgHex)
+                        DevEncounterPreset.SEASONAL_VALENTINES -> Color(SeasonalEvent.VALENTINES.badgeBgHex)
+                        DevEncounterPreset.SEASONAL_HEART_AVERSARY -> Color(SeasonalEvent.HEART_AVERSARY.badgeBgHex)
+                        DevEncounterPreset.SEASONAL_HALLOWEEN -> Color(SeasonalEvent.HALLOWEEN.badgeBgHex)
                         else -> SproutEmeraldSoft
                     }
                     val chipFg = when (preset) {
@@ -588,6 +633,11 @@ fun DevEncounterJumpDialog(
                         DevEncounterPreset.CHEST_ROYAL -> SunnyAmberOnSoft
                         DevEncounterPreset.SLOT_MACHINE,
                         DevEncounterPreset.TADPOLE_WHEEL -> BerryPlumOnSoft
+                        DevEncounterPreset.SEASONAL_CHRISTMAS -> Color(SeasonalEvent.CHRISTMAS.badgeTextHex)
+                        DevEncounterPreset.SEASONAL_EASTER -> Color(SeasonalEvent.EASTER.badgeTextHex)
+                        DevEncounterPreset.SEASONAL_VALENTINES -> Color(SeasonalEvent.VALENTINES.badgeTextHex)
+                        DevEncounterPreset.SEASONAL_HEART_AVERSARY -> Color(SeasonalEvent.HEART_AVERSARY.badgeTextHex)
+                        DevEncounterPreset.SEASONAL_HALLOWEEN -> Color(SeasonalEvent.HALLOWEEN.badgeTextHex)
                         else -> SproutEmeraldOnSoft
                     }
 

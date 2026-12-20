@@ -237,6 +237,11 @@ enum class DevVisualPreset(
         subtitle = "Toggle populated frog cards & first-launch empty state",
         badgeTag = "SCREEN"
     ),
+    SCREEN_DAILY_REWARD(
+        title = "Screen: Daily Reward Launch",
+        subtitle = "Full-screen Daily Pond Bonus shown straight on game load (Days 1–7)",
+        badgeTag = "SCREEN"
+    ),
     SCREEN_HOME(
         title = "Screen: Home Pond Dashboard",
         subtitle = "Full Home screen with pets, biome, badges & Maths/English CTAs",
@@ -572,6 +577,10 @@ fun DevVisualsCyclerHost(
 
                     DevVisualPreset.SCREEN_PROFILES -> {
                         DevProfilesScreenPreview()
+                    }
+
+                    DevVisualPreset.SCREEN_DAILY_REWARD -> {
+                        DevDailyRewardScreenPreview()
                     }
 
                     DevVisualPreset.SCREEN_HOME -> {

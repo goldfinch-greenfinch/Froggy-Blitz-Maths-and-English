@@ -80,9 +80,11 @@ private val LOADING_STREAK_POSITIONS = listOf(0.16f, 0.30f, 0.52f, 0.70f, 0.84f)
 
 @Composable
 fun LoadingScreen(
+    isReady: Boolean = true,
     onFinished: () -> Unit
 ) {
     var hasNavigated by remember { mutableStateOf(false) }
+    var wantsToFinish by remember { mutableStateOf(false) }
 
     val logoScale = remember { Animatable(0.55f) }
     val logoAlpha = remember { Animatable(0f) }
@@ -110,7 +112,11 @@ fun LoadingScreen(
     )
 
     fun finishOnce() {
-        if (!hasNavigated) {
+        wantsToFinish = true
+    }
+
+    LaunchedEffect(wantsToFinish, isReady) {
+        if (wantsToFinish && isReady && !hasNavigated) {
             hasNavigated = true
             onFinished()
         }

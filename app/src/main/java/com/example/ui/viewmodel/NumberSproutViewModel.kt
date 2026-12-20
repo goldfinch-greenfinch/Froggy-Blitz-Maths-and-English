@@ -49,6 +49,8 @@ import com.example.domain.gamification.PetFoodItem
 import com.example.domain.gamification.PondBiome
 import com.example.domain.gamification.PondCritter
 import com.example.domain.gamification.SeasonalCalendar
+import com.example.domain.gamification.SeasonalEncounterEngine
+import com.example.domain.gamification.SeasonalEncounterPrize
 import com.example.domain.gamification.SeasonalEvent
 import com.example.domain.gamification.SlotOutcome
 import com.example.domain.gamification.StampSetBonusDefinition
@@ -77,6 +79,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -90,7 +93,11 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
     val speechEngine = UkSpeechEngine(application)
     val isSpeaking: StateFlow<Boolean> = speechEngine.isSpeaking
 
+    private val _profilesLoaded = MutableStateFlow(false)
+    val profilesLoaded: StateFlow<Boolean> = _profilesLoaded.asStateFlow()
+
     val profiles: StateFlow<List<ChildProfileEntity>> = repository.observeAllProfiles()
+        .onEach { _profilesLoaded.value = true }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _activeProfileId = MutableStateFlow<Long?>(null)
@@ -224,13 +231,15 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    fun selectProfile(profileId: Long) {
+    fun selectProfile(profileId: Long, playSound: Boolean = true) {
         val selected = profiles.value.firstOrNull { it.id == profileId }
         if (selected != null) {
             soundPlayer.isEnabled = selected.soundEnabled
             speechEngine.isEnabled = selected.soundEnabled
         }
-        soundPlayer.playTap()
+        if (playSound) {
+            soundPlayer.playTap()
+        }
         val switchingProfile = _activeProfileId.value != profileId
         if (switchingProfile) {
             autoAdvanceJob?.cancel()
@@ -757,7 +766,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                             currentKeys = profile.keys,
                             ownedStampIds = ownedStampIds,
                             ownedFoodIds = ownedFoodIds,
-                            ownedCritterIds = ownedCritterIds
+                            ownedCritterIds = ownedCritterIds,
+                            activeSeason = SeasonalCalendar.currentSeason()
                         )
                         queuedEncounter = when (rolled) {
                             is WorldEncounter.FlyFrenzy -> rolled.copy(bestScore = bestByGame[MiniGameId.FLY_FRENZY.id] ?: 0)
@@ -1560,6 +1570,110 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                     _practiceState.update { it.copy(pendingEncounter = null, pendingStampReveal = reveal) }
                 } else {
                     showNextSetBonusOrLoadQuestion()
+                }
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    // === Seasonal Surprise Encounter Handlers ===
+
+    fun openSeasonalSurprise() {
+        if (isEncounterActionInFlight) return
+        val profileId = _activeProfileId.value ?: return
+        val seasonal = _practiceState.value.pendingEncounter as? WorldEncounter.SeasonalSurprise ?: return
+        if (seasonal.isOpened) return
+        isEncounterActionInFlight = true
+
+        viewModelScope.launch {
+            try {
+                val profile = repository.getProfile(profileId) ?: return@launch
+                val ownedAccessoryIds = profile.parsedOwnedAccessories()
+                val ownedStampIds = repository.getCollectedStamps(profileId).map { it.stampId }.toSet()
+                val ownedFoodIds = repository.getUnlockedPetFoods(profileId).map { it.foodId }.toSet()
+                val ownedCritterIds = repository.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
+
+                val prize = SeasonalEncounterEngine.rollSeasonalPrize(
+                    season = seasonal.season,
+                    ownedAccessoryIds = ownedAccessoryIds,
+                    ownedStampIds = ownedStampIds,
+                    ownedFoodIds = ownedFoodIds,
+                    ownedCritterIds = ownedCritterIds
+                )
+                val note = SeasonalEncounterEngine.pickFestiveNote(seasonal.season)
+                val sourceLabel = SeasonalEncounterEngine.specFor(seasonal.season).gameTitle
+
+                val result = withContext(NonCancellable) {
+                    repository.applySeasonalSurpriseOutcome(profileId, seasonal.season, prize)
+                }
+                if (result != null) {
+                    enqueueCompletedSetBonuses(result.newlyCompletedSets)
+                    enqueueUnlockedFoods(result.newlyUnlockedFoods, sourceLabel)
+                }
+
+                soundPlayer.playSeasonalSurpriseOpen()
+                when (prize) {
+                    is SeasonalEncounterPrize.GoldStars -> {
+                        sessionStarsEarned += prize.amount
+                        emitStarBurst(prize.amount, "+${prize.amount} ★ Festive!")
+                    }
+                    is SeasonalEncounterPrize.Key -> soundPlayer.playKeyCollect()
+                    is SeasonalEncounterPrize.Accessory -> Unit
+                    is SeasonalEncounterPrize.PetFood -> soundPlayer.playFoodUnlocked(prize.food.rarity.ordinal)
+                    is SeasonalEncounterPrize.Stamp -> {
+                        if (prize.duplicateBonusStars > 0) {
+                            sessionStarsEarned += prize.duplicateBonusStars
+                            emitStarBurst(prize.duplicateBonusStars, "+${prize.duplicateBonusStars} ★ Foil!")
+                        }
+                    }
+                }
+
+                _practiceState.update { state ->
+                    val current = state.pendingEncounter as? WorldEncounter.SeasonalSurprise ?: return@update state
+                    state.copy(
+                        pendingEncounter = current.copy(
+                            isOpened = true,
+                            prize = prize,
+                            festiveNote = note
+                        )
+                    )
+                }
+            } finally {
+                isEncounterActionInFlight = false
+            }
+        }
+    }
+
+    fun continueFromSeasonalSurprise() {
+        if (isAdvancingTurn) return
+        val profileId = _activeProfileId.value ?: return
+        val seasonal = _practiceState.value.pendingEncounter as? WorldEncounter.SeasonalSurprise ?: return
+        isAdvancingTurn = true
+        soundPlayer.playTap()
+        viewModelScope.launch {
+            try {
+                when (val prize = seasonal.prize) {
+                    is SeasonalEncounterPrize.Stamp -> {
+                        val savedCount = repository.getCollectedStamp(profileId, prize.stamp.id)?.count ?: 1
+                        val reveal = PendingStampReveal(
+                            stamp = prize.stamp,
+                            isDuplicate = prize.isDuplicate,
+                            newCount = savedCount,
+                            duplicateBonusStars = prize.duplicateBonusStars
+                        )
+                        _practiceState.update { it.copy(pendingEncounter = null, pendingStampReveal = reveal) }
+                    }
+                    is SeasonalEncounterPrize.Accessory -> {
+                        pendingFrogRewardQueue.addLast(
+                            PendingFrogRewardReveal.Accessory(
+                                accessory = prize.accessory,
+                                sourceLabel = SeasonalEncounterEngine.specFor(seasonal.season).gameTitle
+                            )
+                        )
+                        showNextSetBonusOrLoadQuestion()
+                    }
+                    else -> showNextSetBonusOrLoadQuestion()
                 }
             } finally {
                 isAdvancingTurn = false

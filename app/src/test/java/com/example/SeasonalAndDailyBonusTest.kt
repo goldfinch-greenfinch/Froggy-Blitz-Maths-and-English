@@ -15,7 +15,12 @@ import com.example.domain.gamification.DailyBonusEngine
 import com.example.domain.gamification.DailyBonusSlotState
 import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.domain.gamification.SeasonalCalendar
+import com.example.domain.gamification.SeasonalEncounterEngine
+import com.example.domain.gamification.SeasonalEncounterPrize
 import com.example.domain.gamification.SeasonalEvent
+import com.example.domain.gamification.StartupRouteDecision
+import com.example.domain.gamification.WorldEncounter
+import com.example.domain.gamification.WorldEncounterEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -214,6 +219,22 @@ class SeasonalAndDailyBonusTest {
     }
 
     @Test
+    fun startupRouteGoesStraightToDailyRewardForSingleProfileAndProfilesOtherwise() {
+        assertEquals(
+            StartupRouteDecision.OpenProfiles,
+            DailyBonusEngine.resolveStartupRoute(emptyList())
+        )
+        assertEquals(
+            StartupRouteDecision.OpenDailyReward(42L),
+            DailyBonusEngine.resolveStartupRoute(listOf(42L))
+        )
+        assertEquals(
+            StartupRouteDecision.OpenProfiles,
+            DailyBonusEngine.resolveStartupRoute(listOf(1L, 2L))
+        )
+    }
+
+    @Test
     fun migration8To9AddsDailyBonusColumnsToChildProfiles() {
         assertEquals(8, AppDatabase.MIGRATION_8_9.startVersion)
         assertEquals(9, AppDatabase.MIGRATION_8_9.endVersion)
@@ -229,6 +250,114 @@ class SeasonalAndDailyBonusTest {
     }
 
     @Test
+    fun seasonalEncountersSpawnOnlyInActiveHolidayAndNeverExceedRegularEncounterFrequency() {
+        val trials = 25_000
+        val distinctTitles = mutableSetOf<String>()
+
+        for (season in SeasonalCalendar.holidaySeasons) {
+            val spec = SeasonalEncounterEngine.specFor(season)
+            assertEquals(season, spec.season)
+            assertTrue("Blank title for $season", spec.gameTitle.isNotBlank())
+            assertTrue("Expected festive notes for $season", spec.festiveNotes.isNotEmpty())
+            distinctTitles.add(spec.gameTitle)
+
+            val rng = Random(7000 + season.ordinal)
+            var seasonalCount = 0
+            val regularCounts = mutableMapOf<String, Int>()
+
+            repeat(trials) {
+                val enc = WorldEncounterEngine.rollWorldEncounter(
+                    currentKeys = 1,
+                    ownedStampIds = emptySet(),
+                    activeSeason = season,
+                    rng = rng
+                )
+                when (enc) {
+                    is WorldEncounter.SeasonalSurprise -> {
+                        assertEquals(season, enc.season)
+                        assertFalse(enc.isOpened)
+                        seasonalCount++
+                    }
+                    is WorldEncounter.TadpoleWheel ->
+                        throw AssertionError("TadpoleWheel must not roll from random encounter pool")
+                    else -> {
+                        val key = enc::class.simpleName ?: "Unknown"
+                        regularCounts[key] = (regularCounts[key] ?: 0) + 1
+                    }
+                }
+            }
+
+            val seasonalRate = seasonalCount.toDouble() / trials
+            assertTrue(
+                "Expected ~10% seasonal encounter rate for $season, got $seasonalRate",
+                seasonalRate in 0.085..0.115
+            )
+            assertEquals("Expected all 8 regular encounters alongside $season", 8, regularCounts.size)
+            for ((regularName, count) in regularCounts) {
+                assertTrue(
+                    "$season encounter ($seasonalCount) must not be more common than $regularName ($count)",
+                    seasonalCount <= count
+                )
+            }
+        }
+        assertEquals("Every holiday season should have a unique encounter game title", 5, distinctTitles.size)
+    }
+
+    @Test
+    fun seasonalEncounterPrizePoolAwardsInSeasonAccessoriesAndAllPrizeTypes() {
+        for (season in SeasonalCalendar.holidaySeasons) {
+            val rng = Random(9100 + season.ordinal)
+            var sawStars = false
+            var sawKey = false
+            var sawAccessory = false
+            var sawFood = false
+            var sawStamp = false
+
+            repeat(400) {
+                when (val prize = SeasonalEncounterEngine.rollSeasonalPrize(season = season, rng = rng)) {
+                    is SeasonalEncounterPrize.GoldStars -> {
+                        assertTrue(prize.amount >= 16)
+                        sawStars = true
+                    }
+                    is SeasonalEncounterPrize.Key -> {
+                        assertTrue(prize.count in 1..2)
+                        sawKey = true
+                    }
+                    is SeasonalEncounterPrize.Accessory -> {
+                        assertEquals(
+                            "Seasonal encounter should only award $season accessories",
+                            season,
+                            prize.accessory.seasonalEvent
+                        )
+                        sawAccessory = true
+                    }
+                    is SeasonalEncounterPrize.PetFood -> sawFood = true
+                    is SeasonalEncounterPrize.Stamp -> sawStamp = true
+                }
+            }
+            assertTrue("$season should roll GoldStars", sawStars)
+            assertTrue("$season should roll Key", sawKey)
+            assertTrue("$season should roll in-season Accessory", sawAccessory)
+            assertTrue("$season should roll PetFood", sawFood)
+            assertTrue("$season should roll Stamp", sawStamp)
+
+            // When all 3 seasonal accessories are already owned, roll never returns a duplicate accessory
+            val allSeasonGearIds = AccessoryCatalog.seasonalAccessoriesFor(season).map { it.id }.toSet()
+            repeat(100) {
+                val prize = SeasonalEncounterEngine.rollSeasonalPrize(
+                    season = season,
+                    ownedAccessoryIds = allSeasonGearIds,
+                    rng = rng
+                )
+                assertFalse(
+                    "Should not roll duplicate seasonal accessory once all are owned",
+                    prize is SeasonalEncounterPrize.Accessory
+                )
+            }
+        }
+    }
+
+    @Test
     fun soundEffectsPlayerNewMethodsAreSafeWhenMuted() {
         val player = SoundEffectsPlayer()
         player.isEnabled = false
@@ -239,6 +368,7 @@ class SeasonalAndDailyBonusTest {
         player.playLockedBump()
         player.playDailyBonusClaim(1)
         player.playDailyBonusClaim(7)
+        player.playSeasonalSurpriseOpen()
     }
 
     private class RecordingSqliteDb(

@@ -357,6 +357,11 @@ class SoundEffectsPlayer internal constructor(
         playSequence(CHEST_UNLOCK_NOTES)
     }
 
+    fun playSeasonalSurpriseOpen() {
+        if (!_isEnabled) return
+        playSequence(SEASONAL_SURPRISE_OPEN_NOTES)
+    }
+
     fun playStampPress(rarityOrdinal: Int = 0) {
         if (!_isEnabled) return
         val boost = rarityOrdinal.coerceIn(0, 3) * 65.0
@@ -1416,6 +1421,13 @@ class SoundEffectsPlayer internal constructor(
             ToneNote(880.0, 62, 0.54),
             ToneNote(1174.66, 78, 0.58),
             ToneNote(1567.98, 175, 0.64)
+        )
+        val SEASONAL_SURPRISE_OPEN_NOTES = listOf(
+            ToneNote(295.0, 36, 0.60),   // crisp cracker-snap / seal-pop thump
+            ToneNote(659.25, 65, 0.54),  // E5
+            ToneNote(783.99, 72, 0.58),  // G5
+            ToneNote(1046.50, 88, 0.62), // C6
+            ToneNote(1318.51, 200, 0.66) // E6 festive sparkle finish
         )
         const val FOLEY_PET_CRUNCH = "foley_pet_crunch"
         const val FOLEY_PET_CUDDLE = "foley_pet_cuddle"

@@ -138,6 +138,7 @@ fun HomeScreen(
     dailyBonusClaimOutcome: DailyBonusClaimOutcome? = null,
     onClaimDailyBonus: () -> Unit = {},
     onDismissDailyBonusOutcome: () -> Unit = {},
+    onOpenDailyReward: (() -> Unit)? = null,
     onStartMaths: () -> Unit,
     onStartEnglish: () -> Unit,
     onOpenStampBook: () -> Unit = {},
@@ -584,7 +585,11 @@ fun HomeScreen(
                         Surface(
                             onClick = {
                                 onTapSound()
-                                showDailyBonusModal = true
+                                if (onOpenDailyReward != null) {
+                                    onOpenDailyReward()
+                                } else {
+                                    showDailyBonusModal = true
+                                }
                             },
                             shape = RoundedCornerShape(50),
                             color = if (dailyBonusStatus.canClaimToday) {

@@ -43,6 +43,9 @@ import com.example.domain.gamification.PondBiome
 import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.domain.gamification.PondCollectibleItem
 import com.example.domain.gamification.PondCritter
+import com.example.domain.gamification.SeasonalEncounterEngine
+import com.example.domain.gamification.SeasonalEncounterPrize
+import com.example.domain.gamification.SeasonalEvent
 import com.example.domain.gamification.SlotOutcome
 import com.example.domain.gamification.StampSetBonusDefinition
 import com.example.domain.gamification.StampSetBonusEngine
@@ -606,6 +609,49 @@ class MathsRepository(private val db: AppDatabase) {
                 profile
             }
             is LilyPadPrize.Stamp -> {
+                grantedStamp = true
+                upsertCollectedStamp(profileId, prize.stamp.id, now)
+                profile.copy(stars = profile.stars + prize.duplicateBonusStars)
+            }
+        }
+        val (finalProfile, completedSets) = if (grantedStamp) {
+            evaluateAndApplyStampSetBonuses(baseUpdated, now)
+        } else {
+            baseUpdated to emptyList()
+        }
+        profileDao.updateProfile(finalProfile)
+        RewardApplyResult(
+            profile = finalProfile,
+            newlyCompletedSets = completedSets,
+            newlyUnlockedFoods = unlockedFoods
+        )
+    }
+
+    suspend fun applySeasonalSurpriseOutcome(
+        profileId: Long,
+        season: SeasonalEvent,
+        prize: SeasonalEncounterPrize
+    ): RewardApplyResult? = db.withTransaction {
+        val profile = profileDao.getProfileById(profileId) ?: return@withTransaction null
+        val now = System.currentTimeMillis()
+        val sourceLabel = SeasonalEncounterEngine.specFor(season).gameTitle
+        var grantedStamp = false
+        val unlockedFoods = mutableListOf<PetFoodItem>()
+        val baseUpdated = when (prize) {
+            is SeasonalEncounterPrize.GoldStars -> profile.copy(stars = profile.stars + prize.amount)
+            is SeasonalEncounterPrize.Key -> profile.copy(keys = profile.keys + prize.count)
+            is SeasonalEncounterPrize.Accessory -> {
+                val owned = AccessoryCatalog.parseOwnedIds(profile.ownedAccessoryIds).toMutableSet()
+                owned.add(prize.accessory.id)
+                profile.copy(ownedAccessoryIds = AccessoryCatalog.serializeOwnedIds(owned))
+            }
+            is SeasonalEncounterPrize.PetFood -> {
+                if (insertUnlockedPetFoodIfNew(profileId, prize.food, sourceLabel, now)) {
+                    unlockedFoods.add(prize.food)
+                }
+                profile
+            }
+            is SeasonalEncounterPrize.Stamp -> {
                 grantedStamp = true
                 upsertCollectedStamp(profileId, prize.stamp.id, now)
                 profile.copy(stars = profile.stars + prize.duplicateBonusStars)

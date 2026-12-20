@@ -86,6 +86,7 @@ import com.example.domain.gamification.PetCareSnapshot
 import com.example.domain.gamification.PetFoodCatalog
 import com.example.domain.gamification.PetFoodItem
 import com.example.domain.gamification.PondCollectibleCatalog
+import com.example.domain.gamification.SeasonalEncounterEngine
 import com.example.domain.gamification.SeasonalEvent
 import com.example.domain.gamification.StampRarity
 import com.example.ui.components.DailyBonusModal
@@ -103,11 +104,13 @@ import com.example.ui.components.PondBiomeBackdrop
 import com.example.ui.components.PendingPetReveal
 import com.example.ui.components.PersistentStarHudOverlay
 import com.example.ui.components.PetFoodUnlockedOverlay
+import com.example.ui.components.SeasonalSurpriseArtwork
 import com.example.ui.components.PetTreatIcon
 import com.example.ui.components.PetUnlockedAnimationOverlay
 import com.example.ui.components.PondCollectiblePreviewBadge
 import com.example.ui.components.StampSetMedallionArtwork
 import com.example.ui.components.WaterSplashEmblem
+import com.example.ui.screens.DailyRewardScreen
 import com.example.ui.screens.FrogCreatorScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LoadingScreen
@@ -1425,6 +1428,93 @@ internal fun DevDailyBonusPreview() {
 }
 
 @Composable
+internal fun DevDailyRewardScreenPreview() {
+    var simulatedDay by remember { mutableIntStateOf(4) }
+    var selectedSeasonIdx by remember { mutableIntStateOf(0) }
+    var claimedOutcome by remember { mutableStateOf<DailyBonusClaimOutcome?>(null) }
+
+    val activeSeason = SeasonalEvent.entries[selectedSeasonIdx]
+    val mockProfile = remember(simulatedDay, claimedOutcome) {
+        ChildProfileEntity(
+            id = 1L,
+            name = "Lily",
+            avatarKey = FrogAppearance.starterPresets.first().second.toKey(),
+            startingYearGroup = 2,
+            stars = 145 + (claimedOutcome?.starsAwarded ?: 0),
+            keys = 3 + (claimedOutcome?.keysAwarded ?: 0),
+            levelsCompleted = 18
+        )
+    }
+    val status = remember(simulatedDay, claimedOutcome) {
+        val streakBefore = (simulatedDay - 1).coerceAtLeast(0)
+        val todayKey = "2026-06-25"
+        val yesterdayKey = "2026-06-24"
+        if (claimedOutcome != null) {
+            DailyBonusEngine.evaluateStatus(
+                dailyBonusStreak = simulatedDay,
+                lastDailyBonusDate = todayKey,
+                totalDailyBonusesClaimed = simulatedDay,
+                todayKey = todayKey,
+                yesterdayKey = yesterdayKey
+            )
+        } else {
+            DailyBonusEngine.evaluateStatus(
+                dailyBonusStreak = streakBefore,
+                lastDailyBonusDate = if (streakBefore > 0) yesterdayKey else "",
+                totalDailyBonusesClaimed = streakBefore,
+                todayKey = todayKey,
+                yesterdayKey = yesterdayKey
+            )
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        DevInlineSwitcherBar(
+            items = (1..7).map { "Day $it" },
+            selectedIndex = simulatedDay - 1,
+            onSelect = { idx ->
+                simulatedDay = idx + 1
+                claimedOutcome = null
+            }
+        )
+        DevInlineSwitcherBar(
+            items = SeasonalEvent.entries.map { it.shortBadge },
+            selectedIndex = selectedSeasonIdx,
+            onSelect = { idx ->
+                selectedSeasonIdx = idx
+            }
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .testTag("dev_daily_reward_screen_stage")
+        ) {
+            DailyRewardScreen(
+                profile = mockProfile,
+                status = status,
+                activeSeason = activeSeason,
+                claimOutcome = claimedOutcome,
+                onClaimToday = {
+                    val def = DailyBonusEngine.definitionForDay(simulatedDay)
+                    claimedOutcome = DailyBonusClaimOutcome(
+                        dayNumber = simulatedDay,
+                        newStreak = simulatedDay,
+                        starsAwarded = def.stars,
+                        keysAwarded = def.keys,
+                        unlockedStamp = if (simulatedDay >= 6) FrogStampCatalog.all.first() else null,
+                        unlockedFood = if (simulatedDay == 5) PetFoodCatalog.unlockableFoods.firstOrNull() else null,
+                        headline = "Day $simulatedDay Claimed! +${def.stars} ★"
+                    )
+                },
+                onContinueToPond = { claimedOutcome = null },
+                onSwitchProfile = {}
+            )
+        }
+    }
+}
+
+@Composable
 internal fun DevSeasonalEventsShowcase() {
     var selectedIdx by remember { mutableIntStateOf(1) }
     val season = SeasonalEvent.entries[selectedIdx]
@@ -1481,24 +1571,61 @@ internal fun DevSeasonalEventsShowcase() {
                         }
                     }
 
-                    ModularFrogCanvas(
-                        appearance = frogAppearance,
-                        equipped = EquippedAccessories.EMPTY,
-                        modifier = Modifier.size(152.dp),
-                        showLilyPad = true,
-                        animateIdle = true
-                    )
+                    var previewOpened by remember(season) { mutableStateOf(false) }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ModularFrogCanvas(
+                            appearance = frogAppearance,
+                            equipped = EquippedAccessories.EMPTY,
+                            modifier = Modifier.size(136.dp),
+                            showLilyPad = true,
+                            animateIdle = true
+                        )
+                        if (season.isActiveHoliday) {
+                            Surface(
+                                onClick = { previewOpened = !previewOpened },
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
+                                border = BorderStroke(1.5.dp, Color(season.accentHex))
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    SeasonalSurpriseArtwork(
+                                        season = season,
+                                        openProgress = if (previewOpened) 1f else 0f,
+                                        size = 96.dp
+                                    )
+                                    Text(
+                                        text = if (previewOpened) "Tap to reset" else "Tap to open",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(season.badgeTextHex)
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                         border = BorderStroke(1.2.dp, Color(season.accentHex))
                     ) {
+                        val encounterLabel = if (season.isActiveHoliday) {
+                            "  •  Encounter: ${SeasonalEncounterEngine.specFor(season).gameTitle}"
+                        } else {
+                            ""
+                        }
                         Text(
-                            text = "Active Biome: ${biome.name}",
+                            text = "Biome: ${biome.name}$encounterLabel",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                         )
                     }

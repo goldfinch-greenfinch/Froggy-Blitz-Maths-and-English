@@ -105,6 +105,11 @@
     <string name="daily_bonus_title">Daily Pond Bonus</string>
     <string name="daily_bonus_subtitle_ready">Tick off today to collect your reward and grow your streak!</string>
     <string name="daily_bonus_subtitle_done">Today is ticked off! Hop back tomorrow for your next reward.</string>
+    <string name="daily_reward_welcome_back">Welcome back, %1$s!</string>
+    <string name="daily_reward_continue_to_pond">Hop to the Pond!</string>
+    <string name="daily_reward_continue_after_claim">Awesome! Hop to the Pond!</string>
+    <string name="daily_reward_skip_for_now">Skip for Now</string>
+    <string name="daily_reward_go_to_pond_short">Pond</string>
     <string name="fly_frenzy_badge">SURPRISE MINI-GAME • FLY FRENZY!</string>
     <string name="fly_frenzy_title">Snap the Buzzing Flies!</string>
     <string name="fly_frenzy_intro_hint">Tap the speedy black flies before they zoom away to feed your frog and earn Stars!</string>

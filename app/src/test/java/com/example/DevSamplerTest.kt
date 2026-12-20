@@ -2,6 +2,7 @@ package com.example
 
 import com.example.domain.curriculum.CurriculumRegistry
 import com.example.domain.curriculum.Subject
+import com.example.domain.gamification.WorldEncounter
 import com.example.ui.dev.DevEncounterPreset
 import com.example.ui.dev.DevEnvironment
 import com.example.ui.dev.DevQaMode
@@ -117,12 +118,22 @@ class DevSamplerTest {
         assertEquals(listOf(DevQaMode.CATEGORIES, DevQaMode.ENCOUNTERS, DevQaMode.VISUALS), DevQaMode.entries)
 
         val encounters = DevEncounterPreset.entries
-        assertEquals(12, encounters.size)
+        assertEquals(17, encounters.size)
         assertTrue(DevEncounterPreset.FLY_FRENZY in encounters)
         assertTrue(DevEncounterPreset.FROGSPAWN_DEFENCE in encounters)
         assertTrue(DevEncounterPreset.TADPOLE_DASH in encounters)
         assertTrue(DevEncounterPreset.CROAK_CHORUS in encounters)
         assertTrue(DevEncounterPreset.BIRTHDAY_BALLOON_POP in encounters)
+        assertTrue(DevEncounterPreset.SEASONAL_CHRISTMAS in encounters)
+        assertTrue(DevEncounterPreset.SEASONAL_EASTER in encounters)
+        assertTrue(DevEncounterPreset.SEASONAL_VALENTINES in encounters)
+        assertTrue(DevEncounterPreset.SEASONAL_HEART_AVERSARY in encounters)
+        assertTrue(DevEncounterPreset.SEASONAL_HALLOWEEN in encounters)
+        assertTrue(DevEncounterPreset.SEASONAL_CHRISTMAS.createFreshEncounter() is WorldEncounter.SeasonalSurprise)
+        assertTrue(DevEncounterPreset.SEASONAL_EASTER.createFreshEncounter() is WorldEncounter.SeasonalSurprise)
+        assertTrue(DevEncounterPreset.SEASONAL_VALENTINES.createFreshEncounter() is WorldEncounter.SeasonalSurprise)
+        assertTrue(DevEncounterPreset.SEASONAL_HEART_AVERSARY.createFreshEncounter() is WorldEncounter.SeasonalSurprise)
+        assertTrue(DevEncounterPreset.SEASONAL_HALLOWEEN.createFreshEncounter() is WorldEncounter.SeasonalSurprise)
         assertTrue(DevEncounterPreset.BIRTHDAY_BALLOON_POP.createFreshBirthday() != null)
         assertTrue(encounters.none { it.name.contains("PLINKO", ignoreCase = true) })
         encounters.forEach { preset ->
@@ -131,7 +142,7 @@ class DevSamplerTest {
         }
 
         val visuals = DevVisualPreset.entries
-        assertEquals(33, visuals.size)
+        assertEquals(34, visuals.size)
         visuals.forEach { preset ->
             assertTrue("Blank title for ${preset.name}", preset.title.isNotBlank())
             assertTrue("Blank subtitle for ${preset.name}", preset.subtitle.isNotBlank())
@@ -158,6 +169,7 @@ class DevSamplerTest {
                 DevVisualPreset.POND_BIOMES_AND_CRITTERS.subtitle.contains("16 pets unlocked", ignoreCase = true)
         )
         assertTrue(DevVisualPreset.ACCESSORIES_AND_SKINS in visuals)
+        assertTrue(DevVisualPreset.SCREEN_DAILY_REWARD in visuals)
         assertTrue(DevVisualPreset.SCREEN_HOME in visuals)
         assertTrue(DevVisualPreset.SCREEN_STATS in visuals)
     }

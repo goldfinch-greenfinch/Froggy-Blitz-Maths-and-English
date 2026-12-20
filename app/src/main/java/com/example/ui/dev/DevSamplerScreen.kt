@@ -529,6 +529,48 @@ fun DevSamplerScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     DevRecentQuickJumpChip(
+                        label = "Daily Screen",
+                        selected = qaMode == DevQaMode.VISUALS && visualState.currentPreset == DevVisualPreset.SCREEN_DAILY_REWARD,
+                        accent = SunnyAmber,
+                        testTag = "dev_quick_daily_reward_screen",
+                        onClick = { samplerViewModel.jumpToVisualPreset(DevVisualPreset.SCREEN_DAILY_REWARD) }
+                    )
+                    DevRecentQuickJumpChip(
+                        label = "Xmas Cracker",
+                        selected = qaMode == DevQaMode.ENCOUNTERS && encounterState.currentPreset == DevEncounterPreset.SEASONAL_CHRISTMAS,
+                        accent = Color(0xFFC62828),
+                        testTag = "dev_quick_seasonal_christmas",
+                        onClick = { samplerViewModel.jumpToEncounterPreset(DevEncounterPreset.SEASONAL_CHRISTMAS) }
+                    )
+                    DevRecentQuickJumpChip(
+                        label = "Easter Egg",
+                        selected = qaMode == DevQaMode.ENCOUNTERS && encounterState.currentPreset == DevEncounterPreset.SEASONAL_EASTER,
+                        accent = Color(0xFF7B4FD6),
+                        testTag = "dev_quick_seasonal_easter",
+                        onClick = { samplerViewModel.jumpToEncounterPreset(DevEncounterPreset.SEASONAL_EASTER) }
+                    )
+                    DevRecentQuickJumpChip(
+                        label = "Love Letter",
+                        selected = qaMode == DevQaMode.ENCOUNTERS && encounterState.currentPreset == DevEncounterPreset.SEASONAL_VALENTINES,
+                        accent = Color(0xFFD81B60),
+                        testTag = "dev_quick_seasonal_valentines",
+                        onClick = { samplerViewModel.jumpToEncounterPreset(DevEncounterPreset.SEASONAL_VALENTINES) }
+                    )
+                    DevRecentQuickJumpChip(
+                        label = "Keepsake Box",
+                        selected = qaMode == DevQaMode.ENCOUNTERS && encounterState.currentPreset == DevEncounterPreset.SEASONAL_HEART_AVERSARY,
+                        accent = Color(0xFFE63973),
+                        testTag = "dev_quick_seasonal_heart",
+                        onClick = { samplerViewModel.jumpToEncounterPreset(DevEncounterPreset.SEASONAL_HEART_AVERSARY) }
+                    )
+                    DevRecentQuickJumpChip(
+                        label = "Pumpkin",
+                        selected = qaMode == DevQaMode.ENCOUNTERS && encounterState.currentPreset == DevEncounterPreset.SEASONAL_HALLOWEEN,
+                        accent = Color(0xFFE85D04),
+                        testTag = "dev_quick_seasonal_halloween",
+                        onClick = { samplerViewModel.jumpToEncounterPreset(DevEncounterPreset.SEASONAL_HALLOWEEN) }
+                    )
+                    DevRecentQuickJumpChip(
                         label = "Tadpole Dash",
                         selected = qaMode == DevQaMode.ENCOUNTERS && encounterState.currentPreset == DevEncounterPreset.TADPOLE_DASH,
                         accent = Color(0xFF009688),
@@ -626,6 +668,7 @@ fun DevSamplerScreen(
                         onChorusRoundClearSound = { samplerViewModel.qaChorusRoundClearSound(it) },
                         onChorusWrongSound = { samplerViewModel.qaWrongSound() },
                         onFinishCroakChorus = { samplerViewModel.qaFinishCroakChorus(it) },
+                        onOpenSeasonalSurprise = { samplerViewModel.qaOpenSeasonalSurprise() },
                         onEncounterContinue = { samplerViewModel.qaContinueFromEncounter() },
                         onStampSlamSound = { samplerViewModel.qaStampSlamSound(it) },
                         onPetUnlockedSound = { samplerViewModel.qaPetUnlockedSound(it) },

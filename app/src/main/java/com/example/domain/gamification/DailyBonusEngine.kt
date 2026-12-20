@@ -222,4 +222,23 @@ object DailyBonusEngine {
             slots = slots
         )
     }
+
+    /**
+     * Resolves where the app should land immediately after the loading screen finishes.
+     * - Single frog profile: automatically selects that frog and opens the Daily Reward screen directly.
+     * - Zero or multiple frog profiles: opens the Profiles screen first so the player can spawn or pick their frog,
+     *   after which they immediately land on the Daily Reward screen.
+     */
+    fun resolveStartupRoute(profileIds: List<Long>): StartupRouteDecision =
+        if (profileIds.size == 1) {
+            StartupRouteDecision.OpenDailyReward(profileIds.first())
+        } else {
+            StartupRouteDecision.OpenProfiles
+        }
 }
+
+sealed class StartupRouteDecision {
+    data class OpenDailyReward(val profileId: Long) : StartupRouteDecision()
+    data object OpenProfiles : StartupRouteDecision()
+}
+

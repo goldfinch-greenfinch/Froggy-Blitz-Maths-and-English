@@ -129,6 +129,7 @@ import com.example.ui.components.PetFoodUnlockedOverlay
 import com.example.ui.components.PetUnlockedAnimationOverlay
 import com.example.ui.components.PondBiomeBackdrop
 import com.example.ui.components.RiskOrKeepHopEncounterOverlay
+import com.example.ui.components.SeasonalSurpriseEncounterOverlay
 import com.example.ui.components.SlotMachineEncounterOverlay
 import com.example.ui.components.StampBookAddAnimationOverlay
 import com.example.ui.components.StampSetBonusCelebrationOverlay
@@ -200,6 +201,8 @@ fun PracticeScreen(
     onChorusWrongSound: () -> Unit = {},
     onFinishCroakChorus: (CroakChorusResult) -> Unit = {},
     onContinueFromCroakChorus: () -> Unit = {},
+    onOpenSeasonalSurprise: () -> Unit = {},
+    onContinueFromSeasonalSurprise: () -> Unit = {},
     onStampSlamSound: (Int) -> Unit = {},
     onDismissStampReveal: () -> Unit = {},
     onPetUnlockedSound: (Int) -> Unit = {},
@@ -243,6 +246,9 @@ fun PracticeScreen(
             }
             is WorldEncounter.CroakChorus -> {
                 if (encounter.isFinished) onContinueFromCroakChorus()
+            }
+            is WorldEncounter.SeasonalSurprise -> {
+                if (encounter.isOpened) onContinueFromSeasonalSurprise()
             }
             null -> Unit
         }
@@ -772,6 +778,13 @@ fun PracticeScreen(
                             onWrongSound = onChorusWrongSound,
                             onFinish = onFinishCroakChorus,
                             onContinue = onContinueFromCroakChorus
+                        )
+                    }
+                    is WorldEncounter.SeasonalSurprise -> {
+                        SeasonalSurpriseEncounterOverlay(
+                            encounter = enc,
+                            onOpenSurprise = onOpenSeasonalSurprise,
+                            onContinue = onContinueFromSeasonalSurprise
                         )
                     }
                     null -> Unit

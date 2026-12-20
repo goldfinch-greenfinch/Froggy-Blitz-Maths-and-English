@@ -51,6 +51,8 @@ class ExpandedGamificationTest {
                 is WorldEncounter.FrogspawnDefence -> frogspawnDefence++
                 is WorldEncounter.TadpoleDash -> tadpoleDash++
                 is WorldEncounter.CroakChorus -> croakChorus++
+                is WorldEncounter.SeasonalSurprise ->
+                    throw AssertionError("SeasonalSurprise must not spawn when activeSeason is NONE")
                 is WorldEncounter.TadpoleWheel ->
                     throw AssertionError("TadpoleWheel must only trigger on 15+ hot streak milestones")
             }

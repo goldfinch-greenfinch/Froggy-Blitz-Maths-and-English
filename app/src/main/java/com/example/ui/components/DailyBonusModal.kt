@@ -362,7 +362,7 @@ fun DailyBonusModal(
 }
 
 @Composable
-private fun DailyBonusClaimedCelebrationCard(
+internal fun DailyBonusClaimedCelebrationCard(
     outcome: DailyBonusClaimOutcome,
     activeSeason: SeasonalEvent
 ) {
@@ -451,7 +451,7 @@ private fun DailyBonusClaimedCelebrationCard(
 }
 
 @Composable
-private fun DailyBonusDayCard(
+internal fun DailyBonusDayCard(
     slot: DailyBonusDaySlot,
     pulseScale: Float,
     onTapClaim: () -> Unit,
@@ -575,7 +575,7 @@ private fun DailyBonusDayCard(
 }
 
 @Composable
-private fun DailyBonusGrandDayCard(
+internal fun DailyBonusGrandDayCard(
     slot: DailyBonusDaySlot,
     activeSeason: SeasonalEvent,
     pulseScale: Float,

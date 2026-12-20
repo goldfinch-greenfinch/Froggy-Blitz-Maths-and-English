@@ -25,6 +25,8 @@ import com.example.domain.gamification.MiniGameRecordOutcome
 import com.example.domain.gamification.MiniGameStatsEngine
 import com.example.domain.gamification.PondBiome
 import com.example.domain.gamification.PondCritter
+import com.example.domain.gamification.SeasonalEncounterEngine
+import com.example.domain.gamification.SeasonalEncounterPrize
 import com.example.domain.gamification.SlotOutcome
 import com.example.domain.gamification.TadpoleDashResult
 import com.example.domain.gamification.TadpoleWheelOutcome
@@ -316,6 +318,35 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
         _encounterState.update { st ->
             val active = st.encounter as? WorldEncounter.LuckyLilyPads ?: return@update st
             st.copy(encounter = active.copy(pickedIndex = index))
+        }
+    }
+
+    fun qaOpenSeasonalSurprise() {
+        val seasonal = _encounterState.value.encounter as? WorldEncounter.SeasonalSurprise ?: return
+        if (seasonal.isOpened) return
+        val prize = SeasonalEncounterEngine.rollSeasonalPrize(
+            season = seasonal.season,
+            ownedAccessoryIds = emptySet(),
+            ownedStampIds = emptySet(),
+            ownedFoodIds = emptySet(),
+            ownedCritterIds = emptySet()
+        )
+        val note = SeasonalEncounterEngine.pickFestiveNote(seasonal.season)
+        soundPlayer.playSeasonalSurpriseOpen()
+        when (prize) {
+            is SeasonalEncounterPrize.Key -> soundPlayer.playKeyCollect()
+            is SeasonalEncounterPrize.PetFood -> soundPlayer.playFoodUnlocked(prize.food.rarity.ordinal)
+            else -> Unit
+        }
+        _encounterState.update { st ->
+            val active = st.encounter as? WorldEncounter.SeasonalSurprise ?: return@update st
+            st.copy(
+                encounter = active.copy(
+                    isOpened = true,
+                    prize = prize,
+                    festiveNote = note
+                )
+            )
         }
     }
 
@@ -644,6 +675,21 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
             is WorldEncounter.FrogspawnDefence -> Unit
             is WorldEncounter.TadpoleDash -> Unit
             is WorldEncounter.CroakChorus -> Unit
+            is WorldEncounter.SeasonalSurprise -> {
+                val sourceLabel = SeasonalEncounterEngine.specFor(enc.season).gameTitle
+                when (val prize = enc.prize) {
+                    is SeasonalEncounterPrize.Stamp -> qaPendingStampQueue.addLast(
+                        PendingStampReveal(prize.stamp, prize.isDuplicate, 1, prize.duplicateBonusStars)
+                    )
+                    is SeasonalEncounterPrize.PetFood -> qaPendingFoodQueue.addLast(
+                        PendingFoodUnlockReveal(prize.food, sourceLabel)
+                    )
+                    is SeasonalEncounterPrize.Accessory -> qaPendingFrogRewardQueue.addLast(
+                        PendingFrogRewardReveal.Accessory(prize.accessory, sourceLabel)
+                    )
+                    else -> Unit
+                }
+            }
         }
         advanceNextQaEncounterRevealOrNext()
     }
