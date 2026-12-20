@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.audio.SoundEffectsPlayer
+import com.example.data.local.CategoryProgressEntity
 import com.example.data.local.ChildProfileEntity
 import com.example.data.local.CollectedStampEntity
 import com.example.data.local.MiniGameStatEntity
@@ -66,9 +67,9 @@ import com.example.domain.gamification.PetFoodCatalog
 import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.domain.gamification.StampRarity
 import com.example.domain.gamification.StampSetBonusEngine
+import com.example.domain.gamification.StampSource
 import com.example.ui.components.AccessoryIconPreview
 import com.example.ui.components.FrogStampArtwork
-import com.example.ui.components.FrogTrophyCelebrationOverlay
 import com.example.ui.components.ModularFrogCanvas
 import com.example.ui.components.PendingPetReveal
 import com.example.ui.components.PendingStampReveal
@@ -135,10 +136,10 @@ enum class DevVisualPreset(
         subtitle = "Cycle all 16 pond pets hatching & splashing onto lily pad",
         badgeTag = "UNLOCK"
     ),
-    FROG_TROPHY_OVERLAY(
-        title = "Frog Trophy Achievement",
-        subtitle = "Practice trophy unlocked modal + firefly confetti",
-        badgeTag = "TROPHY"
+    ACHIEVEMENT_STAMP_REVEAL(
+        title = "Achievement Stamp Unlock",
+        subtitle = "Cycle all 20 Achievement Stamps + golden ribbon & +5 ★",
+        badgeTag = "ACHIEVE"
     ),
     SHOP_MILESTONE_OVERLAY(
         title = "Mystery Pond Shop Milestone",
@@ -197,18 +198,18 @@ enum class DevVisualPreset(
         badgeTag = "GEAR"
     ),
     ALL_STAMPS_GALLERY(
-        title = "All 36 Frog Stamps Gallery",
-        subtitle = "Toggle Normal / Foil / Locked & tap any stamp to hear croak",
+        title = "All 40 Frog Stamps Gallery",
+        subtitle = "20 Encounter + 20 Achievement (4 new!) • Normal / Foil / Locked",
         badgeTag = "STAMPS"
     ),
     STAMP_BOOK_FULL(
-        title = "Stamp Book (Complete 36/36)",
-        subtitle = "All 36 stamps, Shiny Foils, Set Bonuses & Croak Soundboard",
+        title = "Stamp Book (Complete 40/40)",
+        subtitle = "All 40 stamps, Achievements tab, Foils, Set Bonuses & Croaks",
         badgeTag = "ALBUM"
     ),
     STAMP_BOOK_PARTIAL(
-        title = "Stamp Book (Partial 7/36)",
-        subtitle = "Mixed collected stamps & undiscovered mystery silhouettes",
+        title = "Stamp Book (Partial 10/40)",
+        subtitle = "Mixed Encounter & Achievement stamps with live progress bars",
         badgeTag = "ALBUM"
     ),
     DAILY_BONUS_MODAL(
@@ -269,12 +270,12 @@ enum class DevVisualPreset(
     ),
     SCREEN_SESSION_SUMMARY(
         title = "Screen: Session Summary",
-        subtitle = "Toggle Maths & English summaries with age growth & trophies",
+        subtitle = "Toggle Maths & English summaries with age growth & stamps",
         badgeTag = "SCREEN"
     ),
     SCREEN_STATS(
         title = "Screen: My Frog Pond Stats",
-        subtitle = "Full stats screen with Mini-Game High Scores, trophies & sessions",
+        subtitle = "Full stats screen with Mini-Game High Scores, Stamp card & sessions",
         badgeTag = "SCREEN"
     )
 }
@@ -378,7 +379,11 @@ fun DevVisualsCyclerHost(
                                 avatarKey = "default",
                                 startingYearGroup = 2,
                                 stars = 240,
-                                keys = 5
+                                keys = 5,
+                                levelsCompleted = 5000,
+                                totalQuestionsAnswered = 5500,
+                                totalCorrect = 5200,
+                                bestStreak = 35
                             )
                         }
                         val allCollected = remember {
@@ -393,10 +398,28 @@ fun DevVisualsCyclerHost(
                         val allBonuses = remember {
                             StampRarity.entries.map { it.name }.toSet()
                         }
+                        val allAchievementIds = remember {
+                            CurriculumRegistry.achievements.map { it.id }.toSet()
+                        }
+                        val fullProgress = remember {
+                            CurriculumRegistry.allCategories.take(18).map { cat ->
+                                CategoryProgressEntity(
+                                    profileId = 1L,
+                                    categoryId = cat.id,
+                                    masteryScore = 92.0,
+                                    currentLevel = 5,
+                                    isUnlocked = true,
+                                    questionsAnswered = 15,
+                                    correctCount = 14
+                                )
+                            }
+                        }
                         StampBookScreen(
                             profile = mockProfile,
                             collectedStamps = allCollected,
                             claimedSetBonusRarities = allBonuses,
+                            progressList = fullProgress,
+                            unlockedAchievementIds = allAchievementIds,
                             onPlayStampCroak = onPlayStampCroak,
                             onBack = onAdvanceNext
                         )
@@ -410,23 +433,46 @@ fun DevVisualsCyclerHost(
                                 avatarKey = "default",
                                 startingYearGroup = 2,
                                 stars = 42,
-                                keys = 2
+                                keys = 2,
+                                levelsCompleted = 220,
+                                totalQuestionsAnswered = 260,
+                                totalCorrect = 235,
+                                bestStreak = 14
                             )
                         }
                         val partialCollected = remember {
                             listOf(
                                 FrogStampCatalog.byRarity(StampRarity.COMMON)[0],
                                 FrogStampCatalog.byRarity(StampRarity.COMMON)[1],
-                                FrogStampCatalog.byRarity(StampRarity.COMMON)[3],
+                                FrogStampCatalog.byRarity(StampRarity.COMMON)[2],
+                                FrogStampCatalog.byRarity(StampRarity.COMMON)[4],
+                                FrogStampCatalog.byRarity(StampRarity.COMMON)[9], // #10 Natterjack Toad (New)
                                 FrogStampCatalog.byRarity(StampRarity.RARE)[0],
                                 FrogStampCatalog.byRarity(StampRarity.RARE)[2],
                                 FrogStampCatalog.byRarity(StampRarity.EPIC)[0],
-                                FrogStampCatalog.byRarity(StampRarity.MYTHIC)[0]
+                                FrogStampCatalog.byRarity(StampRarity.MYTHIC)[6], // #37 Moonstone Tree Frog (New)
+                                FrogStampCatalog.byRarity(StampRarity.MYTHIC)[8]  // #39 Solar Eclipse Toad (New)
                             ).mapIndexed { idx, stamp ->
                                 CollectedStampEntity(
                                     profileId = 1L,
                                     stampId = stamp.id,
-                                    count = if (idx == 0 || idx == 5) 2 else 1
+                                    count = if (idx == 1 || idx == 7) 2 else 1
+                                )
+                            }
+                        }
+                        val partialAchievements = remember {
+                            setOf("first_correct", "streak_5", "dual_explorer", "level_50", "level_150", "streak_10")
+                        }
+                        val partialProgress = remember {
+                            CurriculumRegistry.allCategories.take(10).mapIndexed { idx, cat ->
+                                CategoryProgressEntity(
+                                    profileId = 1L,
+                                    categoryId = cat.id,
+                                    masteryScore = if (idx < 3) 84.0 else 45.0,
+                                    currentLevel = if (idx < 3) 4 else 2,
+                                    isUnlocked = true,
+                                    questionsAnswered = 10,
+                                    correctCount = if (idx < 3) 9 else 6
                                 )
                             }
                         }
@@ -434,6 +480,8 @@ fun DevVisualsCyclerHost(
                             profile = mockProfile,
                             collectedStamps = partialCollected,
                             claimedSetBonusRarities = emptySet(),
+                            progressList = partialProgress,
+                            unlockedAchievementIds = partialAchievements,
                             onPlayStampCroak = onPlayStampCroak,
                             onBack = onAdvanceNext
                         )
@@ -500,12 +548,47 @@ fun DevVisualsCyclerHost(
                         )
                     }
 
-                    DevVisualPreset.FROG_TROPHY_OVERLAY -> {
-                        val ach = remember { CurriculumRegistry.achievements.first() }
-                        FrogTrophyCelebrationOverlay(
-                            achievement = ach,
-                            onContinue = onAdvanceNext
-                        )
+                    DevVisualPreset.ACHIEVEMENT_STAMP_REVEAL -> {
+                        val achievements = remember { CurriculumRegistry.achievements }
+                        // Default to one of the brand-new Achievement Stamps (#38 Opaline Comet Newt)
+                        val defaultIdx = remember {
+                            achievements.indexOfFirst { it.stampId == "stamp_comet_newt" }.coerceAtLeast(0)
+                        }
+                        var selectedAchIdx by remember { mutableIntStateOf(defaultIdx) }
+                        var replayKey by remember { mutableIntStateOf(0) }
+                        val ach = achievements[selectedAchIdx.coerceIn(0, achievements.lastIndex)]
+                        val stamp = FrogStampCatalog.byId(ach.stampId) ?: FrogStampCatalog.achievementStamps.first()
+
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            DevInlineSwitcherBar(
+                                items = achievements.mapIndexed { i, item -> "${i + 1}. ${item.title}" },
+                                selectedIndex = selectedAchIdx,
+                                onSelect = {
+                                    selectedAchIdx = it
+                                    replayKey += 1
+                                }
+                            )
+                            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                key("${ach.id}_$replayKey") {
+                                    StampBookAddAnimationOverlay(
+                                        reveal = PendingStampReveal(
+                                            stamp = stamp,
+                                            isDuplicate = false,
+                                            newCount = 1,
+                                            duplicateBonusStars = 0,
+                                            achievementTitle = ach.title,
+                                            achievementSubtitle = ach.subtitle,
+                                            achievementBonusStars = 5
+                                        ),
+                                        onStampSlamSound = { onStampSlamSound(stamp.rarity.ordinal) },
+                                        onContinue = {
+                                            selectedAchIdx = (selectedAchIdx + 1) % achievements.size
+                                            replayKey += 1
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     DevVisualPreset.SHOP_MILESTONE_OVERLAY -> {
@@ -622,7 +705,26 @@ private fun DevAllStampsGallery(
 ) {
     // 0 = Normal, 1 = Shiny Foil x3, 2 = Locked silhouettes
     var displayMode by remember { mutableIntStateOf(0) }
+    // 0 = All 40, 1 = 20 Achievements, 2 = 20 Encounters, 3 = 4 New Species
+    var sourceMode by remember { mutableIntStateOf(0) }
+    val newSpeciesIds = remember {
+        setOf("stamp_natterjack_toad", "stamp_moonstone_tree", "stamp_comet_newt", "stamp_eclipse_toad")
+    }
     val modeLabels = listOf("Normal (${FrogStampCatalog.all.size})", "Shiny Foil ×3", "Locked")
+    val sourceLabels = listOf(
+        "All (${FrogStampCatalog.all.size})",
+        "Achieve (${FrogStampCatalog.achievementStamps.size})",
+        "Encounter (${FrogStampCatalog.encounterStamps.size})",
+        "New (4)"
+    )
+    val visibleStamps = remember(sourceMode) {
+        when (sourceMode) {
+            1 -> FrogStampCatalog.achievementStamps
+            2 -> FrogStampCatalog.encounterStamps
+            3 -> FrogStampCatalog.all.filter { it.id in newSpeciesIds }
+            else -> FrogStampCatalog.all
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -661,6 +763,36 @@ private fun DevAllStampsGallery(
             }
         }
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            sourceLabels.forEachIndexed { idx, label ->
+                val selected = sourceMode == idx
+                Surface(
+                    onClick = { sourceMode = idx },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (selected) BerryPlum else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.2.dp, if (selected) BerryPlum else MaterialTheme.colorScheme.outline),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 38.dp)
+                        .testTag("dev_stamp_gallery_source_$idx")
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
             modifier = Modifier.weight(1f),
@@ -668,14 +800,19 @@ private fun DevAllStampsGallery(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(FrogStampCatalog.all, key = { it.id }) { stamp ->
+            items(visibleStamps, key = { it.id }) { stamp ->
                 val collected = displayMode != 2
                 val dupCount = if (displayMode == 1) 3 else 1
+                val isNew = stamp.id in newSpeciesIds
+                val isAchieve = stamp.source == StampSource.ACHIEVEMENT
                 Surface(
                     onClick = { onPlayStampCroak(stamp.id) },
                     shape = RoundedCornerShape(16.dp),
                     color = Color(0xFFFFFDF7),
-                    border = BorderStroke(1.4.dp, Color(stamp.rarity.borderHex))
+                    border = BorderStroke(
+                        width = if (isNew) 2.dp else 1.4.dp,
+                        color = if (isNew) FrogGold else Color(stamp.rarity.borderHex)
+                    )
                 ) {
                     Column(
                         modifier = Modifier
@@ -701,11 +838,12 @@ private fun DevAllStampsGallery(
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            text = stamp.rarity.label,
+                            text = "${stamp.rarity.label} • ${if (isAchieve) "ACH" else "ENC"}${if (isNew) " ★NEW" else ""}",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(stamp.rarity.badgeTextHex),
-                            maxLines = 1
+                            color = if (isAchieve) SunnyAmberOnSoft else Color(stamp.rarity.badgeTextHex),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }

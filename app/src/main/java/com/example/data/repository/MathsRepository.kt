@@ -218,10 +218,15 @@ class MathsRepository(private val db: AppDatabase) {
         progressDao.upsertAllProgress(items)
     }
 
+    data class AutosaveTurnResult(
+        val sessionId: Long,
+        val newlyCompletedSets: List<StampSetBonusDefinition> = emptyList()
+    )
+
     /**
      * Atomically persists a single answered turn together with the complete, up-to-date
-     * session record and category diffs so that exiting the app at any point without
-     * tapping Finish still leaves a complete saved session.
+     * session record, category diffs, unlocked achievements, and their mapped Achievement Stamps
+     * so that exiting the app at any point without tapping Finish still leaves a complete saved session.
      */
     suspend fun autosaveTurn(
         session: SessionRecordEntity,
@@ -231,7 +236,7 @@ class MathsRepository(private val db: AppDatabase) {
         unlockedAchievementIds: List<String>,
         categoryDiffs: List<SessionCategoryDiffEntity>,
         questionSignature: String = ""
-    ): Long = db.withTransaction {
+    ): AutosaveTurnResult = db.withTransaction {
         val savedSessionId = if (session.id == 0L) {
             sessionDao.insertSession(session)
         } else {
@@ -258,6 +263,7 @@ class MathsRepository(private val db: AppDatabase) {
             )
         }
 
+        var grantedAchievementStamp = false
         for (achId in unlockedAchievementIds) {
             sessionDao.insertAchievement(
                 UnlockedAchievementEntity(
@@ -266,6 +272,21 @@ class MathsRepository(private val db: AppDatabase) {
                     sessionId = savedSessionId
                 )
             )
+            val stampId = CurriculumRegistry.achievementById(achId)?.stampId
+            if (!stampId.isNullOrBlank() && stampDao.getStamp(updatedProfile.id, stampId) == null) {
+                upsertCollectedStamp(updatedProfile.id, stampId, attempt.timestamp)
+                grantedAchievementStamp = true
+            }
+        }
+
+        val newlyCompletedSets = if (grantedAchievementStamp) {
+            val (profileWithSetBonuses, sets) = evaluateAndApplyStampSetBonuses(updatedProfile, attempt.timestamp)
+            if (sets.isNotEmpty()) {
+                profileDao.updateProfile(profileWithSetBonuses)
+            }
+            sets
+        } else {
+            emptyList()
         }
 
         sessionDao.deleteCategoryDiffsForSession(savedSessionId)
@@ -273,7 +294,10 @@ class MathsRepository(private val db: AppDatabase) {
             sessionDao.insertCategoryDiffs(categoryDiffs.map { it.copy(sessionId = savedSessionId) })
         }
 
-        savedSessionId
+        AutosaveTurnResult(
+            sessionId = savedSessionId,
+            newlyCompletedSets = newlyCompletedSets
+        )
     }
 
     suspend fun updateSessionEndedAt(sessionId: Long, endedAt: Long) {

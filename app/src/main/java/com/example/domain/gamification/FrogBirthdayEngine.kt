@@ -1,7 +1,5 @@
 package com.example.domain.gamification
 
-import com.example.domain.curriculum.AchievementDefinition
-import com.example.domain.curriculum.CurriculumRegistry
 import com.example.domain.frog.AccessoryCatalog
 import com.example.domain.frog.FrogAccessory
 import kotlin.random.Random
@@ -98,7 +96,9 @@ sealed interface FrogBirthdayGift {
  */
 data class PendingFrogBirthday(
     val ageYears: Int,
-    val achievement: AchievementDefinition,
+    val milestoneTitle: String,
+    val milestoneSubtitle: String,
+    val birthdayStarsBonus: Int,
     val giftOptions: List<FrogBirthdayGift>,
     val pickedIndex: Int? = null,
     val isClaimed: Boolean = false
@@ -108,25 +108,27 @@ data class PendingFrogBirthday(
 }
 
 /**
- * Pure domain engine powering Frog Learning Age birthdays, special birthday achievements,
+ * Pure domain engine powering Frog Learning Age birthdays, birthday bonus stars,
  * and the Birthday Balloon Pop random free-gift mini-game.
  */
 object FrogBirthdayEngine {
 
     val BIRTHDAY_YEARS: IntRange = 5..11
     const val BIRTHDAY_GIFT_OPTIONS_COUNT: Int = 5
+    const val BIRTHDAY_BONUS_STARS: Int = 15
 
-    fun birthdayAchievementId(ageYears: Int): String = "frog_birthday_$ageYears"
-
-    fun birthdayAchievementFor(ageYears: Int): AchievementDefinition {
+    fun milestoneTitleFor(ageYears: Int): String {
         val clamped = ageYears.coerceIn(BIRTHDAY_YEARS.first, BIRTHDAY_YEARS.last)
-        return CurriculumRegistry.achievementById(birthdayAchievementId(clamped))
-            ?: AchievementDefinition(
-                id = birthdayAchievementId(clamped),
-                title = "${ordinalAge(clamped)} Frog Birthday!",
-                subtitle = "Your frog's learning age reached $clamped years old!",
-                badgeIconKey = "birthday_$clamped"
-            )
+        return "${ordinalAge(clamped)} Frog Birthday!"
+    }
+
+    fun milestoneSubtitleFor(ageYears: Int): String {
+        val clamped = ageYears.coerceIn(BIRTHDAY_YEARS.first, BIRTHDAY_YEARS.last)
+        return when (clamped) {
+            10 -> "Double digits! Your frog's learning age hit 10!"
+            11 -> "Grand Lagoon Legend! Your frog turned 11!"
+            else -> "Your frog's learning age turned $clamped years old!"
+        }
     }
 
     fun ordinalAge(ageYears: Int): String = when {
@@ -282,7 +284,9 @@ object FrogBirthdayEngine {
         val clampedAge = ageYears.coerceIn(BIRTHDAY_YEARS.first, BIRTHDAY_YEARS.last)
         return PendingFrogBirthday(
             ageYears = clampedAge,
-            achievement = birthdayAchievementFor(clampedAge),
+            milestoneTitle = milestoneTitleFor(clampedAge),
+            milestoneSubtitle = milestoneSubtitleFor(clampedAge),
+            birthdayStarsBonus = BIRTHDAY_BONUS_STARS,
             giftOptions = rollBirthdayGiftOptions(
                 ageYears = clampedAge,
                 ownedAccessoryIds = ownedAccessoryIds,

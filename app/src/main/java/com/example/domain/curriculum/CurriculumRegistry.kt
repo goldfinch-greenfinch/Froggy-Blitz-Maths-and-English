@@ -55,7 +55,9 @@ data class AchievementDefinition(
     val id: String,
     val title: String,
     val subtitle: String,
-    val badgeIconKey: String
+    val badgeIconKey: String,
+    val stampId: String,
+    val targetLevelHint: Int? = null
 )
 
 object CurriculumRegistry {
@@ -940,32 +942,188 @@ object CurriculumRegistry {
     fun subjectOfCategory(id: String): Subject =
         byId[id]?.subject ?: if (id.startsWith("eng_")) Subject.ENGLISH else Subject.MATHS
 
+    /**
+     * Exact 20 stamp-granting achievements — mapped 1-to-1 with the 20 Achievement Stamps in
+     * [com.example.domain.gamification.FrogStampCatalog] and balanced across the Level 1–5,000 curve
+     * (5 Common, 5 Rare, 5 Epic, 5 Mythic).
+     */
     val achievements: List<AchievementDefinition> = listOf(
-        AchievementDefinition("first_correct", "First Lily Hop!", "Landed your very first right answer!", "lily_hop"),
-        AchievementDefinition("streak_5", "5-Hop Pond Streak!", "Five frog leaps in a row without a splash!", "pond_streak"),
-        AchievementDefinition("streak_10", "Mega Bullfrog 10!", "Ten super frog hops in a single streak!", "bullfrog_10"),
-        AchievementDefinition("speed_star", "Lightning Tongue!", "Snapped up 5 answers super quickly!", "tongue_speed"),
-        AchievementDefinition("explorer_3", "Pond Explorer Frog", "Hopped across 3 different lily pad topics!", "pond_explorer"),
-        AchievementDefinition("explorer_6", "Marsh Adventurer Frog", "Explored 6 different learning topics!", "marsh_frog"),
-        AchievementDefinition("explorer_12", "Grand Lagoon Frog", "Leaped across 12 different learning topics!", "lagoon_frog"),
-        AchievementDefinition("first_mastery", "Lily Pad Master!", "Reached full mastery in a curriculum topic!", "lily_master"),
-        AchievementDefinition("mastery_3", "Triple Toad Champion", "Mastered 3 whole curriculum topics!", "toad_champ"),
-        AchievementDefinition("century_club", "100 Ribbits Club!", "Solved 100 questions across Froggy Blitz!", "ribbit_100"),
-        AchievementDefinition("age_up", "Giant Frog Leap!", "Your frog's learning age leaped even higher!", "frog_leap"),
-        AchievementDefinition("dual_explorer", "All-Rounder Frog!", "Practised both Maths Blitz and English Blitz!", "dual_frog"),
-        AchievementDefinition("eng_word_wizard", "Storybook Frog!", "Explored 5 different UK English topics!", "story_frog"),
-        AchievementDefinition("eng_first_mastery", "Grammar & Word Master!", "Reached full mastery in an English topic!", "word_master"),
-        AchievementDefinition("frog_birthday_5", "5th Frog Birthday!", "Your frog's learning age turned 5 years old!", "birthday_5"),
-        AchievementDefinition("frog_birthday_6", "6th Frog Birthday!", "Your frog's learning age turned 6 years old!", "birthday_6"),
-        AchievementDefinition("frog_birthday_7", "7th Frog Birthday!", "Your frog's learning age turned 7 years old!", "birthday_7"),
-        AchievementDefinition("frog_birthday_8", "8th Frog Birthday!", "Your frog's learning age turned 8 years old!", "birthday_8"),
-        AchievementDefinition("frog_birthday_9", "9th Frog Birthday!", "Your frog's learning age turned 9 years old!", "birthday_9"),
-        AchievementDefinition("frog_birthday_10", "10th Frog Birthday!", "Double digits! Your frog's learning age hit 10!", "birthday_10"),
-        AchievementDefinition("frog_birthday_11", "11th Frog Birthday!", "Grand Lagoon Legend! Your frog turned 11!", "birthday_11")
+        // === COMMON ACHIEVEMENT STAMPS (5 — Early Journey, Lvl 1–150) ===
+        AchievementDefinition(
+            id = "first_correct",
+            title = "First Lily Hop!",
+            subtitle = "Answer your very first question right!",
+            badgeIconKey = "lily_hop",
+            stampId = "stamp_green_tree",
+            targetLevelHint = 1
+        ),
+        AchievementDefinition(
+            id = "streak_5",
+            title = "5-Hop Pond Streak!",
+            subtitle = "Get 5 answers in a row without a splash!",
+            badgeIconKey = "pond_streak",
+            stampId = "stamp_american_bullfrog",
+            targetLevelHint = 10
+        ),
+        AchievementDefinition(
+            id = "dual_explorer",
+            title = "Pond All-Rounder!",
+            subtitle = "Practise both Maths Blitz and English Blitz!",
+            badgeIconKey = "dual_frog",
+            stampId = "stamp_garden_toad",
+            targetLevelHint = 20
+        ),
+        AchievementDefinition(
+            id = "level_50",
+            title = "Lily Pad Scout",
+            subtitle = "Complete 50 levels across Froggy Blitz!",
+            badgeIconKey = "level_50",
+            stampId = "stamp_spotted_salamander",
+            targetLevelHint = 50
+        ),
+        AchievementDefinition(
+            id = "level_150",
+            title = "Dune Hopper",
+            subtitle = "Complete 150 levels across Froggy Blitz!",
+            badgeIconKey = "level_150",
+            stampId = "stamp_natterjack_toad",
+            targetLevelHint = 150
+        ),
+
+        // === RARE ACHIEVEMENT STAMPS (5 — Growing Explorer, Lvl 150–800) ===
+        AchievementDefinition(
+            id = "streak_10",
+            title = "Mega Bullfrog 10!",
+            subtitle = "Get 10 answers in a row in one hot streak!",
+            badgeIconKey = "bullfrog_10",
+            stampId = "stamp_red_eyed_tree",
+            targetLevelHint = 200
+        ),
+        AchievementDefinition(
+            id = "first_mastery",
+            title = "Lily Pad Master!",
+            subtitle = "Reach full mastery in your first topic!",
+            badgeIconKey = "lily_master",
+            stampId = "stamp_glass_frog",
+            targetLevelHint = 250
+        ),
+        AchievementDefinition(
+            id = "eng_word_wizard",
+            title = "Storybook Word Wizard",
+            subtitle = "Explore 5 different UK English topics!",
+            badgeIconKey = "story_frog",
+            stampId = "stamp_great_crested_newt",
+            targetLevelHint = 300
+        ),
+        AchievementDefinition(
+            id = "level_400",
+            title = "Canopy Glider",
+            subtitle = "Complete 400 levels across Froggy Blitz!",
+            badgeIconKey = "level_400",
+            stampId = "stamp_flying_frog",
+            targetLevelHint = 400
+        ),
+        AchievementDefinition(
+            id = "level_800",
+            title = "Flame Scholar",
+            subtitle = "Complete 800 levels across Froggy Blitz!",
+            badgeIconKey = "level_800",
+            stampId = "stamp_fire_salamander",
+            targetLevelHint = 800
+        ),
+
+        // === EPIC ACHIEVEMENT STAMPS (5 — Veteran Scholar, Lvl 800–2,500) ===
+        AchievementDefinition(
+            id = "streak_20",
+            title = "20-Hop Super Streak!",
+            subtitle = "Get 20 right answers in a row!",
+            badgeIconKey = "streak_20",
+            stampId = "stamp_desert_rain",
+            targetLevelHint = 1000
+        ),
+        AchievementDefinition(
+            id = "explorer_15",
+            title = "Grand Lagoon Explorer",
+            subtitle = "Practise 15 different Maths & English topics!",
+            badgeIconKey = "lagoon_frog",
+            stampId = "stamp_amazon_milk",
+            targetLevelHint = 1200
+        ),
+        AchievementDefinition(
+            id = "mastery_5",
+            title = "Master of Five",
+            subtitle = "Reach full mastery in 5 curriculum topics!",
+            badgeIconKey = "mastery_5",
+            stampId = "stamp_pumpkin_toadlet",
+            targetLevelHint = 1350
+        ),
+        AchievementDefinition(
+            id = "level_1500",
+            title = "River Guardian",
+            subtitle = "Complete 1,500 levels across Froggy Blitz!",
+            badgeIconKey = "level_1500",
+            stampId = "stamp_japanese_giant_salamander",
+            targetLevelHint = 1500
+        ),
+        AchievementDefinition(
+            id = "level_2500",
+            title = "Halfway Sovereign",
+            subtitle = "Complete 2,500 levels — halfway to 5,000!",
+            badgeIconKey = "level_2500",
+            stampId = "stamp_starry_reed",
+            targetLevelHint = 2500
+        ),
+
+        // === MYTHIC ACHIEVEMENT STAMPS (5 — Endgame Legend, Lvl 2,500–5,000) ===
+        AchievementDefinition(
+            id = "mastery_15",
+            title = "Golden Polymath",
+            subtitle = "Reach full mastery in 15 curriculum topics!",
+            badgeIconKey = "mastery_15",
+            stampId = "stamp_golden_toad",
+            targetLevelHint = 2800
+        ),
+        AchievementDefinition(
+            id = "level_3250",
+            title = "Starlight Voyager",
+            subtitle = "Complete 3,250 levels across Froggy Blitz!",
+            badgeIconKey = "level_3250",
+            stampId = "stamp_starlight_axolotl",
+            targetLevelHint = 3250
+        ),
+        AchievementDefinition(
+            id = "level_4000",
+            title = "Jade Grandmaster",
+            subtitle = "Complete 4,000 levels across Froggy Blitz!",
+            badgeIconKey = "level_4000",
+            stampId = "stamp_jade_dragon",
+            targetLevelHint = 4000
+        ),
+        AchievementDefinition(
+            id = "level_4500",
+            title = "Comet Trailblazer",
+            subtitle = "Complete 4,500 levels across Froggy Blitz!",
+            badgeIconKey = "level_4500",
+            stampId = "stamp_comet_newt",
+            targetLevelHint = 4500
+        ),
+        AchievementDefinition(
+            id = "level_5000",
+            title = "Level 5,000 Pond Legend!",
+            subtitle = "Reach the ultimate Level 5,000 crown!",
+            badgeIconKey = "level_5000",
+            stampId = "stamp_emperor_pond",
+            targetLevelHint = 5000
+        )
     )
 
     private val achievementsById: Map<String, AchievementDefinition> =
         achievements.associateBy { it.id }
 
+    private val achievementsByStampId: Map<String, AchievementDefinition> =
+        achievements.associateBy { it.stampId }
+
     fun achievementById(id: String): AchievementDefinition? = achievementsById[id]
+
+    fun achievementByStampId(stampId: String): AchievementDefinition? = achievementsByStampId[stampId]
 }

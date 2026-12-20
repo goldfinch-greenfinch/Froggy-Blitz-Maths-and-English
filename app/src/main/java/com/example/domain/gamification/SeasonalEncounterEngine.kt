@@ -157,13 +157,13 @@ object SeasonalEncounterEngine {
                 roll < 24 -> SeasonalEncounterPrize.Accessory(
                     unownedSeasonalGear[rng.nextInt(unownedSeasonalGear.size)]
                 )
-                roll < 62 -> SeasonalEncounterPrize.GoldStars(
+                roll < 56 -> SeasonalEncounterPrize.GoldStars(
                     WorldEncounterEngine.rollWeightedGold(min = 16, max = 38, rng = rng)
                 )
-                roll < 78 -> SeasonalEncounterPrize.Key(
+                roll < 70 -> SeasonalEncounterPrize.Key(
                     count = if (rng.nextInt(4) == 0) 2 else 1
                 )
-                roll < 90 -> {
+                roll < 80 -> {
                     val food = PetFoodCatalog.rollUnownedFood(
                         ownedFoodIds = ownedFoodIds,
                         ownedCritterIds = ownedCritterIds,
@@ -182,13 +182,13 @@ object SeasonalEncounterEngine {
             }
         } else {
             when {
-                roll < 52 -> SeasonalEncounterPrize.GoldStars(
+                roll < 44 -> SeasonalEncounterPrize.GoldStars(
                     WorldEncounterEngine.rollWeightedGold(min = 18, max = 42, rng = rng)
                 )
-                roll < 72 -> SeasonalEncounterPrize.Key(
+                roll < 64 -> SeasonalEncounterPrize.Key(
                     count = if (rng.nextInt(4) == 0) 2 else 1
                 )
-                roll < 88 -> {
+                roll < 80 -> {
                     val food = PetFoodCatalog.rollUnownedFood(
                         ownedFoodIds = ownedFoodIds,
                         ownedCritterIds = ownedCritterIds,
@@ -215,7 +215,7 @@ object SeasonalEncounterEngine {
         val canonicalOwned = ownedStampIds.map(FrogStampCatalog::canonicalId).toSet()
         val stamp = FrogStampCatalog.rollStamp(
             ownedStampIds = canonicalOwned,
-            boostedRarity = false,
+            boostedRarity = true,
             rng = rng
         )
         val isDup = stamp.id in canonicalOwned

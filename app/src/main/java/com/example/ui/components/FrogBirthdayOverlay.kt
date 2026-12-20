@@ -391,7 +391,7 @@ private fun BirthdayPartyStage(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Special Birthday Achievement Card
+        // Special Birthday Milestone Card
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -407,22 +407,36 @@ private fun BirthdayPartyStage(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                FrogTrophyBadgeThumbnail(size = 46.dp)
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFFFFE5EE),
+                    border = BorderStroke(1.5.dp, Color(0xFFE03E78)),
+                    modifier = Modifier.size(46.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.Cake,
+                            contentDescription = "Birthday milestone",
+                            tint = Color(0xFFE03E78),
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "SPECIAL ACHIEVEMENT UNLOCKED!",
+                        text = "BIRTHDAY MILESTONE!",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = SunnyAmberOnSoft
                     )
                     Text(
-                        text = birthday.achievement.title,
+                        text = birthday.milestoneTitle,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = InkCharcoal
                     )
                     Text(
-                        text = "${birthday.achievement.subtitle} (+5 ★)",
+                        text = "${birthday.milestoneSubtitle} (+${birthday.birthdayStarsBonus} ★)",
                         style = MaterialTheme.typography.bodySmall,
                         color = InkMuted
                     )

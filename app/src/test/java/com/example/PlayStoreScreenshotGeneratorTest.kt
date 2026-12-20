@@ -315,7 +315,6 @@ class PlayStoreScreenshotGeneratorTest {
                 onSpeakPrompt = {},
                 onSpeakSentence = {},
                 onContinueAfterFeedback = {},
-                onDismissAchievement = {},
                 onVisitShop = {},
                 onSkipShop = {},
                 onToggleSound = {},
@@ -400,7 +399,6 @@ class PlayStoreScreenshotGeneratorTest {
                 onSpeakPrompt = {},
                 onSpeakSentence = {},
                 onContinueAfterFeedback = {},
-                onDismissAchievement = {},
                 onVisitShop = {},
                 onSkipShop = {},
                 onToggleSound = {},
@@ -528,9 +526,11 @@ class PlayStoreScreenshotGeneratorTest {
             profile = profile,
             progressList = progress,
             achievements = achievements,
+            collectedStampsCount = 18,
             recentSessions = sessions,
             drillDownAttempts = emptyList(),
             onSelectCategoryForDrillDown = {},
+            onOpenStampBook = {},
             onBack = {}
         )
     }

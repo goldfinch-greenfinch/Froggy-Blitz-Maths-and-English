@@ -1,13 +1,16 @@
 package com.example
 
+import com.example.domain.curriculum.CurriculumRegistry
 import com.example.domain.gamification.ChestLootItem
 import com.example.domain.gamification.ChestTier
 import com.example.domain.gamification.FrogStampCatalog
 import com.example.domain.gamification.SlotOutcome
 import com.example.domain.gamification.StampRarity
+import com.example.domain.gamification.StampSource
 import com.example.domain.gamification.WorldEncounterEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
@@ -15,25 +18,53 @@ import kotlin.random.Random
 class WorldEncounterAndStampTest {
 
     @Test
-    fun stampCatalogHas36UniqueStampsAcrossAllFourRarities() {
+    fun stampCatalogHas40UniqueStampsSplit5050BetweenEncountersAndAchievements() {
         val all = FrogStampCatalog.all
-        assertEquals(36, all.size)
-        assertEquals(36, all.map { it.id }.toSet().size)
-        assertEquals(36, all.map { it.name }.toSet().size)
-        assertEquals(36, all.map { it.scientificName }.toSet().size)
-        assertEquals(36, all.map { it.marking }.toSet().size)
-        assertEquals((1..36).toList(), all.map { it.number })
+        assertEquals(40, all.size)
+        assertEquals(40, all.map { it.id }.toSet().size)
+        assertEquals(40, all.map { it.name }.toSet().size)
+        assertEquals(40, all.map { it.scientificName }.toSet().size)
+        assertEquals(40, all.map { it.marking }.toSet().size)
+        assertEquals((1..40).toList(), all.map { it.number })
+
+        // Exact 50/50 split overall (20 Encounter + 20 Achievement) and 5+5 per rarity tier
+        assertEquals(20, FrogStampCatalog.encounterStamps.size)
+        assertEquals(20, FrogStampCatalog.achievementStamps.size)
         StampRarity.entries.forEach { rarity ->
-            assertTrue("Missing stamps for $rarity", FrogStampCatalog.byRarity(rarity).isNotEmpty())
+            val tier = FrogStampCatalog.byRarity(rarity)
+            assertEquals("Expected 10 stamps in $rarity", 10, tier.size)
+            assertEquals("Expected 5 encounter stamps in $rarity", 5, tier.count { it.source == StampSource.ENCOUNTER })
+            assertEquals("Expected 5 achievement stamps in $rarity", 5, tier.count { it.source == StampSource.ACHIEVEMENT })
         }
 
-        // Rarity must escalate cleanly from #1 to #36 (no Common stamps appearing after Mythic!)
+        // Strict 1-to-1 bijection between CurriculumRegistry.achievements and achievementStamps
+        val achievements = CurriculumRegistry.achievements
+        assertEquals(20, achievements.size)
+        assertEquals(20, achievements.map { it.id }.toSet().size)
+        assertEquals(
+            FrogStampCatalog.achievementStamps.map { it.id }.toSet(),
+            achievements.map { it.stampId }.toSet()
+        )
+        achievements.forEach { ach ->
+            val stamp = FrogStampCatalog.byId(ach.stampId)
+            assertNotNull("Achievement ${ach.id} references unknown stamp ${ach.stampId}", stamp)
+            assertEquals(StampSource.ACHIEVEMENT, stamp!!.source)
+            assertEquals(ach, CurriculumRegistry.achievementByStampId(stamp.id))
+        }
+
+        // Level-milestone achievements span cleanly up to the Level 5,000 cap
+        val levelHints = achievements.mapNotNull { it.targetLevelHint }
+        assertTrue("Expected at least 10 level-milestone achievements", levelHints.size >= 10)
+        assertEquals(levelHints.sorted(), levelHints)
+        assertEquals(5000, levelHints.max())
+
+        // Rarity must escalate cleanly from #1 to #40 (no Common stamps appearing after Mythic!)
         val rarityOrdinals = all.map { it.rarity.ordinal }
         assertEquals(rarityOrdinals.sorted(), rarityOrdinals)
 
-        // Later Mythic stamps (#30-#36) must strictly increase in prestigeLevel
+        // All 10 Mythic stamps (#31-#40) must strictly increase in prestigeLevel
         val mythicPrestige = FrogStampCatalog.byRarity(StampRarity.MYTHIC).map { it.prestigeLevel }
-        assertEquals(7, mythicPrestige.size)
+        assertEquals(10, mythicPrestige.size)
         assertTrue(
             "Mythic prestige levels must strictly escalate",
             mythicPrestige.zipWithNext().all { (a, b) -> b > a }
@@ -46,7 +77,47 @@ class WorldEncounterAndStampTest {
     }
 
     @Test
-    fun slotMachineMatchesRequestedPureChanceOddsAndLowSkewedGold() {
+    fun encounterRollsOnlyDropEncounterStampsWithStrongUnownedProtection() {
+        val rng = Random(2026)
+        // Normal & boosted rolls must NEVER drop Achievement stamps
+        repeat(2_000) { idx ->
+            val stamp = FrogStampCatalog.rollStamp(
+                ownedStampIds = emptySet(),
+                boostedRarity = idx % 2 == 0,
+                rng = rng
+            )
+            assertEquals(
+                "Encounter roll leaked an Achievement stamp: ${stamp.id}",
+                StampSource.ENCOUNTER,
+                stamp.source
+            )
+        }
+
+        // Cross-tier redirect: when all Common & Rare encounter stamps are owned, rolls strongly favour unowned Epic/Mythic!
+        val ownedCommonRare = (FrogStampCatalog.byRarity(StampRarity.COMMON) + FrogStampCatalog.byRarity(StampRarity.RARE))
+            .filter { it.source == StampSource.ENCOUNTER }
+            .map { it.id }
+            .toSet()
+        var unownedHits = 0
+        val trials = 1_000
+        repeat(trials) {
+            val rolled = FrogStampCatalog.rollStamp(
+                ownedStampIds = ownedCommonRare,
+                boostedRarity = false,
+                rng = rng
+            )
+            assertEquals(StampSource.ENCOUNTER, rolled.source)
+            if (rolled.id !in ownedCommonRare) unownedHits++
+        }
+        val unownedRate = unownedHits.toDouble() / trials
+        assertTrue(
+            "Expected strong cross-tier unowned redirect (> 80%), got $unownedRate",
+            unownedRate > 0.80
+        )
+    }
+
+    @Test
+    fun slotMachineMatchesBoostedEncounterStampOddsAndLowSkewedGold() {
         val rng = Random(42)
         val trials = 20_000
         var nothingCount = 0
@@ -71,7 +142,10 @@ class WorldEncounterAndStampTest {
                     }
                 }
                 is SlotOutcome.Key -> keyCount++
-                is SlotOutcome.Stamp -> stampCount++
+                is SlotOutcome.Stamp -> {
+                    assertEquals(StampSource.ENCOUNTER, outcome.stamp.source)
+                    stampCount++
+                }
             }
         }
 
@@ -81,10 +155,10 @@ class WorldEncounterAndStampTest {
         val stampPct = stampCount.toDouble() / trials
         val avgGold = goldSum.toDouble() / goldCount
 
-        assertTrue("Expected ~52% nothing, got $nothingPct", nothingPct in 0.49..0.55)
-        assertTrue("Expected ~34% gold, got $goldPct", goldPct in 0.31..0.37)
-        assertTrue("Expected ~9% key, got $keyPct", keyPct in 0.075..0.105)
-        assertTrue("Expected ~5% stamp, got $stampPct", stampPct in 0.038..0.062)
+        assertTrue("Expected ~44% nothing, got $nothingPct", nothingPct in 0.41..0.47)
+        assertTrue("Expected ~32% gold, got $goldPct", goldPct in 0.29..0.35)
+        assertTrue("Expected ~10% key, got $keyPct", keyPct in 0.085..0.115)
+        assertTrue("Expected ~14% stamp, got $stampPct", stampPct in 0.12..0.16)
         assertTrue("Expected generous average slot gold (25..40★), got $avgGold", avgGold in 25.0..40.0)
         assertTrue("Lower gold wins should remain more common than big jackpots", lowGoldCount > jackpotGoldCount)
         assertTrue("Big jackpots (>= 40★) should still trigger meaningfully", jackpotGoldCount > goldCount / 10)
@@ -120,7 +194,7 @@ class WorldEncounterAndStampTest {
     }
 
     @Test
-    fun treasureChestsRespectItemBoundsAndRareStamps() {
+    fun treasureChestsRespectItemBoundsAndBoostedEncounterStamps() {
         val rng = Random(123)
         val ratesByTier = mutableMapOf<ChestTier, Double>()
         ChestTier.entries.forEach { tier ->
@@ -133,20 +207,23 @@ class WorldEncounterAndStampTest {
                     loot.size in tier.minItems..tier.maxItems
                 )
                 totalItems += loot.size
-                stamps += loot.count { it is ChestLootItem.Stamp }
+                loot.filterIsInstance<ChestLootItem.Stamp>().forEach { drop ->
+                    assertEquals(StampSource.ENCOUNTER, drop.stamp.source)
+                    stamps++
+                }
             }
             val stampRate = stamps.toDouble() / totalItems
             ratesByTier[tier] = stampRate
             val expectedRange = when (tier) {
-                ChestTier.WOODEN -> 0.04..0.11
-                ChestTier.EMERALD -> 0.09..0.16
-                ChestTier.ROYAL -> 0.14..0.22
+                ChestTier.WOODEN -> 0.14..0.23
+                ChestTier.EMERALD -> 0.21..0.32
+                ChestTier.ROYAL -> 0.29..0.42
             }
-            assertTrue("Expected stamps to remain rare/special in ${tier.title}, got $stampRate", stampRate in expectedRange)
+            assertTrue("Expected boosted stamp odds in ${tier.title}, got $stampRate", stampRate in expectedRange)
         }
         assertTrue(
             "Royal chest should have a meaningfully higher stamp rate than Wooden chest",
-            ratesByTier.getValue(ChestTier.ROYAL) > ratesByTier.getValue(ChestTier.WOODEN) + 0.05
+            ratesByTier.getValue(ChestTier.ROYAL) > ratesByTier.getValue(ChestTier.WOODEN) + 0.10
         )
     }
 }

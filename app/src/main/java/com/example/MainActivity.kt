@@ -563,7 +563,6 @@ fun NumberSproutApp(
                     onSpeakSentence = { viewModel.speakCurrentSentence() },
                     onSpeakQuestion = { viewModel.speakCurrentQuestion() },
                     onContinueAfterFeedback = { viewModel.continueAfterFeedback() },
-                    onDismissAchievement = { viewModel.dismissAchievementAndContinue() },
                     onVisitShop = {
                         viewModel.openShopFromMilestone {
                             navController.navigate(ROUTE_SHOP) { launchSingleTop = true }
@@ -679,15 +678,22 @@ fun NumberSproutApp(
 
             composable(ROUTE_STAMP_BOOK) {
                 val profile = activeProfile
+                val activeProgress by viewModel.activeProgress.collectAsStateWithLifecycle()
+                val activeAchievements by viewModel.activeAchievements.collectAsStateWithLifecycle()
                 val activeCollectedStamps by viewModel.activeCollectedStamps.collectAsStateWithLifecycle()
                 val activeClaimedSetBonuses by viewModel.activeClaimedSetBonuses.collectAsStateWithLifecycle()
                 val claimedSetBonusRarities = remember(activeClaimedSetBonuses) {
                     activeClaimedSetBonuses.map { it.rarityId }.toSet()
                 }
+                val unlockedAchievementIds = remember(activeAchievements) {
+                    activeAchievements.map { it.achievementId }.toSet()
+                }
                 if (profile != null) {
                     StampBookScreen(
                         profile = profile,
                         collectedStamps = activeCollectedStamps,
+                        progressList = activeProgress,
+                        unlockedAchievementIds = unlockedAchievementIds,
                         claimedSetBonusRarities = claimedSetBonusRarities,
                         onPlayStampCroak = { viewModel.playStampCroak(it) },
                         onTapSound = { viewModel.playTapSound() },
@@ -735,6 +741,7 @@ fun NumberSproutApp(
                 val profile = activeProfile
                 val activeProgress by viewModel.activeProgress.collectAsStateWithLifecycle()
                 val activeAchievements by viewModel.activeAchievements.collectAsStateWithLifecycle()
+                val activeCollectedStamps by viewModel.activeCollectedStamps.collectAsStateWithLifecycle()
                 val recentSessions by viewModel.recentSessions.collectAsStateWithLifecycle()
                 val drillDownAttempts by viewModel.drillDownAttempts.collectAsStateWithLifecycle()
                 val miniGameStats by viewModel.activeMiniGameStats.collectAsStateWithLifecycle()
@@ -746,13 +753,16 @@ fun NumberSproutApp(
                         recentSessions = recentSessions,
                         drillDownAttempts = drillDownAttempts,
                         miniGameStats = miniGameStats,
+                        collectedStampsCount = activeCollectedStamps.size,
+                        onOpenStampBook = {
+                            viewModel.playTapSound()
+                            navController.navigate(ROUTE_STAMP_BOOK) { launchSingleTop = true }
+                        },
                         onSelectCategoryForDrillDown = { catId ->
                             viewModel.setDrillDownCategory(catId)
                         },
                         onTapSound = { viewModel.playTapSound() },
                         onTabSwitchSound = { viewModel.playTabSwitchSound() },
-                        onAchievementSound = { viewModel.playAchievementSound() },
-                        onLockedBumpSound = { viewModel.playLockedBumpSound() },
                         onBackSound = { viewModel.playBackNavSound() },
                         onBack = {
                             viewModel.playBackNavSound()

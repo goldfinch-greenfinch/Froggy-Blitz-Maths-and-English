@@ -589,49 +589,107 @@ object AdaptiveEngine {
         }
     }
 
+    data class AchievementProgress(
+        val achievement: AchievementDefinition,
+        val current: Int,
+        val target: Int,
+        val progressLabel: String,
+        val isUnlocked: Boolean
+    ) {
+        val fraction: Float
+            get() = if (isUnlocked) 1f else if (target <= 0) 0f else (current.toFloat() / target.toFloat()).coerceIn(0f, 1f)
+    }
+
     /**
-     * Evaluates whether any new achievements were earned right after an attempt (shared across Maths & English).
+     * Computes live progress toward any of the 20 stamp-mapped achievements so the Stamp Book
+     * can display concrete progress bars and unlock requirements on locked Achievement Stamps.
+     */
+    fun evaluateAchievementProgress(
+        achievementId: String,
+        levelsCompleted: Int,
+        totalCorrect: Int,
+        bestStreak: Int,
+        progressList: List<CategoryProgressEntity>,
+        isAlreadyUnlocked: Boolean = false
+    ): AchievementProgress? {
+        val def = CurriculumRegistry.achievementById(achievementId) ?: return null
+        val practisedCategories = progressList.count { it.questionsAnswered > 0 }
+        val masteredCategories = progressList.count { it.isMastered }
+        val practisedMaths = progressList.any {
+            it.questionsAnswered > 0 && CurriculumRegistry.subjectOfCategory(it.categoryId) == Subject.MATHS
+        }
+        val practisedEnglishCount = progressList.count {
+            it.questionsAnswered > 0 && CurriculumRegistry.subjectOfCategory(it.categoryId) == Subject.ENGLISH
+        }
+
+        val (rawCurrent, target, unit) = when (achievementId) {
+            "first_correct" -> Triple(totalCorrect, 1, "correct")
+            "streak_5" -> Triple(bestStreak, 5, "streak")
+            "dual_explorer" -> Triple((if (practisedMaths) 1 else 0) + (if (practisedEnglishCount > 0) 1 else 0), 2, "subjects")
+            "level_50" -> Triple(levelsCompleted, 50, "levels")
+            "level_150" -> Triple(levelsCompleted, 150, "levels")
+            "streak_10" -> Triple(bestStreak, 10, "streak")
+            "first_mastery" -> Triple(masteredCategories, 1, "mastered")
+            "eng_word_wizard" -> Triple(practisedEnglishCount, 5, "English topics")
+            "level_400" -> Triple(levelsCompleted, 400, "levels")
+            "level_800" -> Triple(levelsCompleted, 800, "levels")
+            "streak_20" -> Triple(bestStreak, 20, "streak")
+            "explorer_15" -> Triple(practisedCategories, 15, "topics")
+            "mastery_5" -> Triple(masteredCategories, 5, "mastered")
+            "level_1500" -> Triple(levelsCompleted, 1500, "levels")
+            "level_2500" -> Triple(levelsCompleted, 2500, "levels")
+            "mastery_15" -> Triple(masteredCategories, 15, "mastered")
+            "level_3250" -> Triple(levelsCompleted, 3250, "levels")
+            "level_4000" -> Triple(levelsCompleted, 4000, "levels")
+            "level_4500" -> Triple(levelsCompleted, 4500, "levels")
+            "level_5000" -> Triple(levelsCompleted, 5000, "levels")
+            else -> Triple(0, 1, "")
+        }
+
+        val clamped = rawCurrent.coerceIn(0, target)
+        val unlocked = isAlreadyUnlocked || clamped >= target
+        val label = if (unlocked) {
+            "Unlocked!"
+        } else {
+            "$clamped / $target $unit".trim()
+        }
+        return AchievementProgress(
+            achievement = def,
+            current = if (unlocked) target else clamped,
+            target = target,
+            progressLabel = label,
+            isUnlocked = unlocked
+        )
+    }
+
+    /**
+     * Evaluates whether any new stamp-granting achievements were earned right after an attempt
+     * (shared across Maths & English and balanced across the Level 1–5,000 curve).
      */
     fun evaluateNewAchievements(
         alreadyUnlockedIds: Set<String>,
         totalQuestionsAnswered: Int,
         totalCorrect: Int,
         currentStreak: Int,
-        sessionFastCount: Int,
+        sessionFastCount: Int = 0,
         progressList: List<CategoryProgressEntity>,
-        startMathsAgeMonths: Int,
-        newMathsAgeMonths: Int
+        startMathsAgeMonths: Int = 54,
+        newMathsAgeMonths: Int = 54,
+        levelsCompleted: Int = totalCorrect,
+        bestStreak: Int = currentStreak
     ): List<AchievementDefinition> {
-        val earned = mutableListOf<String>()
-        val practisedCategories = progressList.count { it.questionsAnswered > 0 }
-        val masteredCategories = progressList.count { it.isMastered }
-        val practisedMaths = progressList.count {
-            it.questionsAnswered > 0 && CurriculumRegistry.subjectOfCategory(it.categoryId) == Subject.MATHS
+        val effectiveBestStreak = maxOf(bestStreak, currentStreak)
+        return CurriculumRegistry.achievements.filter { def ->
+            if (def.id in alreadyUnlockedIds) return@filter false
+            val progress = evaluateAchievementProgress(
+                achievementId = def.id,
+                levelsCompleted = levelsCompleted,
+                totalCorrect = totalCorrect,
+                bestStreak = effectiveBestStreak,
+                progressList = progressList,
+                isAlreadyUnlocked = false
+            )
+            progress != null && progress.current >= progress.target
         }
-        val practisedEnglish = progressList.count {
-            it.questionsAnswered > 0 && CurriculumRegistry.subjectOfCategory(it.categoryId) == Subject.ENGLISH
-        }
-        val masteredEnglish = progressList.count {
-            it.isMastered && CurriculumRegistry.subjectOfCategory(it.categoryId) == Subject.ENGLISH
-        }
-
-        if (totalCorrect >= 1) earned += "first_correct"
-        if (currentStreak >= 5) earned += "streak_5"
-        if (currentStreak >= 10) earned += "streak_10"
-        if (sessionFastCount >= 5) earned += "speed_star"
-        if (practisedCategories >= 3) earned += "explorer_3"
-        if (practisedCategories >= 6) earned += "explorer_6"
-        if (practisedCategories >= 12) earned += "explorer_12"
-        if (masteredCategories >= 1) earned += "first_mastery"
-        if (masteredCategories >= 3) earned += "mastery_3"
-        if (totalQuestionsAnswered >= 100) earned += "century_club"
-        if (newMathsAgeMonths >= startMathsAgeMonths + 2) earned += "age_up"
-        if (practisedMaths >= 1 && practisedEnglish >= 1) earned += "dual_explorer"
-        if (practisedEnglish >= 5) earned += "eng_word_wizard"
-        if (masteredEnglish >= 1) earned += "eng_first_mastery"
-
-        return earned
-            .filter { it !in alreadyUnlockedIds }
-            .mapNotNull { CurriculumRegistry.achievementById(it) }
     }
 }

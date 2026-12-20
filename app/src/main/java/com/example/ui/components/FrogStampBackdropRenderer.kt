@@ -565,11 +565,15 @@ internal fun DrawScope.drawPrestigeForegroundEffects(
         StampMarking.COSMIC_NEBULA_AXOLOTL,
         StampMarking.AURORA_PRISM_WINGS,
         StampMarking.IMPERIAL_JADE_DRAGON,
-        StampMarking.SOLAR_PHOENIX_PLUMES -> {
+        StampMarking.SOLAR_PHOENIX_PLUMES,
+        StampMarking.MOONSTONE_CRESCENT_SIGIL,
+        StampMarking.OPALINE_COMET_CREST -> {
             val sparkColor = when (stamp.marking) {
                 StampMarking.COSMIC_NEBULA_AXOLOTL -> Color(0xFF80FFDB)
                 StampMarking.AURORA_PRISM_WINGS -> Color(0xFFE0FBFC)
                 StampMarking.IMPERIAL_JADE_DRAGON -> Color(0xFFFFCA3A)
+                StampMarking.MOONSTONE_CRESCENT_SIGIL -> Color(0xFF90E0EF)
+                StampMarking.OPALINE_COMET_CREST -> Color(0xFFC4B5FD)
                 else -> Color(0xFFFFE66D)
             }
             listOf(0.16f to 0.22f, 0.84f to 0.20f, 0.82f to 0.56f, 0.18f to 0.58f).forEachIndexed { idx, (sx, sy) ->
@@ -577,8 +581,20 @@ internal fun DrawScope.drawPrestigeForegroundEffects(
                 drawStampTinyStar(Offset(left + w * sx, top + h * sy), w * 0.036f * scale, sparkColor)
             }
         }
+        StampMarking.ECLIPSE_CORONA_RINGS -> {
+            // Orbiting golden solar-eclipse corona flares around #39!
+            val cx = left + w * 0.5f
+            val cy = top + h * 0.52f
+            for (i in 0 until 5) {
+                val angle = -pulsePhase * 0.8f + i * (PI.toFloat() * 2f / 5f)
+                val ox = cx + cos(angle) * w * 0.38f
+                val oy = cy + sin(angle) * h * 0.32f
+                val col = if (i % 2 == 0) Color(0xFFFFD166) else Color(0xFFFF8500)
+                drawStampTinyStar(Offset(ox, oy), w * 0.034f, col)
+            }
+        }
         StampMarking.ASTRAL_EMPEROR_CROWN -> {
-            // Orbiting golden & turquoise celestial diamonds around #36!
+            // Orbiting golden & turquoise celestial diamonds around #40!
             val cx = left + w * 0.5f
             val cy = top + h * 0.50f
             for (i in 0 until 6) {

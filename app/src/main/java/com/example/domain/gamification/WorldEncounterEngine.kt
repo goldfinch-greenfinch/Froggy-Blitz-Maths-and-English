@@ -152,13 +152,13 @@ enum class TadpoleWheelSlice(
     val textHex: Long,
     val weight: Int
 ) {
-    STARS_12("12 ★", 0xFFFFE5A3, 0xFF5C3A00, 26),
-    STARS_20("20 ★", 0xFFB8F2E6, 0xFF0A4D3C, 18),
-    STARS_16("16 ★", 0xFFD6F7E2, 0xFF0A5C34, 22),
+    STARS_12("12 ★", 0xFFFFE5A3, 0xFF5C3A00, 22),
+    STARS_20("20 ★", 0xFFB8F2E6, 0xFF0A4D3C, 16),
+    STARS_16("16 ★", 0xFFD6F7E2, 0xFF0A5C34, 18),
     MYSTERY_KEY("1 KEY", 0xFFCAF0F8, 0xFF035388, 12),
     STARS_35("35 ★", 0xFFFFD6A5, 0xFF7A3E00, 9),
-    POND_TOKEN("POND!", 0xFFFFD6E0, 0xFF8A1C4A, 5),
-    RARE_STAMP("STAMP", 0xFFECE7FF, 0xFF4B2FD4, 5),
+    POND_TOKEN("POND!", 0xFFFFD6E0, 0xFF8A1C4A, 6),
+    RARE_STAMP("STAMP", 0xFFECE7FF, 0xFF4B2FD4, 14),
     DOUBLE_KEY("2 KEYS", 0xFF90E0EF, 0xFF023E8A, 3)
 }
 
@@ -401,10 +401,10 @@ object WorldEncounterEngine {
 
     /**
      * Pure game-of-chance Pond Slot Machine probabilities (no pity or guaranteed wins):
-     * - 52% Nothing (splashes & dramatic 2-match teases)
-     * - 34% Gold Stars (10..80, skewed across the range with big jackpots >= 40★)
-     * - 9% Pond Key
-     * - 5% Frog Stamp (true jackpot!)
+     * - 44% Nothing (splashes & dramatic 2-match teases)
+     * - 32% Gold Stars (10..80, skewed across the range with big jackpots >= 40★)
+     * - 10% Pond Key
+     * - 14% Encounter Frog Stamp!
      */
     fun rollSlotOutcome(
         ownedStampIds: Set<String>,
@@ -412,13 +412,13 @@ object WorldEncounterEngine {
     ): SlotOutcome {
         val roll = rng.nextInt(100)
         return when {
-            roll < 52 -> {
+            roll < 44 -> {
                 SlotOutcome.Nothing(
                     reels = generateMissReels(rng),
                     funnyMessage = splashMessages[rng.nextInt(splashMessages.size)]
                 )
             }
-            roll < 86 -> {
+            roll < 76 -> {
                 val gold = rollWeightedGold(min = 10, max = 80, rng = rng)
                 SlotOutcome.GoldStars(
                     reels = listOf(SlotSymbol.STAR, SlotSymbol.STAR, SlotSymbol.STAR),
@@ -426,7 +426,7 @@ object WorldEncounterEngine {
                     isJackpot = gold >= 40
                 )
             }
-            roll < 95 -> {
+            roll < 86 -> {
                 SlotOutcome.Key(
                     reels = listOf(SlotSymbol.KEY, SlotSymbol.KEY, SlotSymbol.KEY),
                     count = 1
@@ -481,8 +481,8 @@ object WorldEncounterEngine {
         val bonusPrize: FrogHopBonusPrize? = if (nextStep >= FROG_HOP_MAX_STEPS) {
             val bonusRoll = rng.nextInt(100)
             when {
-                bonusRoll < 35 -> FrogHopBonusPrize.ExtraGold(18)
-                bonusRoll < 70 -> FrogHopBonusPrize.Key(2)
+                bonusRoll < 28 -> FrogHopBonusPrize.ExtraGold(18)
+                bonusRoll < 56 -> FrogHopBonusPrize.Key(2)
                 bonusRoll < 88 -> {
                     val stamp = FrogStampCatalog.rollStamp(
                         ownedStampIds = ownedStampIds,
@@ -639,9 +639,9 @@ object WorldEncounterEngine {
         val tempOwnedFoods = ownedFoodIds.toMutableSet()
 
         val (goldCutoff, gearCutoff) = when (tier) {
-            ChestTier.WOODEN -> 70 to 92   // 70% Gold, 22% Gear/Food/Collectible, 8% Stamp
-            ChestTier.EMERALD -> 58 to 87  // 58% Gold, 29% Gear/Food/Collectible, 13% Stamp
-            ChestTier.ROYAL -> 46 to 81    // 46% Gold, 35% Gear/Food/Collectible, 19% Stamp
+            ChestTier.WOODEN -> 60 to 82   // 60% Gold, 22% Gear/Food/Collectible, 18% Encounter Stamp
+            ChestTier.EMERALD -> 47 to 74  // 47% Gold, 27% Gear/Food/Collectible, 26% Encounter Stamp
+            ChestTier.ROYAL -> 35 to 65    // 35% Gold, 30% Gear/Food/Collectible, 35% Encounter Stamp (boosted!)
         }
 
         val petFoodShare = when (tier) {
@@ -832,9 +832,9 @@ object WorldEncounterEngine {
     /**
      * Generates 3 shuffled lily-pad prizes for the Lucky Lily-Pad Pick encounter:
      * - Pad C: always Splash
-     * - Pad A: 50% Splash, 25% Uncommon Pet Food (or 8..14★), 25% Gold Stars (8..15★)
-     * - Pad B: guaranteed pond treasure — 45% Gold Stars (14..32★), 22% Pond Key,
-     *   20% Epic Pet Food (or 16..30★), 13% Frog Stamp
+     * - Pad A: 42% Splash, 24% Uncommon Pet Food (or 8..14★), 22% Gold Stars (8..15★), 12% Encounter Stamp
+     * - Pad B: guaranteed pond treasure — 30% Gold Stars (14..32★), 20% Pond Key,
+     *   18% Epic Pet Food (or 16..30★), 32% Encounter Stamp
      */
     fun generateLuckyLilyPads(
         ownedStampIds: Set<String>,
@@ -843,10 +843,11 @@ object WorldEncounterEngine {
         ownedCritterIds: Set<String> = emptySet()
     ): List<LilyPadPrize> {
         val tempOwnedFoods = ownedFoodIds.toMutableSet()
+        val tempOwnedStamps = ownedStampIds.toMutableSet()
         val rollA = rng.nextInt(100)
         val prizeA: LilyPadPrize = when {
-            rollA < 50 -> LilyPadPrize.Splash
-            rollA < 75 -> {
+            rollA < 42 -> LilyPadPrize.Splash
+            rollA < 66 -> {
                 val food = PetFoodCatalog.rollUnownedFood(
                     ownedFoodIds = tempOwnedFoods,
                     ownedCritterIds = ownedCritterIds,
@@ -860,12 +861,18 @@ object WorldEncounterEngine {
                     LilyPadPrize.GoldStars(rng.nextInt(8, 15))
                 }
             }
-            else -> LilyPadPrize.GoldStars(rng.nextInt(8, 16))
+            rollA < 88 -> LilyPadPrize.GoldStars(rng.nextInt(8, 16))
+            else -> {
+                val stamp = FrogStampCatalog.rollStamp(ownedStampIds = tempOwnedStamps, boostedRarity = false, rng = rng)
+                val isDup = stamp.id in tempOwnedStamps
+                tempOwnedStamps.add(stamp.id)
+                LilyPadPrize.Stamp(stamp, isDup, if (isDup) stamp.rarity.duplicateBonusStars else 0)
+            }
         }
         val prizeB: LilyPadPrize = when (rng.nextInt(100)) {
-            in 0..44 -> LilyPadPrize.GoldStars(rollWeightedGold(min = 14, max = 32, rng = rng))
-            in 45..66 -> LilyPadPrize.Key(1)
-            in 67..86 -> {
+            in 0..29 -> LilyPadPrize.GoldStars(rollWeightedGold(min = 14, max = 32, rng = rng))
+            in 30..49 -> LilyPadPrize.Key(1)
+            in 50..67 -> {
                 val food = PetFoodCatalog.rollUnownedFood(
                     ownedFoodIds = tempOwnedFoods,
                     ownedCritterIds = ownedCritterIds,
@@ -880,8 +887,8 @@ object WorldEncounterEngine {
                 }
             }
             else -> {
-                val stamp = FrogStampCatalog.rollStamp(ownedStampIds = ownedStampIds, boostedRarity = false, rng = rng)
-                val isDup = stamp.id in ownedStampIds
+                val stamp = FrogStampCatalog.rollStamp(ownedStampIds = tempOwnedStamps, boostedRarity = true, rng = rng)
+                val isDup = stamp.id in tempOwnedStamps
                 LilyPadPrize.Stamp(stamp, isDup, if (isDup) stamp.rarity.duplicateBonusStars else 0)
             }
         }

@@ -75,14 +75,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.domain.curriculum.AchievementDefinition
 import com.example.domain.curriculum.CurriculumRegistry
 import com.example.domain.curriculum.Subject
 import com.example.domain.model.InputMode
 import com.example.domain.model.MathQuestion
 import com.example.ui.components.EnglishActionCuePill
 import com.example.ui.components.EnglishVisualContent
-import com.example.ui.components.FrogTrophyCelebrationOverlay
 import com.example.ui.components.LetterTileScramblePad
 import com.example.ui.components.MissingLettersChoicePad
 import com.example.ui.components.MysteryPondShopBadge
@@ -167,7 +165,6 @@ fun PracticeScreen(
     onSpeakSentence: () -> Unit,
     onSpeakQuestion: () -> Unit = { onSpeakPrompt(false) },
     onContinueAfterFeedback: () -> Unit,
-    onDismissAchievement: () -> Unit,
     onVisitShop: () -> Unit,
     onSkipShop: () -> Unit,
     onPullSlotLever: () -> Unit = {},
@@ -218,7 +215,6 @@ fun PracticeScreen(
     onFinishSession: () -> Unit
 ) {
     BackHandler(onBack = onFinishSession)
-    BackHandler(enabled = state.pendingAchievement != null, onBack = onDismissAchievement)
     BackHandler(enabled = state.pendingShopOfferMilestone != null, onBack = onSkipShop)
     BackHandler(enabled = state.pendingEncounter != null) {
         when (val encounter = state.pendingEncounter) {
@@ -655,20 +651,6 @@ fun PracticeScreen(
                             }
                         }
                     }
-                }
-            }
-
-            // Frog Trophy Achievement Celebration Overlay
-            AnimatedVisibility(
-                visible = state.pendingAchievement != null,
-                enter = fadeIn(tween(240)) + scaleIn(spring(dampingRatio = 0.65f, stiffness = 300f)),
-                exit = fadeOut(tween(180))
-            ) {
-                state.pendingAchievement?.let { ach ->
-                    FrogTrophyCelebrationOverlay(
-                        achievement = ach,
-                        onContinue = onDismissAchievement
-                    )
                 }
             }
 

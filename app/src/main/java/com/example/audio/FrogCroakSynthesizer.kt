@@ -8,7 +8,7 @@ import kotlin.math.sin
 /**
  * Synthesis recipe for a distinct species amphibian call/sound.
  * Uses pure mathematical PCM synthesis (frequency glide, amplitude modulation, resonant harmonics,
- * and rhythmic pulses) so every one of the 36 collected stamps—frogs, toads, salamanders, newts,
+ * and rhythmic pulses) so every one of the 40 collected stamps—frogs, toads, salamanders, newts,
  * axolotls, olms, sirens, caecilians, and Mythic legends—plays its own unmistakable sound.
  */
 data class FrogCroakProfile(
@@ -457,6 +457,58 @@ object FrogCroakSynthesizer {
             harmonicMix = 0.36,
             trillDepth = 0.10,
             volume = 0.33
+        ),
+        FrogCroakProfile(
+            stampId = "stamp_natterjack_toad",
+            callText = "Krrra-krrra-krrra!",
+            baseFreqHz = 290.0,
+            endFreqHz = 360.0,
+            pulseCount = 4,
+            pulseDurationMs = 95,
+            gapMs = 36,
+            amRateHz = 52.0,
+            harmonicMix = 0.54,
+            trillDepth = 0.06,
+            volume = 0.32
+        ),
+        FrogCroakProfile(
+            stampId = "stamp_moonstone_tree",
+            callText = "Luna-Chime-Trill!",
+            baseFreqHz = 783.99,
+            endFreqHz = 1174.66,
+            pulseCount = 3,
+            pulseDurationMs = 118,
+            gapMs = 44,
+            amRateHz = 20.0,
+            harmonicMix = 0.24,
+            trillDepth = 0.12,
+            volume = 0.31
+        ),
+        FrogCroakProfile(
+            stampId = "stamp_comet_newt",
+            callText = "Comet-Shimmer-Glide!",
+            baseFreqHz = 523.25,
+            endFreqHz = 1046.50,
+            pulseCount = 4,
+            pulseDurationMs = 104,
+            gapMs = 40,
+            amRateHz = 28.0,
+            harmonicMix = 0.30,
+            trillDepth = 0.11,
+            volume = 0.32
+        ),
+        FrogCroakProfile(
+            stampId = "stamp_eclipse_toad",
+            callText = "Corona-Thunder-Boom!",
+            baseFreqHz = 146.83,
+            endFreqHz = 220.0,
+            pulseCount = 3,
+            pulseDurationMs = 160,
+            gapMs = 52,
+            amRateHz = 38.0,
+            harmonicMix = 0.58,
+            trillDepth = 0.05,
+            volume = 0.34
         ),
         FrogCroakProfile(
             stampId = "stamp_emperor_pond",

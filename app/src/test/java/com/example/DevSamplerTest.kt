@@ -161,7 +161,7 @@ class DevSamplerTest {
         assertTrue(DevVisualPreset.ALL_STAMPS_GALLERY in visuals)
         assertTrue(DevVisualPreset.STAMP_REVEAL_MYTHIC in visuals)
         assertTrue(DevVisualPreset.SET_BONUS_MYTHIC in visuals)
-        assertTrue(DevVisualPreset.FROG_TROPHY_OVERLAY in visuals)
+        assertTrue(DevVisualPreset.ACHIEVEMENT_STAMP_REVEAL in visuals)
         assertTrue(DevVisualPreset.SHOP_MILESTONE_OVERLAY in visuals)
         assertTrue(DevVisualPreset.POND_BIOMES_AND_CRITTERS in visuals)
         assertTrue(

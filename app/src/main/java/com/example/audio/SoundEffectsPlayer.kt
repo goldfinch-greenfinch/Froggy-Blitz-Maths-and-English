@@ -187,7 +187,7 @@ internal class AndroidAudioTrackOutput(
  * Lightweight, zero-asset synthesized sound effects player powered by a single persistent
  * polyphonic `AudioTrack` (`MODE_STREAM`) software mixer.
  *
- * Generates warm, clearly audible marimba-style tones, playful pet foley, and 36 distinct
+ * Generates warm, clearly audible marimba-style tones, playful pet foley, and 40 distinct
  * amphibian croaks with PCM caching, soft-clipped polyphony, automatic audio-route recovery,
  * and zero CPU usage when idle.
  */
@@ -1243,7 +1243,7 @@ class SoundEffectsPlayer internal constructor(
         const val MAX_POLYPHONY = 8
         const val MAX_PENDING_QUEUE = 16
         const val MAX_TONE_CACHE = 64
-        const val MAX_CROAK_CACHE = 36
+        const val MAX_CROAK_CACHE = 40
         const val DEFAULT_IDLE_TAIL_MS = 2500L
         const val DEFAULT_LEAD_IN_MS = 12L
         const val MAX_PCM_AMPLITUDE = 32767.0

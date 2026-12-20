@@ -49,7 +49,6 @@ data class PracticeUiState(
     val sessionCorrectCount: Int = 0,
     val currentLevelNumber: Int = 1,
     val levelsCompletedTotal: Int = 0,
-    val pendingAchievement: AchievementDefinition? = null,
     val pendingShopOfferMilestone: Int? = null,
     val pendingEncounter: WorldEncounter? = null,
     val pendingStampReveal: PendingStampReveal? = null,

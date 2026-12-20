@@ -20,7 +20,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Museum-grade naturalist wildlife-plate Canvas renderer for all 36 collectible Amphibian Stamps.
+ * Museum-grade naturalist wildlife-plate Canvas renderer for all 40 collectible Amphibian Stamps.
  * Routes non-frog orders (Salamanders, Newts, Axolotls, Cave Olm, Giant Salamander, Caecilian, Siren)
  * to [drawNonFrogAmphibian], and renders 4 distinct Anuran body plans (Tree Frog, Pond Frog,
  * Chubby Toad/Burrower, Gliding Frog) with 100% unique per-species markings and live effects.
@@ -89,12 +89,16 @@ internal fun DrawScope.drawRealisticStampFrog(
     if (stamp.marking == StampMarking.CLOUD_FOREST_GOLD_GLOW ||
         stamp.marking == StampMarking.AURORA_PRISM_WINGS ||
         stamp.marking == StampMarking.ASTRAL_EMPEROR_CROWN ||
-        stamp.marking == StampMarking.UV_FLUORESCENT_SKULL
+        stamp.marking == StampMarking.UV_FLUORESCENT_SKULL ||
+        stamp.marking == StampMarking.MOONSTONE_CRESCENT_SIGIL ||
+        stamp.marking == StampMarking.ECLIPSE_CORONA_RINGS
     ) {
         val pulse = 0.88f + 0.12f * sin(pulsePhase)
         val auraColor = when (stamp.marking) {
             StampMarking.UV_FLUORESCENT_SKULL -> Color(0xFF38F9FF)
             StampMarking.ASTRAL_EMPEROR_CROWN -> Color(0xFFFFCA3A)
+            StampMarking.MOONSTONE_CRESCENT_SIGIL -> Color(0xFF90E0EF)
+            StampMarking.ECLIPSE_CORONA_RINGS -> Color(0xFFFFB703)
             else -> accent
         }
         drawCircle(
@@ -106,6 +110,20 @@ internal fun DrawScope.drawRealisticStampFrog(
             radius = bodyW * 0.96f * pulse,
             center = Offset(cx, cy - bodyH * 0.05f)
         )
+        if (stamp.marking == StampMarking.ECLIPSE_CORONA_RINGS) {
+            // Blazing golden solar-eclipse corona ring encircling the silhouette!
+            drawCircle(
+                color = Color(0xFFFFD166).copy(alpha = 0.72f * pulse),
+                radius = bodyW * 0.72f,
+                center = Offset(cx, cy - bodyH * 0.04f),
+                style = Stroke(w * 0.022f)
+            )
+            drawCircle(
+                color = Color(0xFFFFF8DC).copy(alpha = 0.85f),
+                radius = w * 0.036f * pulse,
+                center = Offset(cx + bodyW * 0.52f, cy - bodyH * 0.54f)
+            )
+        }
     }
 
     // 3. Hind legs & webbed feet (or dramatic outstretched parachute glide wings!)
@@ -777,8 +795,71 @@ private fun DrawScope.drawUniqueFrogMarkings(
             drawPath(diamond, Color.White, style = Stroke(w * 0.010f))
         }
 
+        StampMarking.NATTERJACK_GOLD_STRIPE -> {
+            // #10 Natterjack Toad: iconic bright sulphur-yellow central dorsal racing stripe + olive-bronze coastal mottling!
+            listOf(-0.30f to -0.18f, 0.30f to -0.16f, -0.34f to 0.10f, 0.32f to 0.12f, -0.22f to 0.24f, 0.22f to 0.24f).forEach { (wx, wy) ->
+                val c = Offset(cx + bodyW * wx, cy + bodyH * wy)
+                drawCircle(bodyDark.copy(alpha = 0.65f), w * 0.036f, c)
+                drawCircle(Color(0xFFC98A42).copy(alpha = 0.65f), w * 0.018f, Offset(c.x - w * 0.006f, c.y - w * 0.006f))
+            }
+            // Signature bright yellow midline dorsal stripe from brow down back
+            drawLine(
+                color = accent,
+                start = Offset(cx, cy - bodyH * 0.46f),
+                end = Offset(cx, cy + bodyH * 0.38f),
+                strokeWidth = w * 0.034f,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = Color(0xFFFFF8DC).copy(alpha = 0.72f),
+                start = Offset(cx, cy - bodyH * 0.44f),
+                end = Offset(cx, cy + bodyH * 0.32f),
+                strokeWidth = w * 0.012f,
+                cap = StrokeCap.Round
+            )
+        }
+
+        StampMarking.MOONSTONE_CRESCENT_SIGIL -> {
+            // #37 Moonstone Tree Frog: luminous opalescent sheen + glowing silver-cyan crescent moon sigil!
+            val glow = 0.75f + 0.25f * sin(pulsePhase * 1.5f)
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFE0FBFC).copy(alpha = 0.55f * glow), accent.copy(alpha = 0.28f), Color.Transparent),
+                    center = Offset(cx, cy - bodyH * 0.10f),
+                    radius = bodyW * 0.46f
+                ),
+                topLeft = Offset(cx - bodyW * 0.44f, cy - bodyH * 0.40f),
+                size = Size(bodyW * 0.88f, bodyH * 0.68f)
+            )
+            // Glowing crescent moon sigil on upper torso
+            val moonCenter = Offset(cx, cy - bodyH * 0.16f)
+            drawCircle(Color(0xFFFFF8DC).copy(alpha = 0.92f * glow), w * 0.072f, moonCenter)
+            drawCircle(body, w * 0.058f, Offset(moonCenter.x + w * 0.030f, moonCenter.y - w * 0.018f))
+            // Pearl dew stars on flanks
+            listOf(-0.28f to 0.08f, 0.28f to 0.08f, 0f to 0.20f).forEach { (sx, sy) ->
+                drawStampTinyStar(Offset(cx + bodyW * sx, cy + bodyH * sy), w * 0.026f * glow, Color(0xFFE0FBFC))
+            }
+        }
+
+        StampMarking.ECLIPSE_CORONA_RINGS -> {
+            // #39 Solar Eclipse Toad: glowing golden corona rings etched over obsidian velvet skin!
+            val glow = 0.78f + 0.22f * sin(pulsePhase * 1.8f)
+            // Central solar eclipse ring on chest/back
+            drawCircle(accent.copy(alpha = 0.30f * glow), w * 0.115f, Offset(cx, cy + bodyH * 0.04f))
+            drawCircle(accent.copy(alpha = 0.95f * glow), w * 0.082f, Offset(cx, cy + bodyH * 0.04f), style = Stroke(w * 0.018f))
+            drawCircle(Color(0xFF0E0B14), w * 0.064f, Offset(cx, cy + bodyH * 0.04f))
+            // Twin golden shoulder corona rings + diamond flare
+            listOf(-1f, 1f).forEach { dir ->
+                val sc = Offset(cx + dir * bodyW * 0.30f, cy - bodyH * 0.12f)
+                drawCircle(accent.copy(alpha = 0.85f * glow), w * 0.042f, sc, style = Stroke(w * 0.013f))
+                drawCircle(Color(0xFFFFF8DC), w * 0.014f, Offset(sc.x + dir * w * 0.024f, sc.y - w * 0.024f))
+            }
+            // Diamond-ring crown spark between eyes
+            drawStampTinyStar(Offset(cx, cy - bodyH * 0.32f), w * 0.034f * glow, Color(0xFFFFF8DC))
+        }
+
         StampMarking.ASTRAL_EMPEROR_CROWN -> {
-            // #36 Sovereign Astral Lotus Emperor: regal emerald-and-gold filigree medallions on flanks!
+            // #40 Sovereign Astral Lotus Emperor: regal emerald-and-gold filigree medallions on flanks!
             listOf(-1f, 1f).forEach { dir ->
                 val fx = cx + dir * bodyW * 0.28f
                 val fy = cy + bodyH * 0.08f

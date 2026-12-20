@@ -44,10 +44,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -82,13 +86,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.audio.FrogCroakSynthesizer
+import com.example.data.local.CategoryProgressEntity
 import com.example.data.local.ChildProfileEntity
 import com.example.data.local.CollectedStampEntity
+import com.example.domain.engine.AdaptiveEngine
+import com.example.domain.engine.AdaptiveEngine.AchievementProgress
+import com.example.domain.frog.AccessoryCatalog
 import com.example.domain.gamification.FrogStamp
 import com.example.domain.gamification.FrogStampCatalog
 import com.example.domain.gamification.StampRarity
 import com.example.domain.gamification.StampSetBonusDefinition
 import com.example.domain.gamification.StampSetBonusEngine
+import com.example.domain.gamification.StampSource
 import com.example.ui.components.AmphibianPondBackdrop
 import com.example.ui.components.AmphibianSectionHeader
 import com.example.ui.components.FrogStampArtwork
@@ -109,6 +118,8 @@ import com.example.ui.theme.SkyCerulean
 import com.example.ui.theme.SkyCeruleanOnSoft
 import com.example.ui.theme.SproutEmerald
 import com.example.ui.theme.SunnyAmber
+import com.example.ui.theme.SunnyAmberOnSoft
+import com.example.ui.theme.SunnyAmberSoft
 
 private val CROAK_RIPPLE_DELAYS = listOf(0f, 0.25f, 0.5f)
 
@@ -116,6 +127,8 @@ private val CROAK_RIPPLE_DELAYS = listOf(0f, 0.25f, 0.5f)
 fun StampBookScreen(
     profile: ChildProfileEntity,
     collectedStamps: List<CollectedStampEntity>,
+    progressList: List<CategoryProgressEntity> = emptyList(),
+    unlockedAchievementIds: Set<String> = emptySet(),
     claimedSetBonusRarities: Set<String> = emptySet(),
     onPlayStampCroak: (String) -> Unit = {},
     onTapSound: () -> Unit = {},
@@ -124,6 +137,7 @@ fun StampBookScreen(
     onBackSound: () -> Unit = {},
     onBack: () -> Unit
 ) {
+    var selectedSource by remember { mutableStateOf<StampSource?>(null) }
     var selectedFilter by remember { mutableStateOf<StampRarity?>(null) }
     var inspectedStamp by remember { mutableStateOf<FrogStamp?>(null) }
     var inspectedSetBonus by remember { mutableStateOf<StampSetBonusDefinition?>(null) }
@@ -137,9 +151,30 @@ fun StampBookScreen(
     }
     val totalCount = FrogStampCatalog.all.size
     val collectedCount = FrogStampCatalog.all.count { it.id in collectedById }
+    val achievementOwnedCount = FrogStampCatalog.achievementStamps.count { it.id in collectedById }
+    val encounterOwnedCount = FrogStampCatalog.encounterStamps.count { it.id in collectedById }
 
-    val filteredStamps = remember(selectedFilter) {
-        if (selectedFilter == null) FrogStampCatalog.all else FrogStampCatalog.byRarity(selectedFilter!!)
+    val achievementProgressByStampId = remember(profile, progressList, collectedById, unlockedAchievementIds) {
+        FrogStampCatalog.achievementStamps.mapNotNull { stamp ->
+            val achId = stamp.achievementId ?: return@mapNotNull null
+            val unlocked = stamp.id in collectedById || achId in unlockedAchievementIds
+            val progress = AdaptiveEngine.evaluateAchievementProgress(
+                achievementId = achId,
+                levelsCompleted = profile.levelsCompleted,
+                totalCorrect = profile.totalCorrect,
+                bestStreak = profile.bestStreak,
+                progressList = progressList,
+                isAlreadyUnlocked = unlocked
+            ) ?: return@mapNotNull null
+            stamp.id to progress
+        }.toMap()
+    }
+
+    val sourceBaseStamps = remember(selectedSource) {
+        if (selectedSource == null) FrogStampCatalog.all else FrogStampCatalog.bySource(selectedSource!!)
+    }
+    val filteredStamps = remember(sourceBaseStamps, selectedFilter) {
+        if (selectedFilter == null) sourceBaseStamps else sourceBaseStamps.filter { it.rarity == selectedFilter }
     }
 
     AmphibianPondBackdrop(
@@ -221,11 +256,15 @@ fun StampBookScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Album Completion + Key Balance Summary Card
+                    // Album Completion + 50/50 Split + Key Balance Summary Card
                     item(span = { GridItemSpan(3) }) {
                         AlbumSummaryCard(
                             collectedCount = collectedCount,
                             totalCount = totalCount,
+                            achievementOwnedCount = achievementOwnedCount,
+                            achievementTotalCount = FrogStampCatalog.achievementStamps.size,
+                            encounterOwnedCount = encounterOwnedCount,
+                            encounterTotalCount = FrogStampCatalog.encounterStamps.size,
                             keyCount = profile.keys,
                             collectedById = collectedById
                         )
@@ -243,12 +282,30 @@ fun StampBookScreen(
                         )
                     }
 
-                    // Rarity Filter Chips
+                    // Source Filter Tabs (All | Achievements 20 | Encounters 20)
                     item(span = { GridItemSpan(3) }) {
+                        StampSourceSegmentedBar(
+                            selectedSource = selectedSource,
+                            allOwned = collectedCount,
+                            allTotal = totalCount,
+                            achievementOwned = achievementOwnedCount,
+                            achievementTotal = FrogStampCatalog.achievementStamps.size,
+                            encounterOwned = encounterOwnedCount,
+                            encounterTotal = FrogStampCatalog.encounterStamps.size,
+                            onSelect = { next ->
+                                if (selectedSource != next) onTabSwitchSound()
+                                selectedSource = next
+                            }
+                        )
+                    }
+
+                    // Rarity Filter Chips (counts reflect active source filter!)
+                    item(span = { GridItemSpan(3) }) {
+                        val baseOwned = sourceBaseStamps.count { it.id in collectedById }
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             item {
                                 RarityFilterPill(
-                                    label = "All ($collectedCount/$totalCount)",
+                                    label = "All ($baseOwned/${sourceBaseStamps.size})",
                                     selected = selectedFilter == null,
                                     accentColor = SproutEmerald,
                                     onClick = {
@@ -258,7 +315,7 @@ fun StampBookScreen(
                                 )
                             }
                             items(StampRarity.entries) { rarity ->
-                                val tierAll = FrogStampCatalog.byRarity(rarity)
+                                val tierAll = sourceBaseStamps.filter { it.rarity == rarity }
                                 val tierOwned = tierAll.count { it.id in collectedById }
                                 RarityFilterPill(
                                     label = "${rarity.label} ($tierOwned/${tierAll.size})",
@@ -281,6 +338,7 @@ fun StampBookScreen(
                             stamp = stamp,
                             collected = isCollected,
                             duplicateCount = record?.count ?: 0,
+                            achievementProgress = achievementProgressByStampId[stamp.id],
                             onClick = {
                                 if (isCollected) onTapSound() else onLockedBumpSound()
                                 inspectedStamp = stamp
@@ -301,6 +359,7 @@ fun StampBookScreen(
                     StampDetailOverlay(
                         stamp = stamp,
                         record = record,
+                        achievementProgress = achievementProgressByStampId[stamp.id],
                         onPlayCroak = { onPlayStampCroak(stamp.id) },
                         onDismiss = {
                             onBackSound()
@@ -335,6 +394,10 @@ fun StampBookScreen(
 private fun AlbumSummaryCard(
     collectedCount: Int,
     totalCount: Int,
+    achievementOwnedCount: Int,
+    achievementTotalCount: Int,
+    encounterOwnedCount: Int,
+    encounterTotalCount: Int,
     keyCount: Int,
     collectedById: Map<String, CollectedStampEntity>
 ) {
@@ -361,13 +424,14 @@ private fun AlbumSummaryCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Collector's Album",
+                        text = "Collector's Album & Achievements",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (isDark) MaterialTheme.colorScheme.onSurface else InkCharcoal
                     )
                     Text(
-                        text = if (foilCount > 0) "$foilCount Shiny Foil upgrades" else "Win stamps from Slot Machines & Chests!",
+                        text = "$achievementOwnedCount/$achievementTotalCount Achievements • $encounterOwnedCount/$encounterTotalCount Encounters" +
+                            if (foilCount > 0) " • $foilCount Foil" else "",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isDark) MaterialTheme.colorScheme.onSurfaceVariant else InkMuted
                     )
@@ -405,6 +469,79 @@ private fun AlbumSummaryCard(
                 trackColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant else Color(0xFFE9E2D0),
                 height = 11.dp
             )
+        }
+    }
+}
+
+@Composable
+private fun StampSourceSegmentedBar(
+    selectedSource: StampSource?,
+    allOwned: Int,
+    allTotal: Int,
+    achievementOwned: Int,
+    achievementTotal: Int,
+    encounterOwned: Int,
+    encounterTotal: Int,
+    onSelect: (StampSource?) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            data class SourceTab(
+                val source: StampSource?,
+                val label: String,
+                val countLabel: String,
+                val accent: Color,
+                val tag: String
+            )
+            val tabs = listOf(
+                SourceTab(null, "All", "$allOwned/$allTotal", SproutEmerald, "stamp_source_filter_all"),
+                SourceTab(StampSource.ACHIEVEMENT, "Achievements", "$achievementOwned/$achievementTotal", SunnyAmber, "stamp_source_filter_achievement"),
+                SourceTab(StampSource.ENCOUNTER, "Encounters", "$encounterOwned/$encounterTotal", SkyCerulean, "stamp_source_filter_encounter")
+            )
+            tabs.forEach { tab ->
+                val isSelected = selectedSource == tab.source
+                Surface(
+                    onClick = { onSelect(tab.source) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isSelected) tab.accent else Color.Transparent,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag(tab.tag)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    ) {
+                        Text(
+                            text = tab.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = tab.countLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isSelected) Color.White.copy(alpha = 0.92f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -518,9 +655,11 @@ private fun StampAlbumSlotCard(
     stamp: FrogStamp,
     collected: Boolean,
     duplicateCount: Int,
+    achievementProgress: AchievementProgress?,
     onClick: () -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val isAchievement = stamp.source == StampSource.ACHIEVEMENT
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
@@ -532,62 +671,107 @@ private fun StampAlbumSlotCard(
         },
         border = BorderStroke(
             width = if (collected && stamp.rarity == StampRarity.MYTHIC) 2.dp else 1.2.dp,
-            color = if (collected) Color(stamp.rarity.borderHex).copy(alpha = 0.72f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+            color = if (collected) {
+                Color(stamp.rarity.borderHex).copy(alpha = 0.72f)
+            } else if (isAchievement) {
+                SunnyAmber.copy(alpha = 0.55f)
+            } else {
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+            }
         ),
         shadowElevation = if (collected) 3.dp else 0.dp,
         modifier = Modifier.testTag("stamp_slot_${stamp.id}")
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .lilyPadCornerWatermark(
-                    tint = Color(stamp.rarity.borderHex),
-                    alpha = if (collected) 0.075f else 0.03f,
-                    topRight = true,
-                    scaleFraction = 0.42f
-                )
-                .padding(horizontal = 6.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                FrogStampArtwork(
-                    stamp = stamp,
-                    collected = collected,
-                    duplicateCount = duplicateCount,
-                    size = 86.dp,
-                    animateEffects = collected
-                )
-                if (!collected) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color(0xCC1E293B),
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Filled.Lock,
-                                contentDescription = "Locked",
-                                tint = Color.White,
-                                modifier = Modifier.size(15.dp)
-                            )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .lilyPadCornerWatermark(
+                        tint = Color(stamp.rarity.borderHex),
+                        alpha = if (collected) 0.075f else 0.03f,
+                        topRight = true,
+                        scaleFraction = 0.42f
+                    )
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    FrogStampArtwork(
+                        stamp = stamp,
+                        collected = collected,
+                        duplicateCount = duplicateCount,
+                        size = 86.dp,
+                        animateEffects = collected
+                    )
+                    if (!collected) {
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isAchievement) Color(0xDD9A5B00) else Color(0xCC1E293B),
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (isAchievement) Icons.Filled.EmojiEvents else Icons.Filled.Lock,
+                                    contentDescription = if (isAchievement) "Locked Achievement Stamp" else "Locked Encounter Stamp",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
                         }
                     }
                 }
+                Spacer(modifier = Modifier.height(5.dp))
+                Text(
+                    text = when {
+                        collected -> stamp.name
+                        achievementProgress != null -> achievementProgress.achievement.title
+                        else -> "Encounter Stamp"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (collected) {
+                        if (isDark) MaterialTheme.colorScheme.onSurface else InkCharcoal
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+                if (!collected && achievementProgress != null) {
+                    Spacer(modifier = Modifier.height(3.dp))
+                    LinearProgressIndicator(
+                        progress = { achievementProgress.fraction },
+                        color = SunnyAmber,
+                        trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.28f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(50))
+                    )
+                }
             }
-            Spacer(modifier = Modifier.height(5.dp))
-            Text(
-                text = if (collected) stamp.name else "Locked Stamp",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (collected) {
-                    if (isDark) MaterialTheme.colorScheme.onSurface else InkCharcoal
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
+
+            // Compact source emblem pill in top-right corner
+            Surface(
+                shape = CircleShape,
+                color = if (isAchievement) SunnyAmberSoft else Color(0xFFE0F4FC),
+                border = BorderStroke(1.dp, if (isAchievement) FrogGold else SkyCerulean.copy(alpha = 0.7f)),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(5.dp)
+                    .size(20.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (isAchievement) Icons.Filled.EmojiEvents else Icons.Filled.Explore,
+                        contentDescription = stamp.source.label,
+                        tint = if (isAchievement) SunnyAmberOnSoft else SkyCeruleanOnSoft,
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -597,6 +781,7 @@ private fun StampAlbumSlotCard(
 private fun StampDetailOverlay(
     stamp: FrogStamp,
     record: CollectedStampEntity?,
+    achievementProgress: AchievementProgress?,
     onPlayCroak: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -842,7 +1027,78 @@ private fun StampDetailOverlay(
                             modifier = Modifier.padding(14.dp)
                         )
                     }
+
+                    if (achievementProgress != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        AchievementRequirementCard(
+                            progress = achievementProgress,
+                            isUnlocked = true
+                        )
+                    }
+                } else if (achievementProgress != null) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = SunnyAmberSoft,
+                        border = BorderStroke(1.2.dp, FrogGold)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.EmojiEvents,
+                                contentDescription = null,
+                                tint = SunnyAmberOnSoft,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "ACHIEVEMENT STAMP",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = SunnyAmberOnSoft
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = achievementProgress.achievement.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = InkCharcoal,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    AchievementRequirementCard(
+                        progress = achievementProgress,
+                        isUnlocked = false
+                    )
                 } else {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xFFE0F4FC),
+                        border = BorderStroke(1.2.dp, SkyCerulean)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Explore,
+                                contentDescription = null,
+                                tint = SkyCeruleanOnSoft,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "ENCOUNTER STAMP",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = SkyCeruleanOnSoft
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "Undiscovered ${stamp.rarity.label} Amphibian",
                         style = MaterialTheme.typography.titleLarge,
@@ -852,7 +1108,7 @@ private fun StampDetailOverlay(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Keep hopping through Maths & English quizzes! You can win this stamp from Pond Slot Machines, Sunken Treasure Chests, and Lucky Lily Pads.",
+                        text = "Discover this amphibian in Pond Slot Machines, Treasure Chests, Lucky Lily Pads, Triple Frog Hop, Tadpole Wheel, Seasonal Surprises, Daily Pond Bonus, or Birthday Balloon Pop!",
                         style = MaterialTheme.typography.bodyMedium,
                         color = InkMuted,
                         textAlign = TextAlign.Center
@@ -872,6 +1128,87 @@ private fun StampDetailOverlay(
                     Text("Close", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AchievementRequirementCard(
+    progress: AchievementProgress,
+    isUnlocked: Boolean
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = if (isUnlocked) Color(0xFFFFF8E1) else Color(0xFFFFFBF0),
+        border = BorderStroke(1.4.dp, if (isUnlocked) FrogGold else SunnyAmber.copy(alpha = 0.65f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("stamp_detail_achievement_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = if (isUnlocked) Icons.Filled.CheckCircle else Icons.Filled.EmojiEvents,
+                        contentDescription = null,
+                        tint = if (isUnlocked) SproutEmerald else SunnyAmberOnSoft,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = if (isUnlocked) "Earned: ${progress.achievement.title}" else "How to Unlock",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = InkCharcoal
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (isUnlocked) Color(0xFFE5F6EC) else SunnyAmberSoft
+                ) {
+                    Text(
+                        text = if (isUnlocked) "Completed ✓" else "+${AccessoryCatalog.STARS_PER_ACHIEVEMENT} ★ + Stamp",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isUnlocked) Color(0xFF0A5C34) else SunnyAmberOnSoft,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            Text(
+                text = progress.achievement.subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = InkMuted
+            )
+
+            WaterRippleProgressBar(
+                progress = progress.fraction,
+                fillColor = if (isUnlocked) SproutEmerald else SunnyAmber,
+                secondaryFillColor = if (isUnlocked) PondLilyBright else FrogGold,
+                trackColor = Color(0xFFEBE2CE),
+                height = 8.dp,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Text(
+                text = progress.progressLabel,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (isUnlocked) SproutEmerald else SunnyAmberOnSoft
+            )
         }
     }
 }

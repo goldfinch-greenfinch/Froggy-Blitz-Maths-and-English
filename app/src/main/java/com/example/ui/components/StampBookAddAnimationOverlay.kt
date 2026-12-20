@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -82,8 +83,13 @@ data class PendingStampReveal(
     val stamp: FrogStamp,
     val isDuplicate: Boolean,
     val newCount: Int,
-    val duplicateBonusStars: Int
-)
+    val duplicateBonusStars: Int,
+    val achievementTitle: String? = null,
+    val achievementSubtitle: String? = null,
+    val achievementBonusStars: Int = 0
+) {
+    val isAchievementUnlock: Boolean get() = !achievementTitle.isNullOrBlank()
+}
 
 /**
  * Full-screen theatrical "Add to Stamp Book" press animation:
@@ -205,8 +211,8 @@ fun StampBookAddAnimationOverlay(
                 // Header ribbon
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = rarityBg,
-                    border = BorderStroke(1.4.dp, rarityColor)
+                    color = if (reveal.isAchievementUnlock) Color(0xFFFFF3CC) else rarityBg,
+                    border = BorderStroke(1.5.dp, if (reveal.isAchievementUnlock) FrogGold else rarityColor)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
@@ -214,21 +220,71 @@ fun StampBookAddAnimationOverlay(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Book,
+                            imageVector = if (reveal.isAchievementUnlock) Icons.Filled.EmojiEvents else Icons.Filled.Book,
                             contentDescription = null,
-                            tint = rarityText,
+                            tint = if (reveal.isAchievementUnlock) Color(0xFF9A5B00) else rarityText,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = if (reveal.isDuplicate) {
-                                "SHINY FOIL UPGRADE! ★×${reveal.newCount}"
-                            } else {
-                                "ADDED TO STAMP BOOK!"
+                            text = when {
+                                reveal.isAchievementUnlock -> "ACHIEVEMENT STAMP UNLOCKED!"
+                                reveal.isDuplicate -> "SHINY FOIL UPGRADE! ★×${reveal.newCount}"
+                                else -> "ADDED TO STAMP BOOK!"
                             },
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.ExtraBold,
-                            color = rarityText
+                            color = if (reveal.isAchievementUnlock) Color(0xFF7A4400) else rarityText
                         )
+                    }
+                }
+
+                if (reveal.isAchievementUnlock) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFFFFF8E1),
+                        border = BorderStroke(1.4.dp, FrogGold),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("achievement_stamp_banner")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = reveal.achievementTitle.orEmpty(),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = InkCharcoal
+                                )
+                                if (!reveal.achievementSubtitle.isNullOrBlank()) {
+                                    Text(
+                                        text = reveal.achievementSubtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = InkMuted
+                                    )
+                                }
+                            }
+                            if (reveal.achievementBonusStars > 0) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = FrogGold
+                                ) {
+                                    Text(
+                                        text = "+${reveal.achievementBonusStars} ★",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color(0xFF3E2700),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -402,7 +458,11 @@ fun StampBookAddAnimationOverlay(
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = "${stamp.rarity.label.uppercase()} STAMP  •  #${stamp.number}",
+                                    text = if (reveal.isAchievementUnlock) {
+                                        "${stamp.rarity.label.uppercase()} ACHIEVEMENT  •  #${stamp.number}"
+                                    } else {
+                                        "${stamp.rarity.label.uppercase()} STAMP  •  #${stamp.number}"
+                                    },
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = rarityText

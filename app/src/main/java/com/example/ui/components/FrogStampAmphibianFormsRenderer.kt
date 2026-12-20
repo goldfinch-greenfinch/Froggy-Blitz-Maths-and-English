@@ -265,17 +265,23 @@ private fun DrawScope.drawCrestedNewtPlate(
     val cx = left + w * 0.50f
     val cy = top + h * 0.60f
     val isDragon = stamp.marking == StampMarking.IMPERIAL_JADE_DRAGON
+    val isComet = stamp.marking == StampMarking.OPALINE_COMET_CREST
     val isGreatCrested = stamp.marking == StampMarking.DRAGON_SAWTOOTH_CREST
 
-    if (isDragon) {
+    if (isDragon || isComet) {
         val pulse = 0.88f + 0.12f * sin(pulsePhase)
+        val auraColors = if (isComet) {
+            listOf(Color(0x6680FFDB), Color(0x44A78BFA), Color.Transparent)
+        } else {
+            listOf(Color(0x66FFCA3A), Color(0x3310B981), Color.Transparent)
+        }
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(Color(0x66FFCA3A), Color(0x3310B981), Color.Transparent),
+                auraColors,
                 center = Offset(cx, cy - h * 0.08f),
-                radius = w * 0.50f * pulse
+                radius = w * 0.52f * pulse
             ),
-            radius = w * 0.50f * pulse,
+            radius = w * 0.52f * pulse,
             center = Offset(cx, cy - h * 0.08f)
         )
     }
@@ -283,17 +289,21 @@ private fun DrawScope.drawCrestedNewtPlate(
     // Prominent scalloped / saw-tooth aquatic dorsal & tail crest!
     val crestPath = Path().apply {
         moveTo(left + w * 0.26f, cy - h * 0.12f)
-        val peaks = if (isGreatCrested || isDragon) 7 else 5
-        val crestH = if (isDragon) h * 0.23f else if (isGreatCrested) h * 0.19f else h * 0.12f
+        val peaks = if (isGreatCrested || isDragon || isComet) 7 else 5
+        val crestH = when {
+            isComet -> h * 0.24f
+            isDragon -> h * 0.23f
+            isGreatCrested -> h * 0.19f
+            else -> h * 0.12f
+        }
         for (i in 0 until peaks) {
-            val t0 = i.toFloat() / peaks
             val tMid = (i + 0.5f) / peaks
             val t1 = (i + 1f) / peaks
             val xMid = left + w * (0.28f + tMid * 0.56f)
             val x1 = left + w * (0.28f + t1 * 0.56f)
             val baseArcY = cy - h * (0.12f + sin(tMid * PI.toFloat()) * 0.06f)
             val tipY = baseArcY - crestH * (0.55f + 0.45f * sin(tMid * PI.toFloat()))
-            if (isGreatCrested || isDragon) {
+            if (isGreatCrested || isDragon || isComet) {
                 lineTo(xMid, tipY)
                 lineTo(x1, baseArcY - h * 0.02f)
             } else {
@@ -305,6 +315,7 @@ private fun DrawScope.drawCrestedNewtPlate(
         close()
     }
     val crestBrush = when {
+        isComet -> Brush.verticalGradient(listOf(Color(0xFFFFF8DC), Color(0xFF80FFDB), Color(0xFFA78BFA), Color(0xFF4C1D95)))
         isDragon -> Brush.verticalGradient(listOf(Color(0xFFFFE57F), Color(0xFF2DD4BF), Color(0xFF0F9D6E)))
         isGreatCrested -> Brush.verticalGradient(listOf(Color(0xFF525A66), Color(0xFF2B2F36)))
         else -> Brush.verticalGradient(listOf(Color(0xFFD4B06A), Color(0xFF8C6D38)))
@@ -360,14 +371,27 @@ private fun DrawScope.drawCrestedNewtPlate(
                     drawArc(accent, 0f, 180f, false, Offset(sx - w * 0.04f, sy - w * 0.025f), Size(w * 0.08f, w * 0.05f), style = Stroke(w * 0.012f))
                 }
             }
+            StampMarking.OPALINE_COMET_CREST -> {
+                // Iridescent comet-tail stardust streak flowing along flank into sweeping tail!
+                val cometRibbon = Path().apply {
+                    moveTo(left + w * 0.26f, cy - h * 0.05f)
+                    cubicTo(left + w * 0.46f, cy + h * 0.03f, left + w * 0.68f, cy - h * 0.04f, left + w * 0.88f, cy - h * 0.04f)
+                }
+                drawPath(cometRibbon, Brush.horizontalGradient(listOf(Color(0xFFFFF8DC), Color(0xFF80FFDB), Color(0xFFE0AAFF))), style = Stroke(w * 0.034f, cap = StrokeCap.Round))
+                listOf(0.32f to -0.02f, 0.46f to 0.03f, 0.62f to -0.01f, 0.76f to -0.03f).forEachIndexed { idx, (sx, sy) ->
+                    val tw = 0.7f + 0.3f * sin(pulsePhase + idx)
+                    drawStampTinyStar(Offset(left + w * sx, cy + h * sy), w * 0.022f * tw, Color(0xFFFFF8DC))
+                }
+            }
             else -> Unit
         }
     }
     drawPath(bodyPath, ink, style = Stroke(w * 0.015f, join = StrokeJoin.Round))
 
-    // Jade Dragon twin golden flowing whiskers!
-    if (isDragon) {
+    // Jade Dragon twin golden whiskers OR Opaline Comet stardust streamers!
+    if (isDragon || isComet) {
         val wisp = sin(pulsePhase) * h * 0.025f
+        val whiskerColor = if (isComet) Color(0xFF80FFDB) else accent
         val whisker1 = Path().apply {
             moveTo(left + w * 0.16f, cy - h * 0.04f)
             cubicTo(left + w * 0.08f, cy - h * 0.16f + wisp, left + w * 0.20f, cy - h * 0.28f - wisp, left + w * 0.32f, cy - h * 0.26f)
@@ -376,8 +400,8 @@ private fun DrawScope.drawCrestedNewtPlate(
             moveTo(left + w * 0.16f, cy + h * 0.01f)
             cubicTo(left + w * 0.06f, cy + h * 0.08f - wisp, left + w * 0.10f, cy + h * 0.18f + wisp, left + w * 0.20f, cy + h * 0.16f)
         }
-        drawPath(whisker1, accent, style = Stroke(w * 0.018f, cap = StrokeCap.Round))
-        drawPath(whisker2, accent, style = Stroke(w * 0.015f, cap = StrokeCap.Round))
+        drawPath(whisker1, whiskerColor, style = Stroke(w * 0.018f, cap = StrokeCap.Round))
+        drawPath(whisker2, whiskerColor, style = Stroke(w * 0.015f, cap = StrokeCap.Round))
     }
 
     // Dainty sprawling newt limbs

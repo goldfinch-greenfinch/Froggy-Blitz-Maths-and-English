@@ -28,6 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.Calculate
@@ -40,7 +42,6 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Waves
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -51,10 +52,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -88,25 +87,24 @@ import com.example.data.local.frogLearningAgeMonths
 import com.example.data.local.parsedEquippedAccessories
 import com.example.data.local.resolvedFrogAppearance
 import com.example.domain.gamification.FrogBirthdayEngine
+import com.example.domain.gamification.FrogStampCatalog
 import com.example.domain.gamification.MiniGameId
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import com.example.domain.curriculum.AchievementDefinition
 import com.example.domain.curriculum.CurriculumRegistry
 import com.example.domain.curriculum.MathCategory
 import com.example.domain.curriculum.Subject
 import com.example.domain.engine.AdaptiveEngine
 import com.example.ui.components.AmphibianPondBackdrop
 import com.example.ui.components.AmphibianSectionHeader
-import com.example.ui.components.FrogTrophyBadgeThumbnail
-import com.example.ui.components.FrogTrophyCelebrationOverlay
 import com.example.ui.components.LilyPadDivider
 import com.example.ui.components.ProfileAvatar
 import com.example.ui.components.WaterRippleProgressBar
 import com.example.ui.components.lilyPadCornerWatermark
 import com.example.ui.theme.BerryPlum
 import com.example.ui.theme.BerryPlumSoft
+import com.example.ui.theme.FrogGold
 import com.example.ui.theme.GentleCoral
 import com.example.ui.theme.PondLilyBright
 import com.example.ui.theme.SkyCerulean
@@ -126,11 +124,11 @@ fun StatsScreen(
     recentSessions: List<SessionRecordEntity>,
     drillDownAttempts: List<AttemptLogEntity>,
     miniGameStats: List<MiniGameStatEntity> = emptyList(),
+    collectedStampsCount: Int = 0,
+    onOpenStampBook: (() -> Unit)? = null,
     onSelectCategoryForDrillDown: (String?) -> Unit,
     onTapSound: () -> Unit = {},
     onTabSwitchSound: () -> Unit = {},
-    onAchievementSound: () -> Unit = {},
-    onLockedBumpSound: () -> Unit = {},
     onBackSound: () -> Unit = {},
     onBack: () -> Unit
 ) {
@@ -138,11 +136,11 @@ fun StatsScreen(
 
     var selectedSubject by remember { mutableStateOf(Subject.MATHS) }
     var selectedCategory by remember { mutableStateOf<MathCategory?>(null) }
-    var inspectedAchievement by remember { mutableStateOf<AchievementDefinition?>(null) }
-    var lockedAchievementHint by remember { mutableStateOf<AchievementDefinition?>(null) }
-    BackHandler(enabled = inspectedAchievement != null) { inspectedAchievement = null }
     val progressById = remember(progressList) { progressList.associateBy { it.categoryId } }
-    val unlockedAchievementIds = remember(achievements) { achievements.map { it.achievementId }.toSet() }
+    val unlockedAchievementIds = remember(achievements) {
+        val validIds = CurriculumRegistry.achievements.map { it.id }.toSet()
+        achievements.map { it.achievementId }.filter { it in validIds }.toSet()
+    }
 
     val subjectCategories = remember(selectedSubject) {
         CurriculumRegistry.categoriesFor(selectedSubject).sortedBy { it.curriculumOrder }
@@ -249,59 +247,86 @@ fun StatsScreen(
                     )
                 }
 
-                // Frog Achievements Shelf (tap any earned trophy to admire the Frog Trophy celebration!)
+                // Unified Stamp Book & Achievements Summary Card (replaces old separate Frog Trophies shelf!)
                 item {
-                    AmphibianSectionHeader(
-                        title = "Frog Trophies (${unlockedAchievementIds.size}/${CurriculumRegistry.achievements.size})",
-                        subtitle = "Tap any trophy to admire it or see how to unlock it!",
-                        accent = SunnyAmber
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(CurriculumRegistry.achievements, key = { it.id }) { ach ->
-                            val earned = ach.id in unlockedAchievementIds
-                            Surface(
-                                onClick = {
-                                    if (earned) {
-                                        onAchievementSound()
-                                        inspectedAchievement = ach
-                                    } else {
-                                        onLockedBumpSound()
-                                        lockedAchievementHint = ach
-                                    }
-                                },
-                                shape = RoundedCornerShape(18.dp),
-                                color = if (earned) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                border = BorderStroke(
-                                    1.2.dp,
-                                    if (earned) SunnyAmber.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline
-                                ),
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("achievement_badge_${ach.id}")
+                    val totalStamps = FrogStampCatalog.all.size
+                    val totalAch = CurriculumRegistry.achievements.size
+                    val effectiveStamps = maxOf(collectedStampsCount, unlockedAchievementIds.size)
+                    Card(
+                        onClick = { onOpenStampBook?.invoke() },
+                        enabled = onOpenStampBook != null,
+                        shape = RoundedCornerShape(24.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.6.dp, FrogGold.copy(alpha = 0.65f)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("stats_stamp_achievements_card")
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .lilyPadCornerWatermark(tint = SunnyAmber, alpha = 0.08f, topRight = true, scaleFraction = 0.42f)
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = SunnyAmberSoft,
+                                    border = BorderStroke(1.4.dp, FrogGold),
+                                    modifier = Modifier.size(48.dp)
                                 ) {
-                                    if (earned) {
-                                        FrogTrophyBadgeThumbnail(size = 28.dp)
-                                    } else {
+                                    Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = Icons.Filled.Lock,
-                                            contentDescription = ach.title,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                                            modifier = Modifier.size(20.dp)
+                                            imageVector = Icons.Filled.Book,
+                                            contentDescription = "Stamp Book & Achievements",
+                                            tint = SunnyAmberOnSoft,
+                                            modifier = Modifier.size(26.dp)
                                         )
                                     }
-                                    Spacer(modifier = Modifier.width(8.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = ach.title,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = if (earned) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = "Stamp Book & Achievements",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "$effectiveStamps/$totalStamps stamps • ${unlockedAchievementIds.size}/$totalAch achievements earned",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                                if (onOpenStampBook != null) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = SunnyAmberSoft,
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                                contentDescription = "Open Stamp Book",
+                                                tint = SunnyAmberOnSoft,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
                             }
+                            WaterRippleProgressBar(
+                                progress = if (totalStamps > 0) effectiveStamps.toFloat() / totalStamps else 0f,
+                                fillColor = SunnyAmber,
+                                secondaryFillColor = FrogGold,
+                                height = 9.dp,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
                 }
@@ -418,39 +443,6 @@ fun StatsScreen(
                 attempts = drillDownAttempts
             )
         }
-    }
-    inspectedAchievement?.let { ach ->
-        FrogTrophyCelebrationOverlay(
-            achievement = ach,
-            onContinue = {
-                onBackSound()
-                inspectedAchievement = null
-            }
-        )
-    }
-    lockedAchievementHint?.let { ach ->
-        AlertDialog(
-            onDismissRequest = { lockedAchievementHint = null },
-            icon = {
-                Icon(
-                    imageVector = Icons.Filled.Lock,
-                    contentDescription = null,
-                    tint = SunnyAmber
-                )
-            },
-            title = { Text(text = ach.title) },
-            text = {
-                Text(
-                    text = "How to unlock: ${ach.subtitle}\n\nReward: +5 ★ when earned!",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { lockedAchievementHint = null }) {
-                    Text("Got it!")
-                }
-            }
-        )
     }
 }
 
@@ -757,7 +749,7 @@ private fun FrogLearningAgeBirthdayCard(profile: ChildProfileEntity) {
             )
 
             Text(
-                text = "Every new year unlocks a Frog Birthday Trophy + Birthday Balloon Pop free gift!",
+                text = "Every new year awards +${FrogBirthdayEngine.BIRTHDAY_BONUS_STARS} ★ + a Birthday Balloon Pop free gift!",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

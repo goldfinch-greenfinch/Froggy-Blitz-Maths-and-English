@@ -91,8 +91,8 @@ import com.example.domain.gamification.SeasonalEvent
 import com.example.domain.gamification.StampRarity
 import com.example.ui.components.DailyBonusModal
 import com.example.ui.components.FrogRewardUnlockedOverlay
+import com.example.ui.components.FrogStampArtwork
 import com.example.ui.components.FrogStampSealEmblem
-import com.example.ui.components.FrogTrophyBadgeThumbnail
 import com.example.ui.components.GoldStarTreasureEmblem
 import com.example.ui.components.LilyPadEmblemIcon
 import com.example.ui.components.ModularFrogCanvas
@@ -743,7 +743,12 @@ internal fun DevEmblemsHudAndArtGallery() {
             item { DevEmblemTile("Water Splash") { WaterSplashEmblem(size = 54.dp) } }
             item { DevEmblemTile("Shop Badge") { MysteryPondShopBadge(size = 54.dp) } }
             item { DevEmblemTile("Lily Pad Icon") { LilyPadEmblemIcon(size = 54.dp) } }
-            item { DevEmblemTile("Trophy Thumb") { FrogTrophyBadgeThumbnail(size = 54.dp) } }
+            item {
+                DevEmblemTile("Comet Newt") {
+                    val cometStamp = FrogStampCatalog.byId("stamp_comet_newt") ?: FrogStampCatalog.all.last()
+                    FrogStampArtwork(stamp = cometStamp, collected = true, size = 54.dp, animateEffects = false)
+                }
+            }
             item {
                 DevEmblemTile("Skin Badge") {
                     PondCollectiblePreviewBadge(item = PondCollectibleCatalog.skins.last(), size = 54.dp)
@@ -1315,10 +1320,12 @@ internal fun DevStatsScreenPreview(
         profile = mockProfile,
         progressList = progressList,
         achievements = achievements,
+        collectedStampsCount = 16,
         recentSessions = sessions,
         drillDownAttempts = emptyList(),
         miniGameStats = miniGameStats,
         onSelectCategoryForDrillDown = {},
+        onOpenStampBook = {},
         onBack = {}
     )
 }
@@ -1417,7 +1424,7 @@ internal fun DevDailyBonusPreview() {
                     newStreak = simulatedDay,
                     starsAwarded = def.stars,
                     keysAwarded = def.keys,
-                    unlockedStamp = if (simulatedDay >= 6) FrogStampCatalog.all.first() else null,
+                    unlockedStamp = if (simulatedDay >= 6) FrogStampCatalog.encounterStamps.first() else null,
                     unlockedFood = if (simulatedDay == 5) PetFoodCatalog.unlockableFoods.firstOrNull() else null,
                     headline = "Day $simulatedDay Claimed! +${def.stars} ★"
                 )
@@ -1502,7 +1509,7 @@ internal fun DevDailyRewardScreenPreview() {
                         newStreak = simulatedDay,
                         starsAwarded = def.stars,
                         keysAwarded = def.keys,
-                        unlockedStamp = if (simulatedDay >= 6) FrogStampCatalog.all.first() else null,
+                        unlockedStamp = if (simulatedDay >= 6) FrogStampCatalog.encounterStamps.first() else null,
                         unlockedFood = if (simulatedDay == 5) PetFoodCatalog.unlockableFoods.firstOrNull() else null,
                         headline = "Day $simulatedDay Claimed! +${def.stars} ★"
                     )

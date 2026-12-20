@@ -206,7 +206,7 @@ class EnglishCurriculumAndAdaptiveTest {
         assertTrue("English composite should rise meaningfully (got $englishComposite)", englishComposite > 18.0)
         assertTrue("English spiral should unlock at least 18 topics without deadlocking (got ${unlockOrder.size})", unlockOrder.size >= 18)
 
-        // Verify English & dual-subject achievements unlock cleanly
+        // Verify English, mastery & dual-subject Achievement Stamps unlock cleanly
         val earnedEnglishOnly = AdaptiveEngine.evaluateNewAchievements(
             alreadyUnlockedIds = emptySet(),
             totalQuestionsAnswered = 160,
@@ -215,11 +215,14 @@ class EnglishCurriculumAndAdaptiveTest {
             sessionFastCount = 10,
             progressList = progress.values.toList(),
             startMathsAgeMonths = 54,
-            newMathsAgeMonths = AdaptiveEngine.compositeToMathsAgeMonths(englishComposite)
+            newMathsAgeMonths = AdaptiveEngine.compositeToMathsAgeMonths(englishComposite),
+            levelsCompleted = 160,
+            bestStreak = 10
         ).map { it.id }.toSet()
 
         assertTrue("Should unlock eng_word_wizard", "eng_word_wizard" in earnedEnglishOnly)
-        assertTrue("Should unlock eng_first_mastery", "eng_first_mastery" in earnedEnglishOnly)
+        assertTrue("Should unlock first_mastery", "first_mastery" in earnedEnglishOnly)
+        assertTrue("Should unlock level_50 and level_150", "level_50" in earnedEnglishOnly && "level_150" in earnedEnglishOnly)
         assertFalse("dual_explorer should wait until Maths also has answered questions", "dual_explorer" in earnedEnglishOnly)
 
         // Now answer 1 Maths question and verify dual_explorer unlocks!
@@ -232,9 +235,39 @@ class EnglishCurriculumAndAdaptiveTest {
             sessionFastCount = 10,
             progressList = progress.values.toList(),
             startMathsAgeMonths = 54,
-            newMathsAgeMonths = AdaptiveEngine.compositeToMathsAgeMonths(englishComposite)
+            newMathsAgeMonths = AdaptiveEngine.compositeToMathsAgeMonths(englishComposite),
+            levelsCompleted = 161,
+            bestStreak = 11
         ).map { it.id }.toSet()
         assertTrue("Should unlock dual_explorer once both Maths & English are played", "dual_explorer" in earnedDual)
+
+        // Verify Level 5,000 milestone unlocks the final Emperor achievement & progress bars compute cleanly
+        val earnedAt5000 = AdaptiveEngine.evaluateNewAchievements(
+            alreadyUnlockedIds = earnedEnglishOnly + earnedDual,
+            totalQuestionsAnswered = 5200,
+            totalCorrect = 5000,
+            currentStreak = 22,
+            sessionFastCount = 10,
+            progressList = progress.values.toList(),
+            startMathsAgeMonths = 54,
+            newMathsAgeMonths = 138,
+            levelsCompleted = 5000,
+            bestStreak = 22
+        ).map { it.id }.toSet()
+        assertTrue("Should unlock level_4500", "level_4500" in earnedAt5000)
+        assertTrue("Should unlock level_5000", "level_5000" in earnedAt5000)
+
+        val halfwayProgress = AdaptiveEngine.evaluateAchievementProgress(
+            achievementId = "level_2500",
+            levelsCompleted = 1250,
+            totalCorrect = 1250,
+            bestStreak = 10,
+            progressList = progress.values.toList(),
+            isAlreadyUnlocked = false
+        )!!
+        assertEquals(1250, halfwayProgress.current)
+        assertEquals(2500, halfwayProgress.target)
+        assertEquals(0.5f, halfwayProgress.fraction, 0.001f)
     }
 
     @Test

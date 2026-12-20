@@ -57,9 +57,10 @@ import com.example.data.local.resolvedFrogAppearance
 import com.example.domain.curriculum.Subject
 import com.example.domain.engine.AdaptiveEngine
 import com.example.domain.gamification.FrogBirthdayEngine
+import com.example.domain.gamification.FrogStampCatalog
 import com.example.ui.components.AmphibianPondBackdrop
 import com.example.ui.components.AmphibianSectionHeader
-import com.example.ui.components.FrogTrophyBadgeThumbnail
+import com.example.ui.components.FrogStampArtwork
 import com.example.ui.components.LilyPadStagePodium
 import com.example.ui.components.ProfileAvatar
 import com.example.ui.components.WaterRippleProgressBar
@@ -385,32 +386,52 @@ fun SessionSummaryScreen(
                     }
                 }
 
-                // Frog achievements unlocked in this session
+                // Achievement Stamps unlocked in this session
                 if (summary.achievementsEarned.isNotEmpty()) {
                     item {
                         AmphibianSectionHeader(
-                            title = "New Frog Trophies Earned",
+                            title = "New Achievement Stamps Earned",
                             accent = SunnyAmber
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             items(summary.achievementsEarned, key = { it.id }) { ach ->
+                                val stamp = FrogStampCatalog.byId(ach.stampId)
+                                val borderColor = stamp?.let { Color(it.rarity.borderHex) } ?: SunnyAmber
                                 Surface(
                                     shape = RoundedCornerShape(18.dp),
                                     color = MaterialTheme.colorScheme.tertiaryContainer,
-                                    border = BorderStroke(1.2.dp, SunnyAmber.copy(alpha = 0.65f))
+                                    border = BorderStroke(1.4.dp, borderColor.copy(alpha = 0.75f))
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        FrogTrophyBadgeThumbnail(size = 30.dp)
+                                        if (stamp != null) {
+                                            FrogStampArtwork(
+                                                stamp = stamp,
+                                                collected = true,
+                                                duplicateCount = 1,
+                                                size = 44.dp,
+                                                animateEffects = false
+                                            )
+                                        }
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = ach.title,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = MaterialTheme.colorScheme.onTertiaryContainer
-                                        )
+                                        Column {
+                                            Text(
+                                                text = ach.title,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                                            )
+                                            if (stamp != null) {
+                                                Text(
+                                                    text = "${stamp.name} • +5 ★",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

@@ -693,7 +693,7 @@ fun HomeScreen(
 
                         PondHubTile(
                             title = "Stamp Book",
-                            subtitle = "$stampCount/${FrogStampCatalog.all.size} frogs",
+                            subtitle = "$stampCount/${FrogStampCatalog.all.size} stamps",
                             icon = Icons.Filled.Book,
                             iconBg = if (isDarkSurface) SunnyAmber.copy(alpha = 0.22f) else SunnyAmberSoft,
                             iconTint = if (isDarkSurface) FrogGold else SunnyAmberOnSoft,
@@ -751,7 +751,7 @@ fun HomeScreen(
 
                         PondHubTile(
                             title = "Pond Stats",
-                            subtitle = "${profile.bestStreak} streak • $achievementCount trophies",
+                            subtitle = "${profile.bestStreak} streak • ${profile.levelsCompleted} levels",
                             icon = Icons.Filled.BarChart,
                             iconBg = if (isDarkSurface) SproutEmerald.copy(alpha = 0.22f) else SproutEmeraldSoft,
                             iconTint = MaterialTheme.colorScheme.primary,

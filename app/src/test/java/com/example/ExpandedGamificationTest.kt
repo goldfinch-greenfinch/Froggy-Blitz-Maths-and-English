@@ -146,9 +146,9 @@ class ExpandedGamificationTest {
             }
         }
         assertTrue("Step 3 safe ~42%, got ${step3Safe.toDouble() / trials}", step3Safe.toDouble() / trials in 0.39..0.45)
-        assertTrue("Bonus extra gold should be ~35% of Step 3 wins", bonusGold.toDouble() / step3Safe in 0.31..0.39)
-        assertTrue("Bonus keys should be ~35% of Step 3 wins", bonusKeys.toDouble() / step3Safe in 0.31..0.39)
-        assertTrue("Bonus stamps should be ~18% of Step 3 wins", bonusStamps.toDouble() / step3Safe in 0.14..0.22)
+        assertTrue("Bonus extra gold should be ~28% of Step 3 wins", bonusGold.toDouble() / step3Safe in 0.24..0.32)
+        assertTrue("Bonus keys should be ~28% of Step 3 wins", bonusKeys.toDouble() / step3Safe in 0.24..0.32)
+        assertTrue("Bonus stamps should be ~32% of Step 3 wins", bonusStamps.toDouble() / step3Safe in 0.28..0.36)
         assertTrue("Bonus collectibles should be ~12% of Step 3 wins", bonusCollectibles.toDouble() / step3Safe in 0.09..0.15)
     }
 
@@ -278,11 +278,11 @@ class ExpandedGamificationTest {
     }
 
     @Test
-    fun frogCroakSynthesizerCoversAllThirtySixStampsWithDistinctNonSilentAudio() {
+    fun frogCroakSynthesizerCoversAllFortyStampsWithDistinctNonSilentAudio() {
         assertEquals(FrogStampCatalog.all.size, FrogCroakSynthesizer.allProfiles.size)
-        assertEquals(36, FrogCroakSynthesizer.allProfiles.size)
+        assertEquals(40, FrogCroakSynthesizer.allProfiles.size)
         val distinctIds = FrogCroakSynthesizer.allProfiles.map { it.stampId }.toSet()
-        assertEquals(36, distinctIds.size)
+        assertEquals(40, distinctIds.size)
 
         FrogStampCatalog.all.forEach { stamp ->
             val profile = FrogCroakSynthesizer.profileFor(stamp.id)

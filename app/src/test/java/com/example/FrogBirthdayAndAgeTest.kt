@@ -5,7 +5,9 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.audio.SoundEffectsPlayer
 import com.example.data.local.AppDatabase
+import com.example.data.local.AttemptLogEntity
 import com.example.data.local.ChildProfileEntity
+import com.example.data.local.SessionRecordEntity
 import com.example.data.local.frogLearningAgeMonths
 import com.example.data.local.parsedEquippedAccessories
 import com.example.data.local.parsedOwnedAccessories
@@ -18,6 +20,8 @@ import com.example.domain.gamification.FrogBirthdayGift
 import com.example.domain.gamification.FrogStampCatalog
 import com.example.domain.gamification.PetFoodCatalog
 import com.example.domain.gamification.PondCollectibleCatalog
+import com.example.domain.gamification.StampRarity
+import com.example.domain.gamification.StampSource
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -73,12 +77,22 @@ class FrogBirthdayAndAgeTest {
     }
 
     @Test
-    fun allSevenFrogBirthdayAchievementsExistInRegistry() {
+    fun allSevenFrogBirthdaysProduceMilestonesBonusStarsAndEncounterStamps() {
         for (year in FrogBirthdayEngine.BIRTHDAY_YEARS) {
-            val id = FrogBirthdayEngine.birthdayAchievementId(year)
-            val def = CurriculumRegistry.achievementById(id)
-            assertNotNull("Expected birthday achievement $id in CurriculumRegistry", def)
-            assertTrue(def!!.title.contains("${FrogBirthdayEngine.ordinalAge(year)}"))
+            val pending = FrogBirthdayEngine.createPendingBirthday(
+                ageYears = year,
+                ownedAccessoryIds = emptySet(),
+                ownedStampIds = emptySet(),
+                ownedCollectibleIds = emptySet(),
+                ownedFoodIds = emptySet(),
+                rng = Random(year)
+            )
+            assertTrue(pending.milestoneTitle.contains(FrogBirthdayEngine.ordinalAge(year)))
+            assertTrue(pending.milestoneSubtitle.isNotBlank())
+            assertEquals(FrogBirthdayEngine.BIRTHDAY_BONUS_STARS, pending.birthdayStarsBonus)
+            pending.giftOptions.filterIsInstance<FrogBirthdayGift.Stamp>().forEach { stampGift ->
+                assertEquals(StampSource.ENCOUNTER, stampGift.stamp.source)
+            }
         }
     }
 
@@ -169,8 +183,8 @@ class FrogBirthdayAndAgeTest {
             assertNotNull(foodResult)
             assertTrue(repo.getUnlockedPetFoods(created.id).any { it.foodId == food.id })
 
-            // 4. Apply a Stamp gift
-            val stamp = FrogStampCatalog.all.first()
+            // 4. Apply an Encounter Stamp gift (birthday balloons only drop encounter stamps)
+            val stamp = FrogStampCatalog.encounterStamps.first()
             val stampResult = repo.applyBirthdayGift(
                 profileId = created.id,
                 gift = FrogBirthdayGift.Stamp(stamp, isDuplicate = false, duplicateBonusStars = 0),
@@ -191,6 +205,59 @@ class FrogBirthdayAndAgeTest {
             assertEquals(starsBefore + 70, bundleResult!!.profile.stars)
             assertEquals(keysBefore + 2, bundleResult.profile.keys)
             assertEquals(9, bundleResult.profile.highestBirthdayAgeCelebrated)
+
+            // 6. Verify autosaveTurn atomically grants mapped Achievement Stamp AND evaluates Set Bonuses
+            val commonStamps = FrogStampCatalog.byRarity(StampRarity.COMMON)
+            val firstLeapAch = CurriculumRegistry.achievementById("first_correct")!!
+            val firstLeapStampId = firstLeapAch.stampId
+            // Pre-collect the other 9 Common stamps so unlocking first_correct completes the 10-stamp Common set!
+            commonStamps.filter { it.id != firstLeapStampId }.forEach { other ->
+                db.stampDao().upsertStamp(
+                    com.example.data.local.CollectedStampEntity(
+                        profileId = created.id,
+                        stampId = other.id,
+                        count = 1
+                    )
+                )
+            }
+            val latestProfile = repo.getProfile(created.id)!!
+            val progressItem = repo.getCategoryProgress(created.id).first()
+            val now = System.currentTimeMillis()
+            val turnResult = repo.autosaveTurn(
+                session = SessionRecordEntity(
+                    profileId = created.id,
+                    startedAt = now,
+                    endedAt = now,
+                    questionsCount = 1,
+                    correctCount = 1,
+                    bestStreak = 1,
+                    startMathsAgeMonths = latestProfile.mathsAgeMonths,
+                    endMathsAgeMonths = latestProfile.mathsAgeMonths
+                ),
+                updatedProgress = progressItem,
+                attempt = AttemptLogEntity(
+                    profileId = created.id,
+                    sessionId = 0L,
+                    categoryId = progressItem.categoryId,
+                    level = 1,
+                    relativeScale = 0.25,
+                    isCorrect = true,
+                    responseTimeMs = 1200L,
+                    masteryDelta = 6.0
+                ),
+                updatedProfile = latestProfile.copy(totalQuestionsAnswered = 1, totalCorrect = 1, levelsCompleted = 1),
+                unlockedAchievementIds = listOf(firstLeapAch.id),
+                categoryDiffs = emptyList()
+            )
+            assertNotNull(
+                "Unlocking first_correct achievement must atomically grant its mapped stamp ($firstLeapStampId)",
+                repo.getCollectedStamp(created.id, firstLeapStampId)
+            )
+            assertEquals(
+                "Completing the 10th Common stamp via achievement must trigger the Common Set Bonus",
+                listOf(StampRarity.COMMON),
+                turnResult.newlyCompletedSets.map { it.rarity }
+            )
         } finally {
             db.close()
         }
