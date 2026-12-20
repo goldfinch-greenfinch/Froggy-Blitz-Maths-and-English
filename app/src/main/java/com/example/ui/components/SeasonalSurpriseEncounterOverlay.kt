@@ -38,6 +38,10 @@ import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.LocalFlorist
+import androidx.compose.material.icons.filled.NightsStay
+import androidx.compose.material.icons.filled.Park
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -164,8 +168,11 @@ fun SeasonalSurpriseEncounterOverlay(
 
     val badgeIcon = when (season) {
         SeasonalEvent.VALENTINES, SeasonalEvent.HEART_AVERSARY -> Icons.Filled.Favorite
-        SeasonalEvent.CHRISTMAS -> Icons.Filled.Celebration
-        SeasonalEvent.EASTER -> Icons.Filled.AutoAwesome
+        SeasonalEvent.NEW_YEAR, SeasonalEvent.CHINESE_NEW_YEAR, SeasonalEvent.BONFIRE_NIGHT, SeasonalEvent.CHRISTMAS -> Icons.Filled.Celebration
+        SeasonalEvent.RAMADAN, SeasonalEvent.MID_AUTUMN, SeasonalEvent.WINTER_SOLSTICE -> Icons.Filled.NightsStay
+        SeasonalEvent.SUMMER_SOLSTICE, SeasonalEvent.SUMMER_CARNIVAL -> Icons.Filled.WbSunny
+        SeasonalEvent.HOLI, SeasonalEvent.DIWALI, SeasonalEvent.EASTER -> Icons.Filled.AutoAwesome
+        SeasonalEvent.ST_PATRICKS, SeasonalEvent.THANKSGIVING -> Icons.Filled.Park
         else -> Icons.Filled.CardGiftcard
     }
 

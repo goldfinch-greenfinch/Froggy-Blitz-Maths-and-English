@@ -158,52 +158,134 @@ enum class DevEncounterPreset(
         subtitle = "New-year Frog Birthday party + random free gift game",
         badgeTag = "BIRTHDAY"
     ),
-    SEASONAL_CHRISTMAS(
-        title = "Christmas Cracker",
-        subtitle = "Pull the festive British cracker for a BANG, frog joke & prize",
-        badgeTag = "XMAS"
+    SEASONAL_NEW_YEAR(
+        title = "New Year's Party Popper",
+        subtitle = "Pull the golden string for midnight confetti & a New Year prize",
+        badgeTag = "NEW YR"
     ),
-    SEASONAL_EASTER(
-        title = "Easter Surprise Egg",
-        subtitle = "Crack open the painted spring egg for a meadow surprise",
-        badgeTag = "EASTER"
+    SEASONAL_CHINESE_NEW_YEAR(
+        title = "Lucky Red Envelope",
+        subtitle = "Unseal the crimson & gold hongbao for Lunar New Year fortune",
+        badgeTag = "CNY"
     ),
     SEASONAL_VALENTINES(
         title = "Valentine's Love Letter",
         subtitle = "Unseal the ruby wax heart for a rosy pond note & prize",
         badgeTag = "LOVE"
     ),
+    SEASONAL_RAMADAN(
+        title = "Glowing Ramadan Lantern",
+        subtitle = "Light the brass fanoos lantern for moonlit starlight & prize",
+        badgeTag = "RAMADAN"
+    ),
+    SEASONAL_ST_PATRICKS(
+        title = "Lucky Pot of Gold",
+        subtitle = "Peek in the shamrock cauldron at rainbow's end for golden luck",
+        badgeTag = "CLOVER"
+    ),
+    SEASONAL_HOLI(
+        title = "Holi Colour Powder Pot",
+        subtitle = "Burst the spring festival pot in vibrant rainbow gulal clouds",
+        badgeTag = "HOLI"
+    ),
+    SEASONAL_EASTER(
+        title = "Easter Surprise Egg",
+        subtitle = "Crack open the painted spring egg for a meadow surprise",
+        badgeTag = "EASTER"
+    ),
+    SEASONAL_SUMMER_SOLSTICE(
+        title = "Midsummer Sunburst Dial",
+        subtitle = "Spin the golden sundial to awaken longest-day solstice magic",
+        badgeTag = "SOLSTICE"
+    ),
     SEASONAL_HEART_AVERSARY(
         title = "Heart-aversary Keepsake Box",
         subtitle = "Untie the golden ribbon & lift the twin-heart keepsake lid",
         badgeTag = "HEART"
     ),
+    SEASONAL_SUMMER_CARNIVAL(
+        title = "Beach Treasure Shell",
+        subtitle = "Open the coral scallop shell for a shining seaside pearl & prize",
+        badgeTag = "SUMMER"
+    ),
+    SEASONAL_MID_AUTUMN(
+        title = "Golden Mooncake Tin",
+        subtitle = "Lift the jade mooncake tin lid beneath the full harvest moon",
+        badgeTag = "MOON"
+    ),
     SEASONAL_HALLOWEEN(
         title = "Trick-or-Treat Pumpkin",
         subtitle = "Lift the glowing jack-o'-lantern lid for a spooky pond treat",
         badgeTag = "SPOOKY"
+    ),
+    SEASONAL_BONFIRE_NIGHT(
+        title = "Bonfire Crackle Rocket",
+        subtitle = "Launch the striped firework rocket for a 5 Nov sky burst",
+        badgeTag = "BONFIRE"
+    ),
+    SEASONAL_DIWALI(
+        title = "Glowing Diwali Diya",
+        subtitle = "Kindle the painted clay diya lamp for Festival of Lights joy",
+        badgeTag = "DIWALI"
+    ),
+    SEASONAL_THANKSGIVING(
+        title = "Harvest Cornucopia Basket",
+        subtitle = "Spill autumn harvest treats & maple leaves from the basket",
+        badgeTag = "HARVEST"
+    ),
+    SEASONAL_WINTER_SOLSTICE(
+        title = "Aurora Crystal Snow Globe",
+        subtitle = "Shake the frosted crystal globe to summon northern lights",
+        badgeTag = "AURORA"
+    ),
+    SEASONAL_CHRISTMAS(
+        title = "Christmas Cracker",
+        subtitle = "Pull the festive British cracker for a BANG, frog joke & prize",
+        badgeTag = "XMAS"
     );
 
-    fun createFreshEncounter(bestScore: Int = 0): WorldEncounter = when (this) {
-        SLOT_MACHINE -> WorldEncounter.SlotMachine()
-        CHEST_WOODEN -> WorldEncounter.TreasureChest(tier = ChestTier.WOODEN)
-        CHEST_EMERALD -> WorldEncounter.TreasureChest(tier = ChestTier.EMERALD)
-        CHEST_ROYAL -> WorldEncounter.TreasureChest(tier = ChestTier.ROYAL)
-        LUCKY_LILY_PADS -> WorldEncounter.LuckyLilyPads(
-            pads = WorldEncounterEngine.generateLuckyLilyPads(ownedStampIds = emptySet())
-        )
-        RISK_OR_KEEP_HOP -> WorldEncounter.RiskOrKeepHop()
-        FLY_FRENZY -> WorldEncounter.FlyFrenzy(bestScore = bestScore)
-        FROGSPAWN_DEFENCE -> WorldEncounter.FrogspawnDefence(bestScore = bestScore)
-        TADPOLE_DASH -> WorldEncounter.TadpoleDash(bestScore = bestScore)
-        CROAK_CHORUS -> WorldEncounter.CroakChorus(bestScore = bestScore)
-        TADPOLE_WHEEL -> WorldEncounter.TadpoleWheel(streakMilestone = 15)
-        BIRTHDAY_BALLOON_POP -> WorldEncounter.SlotMachine()
-        SEASONAL_CHRISTMAS -> WorldEncounter.SeasonalSurprise(season = SeasonalEvent.CHRISTMAS)
-        SEASONAL_EASTER -> WorldEncounter.SeasonalSurprise(season = SeasonalEvent.EASTER)
-        SEASONAL_VALENTINES -> WorldEncounter.SeasonalSurprise(season = SeasonalEvent.VALENTINES)
-        SEASONAL_HEART_AVERSARY -> WorldEncounter.SeasonalSurprise(season = SeasonalEvent.HEART_AVERSARY)
-        SEASONAL_HALLOWEEN -> WorldEncounter.SeasonalSurprise(season = SeasonalEvent.HALLOWEEN)
+    fun seasonalEventOrNull(): SeasonalEvent? = when (this) {
+        SEASONAL_NEW_YEAR -> SeasonalEvent.NEW_YEAR
+        SEASONAL_CHINESE_NEW_YEAR -> SeasonalEvent.CHINESE_NEW_YEAR
+        SEASONAL_VALENTINES -> SeasonalEvent.VALENTINES
+        SEASONAL_RAMADAN -> SeasonalEvent.RAMADAN
+        SEASONAL_ST_PATRICKS -> SeasonalEvent.ST_PATRICKS
+        SEASONAL_HOLI -> SeasonalEvent.HOLI
+        SEASONAL_EASTER -> SeasonalEvent.EASTER
+        SEASONAL_SUMMER_SOLSTICE -> SeasonalEvent.SUMMER_SOLSTICE
+        SEASONAL_HEART_AVERSARY -> SeasonalEvent.HEART_AVERSARY
+        SEASONAL_SUMMER_CARNIVAL -> SeasonalEvent.SUMMER_CARNIVAL
+        SEASONAL_MID_AUTUMN -> SeasonalEvent.MID_AUTUMN
+        SEASONAL_HALLOWEEN -> SeasonalEvent.HALLOWEEN
+        SEASONAL_BONFIRE_NIGHT -> SeasonalEvent.BONFIRE_NIGHT
+        SEASONAL_DIWALI -> SeasonalEvent.DIWALI
+        SEASONAL_THANKSGIVING -> SeasonalEvent.THANKSGIVING
+        SEASONAL_WINTER_SOLSTICE -> SeasonalEvent.WINTER_SOLSTICE
+        SEASONAL_CHRISTMAS -> SeasonalEvent.CHRISTMAS
+        else -> null
+    }
+
+    fun createFreshEncounter(bestScore: Int = 0): WorldEncounter {
+        seasonalEventOrNull()?.let { season ->
+            return WorldEncounter.SeasonalSurprise(season = season)
+        }
+        return when (this) {
+            SLOT_MACHINE -> WorldEncounter.SlotMachine()
+            CHEST_WOODEN -> WorldEncounter.TreasureChest(tier = ChestTier.WOODEN)
+            CHEST_EMERALD -> WorldEncounter.TreasureChest(tier = ChestTier.EMERALD)
+            CHEST_ROYAL -> WorldEncounter.TreasureChest(tier = ChestTier.ROYAL)
+            LUCKY_LILY_PADS -> WorldEncounter.LuckyLilyPads(
+                pads = WorldEncounterEngine.generateLuckyLilyPads(ownedStampIds = emptySet())
+            )
+            RISK_OR_KEEP_HOP -> WorldEncounter.RiskOrKeepHop()
+            FLY_FRENZY -> WorldEncounter.FlyFrenzy(bestScore = bestScore)
+            FROGSPAWN_DEFENCE -> WorldEncounter.FrogspawnDefence(bestScore = bestScore)
+            TADPOLE_DASH -> WorldEncounter.TadpoleDash(bestScore = bestScore)
+            CROAK_CHORUS -> WorldEncounter.CroakChorus(bestScore = bestScore)
+            TADPOLE_WHEEL -> WorldEncounter.TadpoleWheel(streakMilestone = 15)
+            BIRTHDAY_BALLOON_POP -> WorldEncounter.SlotMachine()
+            else -> WorldEncounter.SlotMachine()
+        }
     }
 
     fun miniGameIdOrNull(): MiniGameId? = when (this) {
@@ -614,30 +696,23 @@ fun DevEncounterJumpDialog(
             ) {
                 itemsIndexed(presets, key = { _, p -> p.name }) { idx, preset ->
                     val isCurrent = idx == currentIndex
-                    val chipBg = when (preset) {
-                        DevEncounterPreset.CHEST_WOODEN,
-                        DevEncounterPreset.CHEST_EMERALD,
-                        DevEncounterPreset.CHEST_ROYAL -> SunnyAmberSoft
-                        DevEncounterPreset.SLOT_MACHINE,
-                        DevEncounterPreset.TADPOLE_WHEEL -> BerryPlumSoft
-                        DevEncounterPreset.SEASONAL_CHRISTMAS -> Color(SeasonalEvent.CHRISTMAS.badgeBgHex)
-                        DevEncounterPreset.SEASONAL_EASTER -> Color(SeasonalEvent.EASTER.badgeBgHex)
-                        DevEncounterPreset.SEASONAL_VALENTINES -> Color(SeasonalEvent.VALENTINES.badgeBgHex)
-                        DevEncounterPreset.SEASONAL_HEART_AVERSARY -> Color(SeasonalEvent.HEART_AVERSARY.badgeBgHex)
-                        DevEncounterPreset.SEASONAL_HALLOWEEN -> Color(SeasonalEvent.HALLOWEEN.badgeBgHex)
+                    val seasonalEvent = preset.seasonalEventOrNull()
+                    val chipBg = when {
+                        seasonalEvent != null -> Color(seasonalEvent.badgeBgHex)
+                        preset == DevEncounterPreset.CHEST_WOODEN ||
+                            preset == DevEncounterPreset.CHEST_EMERALD ||
+                            preset == DevEncounterPreset.CHEST_ROYAL -> SunnyAmberSoft
+                        preset == DevEncounterPreset.SLOT_MACHINE ||
+                            preset == DevEncounterPreset.TADPOLE_WHEEL -> BerryPlumSoft
                         else -> SproutEmeraldSoft
                     }
-                    val chipFg = when (preset) {
-                        DevEncounterPreset.CHEST_WOODEN,
-                        DevEncounterPreset.CHEST_EMERALD,
-                        DevEncounterPreset.CHEST_ROYAL -> SunnyAmberOnSoft
-                        DevEncounterPreset.SLOT_MACHINE,
-                        DevEncounterPreset.TADPOLE_WHEEL -> BerryPlumOnSoft
-                        DevEncounterPreset.SEASONAL_CHRISTMAS -> Color(SeasonalEvent.CHRISTMAS.badgeTextHex)
-                        DevEncounterPreset.SEASONAL_EASTER -> Color(SeasonalEvent.EASTER.badgeTextHex)
-                        DevEncounterPreset.SEASONAL_VALENTINES -> Color(SeasonalEvent.VALENTINES.badgeTextHex)
-                        DevEncounterPreset.SEASONAL_HEART_AVERSARY -> Color(SeasonalEvent.HEART_AVERSARY.badgeTextHex)
-                        DevEncounterPreset.SEASONAL_HALLOWEEN -> Color(SeasonalEvent.HALLOWEEN.badgeTextHex)
+                    val chipFg = when {
+                        seasonalEvent != null -> Color(seasonalEvent.badgeTextHex)
+                        preset == DevEncounterPreset.CHEST_WOODEN ||
+                            preset == DevEncounterPreset.CHEST_EMERALD ||
+                            preset == DevEncounterPreset.CHEST_ROYAL -> SunnyAmberOnSoft
+                        preset == DevEncounterPreset.SLOT_MACHINE ||
+                            preset == DevEncounterPreset.TADPOLE_WHEEL -> BerryPlumOnSoft
                         else -> SproutEmeraldOnSoft
                     }
 

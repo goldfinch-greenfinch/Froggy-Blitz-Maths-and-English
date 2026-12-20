@@ -1529,6 +1529,11 @@ internal fun DevSeasonalEventsShowcase() {
         season.biomeId?.let { PondCollectibleCatalog.biomeById(it) }
             ?: PondCollectibleCatalog.biomes.first()
     }
+    val seasonalGear = remember(season) { AccessoryCatalog.seasonalAccessoriesFor(season) }
+    val fullSeasonalEquipped = remember(seasonalGear) {
+        seasonalGear.fold(EquippedAccessories.EMPTY) { acc, item -> acc.withEquipped(item) }
+    }
+    var equipped by remember(season) { mutableStateOf(fullSeasonalEquipped) }
     val frogAppearance = remember { FrogAppearance.starterPresets.first().second }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -1550,7 +1555,7 @@ internal fun DevSeasonalEventsShowcase() {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(18.dp),
+                        .padding(14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -1560,7 +1565,7 @@ internal fun DevSeasonalEventsShowcase() {
                         border = BorderStroke(2.dp, Color(season.accentHex))
                     ) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
@@ -1585,8 +1590,8 @@ internal fun DevSeasonalEventsShowcase() {
                     ) {
                         ModularFrogCanvas(
                             appearance = frogAppearance,
-                            equipped = EquippedAccessories.EMPTY,
-                            modifier = Modifier.size(136.dp),
+                            equipped = equipped,
+                            modifier = Modifier.size(144.dp),
                             showLilyPad = true,
                             animateIdle = true
                         )
@@ -1594,7 +1599,7 @@ internal fun DevSeasonalEventsShowcase() {
                             Surface(
                                 onClick = { previewOpened = !previewOpened },
                                 shape = RoundedCornerShape(20.dp),
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
                                 border = BorderStroke(1.5.dp, Color(season.accentHex))
                             ) {
                                 Column(
@@ -1617,24 +1622,61 @@ internal fun DevSeasonalEventsShowcase() {
                         }
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                        border = BorderStroke(1.2.dp, Color(season.accentHex))
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        val encounterLabel = if (season.isActiveHoliday) {
-                            "  •  Encounter: ${SeasonalEncounterEngine.specFor(season).gameTitle}"
-                        } else {
-                            ""
+                        if (seasonalGear.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                            ) {
+                                seasonalGear.forEach { acc ->
+                                    val isWorn = equipped.isEquipped(acc.id)
+                                    Surface(
+                                        onClick = { equipped = equipped.toggle(acc) },
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (isWorn) Color(season.badgeBgHex) else MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                                        border = BorderStroke(
+                                            1.4.dp,
+                                            if (isWorn) Color(season.accentHex) else MaterialTheme.colorScheme.outlineVariant
+                                        )
+                                    ) {
+                                        Text(
+                                            text = "${if (isWorn) "✓ " else ""}${acc.name}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isWorn) Color(season.badgeTextHex) else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
-                        Text(
-                            text = "Biome: ${biome.name}$encounterLabel",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
+
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                            border = BorderStroke(1.2.dp, Color(season.accentHex))
+                        ) {
+                            val encounterLabel = if (season.isActiveHoliday) {
+                                "  •  Minigame: ${SeasonalEncounterEngine.specFor(season).gameTitle}"
+                            } else {
+                                ""
+                            }
+                            Text(
+                                text = "Biome: ${biome.name}$encounterLabel",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                            )
+                        }
                     }
                 }
             }

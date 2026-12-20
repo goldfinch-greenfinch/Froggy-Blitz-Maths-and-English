@@ -329,7 +329,7 @@ fun PondBiomeBackdrop(
                         drawCircle(Color.White.copy(alpha = a), r, Offset(sx, sy))
                     }
                 }
-                else -> {
+                else -> if (!drawGlobalSeasonalBiomeBackdrop(biome.id, phase, glowPulse, alphaScale, topColor)) {
                     // Classic Sunny Lily Pond: warm sunbeam glow + gentle pond ripples + corner lily pads
                     drawCircle(
                         brush = Brush.radialGradient(
@@ -1015,7 +1015,7 @@ fun PondBiomePreviewSwatch(
                         drawCircle(Color.White, r * 0.07f, Offset(c.x + pt.x * r, c.y + pt.y * r))
                     }
                 }
-                else -> {
+                else -> if (!drawGlobalSeasonalBiomeSwatch(biome.id, c, r, Color(biome.topBgHex))) {
                     // Classic Sunny Lily Pond: warm sunbeam, rolling green hills, bright water & lotus lily pad
                     drawCircle(Color(0xFFFFE57F), r * 0.28f, Offset(c.x + r * 0.42f, c.y - r * 0.40f))
                     drawOval(Color(0xFF81D8A5), Offset(c.x - r * 1.0f, c.y + r * 0.02f), Size(r * 1.5f, r * 0.75f))

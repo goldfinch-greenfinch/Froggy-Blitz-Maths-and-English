@@ -2,6 +2,7 @@ package com.example
 
 import com.example.domain.curriculum.CurriculumRegistry
 import com.example.domain.curriculum.Subject
+import com.example.domain.gamification.SeasonalCalendar
 import com.example.domain.gamification.WorldEncounter
 import com.example.ui.dev.DevEncounterPreset
 import com.example.ui.dev.DevEnvironment
@@ -118,22 +119,18 @@ class DevSamplerTest {
         assertEquals(listOf(DevQaMode.CATEGORIES, DevQaMode.ENCOUNTERS, DevQaMode.VISUALS), DevQaMode.entries)
 
         val encounters = DevEncounterPreset.entries
-        assertEquals(17, encounters.size)
+        assertEquals(29, encounters.size)
         assertTrue(DevEncounterPreset.FLY_FRENZY in encounters)
         assertTrue(DevEncounterPreset.FROGSPAWN_DEFENCE in encounters)
         assertTrue(DevEncounterPreset.TADPOLE_DASH in encounters)
         assertTrue(DevEncounterPreset.CROAK_CHORUS in encounters)
         assertTrue(DevEncounterPreset.BIRTHDAY_BALLOON_POP in encounters)
-        assertTrue(DevEncounterPreset.SEASONAL_CHRISTMAS in encounters)
-        assertTrue(DevEncounterPreset.SEASONAL_EASTER in encounters)
-        assertTrue(DevEncounterPreset.SEASONAL_VALENTINES in encounters)
-        assertTrue(DevEncounterPreset.SEASONAL_HEART_AVERSARY in encounters)
-        assertTrue(DevEncounterPreset.SEASONAL_HALLOWEEN in encounters)
-        assertTrue(DevEncounterPreset.SEASONAL_CHRISTMAS.createFreshEncounter() is WorldEncounter.SeasonalSurprise)
-        assertTrue(DevEncounterPreset.SEASONAL_EASTER.createFreshEncounter() is WorldEncounter.SeasonalSurprise)
-        assertTrue(DevEncounterPreset.SEASONAL_VALENTINES.createFreshEncounter() is WorldEncounter.SeasonalSurprise)
-        assertTrue(DevEncounterPreset.SEASONAL_HEART_AVERSARY.createFreshEncounter() is WorldEncounter.SeasonalSurprise)
-        assertTrue(DevEncounterPreset.SEASONAL_HALLOWEEN.createFreshEncounter() is WorldEncounter.SeasonalSurprise)
+        val coveredSeasons = encounters.mapNotNull { it.seasonalEventOrNull() }.toSet()
+        assertEquals(SeasonalCalendar.holidaySeasons.toSet(), coveredSeasons)
+        encounters.filter { it.seasonalEventOrNull() != null }.forEach { preset ->
+            val encounter = preset.createFreshEncounter()
+            assertTrue("Expected SeasonalSurprise for ${preset.name}", encounter is WorldEncounter.SeasonalSurprise)
+        }
         assertTrue(DevEncounterPreset.BIRTHDAY_BALLOON_POP.createFreshBirthday() != null)
         assertTrue(encounters.none { it.name.contains("PLINKO", ignoreCase = true) })
         encounters.forEach { preset ->

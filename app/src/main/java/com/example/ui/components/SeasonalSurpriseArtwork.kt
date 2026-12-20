@@ -61,11 +61,23 @@ fun SeasonalSurpriseArtwork(
         )
 
         when (season) {
-            SeasonalEvent.CHRISTMAS, SeasonalEvent.NONE -> drawChristmasCracker(p, phase, w, h, cx, cy)
-            SeasonalEvent.EASTER -> drawEasterSurpriseEgg(p, phase, w, h, cx, cy)
+            SeasonalEvent.NEW_YEAR -> drawNewYearPartyPopper(p, phase, w, h, cx, cy)
+            SeasonalEvent.CHINESE_NEW_YEAR -> drawChineseNewYearEnvelope(p, phase, w, h, cx, cy)
             SeasonalEvent.VALENTINES -> drawValentinesLoveLetter(p, phase, w, h, cx, cy)
+            SeasonalEvent.RAMADAN -> drawRamadanLantern(p, phase, w, h, cx, cy)
+            SeasonalEvent.ST_PATRICKS -> drawStPatricksPotOfGold(p, phase, w, h, cx, cy)
+            SeasonalEvent.HOLI -> drawHoliColourPot(p, phase, w, h, cx, cy)
+            SeasonalEvent.EASTER -> drawEasterSurpriseEgg(p, phase, w, h, cx, cy)
+            SeasonalEvent.SUMMER_SOLSTICE -> drawSummerSolsticeSundial(p, phase, w, h, cx, cy)
             SeasonalEvent.HEART_AVERSARY -> drawHeartAversaryKeepsakeBox(p, phase, w, h, cx, cy)
+            SeasonalEvent.SUMMER_CARNIVAL -> drawSummerCarnivalShell(p, phase, w, h, cx, cy)
+            SeasonalEvent.MID_AUTUMN -> drawMidAutumnMooncakeTin(p, phase, w, h, cx, cy)
             SeasonalEvent.HALLOWEEN -> drawHalloweenPumpkin(p, phase, w, h, cx, cy)
+            SeasonalEvent.BONFIRE_NIGHT -> drawBonfireCrackleRocket(p, phase, w, h, cx, cy)
+            SeasonalEvent.DIWALI -> drawDiwaliDiyaLamp(p, phase, w, h, cx, cy)
+            SeasonalEvent.THANKSGIVING -> drawThanksgivingCornucopia(p, phase, w, h, cx, cy)
+            SeasonalEvent.WINTER_SOLSTICE -> drawWinterSolsticeSnowGlobe(p, phase, w, h, cx, cy)
+            SeasonalEvent.CHRISTMAS, SeasonalEvent.NONE -> drawChristmasCracker(p, phase, w, h, cx, cy)
         }
     }
 }
@@ -80,10 +92,22 @@ private fun DrawScope.drawSeasonalBackdropAura(
     val cx = w * 0.5f
     val cy = h * 0.50f
     val glowColor = when (season) {
+        SeasonalEvent.NEW_YEAR -> Color(0xFFFFD54F)
+        SeasonalEvent.CHINESE_NEW_YEAR -> Color(0xFFFF8A65)
         SeasonalEvent.VALENTINES -> Color(0xFFFF80AB)
+        SeasonalEvent.RAMADAN -> Color(0xFFFFE082)
+        SeasonalEvent.ST_PATRICKS -> Color(0xFF69F0AE)
+        SeasonalEvent.HOLI -> Color(0xFFFF80AB)
         SeasonalEvent.EASTER -> Color(0xFFD1B3FF)
+        SeasonalEvent.SUMMER_SOLSTICE -> Color(0xFFFFD54F)
         SeasonalEvent.HEART_AVERSARY -> Color(0xFFFFD166)
+        SeasonalEvent.SUMMER_CARNIVAL -> Color(0xFF4DD0E1)
+        SeasonalEvent.MID_AUTUMN -> Color(0xFFFFCA28)
         SeasonalEvent.HALLOWEEN -> Color(0xFFFF9F1C)
+        SeasonalEvent.BONFIRE_NIGHT -> Color(0xFFFF7043)
+        SeasonalEvent.DIWALI -> Color(0xFFFFB74D)
+        SeasonalEvent.THANKSGIVING -> Color(0xFFFFAB40)
+        SeasonalEvent.WINTER_SOLSTICE -> Color(0xFF40E0D0)
         SeasonalEvent.CHRISTMAS, SeasonalEvent.NONE -> Color(0xFFFFD54F)
     }
     val secondaryColor = Color(season.secondaryHex)
@@ -755,7 +779,7 @@ private fun DrawScope.drawHalloweenPumpkin(
     }
 }
 
-private fun DrawScope.drawSeasonalSparkle(center: Offset, radius: Float, color: Color) {
+internal fun DrawScope.drawSeasonalSparkle(center: Offset, radius: Float, color: Color) {
     val path = Path().apply {
         moveTo(center.x, center.y - radius)
         quadraticTo(center.x, center.y, center.x + radius, center.y)
@@ -786,7 +810,7 @@ private fun DrawScope.drawHeartShape(center: Offset, sizePx: Float, color: Color
     drawPath(path, color = color)
 }
 
-private fun DrawScope.drawMiniFlower(center: Offset, petalColor: Color, centerColor: Color) {
+internal fun DrawScope.drawMiniFlower(center: Offset, petalColor: Color, centerColor: Color) {
     val r = 4.2.dp.toPx()
     for (i in 0 until 5) {
         val a = (i * 72.0) * PI / 180.0

@@ -272,7 +272,7 @@ internal fun DrawScope.drawSeasonalFrontAccessory(
             return true
         }
     }
-    return false
+    return drawGlobalSeasonalFrontAccessory(accessoryId, a, anim)
 }
 
 /**
@@ -340,7 +340,7 @@ internal fun DrawScope.drawSeasonalBackAccessory(
             return true
         }
     }
-    return false
+    return drawGlobalSeasonalBackAccessory(accessoryId, a, anim)
 }
 
 /**
@@ -473,5 +473,5 @@ internal fun DrawScope.drawSeasonalHeldAccessory(
             return true
         }
     }
-    return false
+    return drawGlobalSeasonalHeldAccessory(accessoryId, a, anim)
 }

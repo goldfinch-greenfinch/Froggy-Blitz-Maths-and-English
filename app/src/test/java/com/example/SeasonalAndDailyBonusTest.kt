@@ -33,46 +33,110 @@ class SeasonalAndDailyBonusTest {
 
     @Test
     fun ukSeasonalCalendarResolvesAllHolidaysIncludingHeartAversary() {
-        // Valentine's Day (1–18 Feb)
-        assertEquals(SeasonalEvent.VALENTINES, SeasonalCalendar.seasonFor(2, 1))
+        // New Year's Eve & New Year (27 Dec – 6 Jan)
+        assertEquals(SeasonalEvent.NEW_YEAR, SeasonalCalendar.seasonFor(12, 27))
+        assertEquals(SeasonalEvent.NEW_YEAR, SeasonalCalendar.seasonFor(12, 31))
+        assertEquals(SeasonalEvent.NEW_YEAR, SeasonalCalendar.seasonFor(1, 1))
+        assertEquals(SeasonalEvent.NEW_YEAR, SeasonalCalendar.seasonFor(1, 6))
+        assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(1, 7))
+
+        // Chinese New Year (19 Jan – 5 Feb)
+        assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(1, 18))
+        assertEquals(SeasonalEvent.CHINESE_NEW_YEAR, SeasonalCalendar.seasonFor(1, 19))
+        assertEquals(SeasonalEvent.CHINESE_NEW_YEAR, SeasonalCalendar.seasonFor(2, 1))
+        assertEquals(SeasonalEvent.CHINESE_NEW_YEAR, SeasonalCalendar.seasonFor(2, 5))
+
+        // Valentine's Day (6–18 Feb)
+        assertEquals(SeasonalEvent.VALENTINES, SeasonalCalendar.seasonFor(2, 6))
         assertEquals(SeasonalEvent.VALENTINES, SeasonalCalendar.seasonFor(2, 14))
         assertEquals(SeasonalEvent.VALENTINES, SeasonalCalendar.seasonFor(2, 18))
-        assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(2, 19))
 
-        // UK Easter Spring (20 Mar – 25 Apr)
-        assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(3, 19))
-        assertEquals(SeasonalEvent.EASTER, SeasonalCalendar.seasonFor(3, 20))
+        // Ramadan (19 Feb – 10 Mar)
+        assertEquals(SeasonalEvent.RAMADAN, SeasonalCalendar.seasonFor(2, 19))
+        assertEquals(SeasonalEvent.RAMADAN, SeasonalCalendar.seasonFor(3, 1))
+        assertEquals(SeasonalEvent.RAMADAN, SeasonalCalendar.seasonFor(3, 10))
+
+        // St. Patrick's Day (11–19 Mar)
+        assertEquals(SeasonalEvent.ST_PATRICKS, SeasonalCalendar.seasonFor(3, 11))
+        assertEquals(SeasonalEvent.ST_PATRICKS, SeasonalCalendar.seasonFor(3, 17))
+        assertEquals(SeasonalEvent.ST_PATRICKS, SeasonalCalendar.seasonFor(3, 19))
+
+        // Holi & Spring Equinox (20–26 Mar)
+        assertEquals(SeasonalEvent.HOLI, SeasonalCalendar.seasonFor(3, 20))
+        assertEquals(SeasonalEvent.HOLI, SeasonalCalendar.seasonFor(3, 26))
+
+        // UK Easter Spring (27 Mar – 25 Apr)
+        assertEquals(SeasonalEvent.EASTER, SeasonalCalendar.seasonFor(3, 27))
         assertEquals(SeasonalEvent.EASTER, SeasonalCalendar.seasonFor(4, 10))
         assertEquals(SeasonalEvent.EASTER, SeasonalCalendar.seasonFor(4, 25))
         assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(4, 26))
 
+        // Summer Solstice (10–19 Jun)
+        assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(6, 9))
+        assertEquals(SeasonalEvent.SUMMER_SOLSTICE, SeasonalCalendar.seasonFor(6, 10))
+        assertEquals(SeasonalEvent.SUMMER_SOLSTICE, SeasonalCalendar.seasonFor(6, 19))
+
         // Heart-aversary (End of June: 20–30 June)
-        assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(6, 19))
         assertEquals(SeasonalEvent.HEART_AVERSARY, SeasonalCalendar.seasonFor(6, 20))
         assertEquals(SeasonalEvent.HEART_AVERSARY, SeasonalCalendar.seasonFor(6, 27))
         assertEquals(SeasonalEvent.HEART_AVERSARY, SeasonalCalendar.seasonFor(6, 30))
         assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(7, 1))
+
+        // Summer Carnival (20 Jul – 10 Aug)
+        assertEquals(SeasonalEvent.SUMMER_CARNIVAL, SeasonalCalendar.seasonFor(7, 20))
+        assertEquals(SeasonalEvent.SUMMER_CARNIVAL, SeasonalCalendar.seasonFor(8, 10))
+        assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(8, 11))
+
+        // Mid-Autumn Moon Festival (18–30 Sep)
+        assertEquals(SeasonalEvent.MID_AUTUMN, SeasonalCalendar.seasonFor(9, 18))
+        assertEquals(SeasonalEvent.MID_AUTUMN, SeasonalCalendar.seasonFor(9, 25))
+        assertEquals(SeasonalEvent.MID_AUTUMN, SeasonalCalendar.seasonFor(9, 30))
+        assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(10, 1))
 
         // Halloween (15 Oct – 2 Nov)
         assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(10, 14))
         assertEquals(SeasonalEvent.HALLOWEEN, SeasonalCalendar.seasonFor(10, 15))
         assertEquals(SeasonalEvent.HALLOWEEN, SeasonalCalendar.seasonFor(10, 31))
         assertEquals(SeasonalEvent.HALLOWEEN, SeasonalCalendar.seasonFor(11, 2))
-        assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(11, 3))
 
-        // Christmas & New Year Frost (1 Dec – 5 Jan)
-        assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(11, 30))
+        // Bonfire Night (3–6 Nov)
+        assertEquals(SeasonalEvent.BONFIRE_NIGHT, SeasonalCalendar.seasonFor(11, 3))
+        assertEquals(SeasonalEvent.BONFIRE_NIGHT, SeasonalCalendar.seasonFor(11, 5))
+        assertEquals(SeasonalEvent.BONFIRE_NIGHT, SeasonalCalendar.seasonFor(11, 6))
+
+        // Diwali (7–16 Nov)
+        assertEquals(SeasonalEvent.DIWALI, SeasonalCalendar.seasonFor(11, 7))
+        assertEquals(SeasonalEvent.DIWALI, SeasonalCalendar.seasonFor(11, 12))
+        assertEquals(SeasonalEvent.DIWALI, SeasonalCalendar.seasonFor(11, 16))
+
+        // Thanksgiving (17–30 Nov)
+        assertEquals(SeasonalEvent.THANKSGIVING, SeasonalCalendar.seasonFor(11, 17))
+        assertEquals(SeasonalEvent.THANKSGIVING, SeasonalCalendar.seasonFor(11, 26))
+        assertEquals(SeasonalEvent.THANKSGIVING, SeasonalCalendar.seasonFor(11, 30))
+
+        // Christmas (1–19 Dec & 23–26 Dec) & Winter Solstice (20–22 Dec)
         assertEquals(SeasonalEvent.CHRISTMAS, SeasonalCalendar.seasonFor(12, 1))
+        assertEquals(SeasonalEvent.CHRISTMAS, SeasonalCalendar.seasonFor(12, 19))
+        assertEquals(SeasonalEvent.WINTER_SOLSTICE, SeasonalCalendar.seasonFor(12, 20))
+        assertEquals(SeasonalEvent.WINTER_SOLSTICE, SeasonalCalendar.seasonFor(12, 21))
+        assertEquals(SeasonalEvent.WINTER_SOLSTICE, SeasonalCalendar.seasonFor(12, 22))
+        assertEquals(SeasonalEvent.CHRISTMAS, SeasonalCalendar.seasonFor(12, 23))
         assertEquals(SeasonalEvent.CHRISTMAS, SeasonalCalendar.seasonFor(12, 25))
-        assertEquals(SeasonalEvent.CHRISTMAS, SeasonalCalendar.seasonFor(1, 1))
-        assertEquals(SeasonalEvent.CHRISTMAS, SeasonalCalendar.seasonFor(1, 5))
-        assertEquals(SeasonalEvent.NONE, SeasonalCalendar.seasonFor(1, 6))
+        assertEquals(SeasonalEvent.CHRISTMAS, SeasonalCalendar.seasonFor(12, 26))
     }
 
     @Test
     fun everyUkHolidayHasSeasonalBiomeAndThreeAccessoriesAndAutoUnlocksInSeason() {
-        assertEquals(5, SeasonalCalendar.holidaySeasons.size)
+        assertEquals(17, SeasonalCalendar.holidaySeasons.size)
         assertTrue(SeasonalEvent.HEART_AVERSARY in SeasonalCalendar.holidaySeasons)
+        assertTrue(SeasonalEvent.ST_PATRICKS in SeasonalCalendar.holidaySeasons)
+        assertTrue(SeasonalEvent.CHINESE_NEW_YEAR in SeasonalCalendar.holidaySeasons)
+        assertTrue(SeasonalEvent.NEW_YEAR in SeasonalCalendar.holidaySeasons)
+        assertTrue(SeasonalEvent.WINTER_SOLSTICE in SeasonalCalendar.holidaySeasons)
+        assertTrue(SeasonalEvent.SUMMER_SOLSTICE in SeasonalCalendar.holidaySeasons)
+        assertTrue(SeasonalEvent.THANKSGIVING in SeasonalCalendar.holidaySeasons)
+        assertTrue(SeasonalEvent.DIWALI in SeasonalCalendar.holidaySeasons)
+        assertTrue(SeasonalEvent.RAMADAN in SeasonalCalendar.holidaySeasons)
 
         for (season in SeasonalCalendar.holidaySeasons) {
             val biome = PondCollectibleCatalog.seasonalBiomeFor(season)
@@ -116,9 +180,14 @@ class SeasonalAndDailyBonusTest {
                 PondCollectibleCatalog.biomeById(PondCollectibleCatalog.EXPLICIT_DEFAULT_BIOME_ID).id
             )
 
-            // Every season has 3 festive accessories
+            // Every season has 3 festive accessories across 3 distinct slots so a frog can wear all 3 at once
             val seasonalGear = AccessoryCatalog.seasonalAccessoriesFor(season)
             assertEquals("Expected 3 seasonal accessories for $season", 3, seasonalGear.size)
+            assertEquals(
+                "Expected 3 distinct slots for $season seasonal accessories",
+                3,
+                seasonalGear.map { it.category }.toSet().size
+            )
 
             // Shop rolls during an active season guarantee at least 1 in-season item and never include other seasons
             val shopRoll = AccessoryCatalog.rollShopItems(
@@ -300,7 +369,7 @@ class SeasonalAndDailyBonusTest {
                 )
             }
         }
-        assertEquals("Every holiday season should have a unique encounter game title", 5, distinctTitles.size)
+        assertEquals("Every holiday season should have a unique encounter game title", 17, distinctTitles.size)
     }
 
     @Test

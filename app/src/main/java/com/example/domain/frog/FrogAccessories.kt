@@ -760,6 +760,354 @@ object AccessoryCatalog {
             rarity = AccessoryRarity.UNCOMMON,
             description = "Christmas special! Giant red-and-white striped festive candy cane!",
             seasonalEvent = SeasonalEvent.CHRISTMAS
+        ),
+
+        // --- New Year's (27 Dec – 6 Jan) ---
+        FrogAccessory(
+            id = "head_new_year_top_hat",
+            name = "Midnight Celebration Hat",
+            category = AccessoryCategory.HEADGEAR,
+            price = 45,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "New Year's special! Indigo silk top hat banded with sparkling gold stars.",
+            seasonalEvent = SeasonalEvent.NEW_YEAR
+        ),
+        FrogAccessory(
+            id = "eye_new_year_star_specs",
+            name = "Firework Star Specs",
+            category = AccessoryCategory.EYEWEAR,
+            price = 50,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "New Year's special! Dazzling golden starburst party glasses.",
+            seasonalEvent = SeasonalEvent.NEW_YEAR
+        ),
+        FrogAccessory(
+            id = "held_new_year_sparkler",
+            name = "Midnight Confetti Sparkler",
+            category = AccessoryCategory.HELD,
+            price = 40,
+            rarity = AccessoryRarity.COMMON,
+            description = "New Year's special! Shimmering countdown sparkler bursting with gold.",
+            seasonalEvent = SeasonalEvent.NEW_YEAR
+        ),
+
+        // --- Chinese New Year (19 Jan – 5 Feb) ---
+        FrogAccessory(
+            id = "head_cny_dragon_hood",
+            name = "Lucky Lion-Dragon Crest",
+            category = AccessoryCategory.HEADGEAR,
+            price = 55,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Chinese New Year special! Crimson & gold festive lion-dance headpiece!",
+            seasonalEvent = SeasonalEvent.CHINESE_NEW_YEAR
+        ),
+        FrogAccessory(
+            id = "neck_cny_jade_tassel",
+            name = "Lucky Jade Knot Collar",
+            category = AccessoryCategory.NECKWEAR,
+            price = 45,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Chinese New Year special! Scarlet silk knot with a glowing jade charm.",
+            seasonalEvent = SeasonalEvent.CHINESE_NEW_YEAR
+        ),
+        FrogAccessory(
+            id = "held_cny_red_lantern",
+            name = "Glowing Red Silk Lantern",
+            category = AccessoryCategory.HELD,
+            price = 40,
+            rarity = AccessoryRarity.COMMON,
+            description = "Chinese New Year special! Warm crimson lantern with lucky gold tassel.",
+            seasonalEvent = SeasonalEvent.CHINESE_NEW_YEAR
+        ),
+
+        // --- Ramadan (19 Feb – 10 Mar) ---
+        FrogAccessory(
+            id = "head_ramadan_crescent_cap",
+            name = "Starry Crescent Cap",
+            category = AccessoryCategory.HEADGEAR,
+            price = 45,
+            rarity = AccessoryRarity.COMMON,
+            description = "Ramadan special! Embroidered midnight-blue cap with a golden crescent.",
+            seasonalEvent = SeasonalEvent.RAMADAN
+        ),
+        FrogAccessory(
+            id = "back_ramadan_starlight_cape",
+            name = "Moonlit Starlight Cloak",
+            category = AccessoryCategory.BACK,
+            price = 60,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Ramadan special! Flowing sapphire silk cape glittering with golden stars.",
+            seasonalEvent = SeasonalEvent.RAMADAN
+        ),
+        FrogAccessory(
+            id = "held_ramadan_fanoos_lantern",
+            name = "Golden Fanoos Lantern",
+            category = AccessoryCategory.HELD,
+            price = 50,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Ramadan special! Ornate brass lantern glowing with warm twilight light.",
+            seasonalEvent = SeasonalEvent.RAMADAN
+        ),
+
+        // --- St. Patrick's Day (11–19 Mar) ---
+        FrogAccessory(
+            id = "head_st_patricks_top_hat",
+            name = "Leprechaun Shamrock Hat",
+            category = AccessoryCategory.HEADGEAR,
+            price = 45,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "St. Patrick's special! Emerald leprechaun hat with gold buckle & shamrock.",
+            seasonalEvent = SeasonalEvent.ST_PATRICKS
+        ),
+        FrogAccessory(
+            id = "neck_st_patricks_clover_bow",
+            name = "Lucky Clover Bow Tie",
+            category = AccessoryCategory.NECKWEAR,
+            price = 40,
+            rarity = AccessoryRarity.COMMON,
+            description = "St. Patrick's special! Emerald satin bow tie pinned with a lucky clover.",
+            seasonalEvent = SeasonalEvent.ST_PATRICKS
+        ),
+        FrogAccessory(
+            id = "held_st_patricks_gold_pot",
+            name = "Mini Pot of Gold",
+            category = AccessoryCategory.HELD,
+            price = 55,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "St. Patrick's special! Tiny cauldron brimming with rainbow gold coins!",
+            seasonalEvent = SeasonalEvent.ST_PATRICKS
+        ),
+
+        // --- Holi Colour Fest (20–26 Mar) ---
+        FrogAccessory(
+            id = "head_holi_colour_bandana",
+            name = "Rainbow Splash Bandana",
+            category = AccessoryCategory.HEADGEAR,
+            price = 40,
+            rarity = AccessoryRarity.COMMON,
+            description = "Holi special! Bright tie-dye headband bursting with spring colour dots.",
+            seasonalEvent = SeasonalEvent.HOLI
+        ),
+        FrogAccessory(
+            id = "neck_holi_colour_scarf",
+            name = "Festival Colour Scarf",
+            category = AccessoryCategory.NECKWEAR,
+            price = 45,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Holi special! Joyful magenta, turquoise & sunshine striped scarf.",
+            seasonalEvent = SeasonalEvent.HOLI
+        ),
+        FrogAccessory(
+            id = "held_holi_water_blaster",
+            name = "Rainbow Colour Blaster",
+            category = AccessoryCategory.HELD,
+            price = 50,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Holi special! Playful spring pichkari squirter spraying rainbow sparkles!",
+            seasonalEvent = SeasonalEvent.HOLI
+        ),
+
+        // --- Summer Solstice (10–19 Jun) ---
+        FrogAccessory(
+            id = "head_solstice_sun_crown",
+            name = "Midsummer Sun Crown",
+            category = AccessoryCategory.HEADGEAR,
+            price = 50,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Summer Solstice special! Radiant golden sun-ray crown with sunflowers.",
+            seasonalEvent = SeasonalEvent.SUMMER_SOLSTICE
+        ),
+        FrogAccessory(
+            id = "eye_solstice_sunburst_shades",
+            name = "Solstice Sunburst Shades",
+            category = AccessoryCategory.EYEWEAR,
+            price = 45,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Summer Solstice special! Warm amber ray-rimmed sunshine sunglasses.",
+            seasonalEvent = SeasonalEvent.SUMMER_SOLSTICE
+        ),
+        FrogAccessory(
+            id = "held_solstice_sunflower",
+            name = "Giant Golden Sunflower",
+            category = AccessoryCategory.HELD,
+            price = 40,
+            rarity = AccessoryRarity.COMMON,
+            description = "Summer Solstice special! Towering sunlit bloom glowing with midsummer cheer.",
+            seasonalEvent = SeasonalEvent.SUMMER_SOLSTICE
+        ),
+
+        // --- Summer Carnival (20 Jul – 10 Aug) ---
+        FrogAccessory(
+            id = "head_carnival_sun_hat",
+            name = "Tropical Beach Sun Hat",
+            category = AccessoryCategory.HEADGEAR,
+            price = 45,
+            rarity = AccessoryRarity.COMMON,
+            description = "Summer Carnival special! Wide woven straw hat with a coral ribbon.",
+            seasonalEvent = SeasonalEvent.SUMMER_CARNIVAL
+        ),
+        FrogAccessory(
+            id = "neck_carnival_lei",
+            name = "Hibiscus Beach Garland",
+            category = AccessoryCategory.NECKWEAR,
+            price = 45,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Summer Carnival special! Colourful seaside garland of bright hibiscus.",
+            seasonalEvent = SeasonalEvent.SUMMER_CARNIVAL
+        ),
+        FrogAccessory(
+            id = "held_carnival_ice_lolly",
+            name = "Rainbow Ice Lolly",
+            category = AccessoryCategory.HELD,
+            price = 40,
+            rarity = AccessoryRarity.COMMON,
+            description = "Summer Carnival special! Cool triple-stripe fruity pond ice lolly!",
+            seasonalEvent = SeasonalEvent.SUMMER_CARNIVAL
+        ),
+
+        // --- Mid-Autumn Moon Festival (18–30 Sep) ---
+        FrogAccessory(
+            id = "head_mid_autumn_rabbit_ears",
+            name = "Jade Moon Rabbit Ears",
+            category = AccessoryCategory.HEADGEAR,
+            price = 45,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Mid-Autumn special! Silvery moon-rabbit ears with a golden crescent pin.",
+            seasonalEvent = SeasonalEvent.MID_AUTUMN
+        ),
+        FrogAccessory(
+            id = "back_mid_autumn_moon_wings",
+            name = "Harvest Moon Ribbon Cloak",
+            category = AccessoryCategory.BACK,
+            price = 60,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Mid-Autumn special! Flowing jade-and-gold celestial ribbon cape.",
+            seasonalEvent = SeasonalEvent.MID_AUTUMN
+        ),
+        FrogAccessory(
+            id = "held_mid_autumn_mooncake",
+            name = "Lotus Sky Lantern",
+            category = AccessoryCategory.HELD,
+            price = 45,
+            rarity = AccessoryRarity.COMMON,
+            description = "Mid-Autumn special! Glowing golden lotus paper lantern for the moon!",
+            seasonalEvent = SeasonalEvent.MID_AUTUMN
+        ),
+
+        // --- Bonfire Night (3–6 Nov) ---
+        FrogAccessory(
+            id = "head_bonfire_beanie",
+            name = "Cosy Bonfire Beanie",
+            category = AccessoryCategory.HEADGEAR,
+            price = 40,
+            rarity = AccessoryRarity.COMMON,
+            description = "Bonfire Night special! Snuggly autumn bobble hat for firework watching.",
+            seasonalEvent = SeasonalEvent.BONFIRE_NIGHT
+        ),
+        FrogAccessory(
+            id = "neck_bonfire_scarf",
+            name = "Autumn Tartan Scarf",
+            category = AccessoryCategory.NECKWEAR,
+            price = 45,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Bonfire Night special! Warm ember-red and amber patterned wool scarf.",
+            seasonalEvent = SeasonalEvent.BONFIRE_NIGHT
+        ),
+        FrogAccessory(
+            id = "held_bonfire_sparkler",
+            name = "Crackling Star Sparkler",
+            category = AccessoryCategory.HELD,
+            price = 50,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Bonfire Night special! Fizzing golden firework sparkler in bright bloom!",
+            seasonalEvent = SeasonalEvent.BONFIRE_NIGHT
+        ),
+
+        // --- Diwali (7–16 Nov) ---
+        FrogAccessory(
+            id = "head_diwali_marigold_crown",
+            name = "Royal Diwali Jewelled Crown",
+            category = AccessoryCategory.HEADGEAR,
+            price = 55,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Diwali special! Royal magenta & saffron festive headpiece with ruby plume.",
+            seasonalEvent = SeasonalEvent.DIWALI
+        ),
+        FrogAccessory(
+            id = "neck_diwali_marigold_garland",
+            name = "Festive Marigold Garland",
+            category = AccessoryCategory.NECKWEAR,
+            price = 45,
+            rarity = AccessoryRarity.COMMON,
+            description = "Diwali special! Radiant garland of fresh orange & gold marigold blooms.",
+            seasonalEvent = SeasonalEvent.DIWALI
+        ),
+        FrogAccessory(
+            id = "held_diwali_diya_lamp",
+            name = "Glowing Clay Diya Lamp",
+            category = AccessoryCategory.HELD,
+            price = 50,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Diwali special! Hand-painted terracotta diya lamp with a warm golden flame.",
+            seasonalEvent = SeasonalEvent.DIWALI
+        ),
+
+        // --- Thanksgiving (17–30 Nov) ---
+        FrogAccessory(
+            id = "head_thanksgiving_pilgrim_hat",
+            name = "Autumn Harvest Hat",
+            category = AccessoryCategory.HEADGEAR,
+            price = 45,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Thanksgiving special! Classic chestnut harvest hat with brass buckle & leaf.",
+            seasonalEvent = SeasonalEvent.THANKSGIVING
+        ),
+        FrogAccessory(
+            id = "neck_thanksgiving_maple_scarf",
+            name = "Maple Leaf Scarf",
+            category = AccessoryCategory.NECKWEAR,
+            price = 40,
+            rarity = AccessoryRarity.COMMON,
+            description = "Thanksgiving special! Cinnamon knitted scarf pinned with a crimson leaf.",
+            seasonalEvent = SeasonalEvent.THANKSGIVING
+        ),
+        FrogAccessory(
+            id = "held_thanksgiving_cornucopia",
+            name = "Harvest Cornucopia Basket",
+            category = AccessoryCategory.HELD,
+            price = 50,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Thanksgiving special! Woven horn-of-plenty filled with autumn apples & corn.",
+            seasonalEvent = SeasonalEvent.THANKSGIVING
+        ),
+
+        // --- Winter Solstice (20–22 Dec) ---
+        FrogAccessory(
+            id = "head_winter_solstice_antlers",
+            name = "Frosted Aurora Antlers",
+            category = AccessoryCategory.HEADGEAR,
+            price = 55,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Winter Solstice special! Shimmering ice-crystal antlers lit with aurora stars.",
+            seasonalEvent = SeasonalEvent.WINTER_SOLSTICE
+        ),
+        FrogAccessory(
+            id = "back_winter_solstice_aurora_cape",
+            name = "Northern Lights Cloak",
+            category = AccessoryCategory.BACK,
+            price = 65,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Winter Solstice special! Iridescent emerald-and-violet aurora silk cape!",
+            seasonalEvent = SeasonalEvent.WINTER_SOLSTICE
+        ),
+        FrogAccessory(
+            id = "held_winter_solstice_snowglobe",
+            name = "Aurora Crystal Snow Globe",
+            category = AccessoryCategory.HELD,
+            price = 50,
+            rarity = AccessoryRarity.UNCOMMON,
+            description = "Winter Solstice special! Swirling snow globe glowing with midwinter magic.",
+            seasonalEvent = SeasonalEvent.WINTER_SOLSTICE
         )
     )
 

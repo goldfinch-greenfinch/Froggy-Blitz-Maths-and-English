@@ -123,7 +123,7 @@ enum class DevVisualPreset(
     ),
     UNLOCK_POND_BIOME_OVERLAY(
         title = "Unlock: Pond Biome",
-        subtitle = "Cycle all 4 unlockable biomes in live mini-pond stage",
+        subtitle = "Cycle all 21 unlockable & seasonal biomes in live mini-pond stage",
         badgeTag = "UNLOCK"
     ),
     UNLOCK_FROG_LOOK_TRAIT_OVERLAY(
@@ -188,8 +188,8 @@ enum class DevVisualPreset(
         badgeTag = "FROG"
     ),
     POND_BIOMES_AND_CRITTERS(
-        title = "Pond: All 16 Pets & 5 Biomes",
-        subtitle = "Live pond with all 16 pets unlocked, 5 biomes & Pets drawer",
+        title = "Pond: All 16 Pets & 22 Biomes",
+        subtitle = "Live pond with all 16 pets unlocked, 22 biomes & Pets drawer",
         badgeTag = "PETS"
     ),
     ACCESSORIES_AND_SKINS(
@@ -218,8 +218,8 @@ enum class DevVisualPreset(
         badgeTag = "DAILY"
     ),
     SEASONAL_EVENTS_SHOWCASE(
-        title = "UK Seasonal Pond Events (6)",
-        subtitle = "Preview Classic, Valentine's, Easter, Heart-aversary, Halloween & Xmas",
+        title = "Global & UK Seasonal Events (18)",
+        subtitle = "Preview Classic + all 17 holiday backdrops, 51 festive gear & minigames",
         badgeTag = "SEASONS"
     ),
     EMBLEMS_HUD_AND_ART_GALLERY(
