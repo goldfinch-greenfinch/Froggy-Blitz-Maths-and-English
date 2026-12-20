@@ -198,7 +198,7 @@ object EnglishPhonicsGenerators {
                 categoryId = "eng_letter_sounds",
                 level = 3,
                 relativeScale = phonicsScale(item.phonicsTier, 3, scale),
-                prompt = "Which word rhymes with '${item.word}'?",
+                prompt = "Find the word that rhymes",
                 englishVisual = EnglishVisual.PhonicsSoundButtons(
                     segments = item.word.map { it.toString() },
                     clueText = "Listen for the same ending sound!"
@@ -692,7 +692,7 @@ object EnglishPhonicsGenerators {
                 categoryId = "eng_syllables_compounds",
                 level = 4,
                 relativeScale = picked.scale,
-                prompt = "Which two root words make the compound word '${item.full}'?",
+                prompt = "Split the compound word into its two root words",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = item.full, badgeLabel = "SPLIT compound word"),
                 inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = correct,
@@ -724,7 +724,7 @@ object EnglishPhonicsGenerators {
                     categoryId = "eng_syllables_compounds",
                     level = 5,
                     relativeScale = DifficultyPhasing.calibratedScale(0.55 + picked.index.toDouble() / syllableChallenge.size * 0.42, scale),
-                    prompt = "Challenge word! How many syllables are in '$word'?",
+                    prompt = "Count the syllables in this challenge word",
                     englishVisual = EnglishVisual.SyllableBeatsDiagram(word = word),
                     inputMode = InputMode.MULTIPLE_CHOICE,
                     correctAnswer = count.toString(),
@@ -998,7 +998,7 @@ object EnglishPhonicsGenerators {
                 categoryId = "eng_alphabet_order",
                 level = 1,
                 relativeScale = adjustedScale,
-                prompt = if (askAfter) "Which letter comes right AFTER '$anchor'?" else "Which letter comes right BEFORE '$anchor'?",
+                prompt = "Find the missing letter in the alphabet",
                 englishVisual = EnglishVisual.HighlightQuoteCard(
                     text = if (askAfter) "$anchor  →  ?" else "?  →  $anchor",
                     badgeLabel = alphabetCue
@@ -1019,7 +1019,7 @@ object EnglishPhonicsGenerators {
             val words = pickDistinctFirstLetterWords(count, rng)
             sentenceBuilderQuestion(
                 categoryId = "eng_alphabet_order", level = 2, scale = adjScale,
-                prompt = "Tap the ${words.size} words in A to Z alphabetical order!",
+                prompt = "Put the words in A to Z alphabetical order",
                 orderedTokens = words,
                 joinWithArrow = true,
                 explanation = "Check the first letters: ${words.joinToString(" → ")}.",
@@ -1037,7 +1037,7 @@ object EnglishPhonicsGenerators {
             val words = group.shuffled(rng).take(count).sorted()
             sentenceBuilderQuestion(
                 categoryId = "eng_alphabet_order", level = 3, scale = adjScale,
-                prompt = "Same first letter! Tap these ${words.size} words in alphabetical order.",
+                prompt = "Same first letter! Put the words in alphabetical order",
                 orderedTokens = words,
                 joinWithArrow = true,
                 explanation = "Look at the 2nd letter: ${words.joinToString(" → ")}.",
@@ -1055,7 +1055,7 @@ object EnglishPhonicsGenerators {
             val words = group.shuffled(rng).take(count).sorted()
             sentenceBuilderQuestion(
                 categoryId = "eng_alphabet_order", level = 4, scale = adjScale,
-                prompt = "Same first two letters! Put these ${words.size} words in alphabetical order.",
+                prompt = "Same first two letters! Put the words in alphabetical order",
                 orderedTokens = words,
                 joinWithArrow = true,
                 explanation = "Look at the 3rd letter: ${words.joinToString(" → ")}.",

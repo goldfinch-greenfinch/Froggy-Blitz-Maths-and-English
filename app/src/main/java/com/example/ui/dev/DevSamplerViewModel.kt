@@ -796,7 +796,7 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
         val current = _state.value
         if (current.isRunComplete) return
         soundPlayer.playTap()
-        val prevSig = current.currentQuestion?.let { "${it.level}|${it.prompt}|${it.correctAnswer}" }
+        val prevSig = current.currentQuestion?.let { "${it.level}|${it.prompt}|${it.focusText}|${it.expression}|${it.correctAnswer}" }
         loadQuestionAt(current.currentIndex, avoidSignature = prevSig)
     }
 
@@ -1139,7 +1139,7 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
                     rng = rng
                 )
                 candidate = q
-                val sig = "${q.level}|${q.prompt}|${q.correctAnswer}"
+                val sig = "${q.level}|${q.prompt}|${q.focusText}|${q.expression}|${q.correctAnswer}"
                 if (avoidSignature == null || sig != avoidSignature) {
                     return q
                 }

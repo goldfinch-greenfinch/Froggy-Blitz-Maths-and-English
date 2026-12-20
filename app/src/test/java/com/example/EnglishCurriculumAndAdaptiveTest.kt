@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.audio.QuestionSpeechFormatter
 import com.example.domain.curriculum.CurriculumRegistry
 import com.example.domain.curriculum.Subject
 import com.example.domain.engine.AdaptiveEngine
@@ -265,14 +266,16 @@ class EnglishCurriculumAndAdaptiveTest {
         val rng = Random(2026)
         repeat(60) {
             val q = QuestionGenerator.generate("eng_alphabet_order", level = 1, targetScale = 0.15, rng = rng)
-            assertTrue("Low-scale alphabet L1 should ask AFTER, got: ${q.prompt}", q.prompt.contains("AFTER"))
-            val quotedLetter = Regex("'([A-Z])'").find(q.prompt)?.groupValues?.get(1)?.first()
-            assertTrue("Expected early letter A..F at low scale, got '$quotedLetter' in ${q.prompt}", quotedLetter in 'A'..'F')
+            val card = q.englishVisual as EnglishVisual.HighlightQuoteCard
+            assertEquals("Low-scale alphabet L1 should ask AFTER, got: ${card.badgeLabel}", "Letter AFTER", card.badgeLabel)
+            val anchorLetter = Regex("([A-Z])").find(card.text)?.groupValues?.get(1)?.first()
+            assertTrue("Expected early letter A..F at low scale, got '$anchorLetter' in ${card.text}", anchorLetter in 'A'..'F')
         }
 
         val highLetters = (1..80).mapNotNull {
             val q = QuestionGenerator.generate("eng_alphabet_order", level = 1, targetScale = 0.90, rng = rng)
-            Regex("'([A-Z])'").find(q.prompt)?.groupValues?.get(1)?.first()
+            val card = q.englishVisual as EnglishVisual.HighlightQuoteCard
+            Regex("([A-Z])").find(card.text)?.groupValues?.get(1)?.first()
         }
         assertTrue("High-scale alphabet L1 should reach later letters past M", highLetters.any { it > 'M' })
     }
@@ -402,7 +405,7 @@ class EnglishCurriculumAndAdaptiveTest {
         // Apostrophes L1 expands short forms; L2 creates contractions (matches EnglishCurriculumRegistry)
         repeat(25) {
             val l1 = QuestionGenerator.generate("eng_apostrophes", level = 1, targetScale = 0.5, rng = rng)
-            assertTrue("Apostrophes L1 should expand short forms, got: ${l1.prompt}", l1.prompt.contains("short for", ignoreCase = true))
+            assertTrue("Apostrophes L1 should expand short forms, got: ${l1.prompt}", l1.prompt.contains("Expand", ignoreCase = true))
             val l2 = QuestionGenerator.generate("eng_apostrophes", level = 2, targetScale = 0.5, rng = rng)
             assertTrue("Apostrophes L2 should make contractions, got: ${l2.prompt}", l2.prompt.contains("Contract", ignoreCase = true))
         }
@@ -425,7 +428,7 @@ class EnglishCurriculumAndAdaptiveTest {
                 val distinctItems = (1..180).map { iter ->
                     val scale = (iter % 5) * 0.20 + 0.10
                     val q = QuestionGenerator.generate(cat.id, lvl, scale, rng)
-                    "${q.prompt}|${q.correctAnswer}|${q.englishVisual}|${q.sentenceTokens}"
+                    "${q.prompt}|${q.focusText}|${q.correctAnswer}|${q.englishVisual}|${q.sentenceTokens}"
                 }.toSet()
                 assertTrue(
                     "Expected >= 6 distinct questions for ${cat.id} L$lvl, found only ${distinctItems.size}",
@@ -454,7 +457,7 @@ class EnglishCurriculumAndAdaptiveTest {
                     val q = QuestionGenerator.generate(id, lvl, (it % 5) * 0.20 + 0.10, rng)
                     assertTrue("Blank prompt in $id L$lvl", q.prompt.isNotBlank())
                     assertTrue("Blank answer in $id L$lvl", q.correctAnswer.isNotBlank())
-                    "${q.prompt}|${q.correctAnswer}|${q.englishVisual}"
+                    "${q.prompt}|${q.focusText}|${q.correctAnswer}|${q.englishVisual}"
                 }.toSet()
                 assertTrue("New category $id L$lvl should have >= 6 distinct items (got ${distinct.size})", distinct.size >= 6)
             }
@@ -487,7 +490,7 @@ class EnglishCurriculumAndAdaptiveTest {
         // Year 6 bullet points & complex-list semicolons appear in eng_advanced_punctuation L5
         val advL5Prompts = (1..150).map {
             val q = QuestionGenerator.generate("eng_advanced_punctuation", 5, 0.5, rng)
-            "${q.prompt} ${q.explanation}"
+            "${q.prompt} ${q.focusText.orEmpty()} ${q.explanation}"
         }
         assertTrue("Expected bullet-point punctuation coverage in eng_advanced_punctuation L5", advL5Prompts.any { it.contains("bullet", ignoreCase = true) })
         assertTrue("Expected complex-list semicolon coverage in eng_advanced_punctuation L5", advL5Prompts.any { it.contains("complex list", ignoreCase = true) || it.contains("semicolon", ignoreCase = true) })
@@ -535,11 +538,14 @@ class EnglishCurriculumAndAdaptiveTest {
         repeat(80) { iter ->
             val scale = if (iter < 40) 0.20 else 0.85
             val q = QuestionGenerator.generate("eng_alphabet_order", level = 1, targetScale = scale, rng = rng)
-            if (q.prompt.contains("BEFORE")) {
+            val card = q.englishVisual as EnglishVisual.HighlightQuoteCard
+            if (card.text.startsWith("?")) {
                 assertEquals("Letter BEFORE", q.actionCue)
+                assertEquals("Letter BEFORE", card.badgeLabel)
                 sawBefore = true
             } else {
                 assertEquals("Letter AFTER", q.actionCue)
+                assertEquals("Letter AFTER", card.badgeLabel)
                 sawAfter = true
             }
         }
@@ -560,6 +566,58 @@ class EnglishCurriculumAndAdaptiveTest {
                 assertEquals(expectedCue, q.actionCue)
             }
         }
+    }
+
+    @Test
+    fun `all 200 English levels keep top prompts generic and place facts centrally in focus`() {
+        val rng = Random(20261220)
+        val violations = mutableListOf<String>()
+
+        for (cat in CurriculumRegistry.englishCategories) {
+            for (lvl in 1..5) {
+                repeat(30) { iter ->
+                    val scale = 0.12 + (iter % 6) * 0.15
+                    val q = QuestionGenerator.generate(cat.id, lvl, scale, rng)
+                    val tag = "${cat.id} L$lvl"
+                    if (q.prompt.contains('\n')) {
+                        violations += "$tag prompt contains newline: '${q.prompt}'"
+                    }
+                    if (q.prompt.contains('"')) {
+                        violations += "$tag prompt contains quoted dialogue: '${q.prompt}'"
+                    }
+                    if (q.prompt.length > 95) {
+                        violations += "$tag prompt too long (${q.prompt.length} chars): '${q.prompt}'"
+                    }
+                    val hasCentralFocus = q.englishVisual != null ||
+                        !q.expression.isNullOrBlank() ||
+                        !q.focusText.isNullOrBlank() ||
+                        q.inputMode in setOf(
+                            InputMode.TAP_WORD_IN_SENTENCE,
+                            InputMode.PUNCTUATION_DROP,
+                            InputMode.SENTENCE_BUILDER
+                        )
+                    if (!hasCentralFocus) {
+                        violations += "$tag missing central focus: '${q.prompt}'"
+                    }
+                }
+            }
+        }
+
+        assertTrue(
+            "Found English prompt/focus violations (${violations.size}):\n" + violations.take(15).joinToString("\n"),
+            violations.isEmpty()
+        )
+
+        // Verify reading comprehension speaks passage before the focus question without duplication
+        val readingQ = QuestionGenerator.generate("eng_reading_retrieval", 1, 0.5, Random(42))
+        val passage = (readingQ.englishVisual as EnglishVisual.ReadingPassageCard).passage
+        val focus = readingQ.focusText!!
+        val spoken = QuestionSpeechFormatter.format(readingQ)
+        val passageIdx = spoken.indexOf(passage.trimEnd('.'))
+        val focusIdx = spoken.indexOf(focus.trimEnd('.'))
+        assertTrue("Reading speech should contain passage: '$spoken'", passageIdx >= 0)
+        assertTrue("Reading speech should contain focus question: '$spoken'", focusIdx >= 0)
+        assertTrue("Reading speech should speak passage before focus question: '$spoken'", passageIdx < focusIdx)
     }
 }
 

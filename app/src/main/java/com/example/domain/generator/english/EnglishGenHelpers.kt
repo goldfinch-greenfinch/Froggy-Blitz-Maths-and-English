@@ -216,13 +216,15 @@ object EnglishGenHelpers {
         explanation: String,
         speechSentence: String? = null,
         rng: Random,
-        actionCue: String = "Fill MISSING word"
+        actionCue: String = "Fill MISSING word",
+        focusText: String? = null
     ): MathQuestion = MathQuestion(
         id = nextId(categoryId),
         categoryId = categoryId,
         level = level,
         relativeScale = scale,
         prompt = prompt,
+        focusText = focusText,
         englishVisual = EnglishVisual.ClozeSentenceCard(
             beforeBlank = beforeBlank,
             afterBlank = afterBlank
@@ -287,7 +289,8 @@ object EnglishGenHelpers {
         targetWord: String,
         explanation: String,
         passageCard: EnglishVisual.ReadingPassageCard? = null,
-        actionCue: String? = null
+        actionCue: String? = null,
+        focusText: String? = null
     ): MathQuestion {
         val tokens = sentence.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         return MathQuestion(
@@ -296,6 +299,7 @@ object EnglishGenHelpers {
             level = level,
             relativeScale = scale,
             prompt = prompt,
+            focusText = focusText,
             englishVisual = passageCard,
             inputMode = InputMode.TAP_WORD_IN_SENTENCE,
             correctAnswer = cleanToken(targetWord),

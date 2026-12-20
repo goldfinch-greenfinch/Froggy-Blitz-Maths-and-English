@@ -145,20 +145,24 @@ object EnglishPunctuationGenerators {
         }
         4 -> {
             val picked = pickPhased(fixSingleSentences, scale, rng)
-            val (prompt, ans, dist) = picked.value
+            val (itemPrompt, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_capitals_stops"), categoryId = "eng_capitals_stops", level = 4, relativeScale = picked.scale,
-                prompt = prompt, inputMode = InputMode.MULTIPLE_CHOICE,
+                prompt = "Check capitals and end punctuation",
+                focusText = itemPrompt,
+                inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "Every sentence starts with a capital letter, capitalises proper nouns and 'I', and ends with . / ? / !."
             )
         }
         else -> {
             val picked = pickPhased(fixBoundarySentences, scale, rng)
-            val (prompt, ans, dist) = picked.value
+            val (itemPrompt, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_capitals_stops"), categoryId = "eng_capitals_stops", level = 5, relativeScale = picked.scale,
-                prompt = prompt, inputMode = InputMode.MULTIPLE_CHOICE,
+                prompt = "Check sentence boundaries and full stops",
+                focusText = itemPrompt,
+                inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "Separate two complete sentences with a full stop, question mark, or exclamation mark, then start the next sentence with a capital letter!"
             )
@@ -244,20 +248,24 @@ object EnglishPunctuationGenerators {
         }
         4 -> {
             val picked = pickPhased(clarifyCommas, scale, rng)
-            val (prompt, ans, dist) = picked.value
+            val (itemPrompt, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_commas"), categoryId = "eng_commas", level = 4, relativeScale = picked.scale,
-                prompt = prompt, inputMode = InputMode.MULTIPLE_CHOICE,
+                prompt = "Use commas to clarify meaning",
+                focusText = itemPrompt,
+                inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "A single comma can completely change the meaning of a sentence!"
             )
         }
         else -> {
             val picked = pickPhased(parenthesisCommas, scale, rng)
-            val (prompt, ans, dist) = picked.value
+            val (itemPrompt, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_commas"), categoryId = "eng_commas", level = 5, relativeScale = picked.scale,
-                prompt = prompt, inputMode = InputMode.MULTIPLE_CHOICE,
+                prompt = "Use parenthesis commas around extra information",
+                focusText = itemPrompt,
+                inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "Parenthesis commas always come in a matching pair around the extra information!"
             )
@@ -347,7 +355,7 @@ object EnglishPunctuationGenerators {
             val (short, full, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_apostrophes"), categoryId = "eng_apostrophes", level = 1, relativeScale = picked.scale,
-                prompt = "What two words is '$short' short for?",
+                prompt = "Expand the shortened word into two words",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = short, badgeLabel = "EXPAND short form"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = full, choices = uniqueChoices(full, dist, 4, rng),
                 explanation = "'$short' is the shortened form of '$full'.",
@@ -359,7 +367,7 @@ object EnglishPunctuationGenerators {
             val (full, short, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_apostrophes"), categoryId = "eng_apostrophes", level = 2, relativeScale = picked.scale,
-                prompt = "Contract '$full' using an apostrophe for the missing letters!",
+                prompt = "Contract the words using an apostrophe",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = full, badgeLabel = "MAKE contraction"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = short, choices = uniqueChoices(short, dist, 4, rng),
                 explanation = "The apostrophe goes exactly where the missing letter(s) were removed: '$short'.",
@@ -384,11 +392,13 @@ object EnglishPunctuationGenerators {
                 clozeMcqQuestion("eng_apostrophes", 5, itemScale, "Tricky trap: 'its' (belonging) or 'it's' (it is)?", b, a, pair.first, pair.second, "'it's' = 'it is'; 'its' (no apostrophe!) means belonging to it.", "$b ${pair.first} $a", rng, actionCue = "Pick 'its' or 'it's'")
             } else {
                 val picked = pickPhased(apostropheErrorChecks, scale, rng)
-                val (prompt, ans, dist) = picked.value
+                val (itemPrompt, ans, dist) = picked.value
                 val itemScale = (0.48 + picked.scale * 0.48).coerceIn(0.48, 0.96)
                 MathQuestion(
                     id = nextId("eng_apostrophes"), categoryId = "eng_apostrophes", level = 5, relativeScale = itemScale,
-                    prompt = prompt, inputMode = InputMode.MULTIPLE_CHOICE,
+                    prompt = "Check apostrophes for plurals and possession",
+                    focusText = itemPrompt,
+                    inputMode = InputMode.MULTIPLE_CHOICE,
                     correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                     explanation = "Never use an apostrophe just to make an ordinary plural (scones, apples, buses)!"
                 )
@@ -475,13 +485,21 @@ object EnglishPunctuationGenerators {
             scale,
             rng
         )
-        val (prompt, ans, dist) = picked.value
+        val (itemPrompt, ans, dist) = picked.value
+        val genericPrompt = when (level) {
+            1 -> "Identify parts of direct speech"
+            2 -> "Punctuate direct speech"
+            3 -> "Punctuate direct speech with a reporting clause first"
+            4 -> "Punctuate split direct speech"
+            else -> "Direct and reported speech"
+        }
         return MathQuestion(
             id = nextId("eng_direct_speech"),
             categoryId = "eng_direct_speech",
             level = level,
             relativeScale = picked.scale,
-            prompt = prompt,
+            prompt = genericPrompt,
+            focusText = itemPrompt,
             inputMode = InputMode.MULTIPLE_CHOICE,
             correctAnswer = ans,
             choices = uniqueChoices(ans, dist, 4, rng),
@@ -563,20 +581,24 @@ object EnglishPunctuationGenerators {
     fun generateAdvancedPunctuation(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
         1 -> {
             val picked = pickPhased(bracketsDashes, scale, rng)
-            val (prompt, ans, dist) = picked.value
+            val (itemPrompt, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_advanced_punctuation"), categoryId = "eng_advanced_punctuation", level = 1, relativeScale = picked.scale,
-                prompt = prompt, inputMode = InputMode.MULTIPLE_CHOICE,
+                prompt = "Use brackets or dashes for parenthesis",
+                focusText = itemPrompt,
+                inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "Parenthesis (brackets, dashes, or commas) wraps around extra info that could be removed without breaking the sentence."
             )
         }
         2 -> {
             val picked = pickPhased(hyphensClarity, scale, rng)
-            val (prompt, ans, dist) = picked.value
+            val (itemPrompt, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_advanced_punctuation"), categoryId = "eng_advanced_punctuation", level = 2, relativeScale = picked.scale,
-                prompt = prompt, inputMode = InputMode.MULTIPLE_CHOICE,
+                prompt = "Use hyphens to avoid ambiguity",
+                focusText = itemPrompt,
+                inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "Hyphens join compound adjectives before a noun to prevent ambiguity!"
             )
@@ -593,10 +615,12 @@ object EnglishPunctuationGenerators {
         }
         else -> {
             val picked = pickPhased(satsPunctMix, scale, rng)
-            val (prompt, ans, dist) = picked.value
+            val (itemPrompt, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_advanced_punctuation"), categoryId = "eng_advanced_punctuation", level = 5, relativeScale = picked.scale,
-                prompt = prompt, inputMode = InputMode.MULTIPLE_CHOICE,
+                prompt = "Choose the correct Year 6 punctuation",
+                focusText = itemPrompt,
+                inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "Year 6 SATs punctuation: colons introduce lists/explanations, semicolons join linked main clauses, ellipses create suspense."
             )

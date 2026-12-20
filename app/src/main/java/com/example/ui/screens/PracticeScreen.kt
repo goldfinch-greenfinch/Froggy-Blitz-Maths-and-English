@@ -1100,14 +1100,14 @@ internal fun QuestionCardContent(
     val hasCenterFocus = question.visual != null ||
         question.englishVisual != null ||
         !question.expression.isNullOrBlank() ||
-        question.inputMode == InputMode.NUMBER_PAD
+        !question.focusText.isNullOrBlank()
     val hasSpeechHelpers = !question.speechText.isNullOrBlank() || !question.speechSentence.isNullOrBlank()
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Instruction prompt sits cleanly at the top so the centre stays strictly focused on the puzzle itself
+        // Generic level description sits cleanly at the top so all question facts stay centrally in focus
         if (hasCenterFocus) {
             QuestionPromptHeader(
                 prompt = question.prompt,
@@ -1177,6 +1177,12 @@ internal fun QuestionCardContent(
                             emphasized = true,
                             compactMode = compactMode
                         )
+                    } else if (!question.actionCue.isNullOrBlank() &&
+                        question.englishVisual == null &&
+                        question.inputMode != InputMode.TAP_WORD_IN_SENTENCE &&
+                        question.inputMode != InputMode.PUNCTUATION_DROP
+                    ) {
+                        EnglishActionCuePill(cue = question.actionCue)
                     }
 
                     if (question.visual != null) {
@@ -1194,6 +1200,58 @@ internal fun QuestionCardContent(
                             } else null,
                             actionCue = question.actionCue
                         )
+                    }
+
+                    if (!question.focusText.isNullOrBlank()) {
+                        val hasSiblingContent = question.visual != null ||
+                            question.englishVisual != null ||
+                            !question.expression.isNullOrBlank()
+                        val focusFontSize = when {
+                            hasSiblingContent -> when {
+                                question.focusText.length > 90 -> if (compactMode) 15.sp else 16.sp
+                                else -> if (compactMode) 16.sp else 18.sp
+                            }
+                            question.focusText.length > 130 -> if (compactMode) 16.sp else 18.sp
+                            question.focusText.length > 70 -> if (compactMode) 18.sp else 20.sp
+                            else -> if (compactMode) 19.sp else 22.sp
+                        }
+                        if (hasSiblingContent) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("question_focus_text")
+                            ) {
+                                Text(
+                                    text = question.focusText,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontSize = focusFontSize,
+                                        lineHeight = focusFontSize * 1.3f,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = if (compactMode) 8.dp else 10.dp)
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = question.focusText,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontSize = focusFontSize,
+                                    lineHeight = focusFontSize * 1.32f,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp)
+                                    .testTag("question_focus_text")
+                            )
+                        }
                     }
 
                     if (!question.expression.isNullOrBlank()) {

@@ -30,7 +30,7 @@ object ExtendedCurriculumGenerators {
                         categoryId = "doubles_halves",
                         level = 1,
                         relativeScale = scale,
-                        prompt = "Double $n! How many lily pads altogether?",
+                        prompt = "Double the lily pads! How many altogether?",
                         visual = QuestionVisual.DoublesMirrorDiagram(countPerSide = n, isHalving = false),
                         inputMode = InputMode.NUMBER_PAD,
                         correctAnswer = ans.toString(),
@@ -44,7 +44,7 @@ object ExtendedCurriculumGenerators {
                         categoryId = "doubles_halves",
                         level = 1,
                         relativeScale = scale,
-                        prompt = "Two equal groups of $n $noun! What is double $n?",
+                        prompt = "Find the double! How many $noun altogether?",
                         visual = QuestionVisual.DotCluster(listOf(n, n), styleIdx),
                         inputMode = InputMode.NUMBER_PAD,
                         correctAnswer = ans.toString(),
@@ -63,7 +63,7 @@ object ExtendedCurriculumGenerators {
                     categoryId = "doubles_halves",
                     level = 2,
                     relativeScale = pick.scale,
-                    prompt = if (exprMode) "What is double $n?" else "Work out this double!",
+                    prompt = "Work out the double",
                     expression = if (exprMode) "Double $n = ?" else "$n + $n = ?",
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = ans.toString(),
@@ -76,17 +76,12 @@ object ExtendedCurriculumGenerators {
                 val half = pick.value
                 val total = half * 2
                 val showVisual = half <= 6 && (targetScale < 0.50 || rng.nextBoolean())
-                val prompt = when {
-                    showVisual -> "Share $total equally into two halves. How many in one half?"
-                    rng.nextBoolean() -> "What is half of $total?"
-                    else -> "Share $total lily pads equally between 2 frogs. How many each?"
-                }
                 MathQuestion(
                     id = id,
                     categoryId = "doubles_halves",
                     level = 3,
                     relativeScale = pick.scale,
-                    prompt = prompt,
+                    prompt = "Find half of the number",
                     visual = if (showVisual) QuestionVisual.DoublesMirrorDiagram(countPerSide = half, isHalving = true) else null,
                     expression = "Half of $total = ?",
                     inputMode = InputMode.NUMBER_PAD,
@@ -130,7 +125,7 @@ object ExtendedCurriculumGenerators {
                                 categoryId = "doubles_halves",
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.20, targetScale),
-                                prompt = "What is double $n?",
+                                prompt = "Double or halve the number",
                                 expression = "Double $n = ?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = ans.toString(),
@@ -145,7 +140,7 @@ object ExtendedCurriculumGenerators {
                                 categoryId = "doubles_halves",
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.26, targetScale),
-                                prompt = "Find half of $total",
+                                prompt = "Double or halve the number",
                                 expression = "Half of $total = ?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = half.toString(),
@@ -162,7 +157,7 @@ object ExtendedCurriculumGenerators {
                                 categoryId = "doubles_halves",
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.54, targetScale),
-                                prompt = "What is double $n?",
+                                prompt = "Double or halve the number",
                                 expression = "Double $n = ?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = ans.toString(),
@@ -176,7 +171,7 @@ object ExtendedCurriculumGenerators {
                                 categoryId = "doubles_halves",
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.58, targetScale),
-                                prompt = "Find half of $total",
+                                prompt = "Double or halve the number",
                                 expression = "Half of $total = ?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = half.toString(),
@@ -195,7 +190,7 @@ object ExtendedCurriculumGenerators {
                                 categoryId = "doubles_halves",
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.90, targetScale),
-                                prompt = "Find half of $total",
+                                prompt = "Double or halve the number",
                                 expression = "Half of $total = ?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = half.toString(),
@@ -209,7 +204,7 @@ object ExtendedCurriculumGenerators {
                                 categoryId = "doubles_halves",
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.84, targetScale),
-                                prompt = "What is double $n?",
+                                prompt = "Double or halve the number",
                                 expression = "Double $n = ?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = ans.toString(),
@@ -247,7 +242,7 @@ object ExtendedCurriculumGenerators {
                     categoryId = "mass_scales",
                     level = 1,
                     relativeScale = DifficultyPhasing.calibratedScale(frac, targetScale),
-                    prompt = "Read the weight of the $item on the scale",
+                    prompt = "Read the mass on the scale in grams",
                     visual = QuestionVisual.DialScaleDiagram(maxGrams = maxG, stepGrams = 100, pointerGrams = value),
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = value.toString(),
@@ -273,7 +268,7 @@ object ExtendedCurriculumGenerators {
                     categoryId = "mass_scales",
                     level = 2,
                     relativeScale = DifficultyPhasing.calibratedScale(frac, targetScale),
-                    prompt = "How heavy is the $item (in grams)?",
+                    prompt = "Read the mass on the scale in grams",
                     visual = QuestionVisual.DialScaleDiagram(maxGrams = maxG, stepGrams = 50, pointerGrams = value),
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = value.toString(),
@@ -407,7 +402,8 @@ object ExtendedCurriculumGenerators {
                             categoryId = "mass_scales",
                             level = 5,
                             relativeScale = DifficultyPhasing.calibratedScale(0.22, targetScale),
-                            prompt = "A bag of flour weighs ${bag1}g and a box of raisins weighs ${bag2}g. What is their total mass?",
+                            prompt = "Solve the mass word problem",
+                            focusText = "A bag of flour weighs ${bag1}g and a box of raisins weighs ${bag2}g. What is their total mass?",
                             expression = "${bag1}g + ${bag2}g = ?",
                             inputMode = InputMode.NUMBER_PAD,
                             correctAnswer = total.toString(),
@@ -425,7 +421,8 @@ object ExtendedCurriculumGenerators {
                                 categoryId = "mass_scales",
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.54, targetScale),
-                                prompt = "$count identical apples each weigh ${eachG}g. What is their total mass?",
+                                prompt = "Solve the mass word problem",
+                                focusText = "$count identical apples each weigh ${eachG}g. What is their total mass?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = total.toString(),
                                 unitSuffix = "g",
@@ -440,7 +437,8 @@ object ExtendedCurriculumGenerators {
                                 categoryId = "mass_scales",
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.58, targetScale),
-                                prompt = "A $totalKg kg bag of sugar has ${used}g used for baking. How many grams are left?",
+                                prompt = "Solve the mass word problem",
+                                focusText = "A $totalKg kg bag of sugar has ${used}g used for baking. How many grams are left?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = left.toString(),
                                 unitSuffix = "g",
@@ -459,7 +457,8 @@ object ExtendedCurriculumGenerators {
                                 categoryId = "mass_scales",
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.88, targetScale),
-                                prompt = "A pumpkin weighs $kgStr kg and a melon weighs ${extraG}g. What is their combined mass in grams?",
+                                prompt = "Solve the mass word problem",
+                                focusText = "A pumpkin weighs $kgStr kg and a melon weighs ${extraG}g. What is their combined mass in grams?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = totalG.toString(),
                                 unitSuffix = "g",
@@ -474,7 +473,8 @@ object ExtendedCurriculumGenerators {
                                 categoryId = "mass_scales",
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.90, targetScale),
-                                prompt = "A $totalKg kg bag of sugar has ${used}g used for baking. How many grams are left?",
+                                prompt = "Solve the mass word problem",
+                                focusText = "A $totalKg kg bag of sugar has ${used}g used for baking. How many grams are left?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = left.toString(),
                                 unitSuffix = "g",
@@ -572,7 +572,8 @@ object ExtendedCurriculumGenerators {
                         categoryId = "symmetry_3d",
                         level = 2,
                         relativeScale = pick.scale,
-                        prompt = "How many lines of symmetry does $label have?",
+                        prompt = "Count the lines of symmetry",
+                        focusText = "How many lines of symmetry does $label have?",
                         visual = QuestionVisual.SymmetryDiagram(shape, showMirrorLine = false, isSymmetricLine = true),
                         inputMode = InputMode.NUMBER_PAD,
                         correctAnswer = lines.toString(),
@@ -580,13 +581,14 @@ object ExtendedCurriculumGenerators {
                     )
                 } else {
                     val pick = DifficultyPhasing.pickOrdered(orderedQuizBank, targetScale, rng, minWindowSize = 4)
-                    val (prompt, correct, opts) = pick.value
+                    val (quizText, correct, opts) = pick.value
                     MathQuestion(
                         id = id,
                         categoryId = "symmetry_3d",
                         level = 2,
                         relativeScale = pick.scale,
-                        prompt = prompt,
+                        prompt = "Answer the symmetry question",
+                        focusText = quizText,
                         inputMode = InputMode.MULTIPLE_CHOICE,
                         correctAnswer = correct,
                         choices = opts.shuffled(rng),
@@ -627,14 +629,15 @@ object ExtendedCurriculumGenerators {
                     )
                 } else {
                     val pick = DifficultyPhasing.pickOrdered(orderedClues, targetScale, rng, minWindowSize = 4)
-                    val (prompt, correct, exp) = pick.value
+                    val (clueText, correct, exp) = pick.value
                     val distractors = orderedSolids.map { it.displayName }.filter { it != correct }.shuffled(rng).take(3)
                     MathQuestion(
                         id = id,
                         categoryId = "symmetry_3d",
                         level = 3,
                         relativeScale = pick.scale,
-                        prompt = prompt,
+                        prompt = "Identify the 3D shape from the clue",
+                        focusText = clueText,
                         inputMode = InputMode.MULTIPLE_CHOICE,
                         correctAnswer = correct,
                         choices = (distractors + correct).shuffled(rng),
@@ -673,7 +676,8 @@ object ExtendedCurriculumGenerators {
                             (pick.index / 4.0) * 0.65 + if (askFaces) 0.05 else 0.30,
                             targetScale
                         ),
-                        prompt = "How many $prop does a ${target.displayName.lowercase()} have?",
+                        prompt = "Count the 3D shape properties",
+                        focusText = "How many $prop does this ${target.displayName.lowercase()} have?",
                         visual = QuestionVisual.Solid3DDiagram(target),
                         inputMode = InputMode.NUMBER_PAD,
                         correctAnswer = ans.toString(),
@@ -681,13 +685,14 @@ object ExtendedCurriculumGenerators {
                     )
                 } else {
                     val pick = DifficultyPhasing.pickOrdered(orderedFaceQuestions, targetScale, rng, minWindowSize = 4)
-                    val (prompt, correct, opts) = pick.value
+                    val (quizText, correct, opts) = pick.value
                     MathQuestion(
                         id = id,
                         categoryId = "symmetry_3d",
                         level = 4,
                         relativeScale = pick.scale,
-                        prompt = prompt,
+                        prompt = "Answer the 3D shapes question",
+                        focusText = quizText,
                         inputMode = InputMode.MULTIPLE_CHOICE,
                         correctAnswer = correct,
                         choices = opts.shuffled(rng),
@@ -709,7 +714,8 @@ object ExtendedCurriculumGenerators {
                             categoryId = "symmetry_3d",
                             level = 5,
                             relativeScale = DifficultyPhasing.calibratedScale(0.20 + pick.index * 0.04, targetScale),
-                            prompt = "How many edges does a ${target.displayName.lowercase()} have?",
+                            prompt = "Count the edges of the 3D shape",
+                            focusText = "How many edges does this ${target.displayName.lowercase()} have?",
                             visual = QuestionVisual.Solid3DDiagram(target),
                             inputMode = InputMode.NUMBER_PAD,
                             correctAnswer = target.edges.toString(),
@@ -725,13 +731,14 @@ object ExtendedCurriculumGenerators {
                             Triple("Which 3D solid has 9 edges and 5 faces?", "Triangular Prism", listOf("Triangular Prism", "Square Pyramid", "Cube", "Triangular Pyramid"))
                         )
                         val pick = DifficultyPhasing.pickOrdered(propBank, targetScale, rng, minWindowSize = 4)
-                        val (prompt, correct, opts) = pick.value
+                        val (propText, correct, opts) = pick.value
                         MathQuestion(
                             id = id,
                             categoryId = "symmetry_3d",
                             level = 5,
                             relativeScale = DifficultyPhasing.calibratedScale(0.54, targetScale),
-                            prompt = prompt,
+                            prompt = "Identify the 3D shape from its properties",
+                            focusText = propText,
                             inputMode = InputMode.MULTIPLE_CHOICE,
                             correctAnswer = correct,
                             choices = opts.shuffled(rng),
@@ -747,7 +754,8 @@ object ExtendedCurriculumGenerators {
                                 categoryId = "symmetry_3d",
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.86, targetScale),
-                                prompt = "Add the number of faces and vertices on a ${target.displayName.lowercase()}!",
+                                prompt = "Solve the 3D shape challenge",
+                                focusText = "Add the number of faces and vertices on this ${target.displayName.lowercase()}.",
                                 visual = QuestionVisual.Solid3DDiagram(target),
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = total.toString(),
@@ -760,13 +768,14 @@ object ExtendedCurriculumGenerators {
                                 Triple("How many MORE edges does a triangular prism have than a triangular pyramid?", "3", listOf("3", "2", "4", "5")),
                                 Triple("How many MORE edges does a square pyramid have than a triangular pyramid?", "2", listOf("2", "1", "3", "4"))
                             )
-                            val (prompt, correct, opts) = compareBank[rng.nextInt(compareBank.size)]
+                            val (compareText, correct, opts) = compareBank[rng.nextInt(compareBank.size)]
                             MathQuestion(
                                 id = id,
                                 categoryId = "symmetry_3d",
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.90, targetScale),
-                                prompt = prompt,
+                                prompt = "Compare the 3D shapes",
+                                focusText = compareText,
                                 inputMode = InputMode.MULTIPLE_CHOICE,
                                 correctAnswer = correct,
                                 choices = opts.shuffled(rng),
@@ -796,7 +805,7 @@ object ExtendedCurriculumGenerators {
                     else -> rng.nextInt(6, 10) to rng.nextInt(5, 10)
                 }
                 val ans = a + b
-                val (prompt, unitWord) = when (rng.nextInt(5)) {
+                val (storyText, unitWord) = when (rng.nextInt(5)) {
                     0 -> "$child has $a red stickers and $b blue stickers. How many stickers altogether?" to "stickers"
                     1 -> "There are $a green frogs on a log and $b more hop onto it. How many frogs are on the log now?" to "frogs"
                     2 -> "$child picks $a apples and $b pears from the garden. How many pieces of fruit in total?" to "pieces of fruit"
@@ -808,7 +817,8 @@ object ExtendedCurriculumGenerators {
                     categoryId = "word_problems",
                     level = 1,
                     relativeScale = DifficultyPhasing.calibratedScale((ans - 4) / 15.0, targetScale),
-                    prompt = prompt,
+                    prompt = "Solve the word problem",
+                    focusText = storyText,
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = ans.toString(),
                     explanation = "$a + $b = $ans $unitWord."
@@ -838,7 +848,7 @@ object ExtendedCurriculumGenerators {
                     }
                 }
                 val ans = start - taken
-                val (prompt, unitWord) = when (rng.nextInt(5)) {
+                val (storyText, unitWord) = when (rng.nextInt(5)) {
                     0 -> "A baker made $start scones and sold $taken of them. How many scones are left?" to "scones"
                     1 -> "$child had $start football cards and gave $taken to a friend. How many cards are left?" to "cards"
                     2 -> "There were $start ducks on the pond and $taken flew away. How many ducks stayed?" to "ducks"
@@ -855,7 +865,8 @@ object ExtendedCurriculumGenerators {
                     categoryId = "word_problems",
                     level = 2,
                     relativeScale = DifficultyPhasing.calibratedScale(frac, targetScale),
-                    prompt = prompt,
+                    prompt = "Solve the word problem",
+                    focusText = storyText,
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = ans.toString(),
                     explanation = "$start − $taken = $ans $unitWord left."
@@ -877,7 +888,7 @@ object ExtendedCurriculumGenerators {
                     targetScale
                 )
                 if (askDivide) {
-                    val (prompt, unitWord) = when (rng.nextInt(4)) {
+                    val (storyText, unitWord) = when (rng.nextInt(4)) {
                         0 -> "$child shares $total strawberries equally between $groups friends. How many does each friend get?" to "strawberries"
                         1 -> "A teacher puts $total paintbrushes equally into $groups pots. How many brushes in each pot?" to "paintbrushes"
                         2 -> "$total cupcakes are packed equally into $groups boxes. How many cupcakes are in each box?" to "cupcakes"
@@ -888,13 +899,14 @@ object ExtendedCurriculumGenerators {
                         categoryId = "word_problems",
                         level = 3,
                         relativeScale = scale,
-                        prompt = prompt,
+                        prompt = "Solve the word problem",
+                        focusText = storyText,
                         inputMode = InputMode.NUMBER_PAD,
                         correctAnswer = perGroup.toString(),
                         explanation = "$total ÷ $groups = $perGroup $unitWord each."
                     )
                 } else {
-                    val (prompt, unitWord) = when (rng.nextInt(4)) {
+                    val (storyText, unitWord) = when (rng.nextInt(4)) {
                         0 -> "There are $groups packets of pencils with $perGroup pencils in each packet. How many pencils in total?" to "pencils"
                         1 -> "$child buys $groups boxes of eggs with $perGroup eggs in each box. How many eggs altogether?" to "eggs"
                         2 -> "A spider trail has $groups logs with $perGroup frogs sitting on each log. How many frogs in total?" to "frogs"
@@ -905,7 +917,8 @@ object ExtendedCurriculumGenerators {
                         categoryId = "word_problems",
                         level = 3,
                         relativeScale = scale,
-                        prompt = prompt,
+                        prompt = "Solve the word problem",
+                        focusText = storyText,
                         inputMode = InputMode.NUMBER_PAD,
                         correctAnswer = total.toString(),
                         explanation = "$groups × $perGroup = $total $unitWord."
@@ -925,7 +938,8 @@ object ExtendedCurriculumGenerators {
                                 categoryId = "word_problems",
                                 level = 4,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.20, targetScale),
-                                prompt = "A London bus has $startBus passengers. At the stop, $off get off and $on get on. How many are on the bus now?",
+                                prompt = "Solve the two-step word problem",
+                                focusText = "A London bus has $startBus passengers. At the stop, $off get off and $on get on. How many are on the bus now?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = ans.toString(),
                                 explanation = "$startBus − $off = ${startBus - off}, then ${startBus - off} + $on = $ans passengers."
@@ -940,7 +954,8 @@ object ExtendedCurriculumGenerators {
                                 categoryId = "word_problems",
                                 level = 4,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.26, targetScale),
-                                prompt = "A café bakes $baked muffins. They sell $eaten in the morning and $given at lunch. How many muffins are left?",
+                                prompt = "Solve the two-step word problem",
+                                focusText = "A café bakes $baked muffins. They sell $eaten in the morning and $given at lunch. How many muffins are left?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = ans.toString(),
                                 explanation = "$baked − $eaten = ${baked - eaten}, then ${baked - eaten} − $given = $ans muffins."
@@ -957,7 +972,8 @@ object ExtendedCurriculumGenerators {
                             categoryId = "word_problems",
                             level = 4,
                             relativeScale = DifficultyPhasing.calibratedScale(0.54, targetScale),
-                            prompt = "$child has $packs packs of $perPack stickers, plus $extra loose stickers. How many stickers in total?",
+                            prompt = "Solve the two-step word problem",
+                            focusText = "$child has $packs packs of $perPack stickers, plus $extra loose stickers. How many stickers in total?",
                             inputMode = InputMode.NUMBER_PAD,
                             correctAnswer = ans.toString(),
                             explanation = "$packs × $perPack = ${packs * perPack}, then ${packs * perPack} + $extra = $ans stickers."
@@ -974,7 +990,8 @@ object ExtendedCurriculumGenerators {
                                 categoryId = "word_problems",
                                 level = 4,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.86, targetScale),
-                                prompt = "There are $teams sports teams with $perTeam children in each. If $leftEarly children go home early, how many are left?",
+                                prompt = "Solve the two-step word problem",
+                                focusText = "There are $teams sports teams with $perTeam children in each. If $leftEarly children go home early, how many are left?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = ans.toString(),
                                 explanation = "$teams × $perTeam = ${teams * perTeam}, minus $leftEarly = $ans children."
@@ -989,7 +1006,8 @@ object ExtendedCurriculumGenerators {
                                 categoryId = "word_problems",
                                 level = 4,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.84, targetScale),
-                                prompt = "$child has $packs packs of $perPack stickers, plus $extra loose stickers. How many stickers in total?",
+                                prompt = "Solve the two-step word problem",
+                                focusText = "$child has $packs packs of $perPack stickers, plus $extra loose stickers. How many stickers in total?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = ans.toString(),
                                 explanation = "$packs × $perPack = ${packs * perPack}, then ${packs * perPack} + $extra = $ans stickers."
@@ -1010,7 +1028,8 @@ object ExtendedCurriculumGenerators {
                             categoryId = "word_problems",
                             level = 5,
                             relativeScale = DifficultyPhasing.calibratedScale(0.22, targetScale),
-                            prompt = "$child buys $qty comic books at £$itemCost each and pays with £$paid. How many pounds change is left?",
+                            prompt = "Solve the multi-step word problem",
+                            focusText = "$child buys $qty comic books at £$itemCost each and pays with £$paid. How many pounds change is left?",
                             inputMode = InputMode.NUMBER_PAD,
                             correctAnswer = change.toString(),
                             unitSuffix = "pounds",
@@ -1028,7 +1047,8 @@ object ExtendedCurriculumGenerators {
                             categoryId = "word_problems",
                             level = 5,
                             relativeScale = DifficultyPhasing.calibratedScale(0.56, targetScale),
-                            prompt = "Zoo tickets cost £$adultCost for an adult and £$childCost for a child. How many pounds for $adults adults and $kids children?",
+                            prompt = "Solve the multi-step word problem",
+                            focusText = "Zoo tickets cost £$adultCost for an adult and £$childCost for a child. How many pounds for $adults adults and $kids children?",
                             inputMode = InputMode.NUMBER_PAD,
                             correctAnswer = total.toString(),
                             unitSuffix = "pounds",
@@ -1052,7 +1072,8 @@ object ExtendedCurriculumGenerators {
                                 categoryId = "word_problems",
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.86, targetScale),
-                                prompt = "$child has $boxes bags of $perBox sweets and $adjustedExtra extra sweets, then shares ALL of them equally between $shareFriends friends. How many sweets each?",
+                                prompt = "Solve the multi-step word problem",
+                                focusText = "$child has $boxes bags of $perBox sweets and $adjustedExtra extra sweets, then shares ALL of them equally between $shareFriends friends. How many sweets each?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = each.toString(),
                                 explanation = "$boxes × $perBox + $adjustedExtra = $total sweets. $total ÷ $shareFriends = $each each."
@@ -1068,7 +1089,8 @@ object ExtendedCurriculumGenerators {
                                 categoryId = "word_problems",
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.92, targetScale),
-                                prompt = "$pupils pupils are going on a school trip. Each minibus holds $perBus pupils. How many minibuses are needed so EVERYONE has a seat?",
+                                prompt = "Solve the multi-step word problem",
+                                focusText = "$pupils pupils are going on a school trip. Each minibus holds $perBus pupils. How many minibuses are needed so EVERYONE has a seat?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = needed.toString(),
                                 explanation = "$fullBuses minibuses hold ${fullBuses * perBus} pupils, leaving $remainder extra, so $needed minibuses are needed."
@@ -1126,7 +1148,7 @@ object ExtendedCurriculumGenerators {
                 categoryId = "roman_numerals",
                 level = level,
                 relativeScale = scale,
-                prompt = "Which Roman numeral equals $num?",
+                prompt = "Convert the number to Roman numerals",
                 expression = "$num = ?",
                 inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = roman,
@@ -1194,7 +1216,8 @@ object ExtendedCurriculumGenerators {
                             categoryId = "negative_temp",
                             level = 2,
                             relativeScale = DifficultyPhasing.calibratedScale(0.18, targetScale),
-                            prompt = if (askColder) "Which temperature is COLDER?" else "Which temperature is WARMER?",
+                            prompt = "Compare the temperatures",
+                            focusText = if (askColder) "Which temperature is COLDER?" else "Which temperature is WARMER?",
                             expression = "${a}°C   or   ${b}°C",
                             inputMode = InputMode.MULTIPLE_CHOICE,
                             correctAnswer = correct,
@@ -1213,7 +1236,8 @@ object ExtendedCurriculumGenerators {
                             categoryId = "negative_temp",
                             level = 2,
                             relativeScale = DifficultyPhasing.calibratedScale(0.54, targetScale),
-                            prompt = if (askColder) "Which temperature is COLDER?" else "Which temperature is WARMER?",
+                            prompt = "Compare the temperatures",
+                            focusText = if (askColder) "Which temperature is COLDER?" else "Which temperature is WARMER?",
                             expression = "${a}°C   or   ${b}°C",
                             inputMode = InputMode.MULTIPLE_CHOICE,
                             correctAnswer = correct,
@@ -1230,7 +1254,8 @@ object ExtendedCurriculumGenerators {
                             categoryId = "negative_temp",
                             level = 2,
                             relativeScale = DifficultyPhasing.calibratedScale(0.86, targetScale),
-                            prompt = if (askColder) "Which of these temperatures is the COLDEST?" else "Which of these temperatures is the WARMEST?",
+                            prompt = "Compare the temperatures",
+                            focusText = if (askColder) "Which of these temperatures is the COLDEST?" else "Which of these temperatures is the WARMEST?",
                             inputMode = InputMode.MULTIPLE_CHOICE,
                             correctAnswer = correct,
                             choices = temps.map { "${it}°C" }.shuffled(rng),
@@ -1263,7 +1288,8 @@ object ExtendedCurriculumGenerators {
                         categoryId = "negative_temp",
                         level = 3,
                         relativeScale = DifficultyPhasing.calibratedScale(if (tier == 0) 0.22 else 0.54, targetScale),
-                        prompt = "It is ${start}°C at dawn. By midday it warms up by ${rise}°C. What is the new temperature?",
+                        prompt = "Work out the new temperature",
+                        focusText = "Starts at ${start}°C and warms up by ${rise}°C. What is the new temperature?",
                         visual = QuestionVisual.ThermometerDiagram(minTemp = -10, maxTemp = 12, currentTemp = start),
                         inputMode = InputMode.MULTIPLE_CHOICE,
                         correctAnswer = correct,
@@ -1287,7 +1313,8 @@ object ExtendedCurriculumGenerators {
                         categoryId = "negative_temp",
                         level = 3,
                         relativeScale = DifficultyPhasing.calibratedScale(if (tier == 1) 0.58 else 0.88, targetScale),
-                        prompt = "It is ${start}°C in the afternoon. Overnight it drops by ${drop}°C. What is the new temperature?",
+                        prompt = "Work out the new temperature",
+                        focusText = "Starts at ${start}°C and drops by ${drop}°C. What is the new temperature?",
                         visual = QuestionVisual.ThermometerDiagram(minTemp = -10, maxTemp = 12, currentTemp = start),
                         inputMode = InputMode.MULTIPLE_CHOICE,
                         correctAnswer = correct,
@@ -1329,7 +1356,8 @@ object ExtendedCurriculumGenerators {
                     categoryId = "negative_temp",
                     level = 4,
                     relativeScale = DifficultyPhasing.calibratedScale(frac, targetScale),
-                    prompt = "$p1 is ${low}°C and $p2 is ${high}°C. What is the difference in temperature?",
+                    prompt = "Find the difference in temperature",
+                    focusText = "$p1 is ${low}°C and $p2 is ${high}°C.",
                     expression = "${low}°C  to  ${high}°C",
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = diff.toString(),
@@ -1481,7 +1509,8 @@ object ExtendedCurriculumGenerators {
                     categoryId = "coordinates_grids",
                     level = 2,
                     relativeScale = DifficultyPhasing.calibratedScale(frac, targetScale),
-                    prompt = "What is the ${if (askX) "x-coordinate (across)" else "y-coordinate (up)"} of the star?",
+                    prompt = "Read a coordinate on the grid",
+                    focusText = "What is the ${if (askX) "x-coordinate (across)" else "y-coordinate (up)"} of the star?",
                     visual = QuestionVisual.CoordinateGridDiagram(minCoord = 0, maxCoord = 6, pointX = x, pointY = y),
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = ans.toString(),
@@ -1510,7 +1539,8 @@ object ExtendedCurriculumGenerators {
                             categoryId = "coordinates_grids",
                             level = 3,
                             relativeScale = DifficultyPhasing.calibratedScale(0.22, targetScale),
-                            prompt = "Translate the star $dxMag right and $dyMag up. Where does it land?",
+                            prompt = "Translate the star on the grid",
+                            focusText = "Move $dxMag right and $dyMag up. Where does it land?",
                             visual = QuestionVisual.CoordinateGridDiagram(minCoord = 0, maxCoord = 6, pointX = x, pointY = y),
                             inputMode = InputMode.MULTIPLE_CHOICE,
                             correctAnswer = correct,
@@ -1545,7 +1575,8 @@ object ExtendedCurriculumGenerators {
                             categoryId = "coordinates_grids",
                             level = 3,
                             relativeScale = DifficultyPhasing.calibratedScale(0.56, targetScale),
-                            prompt = "Translate the star $dxMag $hDir and $dyMag $vDir. Where does it land?",
+                            prompt = "Translate the star on the grid",
+                            focusText = "Move $dxMag $hDir and $dyMag $vDir. Where does it land?",
                             visual = QuestionVisual.CoordinateGridDiagram(minCoord = 0, maxCoord = 6, pointX = x, pointY = y),
                             inputMode = InputMode.MULTIPLE_CHOICE,
                             correctAnswer = correct,
@@ -1576,7 +1607,8 @@ object ExtendedCurriculumGenerators {
                             categoryId = "coordinates_grids",
                             level = 3,
                             relativeScale = DifficultyPhasing.calibratedScale(0.88, targetScale),
-                            prompt = "Three corners of a rectangle are ${shown.joinToString(", ") { "(${it.first}, ${it.second})" }}. What is the missing 4th corner?",
+                            prompt = "Find the missing rectangle corner",
+                            focusText = "Three corners of a rectangle are ${shown.joinToString(", ") { "(${it.first}, ${it.second})" }}. What is the missing 4th corner?",
                             inputMode = InputMode.MULTIPLE_CHOICE,
                             correctAnswer = correct,
                             choices = (distractors + correct).shuffled(rng),
@@ -1660,7 +1692,8 @@ object ExtendedCurriculumGenerators {
                             categoryId = "coordinates_grids",
                             level = 5,
                             relativeScale = DifficultyPhasing.calibratedScale(0.24, targetScale),
-                            prompt = "Reflect the star across the ${if (reflectYAxis) "y-axis (vertical)" else "x-axis (horizontal)"}. Where is the new point?",
+                            prompt = "Reflect the star on the grid",
+                            focusText = "Reflect across the ${if (reflectYAxis) "y-axis (vertical)" else "x-axis (horizontal)"}. Where is the new point?",
                             visual = QuestionVisual.CoordinateGridDiagram(minCoord = -4, maxCoord = 4, pointX = x, pointY = y),
                             inputMode = InputMode.MULTIPLE_CHOICE,
                             correctAnswer = correct,
@@ -1688,7 +1721,8 @@ object ExtendedCurriculumGenerators {
                             categoryId = "coordinates_grids",
                             level = 5,
                             relativeScale = DifficultyPhasing.calibratedScale(0.56, targetScale),
-                            prompt = "Reflect the star across the ${if (reflectYAxis) "y-axis (vertical)" else "x-axis (horizontal)"}. Where is the new point?",
+                            prompt = "Reflect the star on the grid",
+                            focusText = "Reflect across the ${if (reflectYAxis) "y-axis (vertical)" else "x-axis (horizontal)"}. Where is the new point?",
                             visual = QuestionVisual.CoordinateGridDiagram(minCoord = -4, maxCoord = 4, pointX = x, pointY = y),
                             inputMode = InputMode.MULTIPLE_CHOICE,
                             correctAnswer = correct,
@@ -1721,7 +1755,8 @@ object ExtendedCurriculumGenerators {
                             categoryId = "coordinates_grids",
                             level = 5,
                             relativeScale = DifficultyPhasing.calibratedScale(0.90, targetScale),
-                            prompt = "Three corners of a rectangle on a 4-quadrant grid are ${shown.joinToString(", ") { "(${it.first}, ${it.second})" }}. Find the missing 4th corner!",
+                            prompt = "Find the missing rectangle corner",
+                            focusText = "Three corners of a rectangle on a 4-quadrant grid are ${shown.joinToString(", ") { "(${it.first}, ${it.second})" }}. Find the missing 4th corner!",
                             inputMode = InputMode.MULTIPLE_CHOICE,
                             correctAnswer = correct,
                             choices = (distractors + correct).shuffled(rng),

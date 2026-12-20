@@ -158,10 +158,12 @@ object EnglishGrammarGenerators {
         }
         else -> {
             val picked = pickPhased(transformSentences, scale, rng)
-            val (prompt, ans, dist) = picked.value
+            val (itemPrompt, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_sentence_types"), categoryId = "eng_sentence_types", level = 5, relativeScale = picked.scale,
-                prompt = prompt, inputMode = InputMode.MULTIPLE_CHOICE,
+                prompt = "Transform or identify the sentence type",
+                focusText = itemPrompt,
+                inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "'$ans' matches the target sentence function accurately."
             )
@@ -484,10 +486,12 @@ object EnglishGrammarGenerators {
         }
         2 -> {
             val picked = pickPhased(certaintyItems, scale, rng)
-            val (prompt, ans, dist) = picked.value
+            val (itemPrompt, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_modal_verbs"), categoryId = "eng_modal_verbs", level = 2, relativeScale = picked.scale,
-                prompt = prompt, inputMode = InputMode.MULTIPLE_CHOICE,
+                prompt = "Compare modal verb certainty",
+                focusText = itemPrompt,
+                inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "'will' and 'must' show strong certainty; 'might', 'may', and 'could' show uncertainty."
             )
@@ -507,10 +511,11 @@ object EnglishGrammarGenerators {
             val item = picked.value
             clozeMcqQuestion(
                 "eng_modal_verbs", 5, picked.scale,
-                item.prompt, item.before, item.after,
+                "Choose the modal verb that fits the meaning", item.before, item.after,
                 item.answer, item.distractors, item.explanation,
                 "${item.before} ${item.answer} ${item.after}", rng,
-                actionCue = "Pick MODAL verb"
+                actionCue = "Pick MODAL verb",
+                focusText = item.prompt
             )
         }
     }
@@ -697,20 +702,24 @@ object EnglishGrammarGenerators {
         }
         4 -> {
             val picked = pickPhased(activeToPassive, scale, rng)
-            val (prompt, ans, dist) = picked.value
+            val (itemPrompt, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_active_passive"), categoryId = "eng_active_passive", level = 4, relativeScale = picked.scale,
-                prompt = prompt, inputMode = InputMode.MULTIPLE_CHOICE,
+                prompt = "Rewrite in the passive voice",
+                focusText = itemPrompt,
+                inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "Move the object to the front and use 'was/were + past participle (+ by agent)'."
             )
         }
         else -> {
             val picked = pickPhased(passiveToActive, scale, rng)
-            val (prompt, ans, dist) = picked.value
+            val (itemPrompt, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_active_passive"), categoryId = "eng_active_passive", level = 5, relativeScale = picked.scale,
-                prompt = prompt, inputMode = InputMode.MULTIPLE_CHOICE,
+                prompt = "Rewrite in the active voice or identify passive voice",
+                focusText = itemPrompt,
+                inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "In active voice, the doer becomes the subject right at the start!"
             )

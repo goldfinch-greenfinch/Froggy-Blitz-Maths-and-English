@@ -137,7 +137,7 @@ object EnglishVocabularyGenerators {
                 categoryId = "eng_nouns_verbs_adj",
                 level = 5,
                 relativeScale = picked.scale,
-                prompt = "In this sentence, how is '$word' used?",
+                prompt = "Identify how the highlighted word is used",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = s, highlightedSubstring = word, badgeLabel = "NOUN or VERB?"),
                 inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = wordClass,
@@ -431,7 +431,7 @@ object EnglishVocabularyGenerators {
             val (w, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_synonyms_antonyms"), categoryId = "eng_synonyms_antonyms", level = 1, relativeScale = picked.scale,
-                prompt = "Pick the ANTONYM (opposite) of '$w'!",
+                prompt = "Pick the antonym (opposite)",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = w, badgeLabel = "Find OPPOSITE"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "'$ans' is the opposite (antonym) of '$w'.",
@@ -443,7 +443,7 @@ object EnglishVocabularyGenerators {
             val (w, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_synonyms_antonyms"), categoryId = "eng_synonyms_antonyms", level = 2, relativeScale = picked.scale,
-                prompt = "Pick a SYNONYM (similar meaning) for '$w'!",
+                prompt = "Pick a synonym (similar meaning)",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = w, badgeLabel = "Find SYNONYM"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "'$ans' has a very similar meaning to '$w'.",
@@ -455,7 +455,7 @@ object EnglishVocabularyGenerators {
             val (s, boring, pair) = picked.value
             MathQuestion(
                 id = nextId("eng_synonyms_antonyms"), categoryId = "eng_synonyms_antonyms", level = 3, relativeScale = picked.scale,
-                prompt = "Upgrade '$boring' with a more vivid word!",
+                prompt = "Upgrade the highlighted word with a more vivid choice",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = s, highlightedSubstring = boring, badgeLabel = "UPGRADE word"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = pair.first, choices = uniqueChoices(pair.first, pair.second, 4, rng),
                 explanation = "'${pair.first}' is a stronger, more vivid way to say '$boring'!",
@@ -470,7 +470,8 @@ object EnglishVocabularyGenerators {
             val label = if (isAnt) "Find OPPOSITE" else "Find SYNONYM"
             MathQuestion(
                 id = nextId("eng_synonyms_antonyms"), categoryId = "eng_synonyms_antonyms", level = 4, relativeScale = picked.scale,
-                prompt = if (isAnt) "Choose the ANTONYM (opposite) of '$word'!" else "Choose the SYNONYM (same meaning) of '$word'!",
+                prompt = "Match the synonym or antonym",
+                focusText = if (isAnt) "Choose the ANTONYM (opposite)" else "Choose the SYNONYM (same meaning)",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = word, badgeLabel = label),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = if (isAnt) "'$ans' is an antonym (opposite) of '$word'." else "'$ans' is a synonym of '$word'.",
@@ -565,10 +566,11 @@ object EnglishVocabularyGenerators {
         }
         2 -> {
             val picked = pickPhased(oddWordOut, scale, rng)
-            val (prompt, odd, siblings) = picked.value
+            val (itemPrompt, odd, siblings) = picked.value
             MathQuestion(
                 id = nextId("eng_word_families"), categoryId = "eng_word_families", level = 2, relativeScale = picked.scale,
-                prompt = prompt,
+                prompt = "Find the odd word out of the word family",
+                focusText = itemPrompt,
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = odd, choices = uniqueChoices(odd, siblings, 4, rng),
                 explanation = "'$odd' looks similar at the start, but does not share the same root meaning!"
             )
@@ -587,20 +589,22 @@ object EnglishVocabularyGenerators {
         }
         4 -> {
             val picked = pickPhased(wordClassShifts, scale, rng)
-            val (prompt, ans, dist) = picked.value
+            val (itemPrompt, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_word_families"), categoryId = "eng_word_families", level = 4, relativeScale = picked.scale,
-                prompt = prompt,
+                prompt = "Change the word class using a suffix",
+                focusText = itemPrompt,
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "'$ans' is formed by adding a suffix to shift the word class."
             )
         }
         else -> {
             val picked = pickPhased(decodeFromRoots, scale, rng)
-            val (prompt, ans, dist) = picked.value
+            val (itemPrompt, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_word_families"), categoryId = "eng_word_families", level = 5, relativeScale = picked.scale,
-                prompt = prompt,
+                prompt = "Decode the word meaning from its roots",
+                focusText = itemPrompt,
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "Breaking unfamiliar words into Greek/Latin roots unlocks their meaning!"
             )
@@ -795,10 +799,12 @@ object EnglishVocabularyGenerators {
         }
         2 -> {
             val picked = pickPhased(doubleNegatives, scale, rng)
-            val (prompt, ans, dist) = picked.value
+            val (itemPrompt, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_formal_informal"), categoryId = "eng_formal_informal", level = 2, relativeScale = picked.scale,
-                prompt = prompt, inputMode = InputMode.MULTIPLE_CHOICE,
+                prompt = "Check for Standard English",
+                focusText = itemPrompt,
+                inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "Avoid double negatives (like 'haven't got no') in Standard English!"
             )
@@ -808,7 +814,7 @@ object EnglishVocabularyGenerators {
             val (informal, formal, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_formal_informal"), categoryId = "eng_formal_informal", level = 3, relativeScale = picked.scale,
-                prompt = "Pick the FORMAL equivalent of '$informal'!",
+                prompt = "Pick the formal equivalent",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = informal, badgeLabel = "Pick FORMAL word"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = formal, choices = uniqueChoices(formal, dist, 4, rng),
                 explanation = "'$formal' is the formal verb equivalent of '$informal'.",
@@ -817,10 +823,12 @@ object EnglishVocabularyGenerators {
         }
         4 -> {
             val picked = pickPhased(formalToneSentences, scale, rng)
-            val (prompt, ans, dist) = picked.value
+            val (itemPrompt, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_formal_informal"), categoryId = "eng_formal_informal", level = 4, relativeScale = picked.scale,
-                prompt = prompt, inputMode = InputMode.MULTIPLE_CHOICE,
+                prompt = "Match the formal or informal tone",
+                focusText = itemPrompt,
+                inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "Formal tone avoids contractions, slang, and casual question tags."
             )

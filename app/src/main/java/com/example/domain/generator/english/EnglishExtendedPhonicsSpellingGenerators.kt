@@ -124,7 +124,7 @@ object EnglishExtendedPhonicsSpellingGenerators {
                 categoryId = "eng_phonics_screening",
                 level = 1,
                 relativeScale = picked.scale,
-                prompt = "Alien word check! Sound it out: which real word rhymes with '${item.alienWord}'?",
+                prompt = "Sound out the alien word and find the real word that rhymes",
                 englishVisual = EnglishVisual.PhonicsSoundButtons(
                     segments = item.segments,
                     clueText = "Use the sound buttons to blend this alien word!",
@@ -145,7 +145,7 @@ object EnglishExtendedPhonicsSpellingGenerators {
                 categoryId = "eng_phonics_screening",
                 level = 2,
                 relativeScale = picked.scale,
-                prompt = "Blend every sound! Which real word rhymes with the alien word '${item.alienWord}'?",
+                prompt = "Blend every sound and find the real word that rhymes",
                 englishVisual = EnglishVisual.PhonicsSoundButtons(
                     segments = item.segments,
                     clueText = "Say each consonant blend clearly!",
@@ -166,7 +166,7 @@ object EnglishExtendedPhonicsSpellingGenerators {
                 categoryId = "eng_phonics_screening",
                 level = 3,
                 relativeScale = picked.scale,
-                prompt = "Watch for the split digraph! Which real word rhymes with '${item.alienWord}'?",
+                prompt = "Watch for the split digraph and find the real word that rhymes",
                 englishVisual = EnglishVisual.PhonicsSoundButtons(
                     segments = item.segments,
                     isSplitDigraph = item.isSplit,
@@ -214,16 +214,16 @@ object EnglishExtendedPhonicsSpellingGenerators {
         }
         else -> {
             val picked = pickPhased(realOrAlienQuiz, scale, rng)
-            val (prompt, ans, dist) = picked.value
-            val isAlienTarget = prompt.contains("ALIEN")
+            val (itemPrompt, ans, dist) = picked.value
+            val isAlienTarget = itemPrompt.contains("ALIEN")
             MathQuestion(
                 id = nextId("eng_phonics_screening"),
                 categoryId = "eng_phonics_screening",
                 level = 5,
                 relativeScale = picked.scale,
-                prompt = prompt,
+                prompt = "Phonics Screening Check: real or alien word",
                 englishVisual = EnglishVisual.HighlightQuoteCard(
-                    text = if (isAlienTarget) "Phonics Screening Check: Spot the Alien!" else "Phonics Screening Check: Spot the Real Word!",
+                    text = itemPrompt,
                     badgeLabel = if (isAlienTarget) "Spot ALIEN word" else "Spot REAL word"
                 ),
                 inputMode = InputMode.MULTIPLE_CHOICE,

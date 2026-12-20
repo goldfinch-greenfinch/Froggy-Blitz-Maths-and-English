@@ -17,8 +17,20 @@ object QuestionSpeechFormatter {
             parts.add(spokenPrompt)
         }
 
+        val rawFocusText = question.focusText?.trim()
+        val isReadingPassage = question.englishVisual is EnglishVisual.ReadingPassageCard
+        if (!isReadingPassage && !rawFocusText.isNullOrBlank() && !question.prompt.contains(rawFocusText, ignoreCase = true)) {
+            val spokenFocus = humanizeMathText(rawFocusText)
+            if (spokenFocus.isNotBlank()) {
+                parts.add(spokenFocus)
+            }
+        }
+
         val rawExpression = question.expression?.trim()
-        if (!rawExpression.isNullOrBlank() && !question.prompt.contains(rawExpression, ignoreCase = true)) {
+        if (!rawExpression.isNullOrBlank() &&
+            !question.prompt.contains(rawExpression, ignoreCase = true) &&
+            (rawFocusText.isNullOrBlank() || !rawFocusText.contains(rawExpression, ignoreCase = true))
+        ) {
             val spokenExpr = humanizeMathExpression(rawExpression)
             if (spokenExpr.isNotBlank()) {
                 parts.add(spokenExpr)
@@ -29,6 +41,12 @@ object QuestionSpeechFormatter {
             is EnglishVisual.ReadingPassageCard -> {
                 if (visual.passage.isNotBlank() && !question.prompt.contains(visual.passage, ignoreCase = true)) {
                     parts.add(visual.passage.trim())
+                }
+                if (!rawFocusText.isNullOrBlank() && !question.prompt.contains(rawFocusText, ignoreCase = true)) {
+                    val spokenFocus = humanizeMathText(rawFocusText)
+                    if (spokenFocus.isNotBlank()) {
+                        parts.add(spokenFocus)
+                    }
                 }
             }
             is EnglishVisual.ClozeSentenceCard -> {
@@ -42,7 +60,10 @@ object QuestionSpeechFormatter {
                 }
             }
             is EnglishVisual.HighlightQuoteCard -> {
-                if (visual.text.isNotBlank() && !question.prompt.contains(visual.text, ignoreCase = true)) {
+                if (visual.text.isNotBlank() &&
+                    !question.prompt.contains(visual.text, ignoreCase = true) &&
+                    (rawFocusText.isNullOrBlank() || !rawFocusText.contains(visual.text, ignoreCase = true))
+                ) {
                     parts.add(visual.text.trim())
                 }
             }

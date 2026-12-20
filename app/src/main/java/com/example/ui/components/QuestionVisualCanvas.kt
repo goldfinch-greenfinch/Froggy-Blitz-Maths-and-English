@@ -146,6 +146,11 @@ fun QuestionVisualCanvas(
         is QuestionVisual.Net3DDiagram,
         is QuestionVisual.TriangleAreaDiagram,
         is QuestionVisual.ParallelogramAreaDiagram -> if (compactMode) 166.dp else 196.dp
+        is QuestionVisual.UkCoinsDiagram -> when {
+            visual.notesPounds.isNotEmpty() && visual.coinsPence.isNotEmpty() -> if (compactMode) 186.dp else 224.dp
+            visual.notesPounds.isNotEmpty() -> if (compactMode) 136.dp else 160.dp
+            else -> if (compactMode) 158.dp else 188.dp
+        }
         is QuestionVisual.RulerDiagram -> if (compactMode) 150.dp else 176.dp
         else -> if (compactMode) 158.dp else 188.dp
     }

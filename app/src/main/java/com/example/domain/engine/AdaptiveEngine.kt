@@ -486,6 +486,8 @@ object AdaptiveEngine {
         append('|')
         append(q.prompt.trim())
         append('|')
+        append(q.focusText.orEmpty().trim())
+        append('|')
         append(q.expression.orEmpty().trim())
         append('|')
         append(q.correctAnswer.trim())

@@ -441,12 +441,20 @@ object EnglishReadingGenerators {
             rng
         )
         val item = picked.value
+        val genericPrompt = when (level) {
+            1 -> "Read the short story and find the detail"
+            2 -> "Read the passage and find the fact"
+            3 -> "Read the fact card and decide True or False"
+            4 -> "Read the non-fiction extract and answer"
+            else -> "Read the text and locate the evidence"
+        }
         return MathQuestion(
             id = nextId("eng_reading_retrieval"),
             categoryId = "eng_reading_retrieval",
             level = level,
             relativeScale = picked.scale,
-            prompt = item.prompt,
+            prompt = genericPrompt,
+            focusText = item.prompt,
             englishVisual = EnglishVisual.ReadingPassageCard(item.title, item.genre, item.passage),
             inputMode = InputMode.MULTIPLE_CHOICE,
             correctAnswer = item.answer,
@@ -773,17 +781,18 @@ object EnglishReadingGenerators {
     fun generateReadingVocab(level: Int, scale: Double, rng: Random): MathQuestion {
         if (level == 3) {
             val picked = pickPhased(tapInPassageVocab, scale, rng)
-            val (card, prompt, pair) = picked.value
+            val (card, itemPrompt, pair) = picked.value
             return tapWordQuestion(
                 categoryId = "eng_reading_vocab",
                 level = 3,
                 scale = picked.scale,
-                prompt = prompt,
+                prompt = "Read the extract and tap the matching word",
                 sentence = card.passage,
                 targetWord = pair.first,
                 explanation = pair.second,
                 passageCard = card,
-                actionCue = "Tap MATCHING word"
+                actionCue = "Tap MATCHING word",
+                focusText = itemPrompt
             )
         }
         val picked = pickPhased(
@@ -797,12 +806,19 @@ object EnglishReadingGenerators {
             rng
         )
         val item = picked.value
+        val genericPrompt = when (level) {
+            1 -> "Read the sentence and understand the highlighted word"
+            2 -> "Use context clues to find the word meaning"
+            4 -> "Read the extract and explain the vocabulary"
+            else -> "Analyse the author's word choice"
+        }
         return MathQuestion(
             id = nextId("eng_reading_vocab"),
             categoryId = "eng_reading_vocab",
             level = level,
             relativeScale = picked.scale,
-            prompt = item.prompt,
+            prompt = genericPrompt,
+            focusText = item.prompt,
             englishVisual = EnglishVisual.ReadingPassageCard(item.title, item.genre, item.passage, item.highlightWord),
             inputMode = InputMode.MULTIPLE_CHOICE,
             correctAnswer = item.answer,
@@ -1157,12 +1173,20 @@ object EnglishReadingGenerators {
             rng
         )
         val item = picked.value
+        val genericPrompt = when (level) {
+            1 -> "Read the story and infer how the character feels"
+            2 -> "Read the story and predict what happens next"
+            3 -> "Read between the lines to infer meaning"
+            4 -> "Distinguish fact from opinion in the text"
+            else -> "Read the extract and infer what is implied"
+        }
         return MathQuestion(
             id = nextId("eng_reading_inference"),
             categoryId = "eng_reading_inference",
             level = level,
             relativeScale = picked.scale,
-            prompt = item.prompt,
+            prompt = genericPrompt,
+            focusText = item.prompt,
             englishVisual = EnglishVisual.ReadingPassageCard(item.title, item.genre, item.passage),
             inputMode = InputMode.MULTIPLE_CHOICE,
             correctAnswer = item.answer,
@@ -1423,7 +1447,7 @@ object EnglishReadingGenerators {
             val steps = picked.value
             sentenceBuilderQuestion(
                 "eng_reading_summary", 1, picked.scale,
-                "Tap the ${steps.size} story steps in the right order from first to last!",
+                "Put the story steps in order from first to last",
                 steps, true,
                 "In order: ${steps.joinToString(" → ")}.",
                 "Put the events in time order", rng
@@ -1434,7 +1458,8 @@ object EnglishReadingGenerators {
             val item = picked.value
             MathQuestion(
                 id = nextId("eng_reading_summary"), categoryId = "eng_reading_summary", level = 2, relativeScale = picked.scale,
-                prompt = item.prompt,
+                prompt = "Read the paragraph and find the main idea",
+                focusText = item.prompt,
                 englishVisual = EnglishVisual.ReadingPassageCard(item.title, item.genre, item.passage),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = item.answer, choices = uniqueChoices(item.answer, item.distractors, 4, rng),
                 explanation = item.explanation, speechText = item.passage
@@ -1442,10 +1467,12 @@ object EnglishReadingGenerators {
         }
         3 -> {
             val picked = pickPhased(nonFictionFeatures, scale, rng)
-            val (prompt, ans, dist) = picked.value
+            val (itemPrompt, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_reading_summary"), categoryId = "eng_reading_summary", level = 3, relativeScale = picked.scale,
-                prompt = prompt, inputMode = InputMode.MULTIPLE_CHOICE,
+                prompt = "Identify the non-fiction text feature",
+                focusText = itemPrompt,
+                inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "Knowing non-fiction layout features (Contents, Index, Glossary, Captions) helps you find facts fast!"
             )
@@ -1455,7 +1482,8 @@ object EnglishReadingGenerators {
             val item = picked.value
             MathQuestion(
                 id = nextId("eng_reading_summary"), categoryId = "eng_reading_summary", level = 4, relativeScale = picked.scale,
-                prompt = item.prompt,
+                prompt = "Read the extract and identify its genre or purpose",
+                focusText = item.prompt,
                 englishVisual = EnglishVisual.ReadingPassageCard(item.title, "Text Extract", item.passage),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = item.answer, choices = uniqueChoices(item.answer, item.distractors, 4, rng),
                 explanation = item.explanation, speechText = item.passage
@@ -1466,7 +1494,8 @@ object EnglishReadingGenerators {
             val item = picked.value
             MathQuestion(
                 id = nextId("eng_reading_summary"), categoryId = "eng_reading_summary", level = 5, relativeScale = picked.scale,
-                prompt = item.prompt,
+                prompt = "Read the extract and summarise or analyse its structure",
+                focusText = item.prompt,
                 englishVisual = EnglishVisual.ReadingPassageCard(item.title, item.genre, item.passage),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = item.answer, choices = uniqueChoices(item.answer, item.distractors, 4, rng),
                 explanation = item.explanation, speechText = item.passage

@@ -182,7 +182,7 @@ object EnglishExtendedGrammarReadingGenerators {
             val (s, word, kind) = picked.value
             MathQuestion(
                 id = nextId("eng_noun_phrases"), categoryId = "eng_noun_phrases", level = 5, relativeScale = picked.scale,
-                prompt = "In this sentence, is '$word' a PREPOSITION or a SUBORDINATING CONJUNCTION?",
+                prompt = "Is the highlighted word a preposition or a subordinating conjunction?",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = s, highlightedSubstring = word, badgeLabel = "PREP or CONJUNCTION?"),
                 inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = kind,
@@ -274,11 +274,11 @@ object EnglishExtendedGrammarReadingGenerators {
     fun generateCohesionParagraphs(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
         1 -> {
             val picked = pickPhased(paragraphStartReasons, scale, rng)
-            val (prompt, ans, dist) = picked.value
+            val (itemText, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_cohesion_paragraphs"), categoryId = "eng_cohesion_paragraphs", level = 1, relativeScale = picked.scale,
-                prompt = "Why should the writer start a NEW PARAGRAPH here?",
-                englishVisual = EnglishVisual.HighlightQuoteCard(text = prompt, badgeLabel = "New PARAGRAPH rule"),
+                prompt = "Apply the paragraph rule (TiPToP)",
+                englishVisual = EnglishVisual.HighlightQuoteCard(text = itemText, badgeLabel = "New PARAGRAPH rule"),
                 inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "Remember TiPToP: start a new paragraph for a new Time, Place, Topic, or Person (speaker)!",
@@ -287,10 +287,11 @@ object EnglishExtendedGrammarReadingGenerators {
         }
         2 -> {
             val picked = pickPhased(cohesionPronounAvoidRepeat, scale, rng)
-            val (prompt, ans, dist) = picked.value
+            val (itemPrompt, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_cohesion_paragraphs"), categoryId = "eng_cohesion_paragraphs", level = 2, relativeScale = picked.scale,
-                prompt = prompt,
+                prompt = "Improve cohesion with clear pronouns and noun phrases",
+                focusText = itemPrompt,
                 inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "Choosing clear pronouns or alternative noun phrases avoids clunky repetition while keeping meaning crystal clear!",
@@ -321,10 +322,11 @@ object EnglishExtendedGrammarReadingGenerators {
         }
         else -> {
             val picked = pickPhased(layoutAndCohesionL5, scale, rng)
-            val (prompt, ans, dist) = picked.value
+            val (itemPrompt, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_cohesion_paragraphs"), categoryId = "eng_cohesion_paragraphs", level = 5, relativeScale = picked.scale,
-                prompt = prompt,
+                prompt = "Choose the best layout or cohesive device",
+                focusText = itemPrompt,
                 inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "Layout devices (headings, subheadings, tables, columns, bullets) and cohesive links help readers navigate texts effortlessly!",
@@ -430,12 +432,20 @@ object EnglishExtendedGrammarReadingGenerators {
             rng
         )
         val item = picked.value
+        val genericPrompt = when (level) {
+            1 -> "Read the poem and complete the rhyme"
+            2 -> "Read the fable or traditional tale and answer"
+            3 -> "Read the extract and identify the poetry form"
+            4 -> "Read the playscript and answer the question"
+            else -> "Analyse the poem's rhyme scheme or imagery"
+        }
         return MathQuestion(
             id = nextId("eng_poetry_drama"),
             categoryId = "eng_poetry_drama",
             level = level,
             relativeScale = picked.scale,
-            prompt = item.prompt,
+            prompt = genericPrompt,
+            focusText = item.prompt,
             englishVisual = EnglishVisual.ReadingPassageCard(item.title, item.genre, item.passage),
             inputMode = InputMode.MULTIPLE_CHOICE,
             correctAnswer = item.answer,

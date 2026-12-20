@@ -1400,7 +1400,7 @@ object RulerAndMeasureVisualRenderers {
         drawCircle(Color.White.copy(alpha = 0.7f), radius = 2.dp.toPx(), center = Offset(cx - 1.5.dp.toPx(), cy - 1.5.dp.toPx()))
     }
 
-    // ==================== 4. METALLIC UK COINS ON LILY-POND MAT ====================
+    // ==================== 4. METALLIC UK COINS & POLYMER BANKNOTES ON LILY-POND MAT ====================
 
     fun DrawScope.drawUkCoins(
         v: QuestionVisual.UkCoinsDiagram,
@@ -1408,12 +1408,52 @@ object RulerAndMeasureVisualRenderers {
     ) {
         drawPondDiagramAmbiance(pondPhase, tint = SunnyAmber, intensity = 0.75f)
 
+        val hasNotes = v.notesPounds.isNotEmpty()
+        val hasCoins = v.coinsPence.isNotEmpty()
+
+        // ---- Draw authentic UK Polymer Banknotes (£5 teal, £10 amber-orange, £20 royal purple, £50 crimson) ----
+        if (hasNotes) {
+            val noteCount = v.notesPounds.size
+            val noteRegionTop = if (hasCoins) size.height * 0.04f else size.height * 0.16f
+            val noteRegionH = if (hasCoins) size.height * 0.44f else size.height * 0.68f
+            val noteGap = 10.dp.toPx()
+            val maxWPerNote = ((size.width - 16.dp.toPx() - (noteCount - 1) * noteGap) / noteCount)
+                .coerceAtLeast(56.dp.toPx())
+            val noteH = min(noteRegionH * 0.86f, maxWPerNote * 0.56f)
+                .coerceIn(36.dp.toPx(), 74.dp.toPx())
+            val noteW = min(maxWPerNote, noteH * 1.90f)
+                .coerceIn(66.dp.toPx(), 138.dp.toPx())
+            val totalNotesW = noteCount * noteW + (noteCount - 1) * noteGap
+            val startNoteX = (size.width - totalNotesW) / 2f
+            val baseNoteY = noteRegionTop + (noteRegionH - noteH) / 2f
+
+            v.notesPounds.forEachIndexed { idx, pounds ->
+                val bobY = sin(pondPhase + idx * 1.15f) * 1.6.dp.toPx()
+                val nx = startNoteX + idx * (noteW + noteGap)
+                val ny = baseNoteY + bobY
+                drawUkBanknote(
+                    pounds = pounds,
+                    left = nx,
+                    top = ny,
+                    width = noteW,
+                    height = noteH,
+                    pondPhase = pondPhase,
+                    index = idx
+                )
+            }
+        }
+
+        // ---- Draw Metallic UK Coins ----
+        if (!hasCoins) return
+
         val count = v.coinsPence.size.coerceAtLeast(1)
-        val maxR = min((size.width / (count * 2.35f)), size.height * 0.37f)
-            .coerceIn(19.dp.toPx(), 37.dp.toPx())
+        val coinRegionTop = if (hasNotes) size.height * 0.52f else 0f
+        val coinRegionH = if (hasNotes) size.height * 0.48f else size.height
+        val maxR = min((size.width / (count * 2.35f)), coinRegionH * 0.40f)
+            .coerceIn(17.dp.toPx(), if (hasNotes) 31.dp.toPx() else 37.dp.toPx())
         val gap = maxR * 2.24f
         val startX = (size.width - (count - 1) * gap) / 2f
-        val cy = size.height / 2f
+        val cy = coinRegionTop + coinRegionH / 2f
 
         v.coinsPence.forEachIndexed { i, pence ->
             val bobY = sin(pondPhase + i * 0.85f) * 1.8.dp.toPx()
@@ -1553,6 +1593,126 @@ object RulerAndMeasureVisualRenderers {
             )
         }
     }
+
+    private fun DrawScope.drawUkBanknote(
+        pounds: Int,
+        left: Float,
+        top: Float,
+        width: Float,
+        height: Float,
+        pondPhase: Float,
+        index: Int
+    ) {
+        val corner = CornerRadius(8.dp.toPx())
+        // Authentic Bank of England polymer note colours
+        val (lightTone, midTone, deepTone, borderTone) = when (pounds) {
+            5 -> QuadColors(Color(0xFFCCFBF1), Color(0xFF2DD4BF), Color(0xFF0F766E), Color(0xFF115E59))
+            10 -> QuadColors(Color(0xFFFFEDD5), Color(0xFFFB923C), Color(0xFFC2410C), Color(0xFF9A3412))
+            20 -> QuadColors(Color(0xFFF3E8FF), Color(0xFFA855F7), Color(0xFF6B21A8), Color(0xFF581C87))
+            else -> QuadColors(Color(0xFFFFE4E6), Color(0xFFFB7185), Color(0xFFBE123C), Color(0xFF881337))
+        }
+
+        // Soft cast shadow
+        drawRoundRect(
+            color = InkCharcoal.copy(alpha = 0.16f),
+            topLeft = Offset(left + 2.dp.toPx(), top + 3.5.dp.toPx()),
+            size = Size(width, height),
+            cornerRadius = corner
+        )
+
+        // Polymer note gradient body
+        drawRoundRect(
+            brush = Brush.linearGradient(
+                colors = listOf(lightTone, midTone, deepTone),
+                start = Offset(left, top),
+                end = Offset(left + width, top + height)
+            ),
+            topLeft = Offset(left, top),
+            size = Size(width, height),
+            cornerRadius = corner
+        )
+
+        // Inner decorative guilloché frame
+        val inset = 4.dp.toPx()
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.36f),
+            topLeft = Offset(left + inset, top + inset),
+            size = Size((width - inset * 2).coerceAtLeast(1f), (height - inset * 2).coerceAtLeast(1f)),
+            cornerRadius = CornerRadius(5.dp.toPx()),
+            style = Stroke(1.2.dp.toPx())
+        )
+
+        // Clear polymer security window strip on the right with metallic shimmer
+        val foilW = width * 0.16f
+        val foilX = left + width - foilW - inset * 1.6f
+        val shimmer = (0.32f + 0.20f * sin(pondPhase * 1.5f + index * 1.4f)).coerceIn(0.15f, 0.6f)
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = shimmer + 0.15f),
+                    FrogGold.copy(alpha = shimmer),
+                    Color.White.copy(alpha = shimmer + 0.1f)
+                ),
+                startY = top + inset,
+                endY = top + height - inset
+            ),
+            topLeft = Offset(foilX, top + inset * 1.2f),
+            size = Size(foilW, (height - inset * 2.4f).coerceAtLeast(1f)),
+            cornerRadius = CornerRadius(4.dp.toPx())
+        )
+
+        // Subtle circular watermark medallion behind main denomination
+        val badgeCx = left + width * 0.44f
+        val badgeCy = top + height * 0.52f
+        drawCircle(
+            color = Color.White.copy(alpha = 0.22f),
+            radius = height * 0.34f,
+            center = Offset(badgeCx, badgeCy)
+        )
+
+        // Outer crisp border
+        drawRoundRect(
+            color = borderTone,
+            topLeft = Offset(left, top),
+            size = Size(width, height),
+            cornerRadius = corner,
+            style = Stroke(1.8.dp.toPx())
+        )
+
+        val label = "£$pounds"
+        // Top-left corner denomination badge
+        drawTextCentered(
+            text = label,
+            x = left + width * 0.17f,
+            y = top + height * 0.26f,
+            textSizePx = (height * 0.24f).coerceIn(10.sp.toPx(), 13.sp.toPx()),
+            colorInt = borderTone.toArgbInt()
+        )
+
+        // Bold central denomination value (high contrast white with crisp shadow)
+        val mainSize = (height * 0.46f).coerceIn(16.sp.toPx(), 26.sp.toPx())
+        drawTextCentered(
+            text = label,
+            x = badgeCx + 1.dp.toPx(),
+            y = badgeCy + 1.dp.toPx(),
+            textSizePx = mainSize,
+            colorInt = borderTone.toArgbInt()
+        )
+        drawTextCentered(
+            text = label,
+            x = badgeCx,
+            y = badgeCy,
+            textSizePx = mainSize,
+            colorInt = android.graphics.Color.WHITE
+        )
+    }
+
+    private data class QuadColors(
+        val light: Color,
+        val mid: Color,
+        val deep: Color,
+        val border: Color
+    )
 
     private fun buildPolygonPath(cx: Float, cy: Float, radius: Float, sides: Int): Path {
         val path = Path()

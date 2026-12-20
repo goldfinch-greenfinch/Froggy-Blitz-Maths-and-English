@@ -123,7 +123,8 @@ sealed interface QuestionVisual {
     ) : QuestionVisual
 
     data class UkCoinsDiagram(
-        val coinsPence: List<Int>
+        val coinsPence: List<Int>,
+        val notesPounds: List<Int> = emptyList()
     ) : QuestionVisual
 
     data class ArrayGrid(
@@ -371,6 +372,7 @@ data class MathQuestion(
     val level: Int,
     val relativeScale: Double,
     val prompt: String,
+    val focusText: String? = null,
     val expression: String? = null,
     val visual: QuestionVisual? = null,
     val englishVisual: EnglishVisual? = null,

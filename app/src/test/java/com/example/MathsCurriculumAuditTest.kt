@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.audio.QuestionSpeechFormatter
 import com.example.domain.curriculum.CurriculumRegistry
 import com.example.domain.engine.AdaptiveEngine
 import com.example.domain.generator.QuestionGenerator
@@ -220,11 +221,12 @@ class MathsCurriculumAuditTest {
                     }
                     if (cat.id == "place_value" && lvl == 5) {
                         val n = q.expression?.replace(",", "")?.trim()?.toIntOrNull()
+                        val roundingText = "${q.prompt} ${q.focusText.orEmpty()}"
                         if (n != null) {
                             when {
-                                q.prompt.contains("nearest 1,000") -> assertTrue("Already rounded to 1,000 in $tag", n % 1000 != 0)
-                                q.prompt.contains("nearest 100") -> assertTrue("Already rounded to 100 in $tag", n % 100 != 0)
-                                q.prompt.contains("nearest 10") -> assertTrue("Already rounded to 10 in $tag", n % 10 != 0)
+                                roundingText.contains("nearest 1,000") -> assertTrue("Already rounded to 1,000 in $tag", n % 1000 != 0)
+                                roundingText.contains("nearest 100") -> assertTrue("Already rounded to 100 in $tag", n % 100 != 0)
+                                roundingText.contains("nearest 10") -> assertTrue("Already rounded to 10 in $tag", n % 10 != 0)
                             }
                         }
                     }
@@ -238,8 +240,11 @@ class MathsCurriculumAuditTest {
         val rng = Random(777)
 
         // calendar_dates L2 ("Months & Seasons") must include Seasons
-        val calL2Prompts = (1..80).map { QuestionGenerator.generate("calendar_dates", 2, 0.5, rng).prompt }
-        assertTrue("calendar_dates L2 should include UK seasons questions", calL2Prompts.any { it.contains("season", ignoreCase = true) })
+        val calL2Text = (1..80).map {
+            val q = QuestionGenerator.generate("calendar_dates", 2, 0.5, rng)
+            "${q.prompt} ${q.focusText.orEmpty()}"
+        }
+        assertTrue("calendar_dates L2 should include UK seasons questions", calL2Text.any { it.contains("season", ignoreCase = true) })
 
         // bidmas_order L2 ("× Before + and −") must include subtraction
         val bidmasL2Exprs = (1..80).map { QuestionGenerator.generate("bidmas_order", 2, 0.7, rng).expression.orEmpty() }
@@ -251,15 +256,24 @@ class MathsCurriculumAuditTest {
         assertTrue("fractions L5 should include subtraction (−)", fracL5Exprs.any { it.contains("−") })
 
         // data_charts L5 ("Totals & Mean") must include both Totals and Mean
-        val chartL5Low = (1..30).map { QuestionGenerator.generate("data_charts", 5, 0.30, rng).prompt }
-        val chartL5High = (1..30).map { QuestionGenerator.generate("data_charts", 5, 0.75, rng).prompt }
+        val chartL5Low = (1..30).map {
+            val q = QuestionGenerator.generate("data_charts", 5, 0.30, rng)
+            "${q.prompt} ${q.focusText.orEmpty()}"
+        }
+        val chartL5High = (1..30).map {
+            val q = QuestionGenerator.generate("data_charts", 5, 0.75, rng)
+            "${q.prompt} ${q.focusText.orEmpty()}"
+        }
         assertTrue("data_charts L5 low scale should ask Totals", chartL5Low.any { it.contains("TOTAL", ignoreCase = true) })
         assertTrue("data_charts L5 high scale should ask Mean", chartL5High.any { it.contains("mean", ignoreCase = true) })
 
         // volume_cuboids L4 ("Cubes & Cuboids") must include both cubes and cuboids
-        val volL4Prompts = (1..60).map { QuestionGenerator.generate("volume_cuboids", 4, 0.6, rng).prompt }
-        assertTrue("volume_cuboids L4 should include cubes", volL4Prompts.any { it.contains("cube", ignoreCase = true) && !it.contains("cuboid", ignoreCase = true) })
-        assertTrue("volume_cuboids L4 should include cuboids", volL4Prompts.any { it.contains("cuboid", ignoreCase = true) })
+        val volL4Text = (1..60).map {
+            val q = QuestionGenerator.generate("volume_cuboids", 4, 0.6, rng)
+            "${q.prompt} ${q.focusText.orEmpty()} ${q.explanation}"
+        }
+        assertTrue("volume_cuboids L4 should include cubes", volL4Text.any { it.contains("cube", ignoreCase = true) && !it.contains("cuboid", ignoreCase = true) })
+        assertTrue("volume_cuboids L4 should include cuboids", volL4Text.any { it.contains("cuboid", ignoreCase = true) })
 
         // timetables_graphs L5 ("Pie Charts") should include percentage-labelled pie charts and 360° pie angles
         val pieL5Questions = (1..80).map { QuestionGenerator.generate("timetables_graphs", 5, 0.85, rng) }
@@ -273,13 +287,24 @@ class MathsCurriculumAuditTest {
         val timeL5Units = (1..80).mapNotNull { QuestionGenerator.generate("time_clocks", 5, 0.5, rng).unitSuffix }
         assertTrue("time_clocks L5 should include seconds/hours conversions", timeL5Units.any { it == "secs" || it == "hrs" })
 
-        // uk_money L3 must include UK banknotes
-        val moneyL3Prompts = (1..60).map { QuestionGenerator.generate("uk_money", 3, 0.5, rng).prompt }
-        assertTrue("uk_money L3 should include banknotes", moneyL3Prompts.any { it.contains("note", ignoreCase = true) })
+        // uk_money L3 must visually render UK banknotes alongside coins in UkCoinsDiagram
+        val moneyL3Questions = (1..60).map { QuestionGenerator.generate("uk_money", 3, 0.5, rng) }
+        val moneyL3Visuals = moneyL3Questions.mapNotNull { it.visual as? QuestionVisual.UkCoinsDiagram }
+        assertTrue("uk_money L3 should render UK banknotes visually in UkCoinsDiagram", moneyL3Visuals.any { it.notesPounds.isNotEmpty() })
+        for (q in moneyL3Questions) {
+            val diagram = q.visual as? QuestionVisual.UkCoinsDiagram
+            if (diagram != null && diagram.notesPounds.isNotEmpty()) {
+                assertTrue("Banknotes must be valid UK polymer denominations", diagram.notesPounds.all { it in setOf(5, 10, 20, 50) })
+                assertFalse("uk_money L3 prompt must NOT leak specific banknote values: '${q.prompt}'", Regex("£\\d+").containsMatchIn(q.prompt))
+            }
+        }
 
         // factors_primes L5 must include prime factors
-        val fpL5Prompts = (1..60).map { QuestionGenerator.generate("factors_primes", 5, 0.6, rng).prompt }
-        assertTrue("factors_primes L5 should include prime factor questions", fpL5Prompts.any { it.contains("PRIME FACTOR", ignoreCase = true) })
+        val fpL5Text = (1..60).map {
+            val q = QuestionGenerator.generate("factors_primes", 5, 0.6, rng)
+            "${q.prompt} ${q.focusText.orEmpty()}"
+        }
+        assertTrue("factors_primes L5 should include prime factor questions", fpL5Text.any { it.contains("PRIME FACTOR", ignoreCase = true) })
 
         // powers_of_ten L4 & L5 must include decimals ×/÷ 1000
         val p10L4Exprs = (1..40).map { QuestionGenerator.generate("powers_of_ten", 4, 0.85, rng).expression.orEmpty() }
@@ -288,15 +313,24 @@ class MathsCurriculumAuditTest {
         assertTrue("powers_of_ten L5 should include ÷ 1000", p10L5Exprs.any { it.contains("÷ 1000") })
 
         // angles_triangles_circles L3 must include vertically opposite angles
-        val angleL3Prompts = (1..60).map { QuestionGenerator.generate("angles_triangles_circles", 3, 0.5, rng).prompt }
-        assertTrue("angles_triangles_circles L3 should include vertically opposite angles", angleL3Prompts.any { it.contains("cross", ignoreCase = true) })
+        val angleL3Text = (1..60).map {
+            val q = QuestionGenerator.generate("angles_triangles_circles", 3, 0.5, rng)
+            "${q.prompt} ${q.focusText.orEmpty()}"
+        }
+        assertTrue("angles_triangles_circles L3 should include vertically opposite angles", angleL3Text.any { it.contains("cross", ignoreCase = true) || it.contains("opposite", ignoreCase = true) })
 
         // algebra_ratio L1 function machines, L4 formulae, L5 two unknowns
-        val algL1Prompts = (1..60).map { QuestionGenerator.generate("algebra_ratio", 1, 0.7, rng).prompt }
-        val algL4Prompts = (1..60).map { QuestionGenerator.generate("algebra_ratio", 4, 0.6, rng).prompt }
+        val algL1Text = (1..60).map {
+            val q = QuestionGenerator.generate("algebra_ratio", 1, 0.7, rng)
+            "${q.prompt} ${q.focusText.orEmpty()}"
+        }
+        val algL4Text = (1..60).map {
+            val q = QuestionGenerator.generate("algebra_ratio", 4, 0.6, rng)
+            "${q.prompt} ${q.focusText.orEmpty()} ${q.expression.orEmpty()}"
+        }
         val algL5Exprs = (1..60).map { QuestionGenerator.generate("algebra_ratio", 5, 0.7, rng).expression.orEmpty() }
-        assertTrue("algebra_ratio L1 should include function machines", algL1Prompts.any { it.contains("function machine", ignoreCase = true) })
-        assertTrue("algebra_ratio L4 should include formulae", algL4Prompts.any { it.contains("formula", ignoreCase = true) || it.contains("T =") || it.contains("C =") })
+        assertTrue("algebra_ratio L1 should include function machines", algL1Text.any { it.contains("function machine", ignoreCase = true) })
+        assertTrue("algebra_ratio L4 should include formulae", algL4Text.any { it.contains("formula", ignoreCase = true) || it.contains("T =") || it.contains("C =") })
         assertTrue("algebra_ratio L5 should include two-unknown equations", algL5Exprs.any { it.contains("a + b") })
 
         // All 8 new UK KS1/KS2 statutory gap categories must exist and produce rich visuals/content
@@ -313,6 +347,55 @@ class MathsCurriculumAuditTest {
         for (newId in newGapIds) {
             assertTrue("New category $newId should be registered", CurriculumRegistry.categories.any { it.id == newId })
         }
+    }
+
+    @Test
+    fun `all 210 maths levels keep top prompts generic and place facts centrally in focus`() {
+        val rng = Random(20261220)
+        val currencyRegex = Regex("£\\d+|\\b\\d+p\\b")
+        val violations = mutableListOf<String>()
+
+        for (cat in CurriculumRegistry.categories) {
+            for (lvl in 1..5) {
+                repeat(40) { iter ->
+                    val scale = 0.12 + (iter % 8) * 0.11
+                    val q = QuestionGenerator.generate(cat.id, lvl, scale, rng)
+                    val tag = "${cat.id} L$lvl"
+                    if (q.prompt.contains('\n')) {
+                        violations += "$tag prompt contains newline: '${q.prompt}'"
+                    }
+                    if (currencyRegex.containsMatchIn(q.prompt)) {
+                        violations += "$tag prompt contains specific currency amount: '${q.prompt}'"
+                    }
+                    if (q.prompt.contains('=')) {
+                        violations += "$tag prompt contains equation '=': '${q.prompt}'"
+                    }
+                    if (q.prompt.length > 95) {
+                        violations += "$tag prompt too long (${q.prompt.length} chars): '${q.prompt}'"
+                    }
+                    val hasCentralFocus = q.visual != null || !q.expression.isNullOrBlank() || !q.focusText.isNullOrBlank()
+                    if (!hasCentralFocus) {
+                        violations += "$tag missing central focus (visual/expression/focusText): '${q.prompt}'"
+                    }
+                }
+            }
+        }
+
+        assertTrue(
+            "Found Maths prompt/focus violations (${violations.size}):\n" + violations.take(15).joinToString("\n"),
+            violations.isEmpty()
+        )
+
+        // Speech formatter speaks focusText for Maths word problems without duplicating prompt
+        val sampleMoneyChange = QuestionGenerator.generate("uk_money", 4, 0.5, Random(42))
+        val spoken = QuestionSpeechFormatter.format(sampleMoneyChange)
+        val focus = sampleMoneyChange.focusText
+        assertTrue("uk_money L4 should carry question details in focusText", !focus.isNullOrBlank())
+        val expectedSpokenFocus = QuestionSpeechFormatter.humanizeMathText(focus!!).trimEnd('.')
+        assertTrue(
+            "Spoken Maths text should include focusText '$expectedSpokenFocus': '$spoken'",
+            spoken.contains(expectedSpokenFocus, ignoreCase = true)
+        )
     }
 
     @Test

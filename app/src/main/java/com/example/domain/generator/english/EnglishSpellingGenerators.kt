@@ -210,7 +210,7 @@ object EnglishSpellingGenerators {
                 categoryId = "eng_prefixes",
                 level = 5,
                 relativeScale = picked.scale,
-                prompt = "What does '${item.result}' mean?",
+                prompt = "Find the meaning of the word",
                 englishVisual = EnglishVisual.WordPartsDiagram(
                     parts = listOf("${item.prefix}-" to "Prefix", item.root to "Root")
                 ),
@@ -227,7 +227,7 @@ object EnglishSpellingGenerators {
                 categoryId = "eng_prefixes",
                 level = level,
                 relativeScale = picked.scale,
-                prompt = "Add the right prefix to mean '${item.meaning}'!",
+                prompt = "Add the right prefix to match the meaning",
                 englishVisual = EnglishVisual.WordPartsDiagram(
                     parts = listOf("?-" to "Prefix", item.root to "Root"),
                     resultPreview = "Meaning: ${item.meaning}"
@@ -546,7 +546,7 @@ object EnglishSpellingGenerators {
                 categoryId = "eng_silent_letters",
                 level = 4,
                 relativeScale = picked.scale,
-                prompt = "'-ough' makes many sounds! How does '$word' sound?",
+                prompt = "Match the '-ough' sound",
                 englishVisual = EnglishVisual.HighlightQuoteCard(
                     text = word,
                     highlightedSubstring = "ough",
