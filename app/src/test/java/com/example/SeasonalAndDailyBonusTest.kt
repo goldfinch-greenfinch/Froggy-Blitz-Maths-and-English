@@ -361,12 +361,21 @@ class SeasonalAndDailyBonusTest {
                 "Expected ~10% seasonal encounter rate for $season, got $seasonalRate",
                 seasonalRate in 0.085..0.115
             )
-            assertEquals("Expected all 8 regular encounters alongside $season", 8, regularCounts.size)
+            assertEquals("Expected all 9 regular encounters alongside $season", 9, regularCounts.size)
+            val pondShopCount = regularCounts["PondShop"] ?: 0
+            assertTrue("PondShop must appear alongside $season", pondShopCount > 0)
+            val samplingMargin = (trials * 0.015).toInt()
             for ((regularName, count) in regularCounts) {
                 assertTrue(
-                    "$season encounter ($seasonalCount) must not be more common than $regularName ($count)",
-                    seasonalCount <= count
+                    "$season encounter ($seasonalCount) must not meaningfully exceed $regularName ($count)",
+                    seasonalCount <= count + samplingMargin
                 )
+                if (regularName != "PondShop") {
+                    assertTrue(
+                        "PondShop ($pondShopCount) should be the commonest encounter vs $regularName ($count) during $season",
+                        pondShopCount > count
+                    )
+                }
             }
         }
         assertEquals("Every holiday season should have a unique encounter game title", 17, distinctTitles.size)

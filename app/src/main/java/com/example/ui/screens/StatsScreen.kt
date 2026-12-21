@@ -127,6 +127,7 @@ fun StatsScreen(
     collectedStampsCount: Int = 0,
     onOpenStampBook: (() -> Unit)? = null,
     onSelectCategoryForDrillDown: (String?) -> Unit,
+    onStartFocusedTopic: ((Subject, String) -> Unit)? = null,
     onTapSound: () -> Unit = {},
     onTabSwitchSound: () -> Unit = {},
     onBackSound: () -> Unit = {},
@@ -440,7 +441,15 @@ fun StatsScreen(
                 category = cat,
                 progress = progressById[cat.id],
                 progressById = progressById,
-                attempts = drillDownAttempts
+                attempts = drillDownAttempts,
+                onPractiseThisPad = onStartFocusedTopic?.let { starter ->
+                    {
+                        onTapSound()
+                        selectedCategory = null
+                        onSelectCategoryForDrillDown(null)
+                        starter(cat.subject, cat.id)
+                    }
+                }
             )
         }
     }
@@ -912,7 +921,8 @@ private fun CategoryDrillDownSheet(
     category: MathCategory,
     progress: CategoryProgressEntity?,
     progressById: Map<String, CategoryProgressEntity>,
-    attempts: List<AttemptLogEntity>
+    attempts: List<AttemptLogEntity>,
+    onPractiseThisPad: (() -> Unit)? = null
 ) {
     val score = (progress?.masteryScore ?: 0.0).roundToInt()
     val level = progress?.currentLevel ?: 1
@@ -1101,6 +1111,24 @@ private fun CategoryDrillDownSheet(
                         )
                     }
                 }
+            }
+        }
+
+        if (unlocked && onPractiseThisPad != null) {
+            Spacer(modifier = Modifier.height(18.dp))
+            androidx.compose.material3.Button(
+                onClick = onPractiseThisPad,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .testTag("stats_practise_focused_topic_button")
+            ) {
+                Text(
+                    text = "Practise This Pad",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }

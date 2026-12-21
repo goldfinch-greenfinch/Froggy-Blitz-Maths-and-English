@@ -193,6 +193,30 @@ object PetCareEngine {
     fun bondLevelForXp(xp: Int): Int =
         ((xp.coerceAtLeast(0) / XP_PER_LEVEL) + 1).coerceIn(1, MAX_BOND_LEVEL)
 
+    const val BOND_LEVEL_UP_BONUS_STARS = 5
+
+    data class BondLevelUpEvent(
+        val critterId: String,
+        val previousLevel: Int,
+        val newLevel: Int,
+        val newTitle: String,
+        val bonusStars: Int
+    )
+
+    fun detectBondLevelUp(before: PetCareSnapshot, after: PetCareSnapshot): BondLevelUpEvent? {
+        val prevLevel = bondLevelForXp(before.bondXp)
+        val newLevel = bondLevelForXp(after.bondXp)
+        if (newLevel <= prevLevel) return null
+        val levelsGained = newLevel - prevLevel
+        return BondLevelUpEvent(
+            critterId = after.critterId,
+            previousLevel = prevLevel,
+            newLevel = newLevel,
+            newTitle = bondTitleForLevel(newLevel),
+            bonusStars = levelsGained * BOND_LEVEL_UP_BONUS_STARS
+        )
+    }
+
     fun bondProgressFraction(xp: Int): Float {
         val safeXp = xp.coerceAtLeast(0)
         if (bondLevelForXp(safeXp) >= MAX_BOND_LEVEL) return 1f

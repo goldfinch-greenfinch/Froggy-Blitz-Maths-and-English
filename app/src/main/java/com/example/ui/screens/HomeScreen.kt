@@ -44,6 +44,9 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PeopleOutline
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.VoiceOverOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -93,13 +96,16 @@ import com.example.domain.frog.FrogAppearanceUnlocks
 import com.example.domain.gamification.DailyBonusClaimOutcome
 import com.example.domain.gamification.DailyBonusEngine
 import com.example.domain.gamification.DailyBonusStatus
+import com.example.domain.gamification.DailyMiniGoalEngine
 import com.example.domain.gamification.FrogStampCatalog
+import com.example.domain.gamification.PetCareEngine
 import com.example.domain.gamification.PetCareSnapshot
 import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.domain.gamification.SeasonalCalendar
 import com.example.domain.gamification.SeasonalEvent
 import com.example.ui.components.DailyBonusModal
 import com.example.ui.components.LilyPadStagePodium
+import com.example.ui.components.LocalTopRightHudWidth
 import com.example.ui.components.PondBiomeBackdrop
 import com.example.ui.components.PondCollectionDrawer
 import com.example.ui.components.PondCritterCompanionsCanvas
@@ -148,6 +154,7 @@ fun HomeScreen(
     onOpenPetDetail: (String) -> Unit = {},
     onSwitchProfile: () -> Unit,
     onToggleSound: () -> Unit,
+    onToggleTts: () -> Unit = {},
     onToggleCritter: (String) -> Unit = {},
     onSelectBiome: (String) -> Unit = {},
     onSelectSkin: (String?) -> Unit = {},
@@ -196,8 +203,21 @@ fun HomeScreen(
     val headerTextColor = if (equippedBiome.isDarkBackdrop) Color(0xFFF0FDF9) else InkCharcoal
     val headerSubtextColor = if (equippedBiome.isDarkBackdrop) Color(0xFFB7E4DC) else InkMuted
     val wardrobeUnlocked = ownedCount > 0
-    val levelsUntilShop = AccessoryCatalog.LEVELS_PER_SHOP_OFFER -
-        (profile.levelsCompleted % AccessoryCatalog.LEVELS_PER_SHOP_OFFER)
+    val anyPetNeedsCare = remember(unlockedCollectibleIds, equippedCritterIds, petCareById) {
+        val idsToCheck = (equippedCritterIds + unlockedCollectibleIds).filter { PondCollectibleCatalog.critterById(it) != null }.distinct()
+        idsToCheck.any { id ->
+            val snap = petCareById[id] ?: return@any false
+            PetCareEngine.withTimeDrift(snap).needsCare
+        }
+    }
+    val dailyMiniGoal = remember(profile.dailyGoalDate, profile.dailyGoalCount, profile.dailyGoalClaimedDate) {
+        DailyMiniGoalEngine.evaluateStatus(
+            dailyGoalDate = profile.dailyGoalDate,
+            dailyGoalCount = profile.dailyGoalCount,
+            dailyGoalClaimedDate = profile.dailyGoalClaimedDate
+        )
+    }
+    val topRightHudClearance = LocalTopRightHudWidth.current.takeIf { it > 0.dp } ?: 168.dp
 
     Scaffold(containerColor = Color.Transparent) { innerPadding ->
         PondBiomeBackdrop(
@@ -223,7 +243,7 @@ fun HomeScreen(
                     FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(end = 168.dp),
+                            .padding(end = topRightHudClearance),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -280,6 +300,27 @@ fun HomeScreen(
                             }
                         }
 
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                            border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline),
+                            shadowElevation = 2.dp,
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        ) {
+                            IconButton(
+                                onClick = onToggleTts,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("home_tts_toggle_button")
+                            ) {
+                                Icon(
+                                    imageVector = if (profile.ttsEnabled) Icons.Filled.RecordVoiceOver else Icons.Filled.VoiceOverOff,
+                                    contentDescription = if (profile.ttsEnabled) "Mute read-aloud voice" else "Enable read-aloud voice",
+                                    tint = if (profile.ttsEnabled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
                         if (onOpenDevSampler != null) {
                             Surface(
                                 onClick = onOpenDevSampler,
@@ -316,13 +357,13 @@ fun HomeScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
 
                     // Zone 2: Calm Hero Frog Stage with free-roaming interactive Pond Pets & clickable Lily Pad -> Pond shortcut!
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(184.dp)
+                            .height(148.dp)
                             .testTag("home_pond_stage"),
                         contentAlignment = Alignment.Center
                     ) {
@@ -384,12 +425,12 @@ fun HomeScreen(
                         ProfileAvatar(
                             appearance = appearance,
                             equippedAccessories = equipped,
-                            size = 116.dp,
+                            size = 102.dp,
                             borderColor = if (equippedBiome.isDarkBackdrop) Color(0xFF72EFDD) else Color.White,
-                            borderWidth = 4.5.dp,
+                            borderWidth = 4.dp,
                             animateIdle = true,
                             modifier = Modifier
-                                .padding(bottom = 22.dp)
+                                .padding(bottom = 18.dp)
                                 .clip(CircleShape)
                                 .testTag("home_frog_avatar")
                                 .clickable(onClick = onEditFrog)
@@ -446,24 +487,22 @@ fun HomeScreen(
 
                     Text(
                         text = "Hi, ${profile.name}!",
-                        style = MaterialTheme.typography.headlineLarge,
+                        style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = headerTextColor,
                         textAlign = TextAlign.Center
                     )
 
-                    Spacer(modifier = Modifier.height(2.dp))
-
                     Text(
-                        text = "Level ${profile.levelsCompleted + 1} / ${PondCollectibleCatalog.MAX_PET_UNLOCK_LEVEL}  •  Shop in $levelsUntilShop",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "Level ${profile.levelsCompleted + 1} / ${PondCollectibleCatalog.MAX_PET_UNLOCK_LEVEL}",
+                        style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium,
                         color = headerSubtextColor,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.testTag("home_level_subtitle")
                     )
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     // Frog Learning Age & Next Birthday Countdown Pill
                     val frogAgeMonths = profile.frogLearningAgeMonths()
@@ -472,9 +511,9 @@ fun HomeScreen(
                     val birthdayProgress = AdaptiveEngine.birthdayProgressFraction(frogAgeMonths)
                     Surface(
                         onClick = onOpenStats,
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                        border = BorderStroke(1.4.dp, SunnyAmber.copy(alpha = 0.72f)),
+                        border = BorderStroke(1.3.dp, SunnyAmber.copy(alpha = 0.72f)),
                         shadowElevation = 2.dp,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -483,8 +522,8 @@ fun HomeScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -544,14 +583,48 @@ fun HomeScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
-                    // Action Pills Row: Customise Frog + Daily Bonus Streak
+                    // Compact Action Pills Row: Daily Mini-Goal, Customise Frog, Daily Bonus Streak
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (dailyMiniGoal.isComplete) SproutEmeraldSoft else MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                            border = BorderStroke(
+                                width = if (dailyMiniGoal.isComplete) 1.5.dp else 1.2.dp,
+                                color = if (dailyMiniGoal.isComplete) SproutEmerald else SkyCerulean.copy(alpha = 0.65f)
+                            ),
+                            shadowElevation = 1.dp,
+                            modifier = Modifier.testTag("home_daily_mini_goal_pill")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (dailyMiniGoal.isComplete) Icons.Filled.CheckCircle else Icons.Filled.Flag,
+                                    contentDescription = "Daily mini goal",
+                                    tint = if (dailyMiniGoal.isComplete) SproutEmerald else SkyCerulean,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = if (dailyMiniGoal.isComplete) {
+                                        "Goal Done! ✓"
+                                    } else {
+                                        "${dailyMiniGoal.answeredToday}/${dailyMiniGoal.targetQuestions} today • +${DailyMiniGoalEngine.REWARD_STARS}★ & 1 Key"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (dailyMiniGoal.isComplete) Color(0xFF0A5C34) else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+
                         Surface(
                             onClick = onEditFrog,
                             shape = RoundedCornerShape(50),
@@ -563,19 +636,19 @@ fun HomeScreen(
                                 .testTag("home_edit_frog_button")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Edit,
                                     contentDescription = "Customise frog",
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(15.dp)
                                 )
                                 Text(
-                                    text = "Customise Frog • $unlockedLooksCount/${FrogAppearanceUnlocks.totalTraitCount}",
-                                    style = MaterialTheme.typography.labelLarge,
+                                    text = "Customise • $unlockedLooksCount/${FrogAppearanceUnlocks.totalTraitCount}",
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -607,9 +680,9 @@ fun HomeScreen(
                                 .testTag("home_daily_bonus_button")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Icon(
                                     imageVector = if (dailyBonusStatus.canClaimToday) {
@@ -619,7 +692,7 @@ fun HomeScreen(
                                     },
                                     contentDescription = stringResource(R.string.daily_bonus_title),
                                     tint = if (dailyBonusStatus.canClaimToday) Color(0xFFB45309) else SproutEmerald,
-                                    modifier = Modifier.size(17.dp)
+                                    modifier = Modifier.size(15.dp)
                                 )
                                 Text(
                                     text = if (dailyBonusStatus.canClaimToday) {
@@ -627,7 +700,7 @@ fun HomeScreen(
                                     } else {
                                         "Day ${dailyBonusStatus.currentStreak} Ticked ✓"
                                     },
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = if (dailyBonusStatus.canClaimToday) Color(0xFF78350F) else MaterialTheme.colorScheme.onSurface
                                 )
@@ -635,7 +708,7 @@ fun HomeScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     // Zone 3: Primary Play Cards (Maths Blitz & English Blitz)
                     SubjectPlayCard(
@@ -679,11 +752,12 @@ fun HomeScreen(
                     ) {
                         PondHubTile(
                             title = "Pets & Pond",
-                            subtitle = "$unlockedPondCount/${PondCollectibleCatalog.all.size} unlocked",
+                            subtitle = if (anyPetNeedsCare) "$unlockedPondCount/${PondCollectibleCatalog.all.size} • Care!" else "$unlockedPondCount/${PondCollectibleCatalog.all.size} unlocked",
                             icon = Icons.Filled.Pets,
                             iconBg = if (isDarkSurface) SkyCerulean.copy(alpha = 0.22f) else SkyCeruleanSoft,
                             iconTint = if (isDarkSurface) SkyCerulean else SkyCeruleanOnSoft,
                             accentBorder = SkyCerulean.copy(alpha = 0.35f),
+                            showAlertDot = anyPetNeedsCare,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
@@ -735,7 +809,7 @@ fun HomeScreen(
                         } else {
                             PondHubTile(
                                 title = "Wardrobe",
-                                subtitle = "Shop at Lvl 10",
+                                subtitle = "Find the Shop!",
                                 icon = Icons.Filled.Lock,
                                 iconBg = MaterialTheme.colorScheme.surfaceVariant,
                                 iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -967,6 +1041,7 @@ private fun PondHubTile(
     enabled: Boolean = true,
     progress: Float? = null,
     progressColor: Color = SproutEmerald,
+    showAlertDot: Boolean = false,
     onClick: (() -> Unit)? = null
 ) {
     val containerColor = if (enabled) {
@@ -987,52 +1062,66 @@ private fun PondHubTile(
         border = BorderStroke(1.2.dp, accentBorder),
         elevation = CardDefaults.cardElevation(defaultElevation = if (enabled) 2.dp else 0.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp)
-                .alpha(if (enabled) 1f else 0.72f),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(13.dp),
-                color = iconBg,
-                modifier = Modifier.size(38.dp)
+        Box(modifier = Modifier.fillMaxWidth()) {
+            if (showAlertDot) {
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFFFF6B9D),
+                    border = BorderStroke(1.5.dp, Color.White),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
+                        .size(12.dp)
+                        .testTag("home_pets_care_alert_dot")
+                ) {}
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 14.dp)
+                    .alpha(if (enabled) 1f else 0.72f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(20.dp)
+                Surface(
+                    shape = RoundedCornerShape(13.dp),
+                    color = iconBg,
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = iconTint,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Column {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-            }
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (progress != null) {
-                WaterRippleProgressBar(
-                    progress = progress,
-                    fillColor = progressColor,
-                    secondaryFillColor = FrogGold,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                    height = 4.dp
-                )
+                if (progress != null) {
+                    WaterRippleProgressBar(
+                        progress = progress,
+                        fillColor = progressColor,
+                        secondaryFillColor = FrogGold,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                        height = 4.dp
+                    )
+                }
             }
         }
     }

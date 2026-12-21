@@ -29,9 +29,10 @@ import kotlin.random.Random
 class ExpandedGamificationTest {
 
     @Test
-    fun worldEncounterPoolIncludesAllEightPondEncountersAndNeverSpawnsWheel() {
+    fun worldEncounterPoolIncludesAllNinePondEncountersWithShopMostCommon() {
         val rng = Random(2026)
         val trials = 20_000
+        var shops = 0
         var slots = 0
         var chests = 0
         var lilyPads = 0
@@ -43,6 +44,7 @@ class ExpandedGamificationTest {
 
         repeat(trials) {
             when (WorldEncounterEngine.rollWorldEncounter(currentKeys = 1, ownedStampIds = emptySet(), rng = rng)) {
+                is WorldEncounter.PondShop -> shops++
                 is WorldEncounter.SlotMachine -> slots++
                 is WorldEncounter.TreasureChest -> chests++
                 is WorldEncounter.LuckyLilyPads -> lilyPads++
@@ -58,14 +60,16 @@ class ExpandedGamificationTest {
             }
         }
 
-        assertTrue("Slot ~12%, got ${slots.toDouble() / trials}", slots.toDouble() / trials in 0.09..0.15)
-        assertTrue("LilyPads ~12%, got ${lilyPads.toDouble() / trials}", lilyPads.toDouble() / trials in 0.09..0.15)
-        assertTrue("FrogHop ~11%, got ${frogHop.toDouble() / trials}", frogHop.toDouble() / trials in 0.08..0.14)
-        assertTrue("Chest ~12%, got ${chests.toDouble() / trials}", chests.toDouble() / trials in 0.09..0.15)
-        assertTrue("FlyFrenzy ~13%, got ${flyFrenzy.toDouble() / trials}", flyFrenzy.toDouble() / trials in 0.10..0.16)
-        assertTrue("FrogspawnDefence ~13%, got ${frogspawnDefence.toDouble() / trials}", frogspawnDefence.toDouble() / trials in 0.10..0.16)
-        assertTrue("TadpoleDash ~14%, got ${tadpoleDash.toDouble() / trials}", tadpoleDash.toDouble() / trials in 0.11..0.17)
-        assertTrue("CroakChorus ~13%, got ${croakChorus.toDouble() / trials}", croakChorus.toDouble() / trials in 0.10..0.16)
+        assertTrue("PondShop ~20%, got ${shops.toDouble() / trials}", shops.toDouble() / trials in 0.17..0.23)
+        assertTrue("Slot ~10%, got ${slots.toDouble() / trials}", slots.toDouble() / trials in 0.08..0.12)
+        assertTrue("LilyPads ~10%, got ${lilyPads.toDouble() / trials}", lilyPads.toDouble() / trials in 0.08..0.12)
+        assertTrue("FrogHop ~10%, got ${frogHop.toDouble() / trials}", frogHop.toDouble() / trials in 0.08..0.12)
+        assertTrue("Chest ~10%, got ${chests.toDouble() / trials}", chests.toDouble() / trials in 0.08..0.12)
+        assertTrue("FlyFrenzy ~10%, got ${flyFrenzy.toDouble() / trials}", flyFrenzy.toDouble() / trials in 0.08..0.12)
+        assertTrue("FrogspawnDefence ~10%, got ${frogspawnDefence.toDouble() / trials}", frogspawnDefence.toDouble() / trials in 0.08..0.12)
+        assertTrue("TadpoleDash ~10%, got ${tadpoleDash.toDouble() / trials}", tadpoleDash.toDouble() / trials in 0.08..0.12)
+        assertTrue("CroakChorus ~10%, got ${croakChorus.toDouble() / trials}", croakChorus.toDouble() / trials in 0.08..0.12)
+        assertTrue("PondShop must be strictly the commonest encounter", listOf(slots, chests, lilyPads, frogHop, flyFrenzy, frogspawnDefence, tadpoleDash, croakChorus).all { shops > it })
     }
 
     @Test

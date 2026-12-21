@@ -3,6 +3,12 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -13,6 +19,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -43,9 +51,13 @@ import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.VoiceOverOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -122,7 +134,9 @@ import com.example.ui.components.FrogBirthdayOverlay
 import com.example.ui.components.FrogRewardUnlockedOverlay
 import com.example.ui.components.FrogspawnDefenceEncounterOverlay
 import com.example.ui.components.LilyPadEmblemIcon
+import com.example.ui.components.LocalTopRightHudWidth
 import com.example.ui.components.LuckyLilyPadEncounterOverlay
+import com.example.ui.components.MultiRewardCelebrationOverlay
 import com.example.ui.components.PetFoodUnlockedOverlay
 import com.example.ui.components.PetUnlockedAnimationOverlay
 import com.example.ui.components.PondBiomeBackdrop
@@ -136,16 +150,23 @@ import com.example.ui.components.TadpoleWheelEncounterOverlay
 import com.example.ui.components.TreasureChestEncounterOverlay
 import com.example.ui.components.drawTactilePondKeycap
 import com.example.ui.components.lilyPadCornerWatermark
+import com.example.ui.components.rememberFroggyHaptics
 import com.example.ui.theme.FrogGold
 import com.example.ui.theme.SproutEmeraldDark
+import com.example.ui.theme.SunnyAmberOnSoft
+import com.example.ui.theme.SunnyAmberSoft
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PracticeScreen(
     state: PracticeUiState,
     soundEnabled: Boolean,
+    ttsEnabled: Boolean = true,
     isSpeaking: Boolean,
     playerKeys: Int = 0,
+    starBalance: Int = 0,
     frogName: String = "Your Frog",
     activeBiome: PondBiome = PondCollectibleCatalog.biomes.first(),
     frogAppearance: FrogAppearance = FrogAppearance.starterPresets.first().second,
@@ -164,6 +185,10 @@ fun PracticeScreen(
     onSpeakPrompt: (Boolean) -> Unit,
     onSpeakSentence: () -> Unit,
     onSpeakQuestion: () -> Unit = { onSpeakPrompt(false) },
+    onUseHint: () -> Unit = {},
+    onSkipCorrectAutoAdvance: () -> Unit = {},
+    onDismissTopicNotice: () -> Unit = {},
+    onDismissBatchedRewards: () -> Unit = {},
     onContinueAfterFeedback: () -> Unit,
     onVisitShop: () -> Unit,
     onSkipShop: () -> Unit,
@@ -212,10 +237,27 @@ fun PracticeScreen(
     onPickBirthdayGift: (Int) -> Unit = {},
     onClaimBirthdayGift: (Boolean) -> Unit = {},
     onToggleSound: () -> Unit,
+    onToggleTts: () -> Unit = {},
     onFinishSession: () -> Unit
 ) {
+    val haptics = rememberFroggyHaptics()
+    val hasBatchedRewards = state.pendingBatchedRewards.isNotEmpty()
+
+    LaunchedEffect(state.newlyUnlockedTopicNoticeId) {
+        if (state.newlyUnlockedTopicNotice != null) {
+            delay(2800L)
+            onDismissTopicNotice()
+        }
+    }
+
+    LaunchedEffect(state.wrongAnswerShakeToken) {
+        if (state.wrongAnswerShakeToken > 0) {
+            haptics.errorBump()
+        }
+    }
+
     BackHandler(onBack = onFinishSession)
-    BackHandler(enabled = state.pendingShopOfferMilestone != null, onBack = onSkipShop)
+    BackHandler(enabled = hasBatchedRewards, onBack = onDismissBatchedRewards)
     BackHandler(enabled = state.pendingEncounter != null) {
         when (val encounter = state.pendingEncounter) {
             is WorldEncounter.SlotMachine -> {
@@ -246,6 +288,7 @@ fun PracticeScreen(
             is WorldEncounter.SeasonalSurprise -> {
                 if (encounter.isOpened) onContinueFromSeasonalSurprise()
             }
+            is WorldEncounter.PondShop -> onSkipShop()
             null -> Unit
         }
     }
@@ -283,212 +326,222 @@ fun PracticeScreen(
                 val isNarrowPhone = maxWidth < 380.dp
                 val verticalPad = if (isCompactHeight) 8.dp else 12.dp
                 val horizontalPad = if (isNarrowPhone) 12.dp else 16.dp
+                val hudEndPad = LocalTopRightHudWidth.current.takeIf { it > 0.dp }
+                    ?: if (isNarrowPhone) 176.dp else 188.dp
                 val minCardHeight = when {
-                    availableHeight >= 820.dp -> 210.dp
-                    availableHeight >= 740.dp -> 178.dp
-                    else -> 136.dp
+                    availableHeight >= 820.dp -> 196.dp
+                    availableHeight >= 740.dp -> 160.dp
+                    else -> 124.dp
                 }
-                val practiceScrollState = rememberScrollState()
+                val questionScrollState = rememberScrollState()
                 LaunchedEffect(state.sessionQuestionsCount) {
-                    practiceScrollState.scrollTo(0)
+                    questionScrollState.scrollTo(0)
                 }
 
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(practiceScrollState)
-                        .heightIn(min = availableHeight)
+                        .then(
+                            if (state.feedback is AnswerFeedback.Correct) {
+                                Modifier.clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { onSkipCorrectAutoAdvance() }
+                            } else Modifier
+                        )
                         .padding(horizontal = horizontalPad, vertical = verticalPad),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.SpaceBetween
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Top group: header controls + question card (never crushed by tall input pads!)
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                    // Row 1: Finish, SFX & Voice toggles — clears dynamically measured top-right HUD
+                    FlowRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(end = hudEndPad),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        // Row 1: Finish & Sound controls — wraps gracefully on narrow 360dp phones so top-right HUD stays clear
-                        FlowRow(
+                        Surface(
+                            onClick = onFinishSession,
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                            border = BorderStroke(1.3.dp, MaterialTheme.colorScheme.outline),
+                            shadowElevation = 2.dp,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(end = if (isNarrowPhone) 176.dp else 188.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                .minimumInteractiveComponentSize()
+                                .testTag("finish_session_button")
                         ) {
-                            Surface(
-                                onClick = onFinishSession,
-                                shape = RoundedCornerShape(50),
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                                border = BorderStroke(1.3.dp, MaterialTheme.colorScheme.outline),
-                                shadowElevation = 2.dp,
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("finish_session_button")
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                Icon(
+                                    imageVector = Icons.Filled.Flag,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.practice_finish),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                            border = BorderStroke(1.3.dp, MaterialTheme.colorScheme.outline),
+                            shadowElevation = 2.dp
+                        ) {
+                            IconButton(
+                                onClick = onToggleSound,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("practice_sound_toggle")
+                            ) {
+                                Icon(
+                                    imageVector = if (soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                                    contentDescription = "Toggle sound effects",
+                                    tint = if (soundEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                            border = BorderStroke(1.3.dp, MaterialTheme.colorScheme.outline),
+                            shadowElevation = 2.dp
+                        ) {
+                            IconButton(
+                                onClick = onToggleTts,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("practice_tts_toggle")
+                            ) {
+                                Icon(
+                                    imageVector = if (ttsEnabled) Icons.Filled.RecordVoiceOver else Icons.Filled.VoiceOverOff,
+                                    contentDescription = "Toggle read-aloud voice",
+                                    tint = if (ttsEnabled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    // Row 2: Topic pill (or Focused Pad pill), Streak badge, and pre-mistake Frog Tip button
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            state.currentQuestion?.let { q ->
+                                val cat = CurriculumRegistry.getCategory(q.categoryId)
+                                val isEnglish = state.activeSubject == Subject.ENGLISH
+                                val isFocused = state.focusedCategoryId != null
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = if (isEnglish) BerryPlumSoft else MaterialTheme.colorScheme.secondaryContainer,
+                                    border = if (isFocused) BorderStroke(1.4.dp, FrogGold) else if (isEnglish) BorderStroke(1.dp, BerryPlum.copy(alpha = 0.4f)) else null,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Flag,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = stringResource(R.string.practice_finish),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        text = if (isFocused) "Focus: ${state.focusedCategoryTitle ?: cat.shortTitle}" else cat.shortTitle,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isEnglish) BerryPlumOnSoft else MaterialTheme.colorScheme.onSecondaryContainer,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                     )
                                 }
                             }
 
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                                border = BorderStroke(1.3.dp, MaterialTheme.colorScheme.outline),
-                                shadowElevation = 2.dp
-                            ) {
-                                IconButton(
-                                    onClick = onToggleSound,
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .testTag("practice_sound_toggle")
+                            AnimatedVisibility(visible = state.currentStreak >= 2) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.tertiaryContainer
                                 ) {
-                                    Icon(
-                                        imageVector = if (soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                                        contentDescription = "Toggle sound",
-                                        tint = if (soundEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.LocalFireDepartment,
+                                            contentDescription = "Streak",
+                                            tint = SunnyAmber,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(2.dp))
+                                        Text(
+                                            text = "${state.currentStreak}",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
 
-                        // Row 2: Topic pill, Streak badge, and Shop countdown progress (left side truncates cleanly before pushing Shop pill)
-                        val progressInCycle = state.levelsCompletedTotal % AccessoryCatalog.LEVELS_PER_SHOP_OFFER
-                        val lvlsToShop = AccessoryCatalog.LEVELS_PER_SHOP_OFFER - progressInCycle
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                state.currentQuestion?.let { q ->
-                                    val cat = CurriculumRegistry.getCategory(q.categoryId)
-                                    val isEnglish = state.activeSubject == Subject.ENGLISH
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = if (isEnglish) BerryPlumSoft else MaterialTheme.colorScheme.secondaryContainer,
-                                        border = if (isEnglish) BorderStroke(1.dp, BerryPlum.copy(alpha = 0.4f)) else null,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    ) {
-                                        Text(
-                                            text = cat.shortTitle,
-                                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (isEnglish) BerryPlumOnSoft else MaterialTheme.colorScheme.onSecondaryContainer,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                        )
-                                    }
-                                }
-
-                                AnimatedVisibility(visible = state.currentStreak >= 2) {
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = MaterialTheme.colorScheme.tertiaryContainer
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.LocalFireDepartment,
-                                                contentDescription = "Streak",
-                                                tint = SunnyAmber,
-                                                modifier = Modifier.size(15.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(2.dp))
-                                            Text(
-                                                text = "${state.currentStreak}",
-                                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
-                                                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.width(6.dp))
-
+                        if (state.feedback is AnswerFeedback.Idle && state.currentQuestion != null) {
                             Surface(
+                                onClick = {
+                                    haptics.tap()
+                                    onUseHint()
+                                },
+                                enabled = !state.hintUsedForCurrentQuestion,
                                 shape = RoundedCornerShape(50),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
-                                modifier = Modifier.testTag("shop_countdown_pill")
+                                color = if (state.hintUsedForCurrentQuestion) SunnyAmberSoft else MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                                border = BorderStroke(1.3.dp, if (state.hintUsedForCurrentQuestion) FrogGold else SunnyAmber),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("practice_hint_button")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.Storefront,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(14.dp)
+                                        imageVector = Icons.Filled.Lightbulb,
+                                        contentDescription = "Show Frog Tip hint",
+                                        tint = SunnyAmberOnSoft,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                     Text(
-                                        text = "Shop in $lvlsToShop",
+                                        text = if (state.hintUsedForCurrentQuestion) "Tip Shown" else "Frog Tip",
                                         style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = FontWeight.Bold,
+                                        color = SunnyAmberOnSoft,
                                         maxLines = 1
                                     )
                                 }
                             }
                         }
+                    }
 
-                        // Subtle notice when a brand new curriculum category is unlocked
-                        AnimatedVisibility(visible = state.newlyUnlockedTopicNotice != null) {
-                            state.newlyUnlockedTopicNotice?.let { notice ->
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    modifier = Modifier.padding(top = 6.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.AutoAwesome,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = notice,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                    // Scrollable question area so primary answer inputs remain anchored on compact screens (item 6)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(questionScrollState),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Spacer(modifier = Modifier.height(if (isCompactHeight) 4.dp else 8.dp))
 
-                        Spacer(modifier = Modifier.height(if (isCompactHeight) 6.dp else 8.dp))
-
-                        // Smooth animated question area — naturally expands to show 100% of every prompt, diagram & passage
                         val question = state.currentQuestion
                         if (question != null) {
                             AnimatedContent(
@@ -505,8 +558,11 @@ fun PracticeScreen(
                                     question = q,
                                     userInput = state.userInput,
                                     feedback = state.feedback,
-                                    soundEnabled = soundEnabled,
+                                    soundEnabled = soundEnabled && ttsEnabled,
                                     isSpeaking = isSpeaking,
+                                    wrongAnswerShakeToken = state.wrongAnswerShakeToken,
+                                    hintText = state.hintText,
+                                    hintRevealedPrefix = state.hintRevealedPrefix,
                                     onSpeakPrompt = onSpeakPrompt,
                                     onSpeakSentence = onSpeakSentence,
                                     onSpeakQuestion = onSpeakQuestion,
@@ -516,9 +572,21 @@ fun PracticeScreen(
                                 )
                             }
                         }
+
+                        if (state.feedback is AnswerFeedback.Correct) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Tap anywhere for next →",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (activeBiome.isDarkBackdrop) Color(0xFFD6F5E3) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag("tap_to_skip_hint")
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(if (isCompactHeight) 4.dp else 8.dp))
                     }
 
-                    Spacer(modifier = Modifier.height(if (isCompactHeight) 8.dp else 10.dp))
+                    Spacer(modifier = Modifier.height(if (isCompactHeight) 6.dp else 8.dp))
 
                     // Bottom group: keypad/choices anchored cleanly at the bottom (and smoothly reachable by scroll if tall)
                     when (val fb = state.feedback) {
@@ -594,14 +662,16 @@ fun PracticeScreen(
                                             choices = q.choices,
                                             accentColor = accentColor,
                                             onSelect = onSubmitChoice,
-                                            compactMode = isCompactHeight
+                                            compactMode = isCompactHeight,
+                                            eliminatedChoiceIndices = state.eliminatedChoiceIndices
                                         )
                                     }
                                     InputMode.MISSING_LETTERS -> {
                                         MissingLettersChoicePad(
                                             choices = q.choices,
                                             onSelect = onSubmitChoice,
-                                            compactMode = isCompactHeight
+                                            compactMode = isCompactHeight,
+                                            eliminatedChoiceIndices = state.eliminatedChoiceIndices
                                         )
                                     }
                                     InputMode.LETTER_SCRAMBLE, InputMode.AUDIO_SPELLING_TILES -> {
@@ -654,24 +724,65 @@ fun PracticeScreen(
                 }
             }
 
-            // 10-Level Mystery Pond Shop Milestone Choice Overlay (before next level!)
+            // Floating auto-dismissing topic unlock toast so it never shifts the question card (item 4)
             AnimatedVisibility(
-                visible = state.pendingShopOfferMilestone != null,
-                enter = fadeIn(tween(220)) + scaleIn(spring(dampingRatio = 0.7f, stiffness = 320f)),
-                exit = fadeOut(tween(160))
+                visible = state.newlyUnlockedTopicNotice != null,
+                enter = fadeIn(tween(180)) + scaleIn(spring(dampingRatio = 0.72f)),
+                exit = fadeOut(tween(160)),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 68.dp, start = 20.dp, end = 20.dp)
             ) {
-                state.pendingShopOfferMilestone?.let { milestone ->
-                    ShopOfferMilestoneOverlay(
-                        milestoneLevel = milestone,
-                        onVisitShop = onVisitShop,
-                        onSkipShop = onSkipShop
-                    )
+                state.newlyUnlockedTopicNotice?.let { notice ->
+                    Surface(
+                        onClick = onDismissTopicNotice,
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                        shadowElevation = 6.dp,
+                        modifier = Modifier.testTag("topic_unlock_toast")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AutoAwesome,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = notice,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
                 }
             }
 
-            // Random Pond World Encounters (Slot Machine, Chests, Lily Pads, Frog Hop, Tadpole Wheel)
+            // Consolidated Multi-Reward Reveal Carousel when 2+ rewards unlock together (item 11)
+            AnimatedVisibility(
+                visible = hasBatchedRewards,
+                enter = fadeIn(tween(200)) + scaleIn(spring(dampingRatio = 0.72f, stiffness = 300f)),
+                exit = fadeOut(tween(160))
+            ) {
+                MultiRewardCelebrationOverlay(
+                    items = state.pendingBatchedRewards,
+                    frogAppearance = frogAppearance,
+                    equippedAccessories = equippedAccessories,
+                    onRewardSound = onFrogRewardUnlockedSound,
+                    onClaimAll = onDismissBatchedRewards
+                )
+            }
+
+            // Random Pond World Encounters (incl. commonest WorldEncounter.PondShop!)
             AnimatedVisibility(
                 visible = state.pendingEncounter != null &&
+                    !hasBatchedRewards &&
                     state.pendingStampReveal == null &&
                     state.pendingPetReveal == null &&
                     state.pendingFoodUnlock == null &&
@@ -769,13 +880,21 @@ fun PracticeScreen(
                             onContinue = onContinueFromSeasonalSurprise
                         )
                     }
+                    is WorldEncounter.PondShop -> {
+                        ShopOfferMilestoneOverlay(
+                            encounter = enc,
+                            starBalance = starBalance,
+                            onVisitShop = onVisitShop,
+                            onSkipShop = onSkipShop
+                        )
+                    }
                     null -> Unit
                 }
             }
 
             // Theatrical Add-to-Stamp-Book Press Animation whenever a Frog Stamp is won!
             AnimatedVisibility(
-                visible = state.pendingStampReveal != null,
+                visible = state.pendingStampReveal != null && !hasBatchedRewards,
                 enter = fadeIn(tween(200)),
                 exit = fadeOut(tween(160))
             ) {
@@ -790,7 +909,7 @@ fun PracticeScreen(
 
             // Theatrical New Pet Earned Hatch & Splash Celebration Animation!
             AnimatedVisibility(
-                visible = state.pendingPetReveal != null,
+                visible = state.pendingPetReveal != null && !hasBatchedRewards,
                 enter = fadeIn(tween(200)),
                 exit = fadeOut(tween(160))
             ) {
@@ -805,7 +924,7 @@ fun PracticeScreen(
 
             // Celebratory Pet Food Unlocked Achievement Pop-Up!
             AnimatedVisibility(
-                visible = state.pendingFoodUnlock != null,
+                visible = state.pendingFoodUnlock != null && !hasBatchedRewards,
                 enter = fadeIn(tween(200)) + scaleIn(spring(dampingRatio = 0.72f, stiffness = 300f)),
                 exit = fadeOut(tween(160))
             ) {
@@ -820,7 +939,7 @@ fun PracticeScreen(
 
             // Celebratory Frog Accessory / Skin / Biome / Look Trait Unlocked Achievement Pop-Up!
             AnimatedVisibility(
-                visible = state.pendingFrogReward != null,
+                visible = state.pendingFrogReward != null && !hasBatchedRewards,
                 enter = fadeIn(tween(200)) + scaleIn(spring(dampingRatio = 0.72f, stiffness = 300f)),
                 exit = fadeOut(tween(160))
             ) {
@@ -837,7 +956,7 @@ fun PracticeScreen(
 
             // Stamp Set Completion Bonus Celebration Overlay!
             AnimatedVisibility(
-                visible = state.pendingSetBonus != null,
+                visible = state.pendingSetBonus != null && !hasBatchedRewards,
                 enter = fadeIn(tween(220)) + scaleIn(spring(dampingRatio = 0.7f, stiffness = 300f)),
                 exit = fadeOut(tween(160))
             ) {
@@ -873,7 +992,8 @@ fun PracticeScreen(
 
 @Composable
 internal fun ShopOfferMilestoneOverlay(
-    milestoneLevel: Int,
+    encounter: WorldEncounter.PondShop = WorldEncounter.PondShop(),
+    starBalance: Int = 0,
     onVisitShop: () -> Unit,
     onSkipShop: () -> Unit
 ) {
@@ -932,7 +1052,7 @@ internal fun ShopOfferMilestoneOverlay(
                         shadowElevation = 3.dp
                     ) {
                         Text(
-                            text = "LEVEL $milestoneLevel MILESTONE!",
+                            text = "MYSTERY SHOP FOUND!",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -941,51 +1061,107 @@ internal fun ShopOfferMilestoneOverlay(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     MysteryPondShopBadge(
-                        size = 92.dp,
+                        size = 86.dp,
                         circular = true,
                         contentDescriptionText = "Mystery Pond Shop"
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                Text(
-                    text = "Mystery Pond Shop Open!",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "You've hopped 10 more levels! Want to peek at 4 random frog accessories before Level ${milestoneLevel + 1}?",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(22.dp))
-
-                Button(
-                    onClick = onVisitShop,
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .testTag("visit_shop_button")
-                ) {
-                    Icon(Icons.Filled.Storefront, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Visit Mystery Shop",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        text = "Mystery Pond Shop Open!",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
                     )
-                }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = if (encounter.maxAffordable) {
+                            "Fresh gear popped up on your lily pad — and you can afford something shiny!"
+                        } else {
+                            "Fresh frog accessories popped up to preview while you save up Gold Stars!"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Star balance & rarity teaser row (item 13)
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = SunnyAmberSoft,
+                        border = BorderStroke(1.2.dp, FrogGold)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Star,
+                                contentDescription = null,
+                                tint = SunnyAmber,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "You have $starBalance ★",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = SunnyAmberOnSoft
+                            )
+                        }
+                    }
+
+                    if (encounter.previewRarities.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            encounter.previewRarities.distinct().take(4).forEach { rarity ->
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = Color(rarity.badgeColorHex),
+                                    border = BorderStroke(1.dp, Color(rarity.borderHex))
+                                ) {
+                                    Text(
+                                        text = rarity.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color(rarity.textColorHex),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    Button(
+                        onClick = onVisitShop,
+                        shape = RoundedCornerShape(20.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .testTag("visit_shop_button")
+                    ) {
+                        Icon(Icons.Filled.Storefront, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Visit Mystery Shop",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     OutlinedButton(
                         onClick = onSkipShop,
@@ -996,7 +1172,7 @@ internal fun ShopOfferMilestoneOverlay(
                             .testTag("skip_shop_button")
                     ) {
                         Text(
-                            text = "Skip to Level ${milestoneLevel + 1}",
+                            text = "Keep Hopping",
                             style = MaterialTheme.typography.titleSmall
                         )
                     }
@@ -1049,30 +1225,54 @@ private fun QuestionPromptHeader(
                 .testTag("question_prompt_text")
         )
         Spacer(modifier = Modifier.width(8.dp))
-        Surface(
-            onClick = onSpeakQuestion,
-            shape = CircleShape,
-            color = if (isSpeaking) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.primaryContainer
-            },
-            border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-            modifier = Modifier
-                .size(48.dp)
-                .testTag("tts_question_mic_button")
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Filled.Mic,
-                    contentDescription = "Read question aloud",
-                    tint = if (isSpeaking) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    },
-                    modifier = Modifier.size(24.dp)
+        // Pulsing ring around mic button while speaking (item 22)
+        val pulseTransition = rememberInfiniteTransition(label = "mic_speaking_pulse")
+        val pulseScale by pulseTransition.animateFloat(
+            initialValue = 1f,
+            targetValue = if (isSpeaking) 1.24f else 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(550, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "mic_pulse_scale"
+        )
+        Box(contentAlignment = Alignment.Center) {
+            if (isSpeaking) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .graphicsLayer {
+                            scaleX = pulseScale
+                            scaleY = pulseScale
+                        }
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f), CircleShape)
                 )
+            }
+            Surface(
+                onClick = onSpeakQuestion,
+                shape = CircleShape,
+                color = if (isSpeaking) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.primaryContainer
+                },
+                border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("tts_question_mic_button")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Filled.Mic,
+                        contentDescription = "Read question aloud",
+                        tint = if (isSpeaking) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
         }
     }
@@ -1085,6 +1285,9 @@ internal fun QuestionCardContent(
     feedback: AnswerFeedback,
     soundEnabled: Boolean,
     isSpeaking: Boolean,
+    wrongAnswerShakeToken: Int = 0,
+    hintText: String? = null,
+    hintRevealedPrefix: String? = null,
     onSpeakPrompt: (Boolean) -> Unit,
     onSpeakSentence: () -> Unit,
     onSpeakQuestion: () -> Unit = { onSpeakPrompt(false) },
@@ -1092,6 +1295,15 @@ internal fun QuestionCardContent(
     compactMode: Boolean = false,
     minCardHeight: Dp = 156.dp
 ) {
+    val shakeOffset = remember { Animatable(0f) }
+    LaunchedEffect(wrongAnswerShakeToken) {
+        if (wrongAnswerShakeToken > 0) {
+            shakeOffset.snapTo(0f)
+            listOf(-14f, 14f, -10f, 10f, -6f, 6f, 0f).forEach { target ->
+                shakeOffset.animateTo(target, tween(40))
+            }
+        }
+    }
     val hasCenterFocus = question.visual != null ||
         question.englishVisual != null ||
         !question.expression.isNullOrBlank() ||
@@ -1266,6 +1478,43 @@ internal fun QuestionCardContent(
                         )
                     }
 
+                    // Frog Tip Hint banner inside card when requested (item 8)
+                    AnimatedVisibility(visible = !hintText.isNullOrBlank() || !hintRevealedPrefix.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = SunnyAmberSoft,
+                            border = BorderStroke(1.2.dp, FrogGold),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("practice_hint_banner")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Lightbulb,
+                                    contentDescription = null,
+                                    tint = SunnyAmberOnSoft,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = buildString {
+                                        if (!hintText.isNullOrBlank()) append(hintText)
+                                        if (!hintRevealedPrefix.isNullOrBlank()) {
+                                            if (isNotEmpty()) append(" ")
+                                            append("Starts with \"$hintRevealedPrefix\"")
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = SunnyAmberOnSoft
+                                )
+                            }
+                        }
+                    }
+
                     if (question.inputMode == InputMode.NUMBER_PAD) {
                         val isCorrectFlash = feedback is AnswerFeedback.Correct
                         val isIncorrectFlash = feedback is AnswerFeedback.Incorrect
@@ -1287,6 +1536,7 @@ internal fun QuestionCardContent(
                             ),
                             modifier = Modifier
                                 .widthIn(min = 152.dp)
+                                .graphicsLayer { translationX = shakeOffset.value }
                                 .testTag("answer_display_box")
                         ) {
                             Row(
@@ -1391,6 +1641,7 @@ internal fun KidNumberPad(
     val keyHeight = if (compactMode) 50.dp else 58.dp
     val actionHeight = if (compactMode) 48.dp else 54.dp
     val rowSpacing = if (compactMode) 6.dp else 8.dp
+    val haptics = rememberFroggyHaptics()
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(rowSpacing)
@@ -1403,7 +1654,10 @@ internal fun KidNumberPad(
                 row.forEach { d ->
                     KeypadButton(
                         label = d,
-                        onClick = { onDigit(d) },
+                        onClick = {
+                            haptics.tap()
+                            onDigit(d)
+                        },
                         keyHeight = keyHeight,
                         modifier = Modifier
                             .weight(1f)
@@ -1412,42 +1666,38 @@ internal fun KidNumberPad(
                 }
             }
         }
+        // Bottom row keeps Backspace pinned consistently in the bottom-left corner for integer & decimal modes (item 5)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (allowDecimal) {
-                KeypadButton(
-                    label = ".",
-                    onClick = { onDigit(".") },
-                    keyHeight = keyHeight,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("keypad_dot")
-                )
-            } else {
-                Surface(
-                    onClick = onBackspace,
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(actionHeight)
-                        .testTag("keypad_backspace")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Backspace,
-                            contentDescription = "Backspace",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+            Surface(
+                onClick = {
+                    haptics.tap()
+                    onBackspace()
+                },
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(actionHeight)
+                    .testTag("keypad_backspace")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Backspace,
+                        contentDescription = "Backspace",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
             KeypadButton(
                 label = "0",
-                onClick = { onDigit("0") },
+                onClick = {
+                    haptics.tap()
+                    onDigit("0")
+                },
                 keyHeight = keyHeight,
                 modifier = Modifier
                     .weight(1f)
@@ -1455,26 +1705,23 @@ internal fun KidNumberPad(
             )
 
             if (allowDecimal) {
-                Surface(
-                    onClick = onBackspace,
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
+                KeypadButton(
+                    label = ".",
+                    onClick = {
+                        haptics.tap()
+                        onDigit(".")
+                    },
+                    keyHeight = keyHeight,
                     modifier = Modifier
                         .weight(1f)
-                        .height(actionHeight)
-                        .testTag("keypad_backspace")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Backspace,
-                            contentDescription = "Backspace",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                        .testTag("keypad_dot")
+                )
             } else {
                 Button(
-                    onClick = onSubmit,
+                    onClick = {
+                        haptics.confirm()
+                        onSubmit()
+                    },
                     enabled = hasInput,
                     shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
@@ -1490,7 +1737,10 @@ internal fun KidNumberPad(
 
         if (allowDecimal) {
             Button(
-                onClick = onSubmit,
+                onClick = {
+                    haptics.confirm()
+                    onSubmit()
+                },
                 enabled = hasInput,
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier

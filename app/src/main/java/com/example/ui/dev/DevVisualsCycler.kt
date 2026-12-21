@@ -57,6 +57,7 @@ import com.example.data.local.CollectedStampEntity
 import com.example.data.local.MiniGameStatEntity
 import com.example.domain.curriculum.CurriculumRegistry
 import com.example.domain.frog.AccessoryCatalog
+import com.example.domain.frog.AccessoryRarity
 import com.example.domain.frog.EquippedAccessories
 import com.example.domain.frog.FrogAppearance
 import com.example.domain.gamification.FrogStampCatalog
@@ -68,9 +69,11 @@ import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.domain.gamification.StampRarity
 import com.example.domain.gamification.StampSetBonusEngine
 import com.example.domain.gamification.StampSource
+import com.example.domain.gamification.WorldEncounter
 import com.example.ui.components.AccessoryIconPreview
 import com.example.ui.components.FrogStampArtwork
 import com.example.ui.components.ModularFrogCanvas
+import com.example.ui.components.MultiRewardCelebrationOverlay
 import com.example.ui.components.PendingPetReveal
 import com.example.ui.components.PendingStampReveal
 import com.example.ui.components.PetUnlockedAnimationOverlay
@@ -99,6 +102,7 @@ import com.example.ui.theme.SproutEmeraldSoft
 import com.example.ui.theme.SunnyAmber
 import com.example.ui.theme.SunnyAmberOnSoft
 import com.example.ui.theme.SunnyAmberSoft
+import com.example.ui.viewmodel.BatchedRewardItem
 
 enum class DevVisualPreset(
     val title: String,
@@ -142,9 +146,14 @@ enum class DevVisualPreset(
         badgeTag = "ACHIEVE"
     ),
     SHOP_MILESTONE_OVERLAY(
-        title = "Mystery Pond Shop Milestone",
-        subtitle = "Every-10-levels shop invite overlay",
+        title = "Mystery Pond Shop Encounter",
+        subtitle = "Most common random encounter with star balance & rarity preview",
         badgeTag = "SHOP"
+    ),
+    MULTI_REWARD_CAROUSEL(
+        title = "Multi-Reward Carousel",
+        subtitle = "Batched same-turn celebration combining Stamp, Pet Food & Set Bonus",
+        badgeTag = "REWARD"
     ),
     STAMP_REVEAL_COMMON(
         title = "Stamp Press (Common)",
@@ -593,9 +602,45 @@ fun DevVisualsCyclerHost(
 
                     DevVisualPreset.SHOP_MILESTONE_OVERLAY -> {
                         ShopOfferMilestoneOverlay(
-                            milestoneLevel = 20,
+                            encounter = WorldEncounter.PondShop(
+                                previewRarities = listOf(AccessoryRarity.EPIC, AccessoryRarity.RARE, AccessoryRarity.COMMON),
+                                maxAffordable = true
+                            ),
+                            starBalance = 140,
                             onVisitShop = onAdvanceNext,
                             onSkipShop = onAdvanceNext
+                        )
+                    }
+
+                    DevVisualPreset.MULTI_REWARD_CAROUSEL -> {
+                        val sampleStamp = FrogStampCatalog.all.first { it.source == StampSource.ACHIEVEMENT }
+                        val sampleFood = PetFoodCatalog.unlockableFoods.first()
+                        val sampleSet = StampSetBonusEngine.definitionFor(StampRarity.COMMON)
+                        MultiRewardCelebrationOverlay(
+                            items = listOf(
+                                BatchedRewardItem.AchievementStamp(
+                                    PendingStampReveal(
+                                        stamp = sampleStamp,
+                                        isDuplicate = false,
+                                        newCount = 1,
+                                        duplicateBonusStars = 0,
+                                        achievementTitle = "First Splash!",
+                                        achievementSubtitle = "Reach Level 50",
+                                        achievementBonusStars = 5
+                                    )
+                                ),
+                                BatchedRewardItem.Food(
+                                    com.example.ui.components.PendingFoodUnlockReveal(
+                                        food = sampleFood,
+                                        sourceLabel = "Treasure Chest"
+                                    )
+                                ),
+                                BatchedRewardItem.SetBonus(sampleSet)
+                            ),
+                            frogAppearance = FrogAppearance.starterPresets.first().second,
+                            equippedAccessories = EquippedAccessories.EMPTY,
+                            onRewardSound = { onFrogRewardUnlockedSound(it) },
+                            onClaimAll = onAdvanceNext
                         )
                     }
 

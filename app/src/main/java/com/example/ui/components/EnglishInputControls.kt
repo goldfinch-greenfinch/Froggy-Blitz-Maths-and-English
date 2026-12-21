@@ -74,6 +74,7 @@ fun LetterTileScramblePad(
     val slotCount = targetSlotCount.coerceAtLeast(1)
     val selectedSet = selectedIndices.toSet()
     val isInteractive = feedback is AnswerFeedback.Idle
+    val haptics = rememberFroggyHaptics()
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -121,7 +122,12 @@ fun LetterTileScramblePad(
                 }
 
                 Surface(
-                    onClick = { if (isInteractive && letter != null) onRemoveSlotAt(slotPos) },
+                    onClick = {
+                        if (isInteractive && letter != null) {
+                            haptics.tileSnap()
+                            onRemoveSlotAt(slotPos)
+                        }
+                    },
                     enabled = isInteractive && letter != null,
                     shape = RoundedCornerShape(14.dp),
                     color = bgColor,
@@ -160,7 +166,12 @@ fun LetterTileScramblePad(
                 val lipColor = if (isDark) Color(0xFF1F382E) else BerryPlum.copy(alpha = 0.24f)
                 val outlineColor = if (isUsed) MaterialTheme.colorScheme.outline.copy(alpha = 0.35f) else BerryPlum.copy(alpha = 0.52f)
                 Surface(
-                    onClick = { if (isInteractive && !isUsed) onTapBankTile(idx) },
+                    onClick = {
+                        if (isInteractive && !isUsed) {
+                            haptics.tileSnap()
+                            onTapBankTile(idx)
+                        }
+                    },
                     enabled = isInteractive && !isUsed,
                     shape = RoundedCornerShape(16.dp),
                     color = Color.Transparent,
@@ -288,6 +299,7 @@ fun SentenceOrderBuilderPad(
     val selectedSet = selectedIndices.toSet()
     val isInteractive = feedback is AnswerFeedback.Idle
     val isLongChips = tilePool.any { it.length > 22 }
+    val haptics = rememberFroggyHaptics()
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -342,7 +354,12 @@ fun SentenceOrderBuilderPad(
                         selectedIndices.forEachIndexed { slotPos, bankIdx ->
                             val chipText = tilePool.getOrNull(bankIdx).orEmpty()
                             Surface(
-                                onClick = { if (isInteractive) onRemoveSlotAt(slotPos) },
+                                onClick = {
+                                    if (isInteractive) {
+                                        haptics.tileSnap()
+                                        onRemoveSlotAt(slotPos)
+                                    }
+                                },
                                 enabled = isInteractive,
                                 shape = RoundedCornerShape(14.dp),
                                 color = BerryPlum,
@@ -388,7 +405,12 @@ fun SentenceOrderBuilderPad(
                 tilePool.forEachIndexed { idx, stepText ->
                     val isUsed = idx in selectedSet
                     Surface(
-                        onClick = { if (isInteractive && !isUsed) onTapBankTile(idx) },
+                        onClick = {
+                            if (isInteractive && !isUsed) {
+                                haptics.tileSnap()
+                                onTapBankTile(idx)
+                            }
+                        },
                         enabled = isInteractive && !isUsed,
                         shape = RoundedCornerShape(16.dp),
                         color = if (isUsed) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
@@ -431,7 +453,12 @@ fun SentenceOrderBuilderPad(
                     val lipColor = if (isDark) Color(0xFF1F382E) else SkyCerulean.copy(alpha = 0.25f)
                     val outlineColor = if (isUsed) MaterialTheme.colorScheme.outline.copy(alpha = 0.3f) else SkyCerulean.copy(alpha = 0.58f)
                     Surface(
-                        onClick = { if (isInteractive && !isUsed) onTapBankTile(idx) },
+                        onClick = {
+                            if (isInteractive && !isUsed) {
+                                haptics.tileSnap()
+                                onTapBankTile(idx)
+                            }
+                        },
                         enabled = isInteractive && !isUsed,
                         shape = RoundedCornerShape(16.dp),
                         color = Color.Transparent,
@@ -535,6 +562,7 @@ fun TapWordSentencePad(
     modifier: Modifier = Modifier
 ) {
     val isInteractive = feedback is AnswerFeedback.Idle
+    val haptics = rememberFroggyHaptics()
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -565,7 +593,12 @@ fun TapWordSentencePad(
                 }
 
                 Surface(
-                    onClick = { if (isInteractive) onTapWord(rawToken) },
+                    onClick = {
+                        if (isInteractive) {
+                            haptics.tileSnap()
+                            onTapWord(rawToken)
+                        }
+                    },
                     enabled = isInteractive,
                     shape = RoundedCornerShape(16.dp),
                     color = bg,
@@ -605,6 +638,7 @@ fun PunctuationDropPad(
     modifier: Modifier = Modifier
 ) {
     val isInteractive = feedback is AnswerFeedback.Idle
+    val haptics = rememberFroggyHaptics()
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -643,7 +677,12 @@ fun PunctuationDropPad(
                 // Glowing clickable insertion gap between tokens
                 if (idx < sentenceTokens.lastIndex) {
                     Surface(
-                        onClick = { if (isInteractive) onTapGapAfterToken(idx) },
+                        onClick = {
+                            if (isInteractive) {
+                                haptics.tileSnap()
+                                onTapGapAfterToken(idx)
+                            }
+                        },
                         enabled = isInteractive,
                         shape = RoundedCornerShape(14.dp),
                         color = BerryPlumSoft,
@@ -680,32 +719,40 @@ fun MissingLettersChoicePad(
     choices: List<String>,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
-    compactMode: Boolean = false
+    compactMode: Boolean = false,
+    eliminatedChoiceIndices: Set<Int> = emptySet()
 ) {
+    val haptics = rememberFroggyHaptics()
     val useSingleRow = choices.size <= 4 && choices.all { it.length <= 3 }
     if (useSingleRow) {
         Row(
             modifier = modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            choices.forEach { chunk ->
+            choices.forEachIndexed { idx, chunk ->
+                val isEliminated = idx in eliminatedChoiceIndices
                 val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-                val faceColor = MaterialTheme.colorScheme.surface
-                val lipColor = if (isDark) Color(0xFF1F382E) else BerryPlum.copy(alpha = 0.24f)
+                val faceColor = if (isEliminated) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
+                val lipColor = if (isEliminated) faceColor else if (isDark) Color(0xFF1F382E) else BerryPlum.copy(alpha = 0.24f)
                 Surface(
-                    onClick = { onSelect(chunk) },
+                    onClick = {
+                        haptics.tap()
+                        onSelect(chunk)
+                    },
+                    enabled = !isEliminated,
                     shape = RoundedCornerShape(20.dp),
                     color = Color.Transparent,
                     modifier = Modifier
                         .weight(1f)
                         .height(if (compactMode) 60.dp else 72.dp)
+                        .alpha(if (isEliminated) 0.30f else 1f)
                         .drawBehind {
                             drawTactilePondKeycap(
                                 topColor = faceColor,
                                 bottomLipColor = lipColor,
-                                borderColor = BerryPlum.copy(alpha = 0.55f),
+                                borderColor = BerryPlum.copy(alpha = if (isEliminated) 0.18f else 0.55f),
                                 cornerRadiusPx = 20.dp.toPx(),
-                                lipDepthPx = 4.dp.toPx()
+                                lipDepthPx = if (isEliminated) 0f else 4.dp.toPx()
                             )
                         }
                         .testTag("missing_letter_choice_$chunk")
@@ -718,7 +765,7 @@ fun MissingLettersChoicePad(
                             text = chunk,
                             style = MaterialTheme.typography.headlineMedium.copy(fontSize = if (compactMode) 27.sp else 30.sp),
                             fontWeight = FontWeight.ExtraBold,
-                            color = BerryPlum
+                            color = if (isEliminated) MaterialTheme.colorScheme.onSurfaceVariant else BerryPlum
                         )
                     }
                 }
@@ -730,7 +777,8 @@ fun MissingLettersChoicePad(
             accentColor = BerryPlum,
             onSelect = onSelect,
             modifier = modifier,
-            compactMode = compactMode
+            compactMode = compactMode,
+            eliminatedChoiceIndices = eliminatedChoiceIndices
         )
     }
 }
@@ -745,8 +793,10 @@ fun ResponsiveChoiceCards(
     onSelect: (String) -> Unit,
     accentColor: Color = MaterialTheme.colorScheme.secondary,
     modifier: Modifier = Modifier,
-    compactMode: Boolean = false
+    compactMode: Boolean = false,
+    eliminatedChoiceIndices: Set<Int> = emptySet()
 ) {
+    val haptics = rememberFroggyHaptics()
     val maxLen = choices.maxOfOrNull { it.length } ?: 0
     val useStackedLayout = maxLen > 16
 
@@ -756,23 +806,29 @@ fun ResponsiveChoiceCards(
     ) {
         if (useStackedLayout) {
             choices.forEachIndexed { idx, option ->
+                val isEliminated = idx in eliminatedChoiceIndices
                 val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-                val faceColor = MaterialTheme.colorScheme.surface
-                val lipColor = if (isDark) Color(0xFF1B332A) else accentColor.copy(alpha = 0.22f)
+                val faceColor = if (isEliminated) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
+                val lipColor = if (isEliminated) faceColor else if (isDark) Color(0xFF1B332A) else accentColor.copy(alpha = 0.22f)
                 Surface(
-                    onClick = { onSelect(option) },
+                    onClick = {
+                        haptics.tap()
+                        onSelect(option)
+                    },
+                    enabled = !isEliminated,
                     shape = RoundedCornerShape(18.dp),
                     color = Color.Transparent,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = if (compactMode) 50.dp else 58.dp)
+                        .alpha(if (isEliminated) 0.30f else 1f)
                         .drawBehind {
                             drawTactilePondKeycap(
                                 topColor = faceColor,
                                 bottomLipColor = lipColor,
-                                borderColor = accentColor.copy(alpha = 0.48f),
+                                borderColor = accentColor.copy(alpha = if (isEliminated) 0.16f else 0.48f),
                                 cornerRadiusPx = 18.dp.toPx(),
-                                lipDepthPx = 3.5.dp.toPx()
+                                lipDepthPx = if (isEliminated) 0f else 3.5.dp.toPx()
                             )
                         }
                         .testTag("choice_$option")
@@ -822,28 +878,35 @@ fun ResponsiveChoiceCards(
         } else {
             val chunkSize = if (choices.size == 3) 3 else 2
             val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-            val faceColor = MaterialTheme.colorScheme.surface
-            val lipColor = if (isDark) Color(0xFF1B332A) else accentColor.copy(alpha = 0.24f)
-            choices.chunked(chunkSize).forEach { rowItems ->
+            val indexedChoices = choices.mapIndexed { idx, opt -> idx to opt }
+            indexedChoices.chunked(chunkSize).forEach { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    rowItems.forEach { option ->
+                    rowItems.forEach { (idx, option) ->
+                        val isEliminated = idx in eliminatedChoiceIndices
+                        val faceColor = if (isEliminated) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
+                        val lipColor = if (isEliminated) faceColor else if (isDark) Color(0xFF1B332A) else accentColor.copy(alpha = 0.24f)
                         Surface(
-                            onClick = { onSelect(option) },
+                            onClick = {
+                                haptics.tap()
+                                onSelect(option)
+                            },
+                            enabled = !isEliminated,
                             shape = RoundedCornerShape(20.dp),
                             color = Color.Transparent,
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = if (compactMode) 58.dp else 70.dp)
+                                .alpha(if (isEliminated) 0.30f else 1f)
                                 .drawBehind {
                                     drawTactilePondKeycap(
                                         topColor = faceColor,
                                         bottomLipColor = lipColor,
-                                        borderColor = accentColor.copy(alpha = 0.48f),
+                                        borderColor = accentColor.copy(alpha = if (isEliminated) 0.16f else 0.48f),
                                         cornerRadiusPx = 20.dp.toPx(),
-                                        lipDepthPx = 4.dp.toPx()
+                                        lipDepthPx = if (isEliminated) 0f else 4.dp.toPx()
                                     )
                                 }
                                 .testTag("choice_$option")

@@ -35,29 +35,101 @@ data class ShopUiState(
     val pendingRewardReveal: PendingFrogRewardReveal? = null
 )
 
+sealed interface SessionLootItem {
+    val label: String
+    val subtitle: String
+
+    data class StampLoot(
+        val stampId: String,
+        override val label: String,
+        override val subtitle: String,
+        val isFoilUpgrade: Boolean = false
+    ) : SessionLootItem
+
+    data class PetLoot(
+        val critterId: String,
+        override val label: String,
+        override val subtitle: String
+    ) : SessionLootItem
+
+    data class FoodLoot(
+        val foodId: String,
+        override val label: String,
+        override val subtitle: String
+    ) : SessionLootItem
+
+    data class GearLoot(
+        val accessoryId: String,
+        override val label: String,
+        override val subtitle: String
+    ) : SessionLootItem
+
+    data class BiomeLoot(
+        val biomeId: String,
+        override val label: String,
+        override val subtitle: String
+    ) : SessionLootItem
+
+    data class SkinLoot(
+        val skinId: String,
+        override val label: String,
+        override val subtitle: String
+    ) : SessionLootItem
+
+    data class TraitLoot(
+        override val label: String,
+        override val subtitle: String
+    ) : SessionLootItem
+
+    data class BonusStarsLoot(
+        val stars: Int,
+        override val label: String,
+        override val subtitle: String
+    ) : SessionLootItem
+}
+
+/**
+ * Single item inside the consolidated multi-reward reveal carousel (item 11).
+ */
+sealed interface BatchedRewardItem {
+    data class AchievementStamp(val reveal: PendingStampReveal) : BatchedRewardItem
+    data class Pet(val reveal: PendingPetReveal) : BatchedRewardItem
+    data class Food(val reveal: PendingFoodUnlockReveal) : BatchedRewardItem
+    data class FrogReward(val reveal: PendingFrogRewardReveal) : BatchedRewardItem
+    data class SetBonus(val bonus: StampSetBonusDefinition) : BatchedRewardItem
+}
+
 data class PracticeUiState(
     val isActive: Boolean = false,
     val activeSubject: Subject = Subject.MATHS,
+    val focusedCategoryId: String? = null,
+    val focusedCategoryTitle: String? = null,
     val currentQuestion: MathQuestion? = null,
     val selectionReason: SelectionReason = SelectionReason.FRONTIER,
     val userInput: String = "",
     val selectedTileIndices: List<Int> = emptyList(),
     val feedback: AnswerFeedback = AnswerFeedback.Idle,
+    val wrongAnswerShakeToken: Int = 0,
+    val hintUsedForCurrentQuestion: Boolean = false,
+    val hintText: String? = null,
+    val eliminatedChoiceIndices: Set<Int> = emptySet(),
+    val hintRevealedPrefix: String? = null,
     val currentStreak: Int = 0,
     val bestSessionStreak: Int = 0,
     val sessionQuestionsCount: Int = 0,
     val sessionCorrectCount: Int = 0,
     val currentLevelNumber: Int = 1,
     val levelsCompletedTotal: Int = 0,
-    val pendingShopOfferMilestone: Int? = null,
     val pendingEncounter: WorldEncounter? = null,
     val pendingStampReveal: PendingStampReveal? = null,
     val pendingPetReveal: PendingPetReveal? = null,
     val pendingFoodUnlock: PendingFoodUnlockReveal? = null,
     val pendingFrogReward: PendingFrogRewardReveal? = null,
     val pendingSetBonus: StampSetBonusDefinition? = null,
+    val pendingBatchedRewards: List<BatchedRewardItem> = emptyList(),
     val pendingBirthday: PendingFrogBirthday? = null,
-    val newlyUnlockedTopicNotice: String? = null
+    val newlyUnlockedTopicNotice: String? = null,
+    val newlyUnlockedTopicNoticeId: Long = 0L
 )
 
 data class CategoryDiffUi(
@@ -84,5 +156,24 @@ data class SessionSummaryUiState(
     val categoryDiffs: List<CategoryDiffUi>,
     val achievementsEarned: List<AchievementDefinition>,
     val starsEarnedInSession: Int = 0,
-    val celebratedBirthdayAges: List<Int> = emptyList()
-)
+    val celebratedBirthdayAges: List<Int> = emptyList(),
+    val sessionLoot: List<SessionLootItem> = emptyList(),
+    val dailyGoalJustCompleted: Boolean = false,
+    val dailyGoalAnsweredToday: Int = 0,
+    val dailyGoalTarget: Int = 10
+) {
+    /**
+     * Effort-aware 1–3 star ribbon: requires both solid accuracy AND real practice volume
+     * so a quick 1/1 exit gives 1 honest star rather than a full 3-star trophy!
+     */
+    val earnedStarsRibbon: Int
+        get() {
+            if (questionsCount <= 0) return 0
+            val accuracy = correctCount.toFloat() / questionsCount.toFloat()
+            return when {
+                questionsCount >= 8 && accuracy >= 0.80f -> 3
+                questionsCount >= 4 && accuracy >= 0.60f -> 2
+                else -> 1
+            }
+        }
+}

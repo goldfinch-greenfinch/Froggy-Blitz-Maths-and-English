@@ -69,7 +69,8 @@ data class TadpoleDashResult(
     val hazardsDodged: Int,
     val hitsTaken: Int,
     val bestCombo: Int,
-    val collectedByType: Map<StreamObjectType, Int>
+    val collectedByType: Map<StreamObjectType, Int>,
+    val comboBonusStars: Int = 0
 )
 
 object TadpoleDashEngine {
@@ -235,24 +236,40 @@ object TadpoleDashEngine {
         )
     }
 
+    fun comboMultiplierFor(combo: Int): Int = when {
+        combo >= 9 -> 3
+        combo >= 6 -> 2
+        else -> 1
+    }
+
+    fun comboBonusStarsFor(combo: Int): Int = when {
+        combo < 3 -> 0
+        combo < 6 -> 2
+        combo < 9 -> 4
+        else -> 6
+    }
+
     fun calculateResult(
         collectedByType: Map<StreamObjectType, Int>,
         hazardsDodged: Int,
         hitsTaken: Int,
-        bestCombo: Int
+        bestCombo: Int,
+        comboBonusStars: Int = comboBonusStarsFor(bestCombo)
     ): TadpoleDashResult {
         val sanitized = StreamObjectType.entries
             .filter { !it.isHazard }
             .associateWith { (collectedByType[it] ?: 0).coerceAtLeast(0) }
         val totalCollected = sanitized.values.sum()
-        val totalStars = sanitized.entries.sumOf { (type, count) -> type.starValue * count }
+        val baseStars = sanitized.entries.sumOf { (type, count) -> type.starValue * count }
+        val safeBonus = comboBonusStars.coerceAtLeast(0)
         return TadpoleDashResult(
-            totalStars = totalStars,
+            totalStars = baseStars + safeBonus,
             gemsCollected = totalCollected,
             hazardsDodged = hazardsDodged.coerceAtLeast(0),
             hitsTaken = hitsTaken.coerceAtLeast(0),
             bestCombo = bestCombo.coerceAtLeast(0),
-            collectedByType = sanitized.filterValues { it > 0 }
+            collectedByType = sanitized.filterValues { it > 0 },
+            comboBonusStars = safeBonus
         )
     }
 

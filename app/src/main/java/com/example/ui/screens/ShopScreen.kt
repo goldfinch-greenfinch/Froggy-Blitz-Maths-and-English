@@ -2,12 +2,15 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +51,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -76,16 +80,22 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.geometry.Offset
 import com.example.ui.components.AccessoryIconPreview
 import com.example.ui.components.AmphibianPondBackdrop
 import com.example.ui.components.FrogRewardUnlockedOverlay
+import com.example.ui.components.LocalTopRightHudWidth
 import com.example.ui.components.ModularFrogCanvas
 import com.example.ui.components.MysteryPondShopBadge
 import com.example.ui.components.lilyPadCornerWatermark
+import com.example.ui.components.rememberFroggyHaptics
 import com.example.ui.theme.FrogGold
 import com.example.ui.theme.SproutEmerald
 import com.example.ui.theme.SunnyAmber
 import com.example.ui.viewmodel.ShopUiState
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Mystery Pond Shop offered every 10 completed levels!
@@ -104,15 +114,28 @@ fun ShopScreen(
     onContinueNextLevel: () -> Unit,
     onFrogRewardSound: (Int) -> Unit = {},
     onFrogHopSound: () -> Unit = {},
-    onDismissRewardReveal: (Boolean) -> Unit = {}
+    onDismissRewardReveal: (Boolean) -> Unit = {},
+    equipSparkleToken: Int = 0
 ) {
     BackHandler(onBack = onContinueNextLevel)
     BackHandler(enabled = shopState.pendingRewardReveal != null) { onDismissRewardReveal(false) }
 
+    val haptics = rememberFroggyHaptics()
+    val sparkleBurst = remember { Animatable(0f) }
     val appearance = remember(profile.avatarKey, profile.equippedSkinId) { profile.resolvedFrogAppearance() }
     val ownedIds = remember(profile.ownedAccessoryIds) { profile.parsedOwnedAccessories() }
     val baseEquipped = remember(profile.equippedAccessories) { profile.parsedEquippedAccessories() }
     var tapHopCount by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(equipSparkleToken) {
+        if (equipSparkleToken > 0) {
+            tapHopCount++
+            haptics.rewardSlam()
+            sparkleBurst.snapTo(0.01f)
+            sparkleBurst.animateTo(1f, tween(680, easing = FastOutSlowInEasing))
+            sparkleBurst.snapTo(0f)
+        }
+    }
 
     // Live Try-On preview: temporarily layer unowned tapped items onto the frog;
     // once owned, show the frog's real equipped state so Buy vs Buy & Equip is immediately visible!
@@ -215,11 +238,12 @@ fun ShopScreen(
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                val hudEndPad = LocalTopRightHudWidth.current.takeIf { it > 0.dp } ?: 152.dp
                 // Header leaving clear space on top-right for persistent Level & Star HUD
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(end = 152.dp),
+                        .padding(end = hudEndPad),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -312,6 +336,25 @@ fun ShopScreen(
                                 hopTrigger = tapHopCount,
                                 modifier = Modifier.fillMaxSize()
                             )
+                            if (sparkleBurst.value > 0f) {
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val p = sparkleBurst.value
+                                    val alpha = (1f - p).coerceIn(0f, 1f)
+                                    val cx = size.width * 0.5f
+                                    val cy = size.height * 0.5f
+                                    for (i in 0 until 10) {
+                                        val angle = (i * (360.0 / 10.0)) * PI / 180.0
+                                        val r = size.minDimension * (0.18f + p * 0.34f)
+                                        val sx = cx + (cos(angle) * r).toFloat()
+                                        val sy = cy + (sin(angle) * r).toFloat()
+                                        drawCircle(
+                                            color = (if (i % 2 == 0) FrogGold else Color.White).copy(alpha = alpha),
+                                            radius = (4.5f * alpha + 1.5f).dp.toPx(),
+                                            center = Offset(sx, sy)
+                                        )
+                                    }
+                                }
+                            }
                         }
 
                         Column(modifier = Modifier.weight(1f)) {

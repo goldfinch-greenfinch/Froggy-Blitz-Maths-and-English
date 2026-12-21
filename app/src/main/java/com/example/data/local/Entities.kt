@@ -39,7 +39,11 @@ data class ChildProfileEntity(
     val dailyBonusStreak: Int = 0,
     val lastDailyBonusDate: String = "",
     val totalDailyBonusesClaimed: Int = 0,
-    val highestBirthdayAgeCelebrated: Int = 4
+    val highestBirthdayAgeCelebrated: Int = 4,
+    val ttsEnabled: Boolean = true,
+    val dailyGoalDate: String = "",
+    val dailyGoalCount: Int = 0,
+    val dailyGoalClaimedDate: String = ""
 )
 
 fun ChildProfileEntity.frogLearningAgeMonths(): Int =

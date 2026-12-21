@@ -130,11 +130,12 @@ fun ProfilesScreen(
                         .padding(horizontal = 20.dp, vertical = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    val topRightHudClearance = com.example.ui.components.LocalTopRightHudWidth.current.takeIf { it > 0.dp } ?: 156.dp
                     // Parents & Privacy (+ emulator-only Dev QA pill) on the left so Top-Right Level & Star HUD stays unobstructed
                     FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(end = 156.dp),
+                            .padding(end = topRightHudClearance),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {

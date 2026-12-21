@@ -145,6 +145,7 @@ fun TadpoleDashEncounterOverlay(
     onFinish: (TadpoleDashResult) -> Unit,
     onContinue: () -> Unit
 ) {
+    val haptics = rememberFroggyHaptics()
     var phase by remember {
         mutableStateOf(if (encounter.isFinished) TadpoleDashPhase.FINISHED else TadpoleDashPhase.READY)
     }
@@ -266,6 +267,7 @@ fun TadpoleDashEncounterOverlay(
                         )
                         bursts = bursts + StreamBurstEffect(lane = item.lane, isBonk = false)
                         onGemCollectedSound(item.type.starValue)
+                        haptics.tap()
                     }
                     collectedByType = nextMap
                 }
@@ -282,6 +284,7 @@ fun TadpoleDashEncounterOverlay(
                     )
                     bursts = bursts + StreamBurstEffect(lane = tadpoleLane, isBonk = true)
                     onLogBonkSound()
+                    haptics.errorBump()
                 }
 
                 val nextRemaining = (remainingSec - dt).coerceAtLeast(0f)
@@ -308,9 +311,12 @@ fun TadpoleDashEncounterOverlay(
     val elapsedForHud = (TadpoleDashEngine.ROUND_DURATION_SECONDS - remainingSec).coerceAtLeast(0f)
     val liveSpeedMultiplier = TadpoleDashEngine.speedMultiplierForElapsed(elapsedForHud)
     val activeFlowOffset = if (phase == TadpoleDashPhase.PLAYING) flowOffset else idleFlowOffset
-    val displayStars = if (encounter.isFinished) encounter.starsEarned else liveStars
+    val liveComboBonus = TadpoleDashEngine.comboBonusStarsFor(bestCombo)
+    val finishedComboBonus = TadpoleDashEngine.comboBonusStarsFor(encounter.bestCombo)
+    val displayStars = if (encounter.isFinished) encounter.starsEarned else (liveStars + liveComboBonus)
     val displayGems = if (encounter.isFinished) encounter.gemsCollected else liveGems
     val displayByType = if (encounter.isFinished) encounter.collectedByType else collectedByType
+    val displayComboBonus = if (encounter.isFinished) finishedComboBonus else liveComboBonus
     val displayBest = maxOf(encounter.bestScore, displayStars)
     val timerFraction = (remainingSec / TadpoleDashEngine.ROUND_DURATION_SECONDS).coerceIn(0f, 1f)
     val secondsDisplay = ceil(remainingSec.toDouble()).toInt().coerceAtLeast(0)
@@ -530,13 +536,14 @@ fun TadpoleDashEncounterOverlay(
                                 }
                             }
 
-                            // Draw the player's swimming tadpole with smooth steering bank & bubble wake
+                            // Draw the player's swimming tadpole with smooth steering bank & glowing combo wake trail
                             val isBlinking = invulnRemainingSec > 0f && ((invulnRemainingSec * 14f).toInt() % 2 == 0)
                             drawSwimmingTadpole(
                                 center = Offset(smoothTadpoleX * size.width, TadpoleDashEngine.TADPOLE_Y * size.height),
                                 tailPhase = tailPhase,
                                 bankDeg = bankDeg,
-                                isHurtBlink = isBlinking
+                                isHurtBlink = isBlinking,
+                                comboLevel = currentCombo
                             )
                         }
 
@@ -577,13 +584,15 @@ fun TadpoleDashEncounterOverlay(
                                     }
                                 }
                                 if (currentCombo >= 3) {
+                                    val mult = TadpoleDashEngine.comboMultiplierFor(currentCombo)
+                                    val bonusStars = TadpoleDashEngine.comboBonusStarsFor(currentCombo)
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
-                                        color = FrogGold.copy(alpha = 0.92f),
+                                        color = FrogGold.copy(alpha = 0.94f),
                                         border = BorderStroke(1.2.dp, Color(0xFFFFF8D6))
                                     ) {
                                         Text(
-                                            text = "${currentCombo}× Streak!",
+                                            text = if (bonusStars > 0) "${currentCombo}× • +${bonusStars}★" else "${currentCombo}× (${mult}x)",
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = InkCharcoal,
@@ -765,6 +774,22 @@ fun TadpoleDashEncounterOverlay(
                                     color = InkCharcoal,
                                     textAlign = TextAlign.Center
                                 )
+                                if (displayComboBonus > 0) {
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = FrogGold.copy(alpha = 0.25f),
+                                        border = BorderStroke(1.dp, FrogGold)
+                                    ) {
+                                        Text(
+                                            text = "Combo Bonus: +$displayComboBonus ★ (Best ${if (encounter.isFinished) encounter.bestCombo else bestCombo}×)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = SunnyAmberOnSoft,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
                                 if (displayBest > 0) {
                                     Spacer(modifier = Modifier.height(3.dp))
                                     Text(
@@ -1244,20 +1269,49 @@ private fun DrawScope.drawSwimmingTadpole(
     center: Offset,
     tailPhase: Float,
     bankDeg: Float,
-    isHurtBlink: Boolean
+    isHurtBlink: Boolean,
+    comboLevel: Int = 0
 ) {
     val alpha = if (isHurtBlink) 0.45f else 1f
     val r = 16.5.dp.toPx()
     val tailWag = sin(tailPhase) * 9.dp.toPx()
 
+    // Glowing golden wake trail when on a 3+ treasure combo!
+    if (comboLevel >= 3) {
+        val wakeIntensity = (comboLevel / 8f).coerceIn(0.45f, 1f)
+        val wakeColor = if (comboLevel >= 8) Color(0xFFFFF0A8) else FrogGold
+        val wakeH = r * (3.2f + wakeIntensity * 1.4f)
+        drawOval(
+            brush = Brush.verticalGradient(
+                colors = listOf(wakeColor.copy(alpha = 0.52f * wakeIntensity * alpha), Color.Transparent),
+                startY = center.y + r * 0.4f,
+                endY = center.y + wakeH
+            ),
+            topLeft = Offset(center.x - r * 0.95f, center.y + r * 0.3f),
+            size = Size(r * 1.9f, wakeH)
+        )
+        for (i in 1..3) {
+            val sparkY = center.y + r * (1.2f + i * 0.72f)
+            val sparkX = center.x + sin(tailPhase + i * 1.4f) * (r * 0.65f)
+            drawFourPointSparkle(
+                center = Offset(sparkX, sparkY),
+                r = (3.6f - i * 0.6f).dp.toPx(),
+                color = wakeColor.copy(alpha = (0.9f - i * 0.22f) * alpha)
+            )
+        }
+    }
+
     // Soft glowing water halo
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFF80F5E6).copy(alpha = 0.34f * alpha), Color.Transparent),
+            colors = listOf(
+                (if (comboLevel >= 3) FrogGold else Color(0xFF80F5E6)).copy(alpha = (if (comboLevel >= 3) 0.42f else 0.34f) * alpha),
+                Color.Transparent
+            ),
             center = center,
-            radius = r * 1.65f
+            radius = r * 1.75f
         ),
-        radius = r * 1.65f,
+        radius = r * 1.75f,
         center = center
     )
 

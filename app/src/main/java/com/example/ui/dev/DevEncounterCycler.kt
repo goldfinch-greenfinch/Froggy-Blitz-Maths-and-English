@@ -652,6 +652,14 @@ fun DevEncounterCyclerHost(
                                 onContinue = onEncounterContinue
                             )
                         }
+                        is WorldEncounter.PondShop -> {
+                            com.example.ui.screens.ShopOfferMilestoneOverlay(
+                                encounter = enc,
+                                starBalance = 140,
+                                onVisitShop = onEncounterContinue,
+                                onSkipShop = onEncounterContinue
+                            )
+                        }
                     }
                 }
             }

@@ -26,10 +26,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Cake
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -72,6 +75,7 @@ import com.example.ui.theme.SkyCerulean
 import com.example.ui.theme.SproutEmerald
 import com.example.ui.theme.SunnyAmber
 import com.example.ui.viewmodel.CategoryDiffUi
+import com.example.ui.viewmodel.SessionLootItem
 import com.example.ui.viewmodel.SessionSummaryUiState
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -230,16 +234,15 @@ fun SessionSummaryScreen(
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                         }
-                        val starCount = when {
-                            accuracyPct >= 85 -> 3
-                            accuracyPct >= 60 -> 2
-                            else -> 1
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val starCount = summary.earnedStarsRibbon
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.testTag("summary_star_ribbon")
+                        ) {
                             for (i in 1..3) {
                                 Icon(
                                     imageVector = Icons.Filled.Star,
-                                    contentDescription = null,
+                                    contentDescription = if (i <= starCount) "Earned star $i of 3" else "Unfilled star $i of 3",
                                     tint = if (i <= starCount) SunnyAmber else MaterialTheme.colorScheme.outline,
                                     modifier = Modifier.size(34.dp)
                                 )
@@ -269,6 +272,121 @@ fun SessionSummaryScreen(
                             value = "${summary.bestStreak}",
                             modifier = Modifier.weight(1f)
                         )
+                    }
+                }
+
+                // Daily Mini-Goal Pill (Item 21)
+                if (summary.dailyGoalTarget > 0) {
+                    item {
+                        val goalDone = summary.dailyGoalJustCompleted || summary.dailyGoalAnsweredToday >= summary.dailyGoalTarget
+                        val progressFrac = (summary.dailyGoalAnsweredToday.toFloat() / summary.dailyGoalTarget.toFloat()).coerceIn(0f, 1f)
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = if (goalDone) Color(0xFFE7F8EE) else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                1.4.dp,
+                                if (goalDone) SproutEmerald else SkyCerulean.copy(alpha = 0.6f)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("summary_daily_mini_goal_card")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (goalDone) Icons.Filled.CheckCircle else Icons.Filled.Flag,
+                                        contentDescription = "Daily mini goal",
+                                        tint = if (goalDone) SproutEmerald else SkyCerulean,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = when {
+                                            summary.dailyGoalJustCompleted -> "Daily Goal Complete! +10 ★ & 1 Key"
+                                            goalDone -> "Daily Goal Completed Today! (${summary.dailyGoalAnsweredToday}/${summary.dailyGoalTarget})"
+                                            else -> "Daily Goal: ${summary.dailyGoalAnsweredToday}/${summary.dailyGoalTarget} questions today"
+                                        },
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (goalDone) Color(0xFF0A5C34) else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = { progressFrac },
+                                    color = if (goalDone) SproutEmerald else SkyCerulean,
+                                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Found This Session Loot Strip (Item 19)
+                if (summary.sessionLoot.isNotEmpty()) {
+                    item {
+                        AmphibianSectionHeader(
+                            title = "Found This Session",
+                            accent = SkyCerulean
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.testTag("summary_loot_strip")
+                        ) {
+                            items(summary.sessionLoot.size) { index ->
+                                val loot = summary.sessionLoot[index]
+                                val accent = when (loot) {
+                                    is SessionLootItem.StampLoot -> SunnyAmber
+                                    is SessionLootItem.PetLoot -> SkyCerulean
+                                    is SessionLootItem.FoodLoot -> SproutEmerald
+                                    is SessionLootItem.GearLoot -> BerryPlum
+                                    is SessionLootItem.BiomeLoot -> SkyCerulean
+                                    is SessionLootItem.SkinLoot -> BerryPlum
+                                    is SessionLootItem.TraitLoot -> SproutEmerald
+                                    is SessionLootItem.BonusStarsLoot -> SunnyAmber
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.3.dp, accent.copy(alpha = 0.65f)),
+                                    shadowElevation = 2.dp
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (loot is SessionLootItem.BonusStarsLoot) Icons.Filled.Star else Icons.Filled.CardGiftcard,
+                                            contentDescription = null,
+                                            tint = accent,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Column {
+                                            Text(
+                                                text = loot.label,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = loot.subtitle,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 

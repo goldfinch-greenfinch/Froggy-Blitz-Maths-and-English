@@ -193,12 +193,13 @@ fun StampBookScreen(
                         .fillMaxSize()
                         .widthIn(max = 640.dp)
                 ) {
+                    val topRightHudClearance = com.example.ui.components.LocalTopRightHudWidth.current.takeIf { it > 0.dp } ?: 172.dp
                     // Top Bar leaving top-right clear for persistent Frog + Level + Star HUD
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .statusBarsPadding()
-                            .padding(start = 16.dp, end = 172.dp, top = 12.dp, bottom = 8.dp),
+                            .padding(start = 16.dp, end = topRightHudClearance, top = 12.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -725,7 +726,7 @@ private fun StampAlbumSlotCard(
                     text = when {
                         collected -> stamp.name
                         achievementProgress != null -> achievementProgress.achievement.title
-                        else -> "Encounter Stamp"
+                        else -> "Chests • Slot • Pads"
                     },
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
@@ -1106,13 +1107,28 @@ private fun StampDetailOverlay(
                         color = InkCharcoal,
                         textAlign = TextAlign.Center
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Discover this amphibian in Pond Slot Machines, Treasure Chests, Lucky Lily Pads, Triple Frog Hop, Tadpole Wheel, Seasonal Surprises, Daily Pond Bonus, or Birthday Balloon Pop!",
+                        text = "Found in: Royal Chest • Slot Machine • Frog Hop • Lucky Lily Pads • Tadpole Wheel • Seasonal Surprises • Daily Bonus • Birthday Balloons",
                         style = MaterialTheme.typography.bodyMedium,
                         color = InkMuted,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.testTag("stamp_detail_drop_source_hint")
                     )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFFE0F4FC),
+                        border = BorderStroke(1.dp, SkyCerulean.copy(alpha = 0.55f))
+                    ) {
+                        Text(
+                            text = "Best odds: Tadpole Wheel & Frog Hop Step 3!",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = SkyCeruleanOnSoft,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))

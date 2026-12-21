@@ -27,6 +27,7 @@ import com.example.domain.curriculum.CurriculumRegistry
 import com.example.domain.curriculum.Subject
 import com.example.domain.engine.AdaptiveEngine
 import com.example.domain.engine.AnswerMatcher
+import com.example.domain.engine.QuestionHintEngine
 import com.example.domain.frog.AccessoryCatalog
 import com.example.domain.frog.AccessoryCategory
 import com.example.domain.frog.FrogAccessory
@@ -34,6 +35,7 @@ import com.example.domain.frog.FrogAppearanceUnlocks
 import com.example.domain.gamification.ChestLootItem
 import com.example.domain.gamification.CroakChorusResult
 import com.example.domain.gamification.DailyBonusClaimOutcome
+import com.example.domain.gamification.DailyMiniGoalEngine
 import com.example.domain.gamification.FlyFrenzyResult
 import com.example.domain.gamification.FrogBirthdayEngine
 import com.example.domain.gamification.FrogBirthdayGift
@@ -46,6 +48,7 @@ import com.example.domain.gamification.LilyPadPrize
 import com.example.domain.gamification.MiniGameId
 import com.example.domain.gamification.PendingFrogBirthday
 import com.example.domain.gamification.PetCareAction
+import com.example.domain.gamification.PetCareEngine
 import com.example.domain.gamification.PetFoodItem
 import com.example.domain.gamification.PondBiome
 import com.example.domain.gamification.PondCritter
@@ -173,6 +176,12 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
     private val _lastDailyBonusOutcome = MutableStateFlow<DailyBonusClaimOutcome?>(null)
     val lastDailyBonusOutcome: StateFlow<DailyBonusClaimOutcome?> = _lastDailyBonusOutcome.asStateFlow()
 
+    private val _petBondLevelUp = MutableStateFlow<PetCareEngine.BondLevelUpEvent?>(null)
+    val petBondLevelUp: StateFlow<PetCareEngine.BondLevelUpEvent?> = _petBondLevelUp.asStateFlow()
+
+    private val _shopEquipSparkleToken = MutableStateFlow(0)
+    val shopEquipSparkleToken: StateFlow<Int> = _shopEquipSparkleToken.asStateFlow()
+
     val currentSeason: SeasonalEvent
         get() = SeasonalCalendar.currentSeason()
 
@@ -180,6 +189,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
 
     // In-session mutable tracking state
     private var activeSubject: Subject = Subject.MATHS
+    private var focusedCategoryId: String? = null
+    private var focusedCategoryTitle: String? = null
     private var currentSessionId: Long = 0L
     private var sessionStartedAt: Long = 0L
     private var sessionStartMathsAgeMonths: Int = AdaptiveEngine.MIN_MATHS_AGE_MONTHS
@@ -189,7 +200,9 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
     private var secondLastCategoryId: String? = null
     private var sessionFastCount: Int = 0
     private var sessionStarsEarned: Int = 0
-    private var queuedShopMilestone: Int? = null
+    private var sessionDailyGoalCompleted: Boolean = false
+    private var sessionDailyGoalAnsweredToday: Int = 0
+    private var pendingShopItemsForEncounter: List<FrogAccessory> = emptyList()
     private var correctSinceLastEncounter: Int = 0
     private var queuedEncounter: WorldEncounter? = null
     private val pendingStampRevealQueue = ArrayDeque<PendingStampReveal>()
@@ -197,7 +210,9 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
     private val pendingFoodUnlockQueue = ArrayDeque<PendingFoodUnlockReveal>()
     private val pendingFrogRewardQueue = ArrayDeque<PendingFrogRewardReveal>()
     private val pendingSetBonusQueue = ArrayDeque<StampSetBonusDefinition>()
+    private val sessionLootItems = mutableListOf<SessionLootItem>()
     private var pendingCollectibleNotice: String? = null
+    private var topicNoticeCounter: Long = 0L
     private var starBurstCounter: Long = 0L
     private val correctlyAnsweredSignatures = mutableSetOf<String>()
     private val answeredTimestamps = mutableMapOf<String, Long>()
@@ -225,7 +240,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 if (profile != null) {
                     _activeProfileSnapshot.value = profile
                     soundPlayer.isEnabled = profile.soundEnabled
-                    speechEngine.isEnabled = profile.soundEnabled
+                    speechEngine.isEnabled = profile.ttsEnabled
                 }
             }
         }
@@ -235,7 +250,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         val selected = profiles.value.firstOrNull { it.id == profileId }
         if (selected != null) {
             soundPlayer.isEnabled = selected.soundEnabled
-            speechEngine.isEnabled = selected.soundEnabled
+            speechEngine.isEnabled = selected.ttsEnabled
         }
         if (playSound) {
             soundPlayer.playTap()
@@ -322,18 +337,40 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         val profile = activeProfile.value ?: _activeProfileSnapshot.value ?: return
         val next = !profile.soundEnabled
         soundPlayer.isEnabled = next
-        speechEngine.isEnabled = next
-        if (next) soundPlayer.playTap() else speechEngine.stop()
+        if (next) soundPlayer.playTap()
         viewModelScope.launch {
             repository.setSoundEnabled(profile.id, next)
         }
+    }
+
+    fun toggleTts() {
+        val profile = activeProfile.value ?: _activeProfileSnapshot.value ?: return
+        val next = !profile.ttsEnabled
+        speechEngine.isEnabled = next
+        if (next) {
+            soundPlayer.playTap()
+            speakCurrentQuestion()
+        } else {
+            speechEngine.stop()
+        }
+        viewModelScope.launch {
+            repository.setTtsEnabled(profile.id, next)
+        }
+    }
+
+    fun dismissPetBondLevelUp() {
+        _petBondLevelUp.value = null
     }
 
     fun setDrillDownCategory(categoryId: String?) {
         _drillDownCategoryId.value = categoryId
     }
 
-    fun startPracticeSession(subject: Subject = Subject.MATHS, onReady: () -> Unit = {}) {
+    fun startPracticeSession(
+        subject: Subject = Subject.MATHS,
+        focusedCategoryId: String? = null,
+        onReady: () -> Unit = {}
+    ) {
         if (isStartingSession) return
         val profileId = _activeProfileId.value ?: return
         isStartingSession = true
@@ -351,6 +388,10 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 }
 
                 activeSubject = subject
+                this@NumberSproutViewModel.focusedCategoryId = focusedCategoryId
+                this@NumberSproutViewModel.focusedCategoryTitle = focusedCategoryId?.let {
+                    runCatching { CurriculumRegistry.getCategory(it).title }.getOrNull()
+                }
                 sessionStartedAt = System.currentTimeMillis()
                 sessionStartMathsAgeMonths = if (subject == Subject.ENGLISH) {
                     profile.englishAgeMonths
@@ -364,7 +405,13 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 secondLastCategoryId = null
                 sessionFastCount = 0
                 sessionStarsEarned = 0
-                queuedShopMilestone = null
+                sessionDailyGoalCompleted = false
+                sessionDailyGoalAnsweredToday = DailyMiniGoalEngine.evaluateStatus(
+                    profile.dailyGoalDate,
+                    profile.dailyGoalCount,
+                    profile.dailyGoalClaimedDate
+                ).answeredToday
+                pendingShopItemsForEncounter = emptyList()
                 correctSinceLastEncounter = 0
                 queuedEncounter = null
                 pendingStampRevealQueue.clear()
@@ -372,6 +419,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 pendingFoodUnlockQueue.clear()
                 pendingFrogRewardQueue.clear()
                 pendingSetBonusQueue.clear()
+                sessionLootItems.clear()
                 pendingCollectibleNotice = null
                 val answeredHistory = repository.getAnsweredQuestions(profileId)
                 correctlyAnsweredSignatures.clear()
@@ -405,7 +453,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                         subject = subject,
                         recentQuestionSignatures = correctlyAnsweredSignatures,
                         lastQuestionSignature = lastQuestionSignature,
-                        answeredTimestamps = answeredTimestamps
+                        answeredTimestamps = answeredTimestamps,
+                        focusedCategoryId = this@NumberSproutViewModel.focusedCategoryId
                     )
                 }
                 persistNewlyUnlocked(profileId, progress, plan.newlyUnlockedCategoryIds)
@@ -415,6 +464,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 _practiceState.value = PracticeUiState(
                     isActive = true,
                     activeSubject = subject,
+                    focusedCategoryId = this@NumberSproutViewModel.focusedCategoryId,
+                    focusedCategoryTitle = this@NumberSproutViewModel.focusedCategoryTitle,
                     currentQuestion = plan.question,
                     selectionReason = plan.reason,
                     userInput = "",
@@ -426,7 +477,6 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                     sessionCorrectCount = 0,
                     currentLevelNumber = profile.levelsCompleted + 1,
                     levelsCompletedTotal = profile.levelsCompleted,
-                    pendingShopOfferMilestone = null,
                     newlyUnlockedTopicNotice = null
                 )
                 soundPlayer.playTap()
@@ -523,14 +573,48 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         !isEvaluatingAnswer &&
             !isAdvancingTurn &&
             state.feedback is AnswerFeedback.Idle &&
-            state.pendingShopOfferMilestone == null &&
             state.pendingEncounter == null &&
             state.pendingStampReveal == null &&
             state.pendingPetReveal == null &&
             state.pendingFoodUnlock == null &&
             state.pendingFrogReward == null &&
             state.pendingSetBonus == null &&
+            state.pendingBatchedRewards.isEmpty() &&
             state.pendingBirthday == null
+
+    fun useHintForCurrentQuestion() {
+        val current = _practiceState.value
+        if (!canAcceptInput(current) || current.hintUsedForCurrentQuestion) return
+        val question = current.currentQuestion ?: return
+        val hint = QuestionHintEngine.buildHint(question)
+        soundPlayer.playTabSwitch()
+        _practiceState.update {
+            it.copy(
+                hintUsedForCurrentQuestion = true,
+                hintText = hint.tipText,
+                eliminatedChoiceIndices = hint.eliminatedChoiceIndices,
+                hintRevealedPrefix = hint.revealedPrefix
+            )
+        }
+    }
+
+    fun skipCorrectAutoAdvance() {
+        val state = _practiceState.value
+        if (state.feedback !is AnswerFeedback.Correct || isAdvancingTurn) return
+        autoAdvanceJob?.cancel()
+        isAdvancingTurn = true
+        viewModelScope.launch {
+            try {
+                advanceToNextOrAchievement()
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    fun dismissTopicNotice() {
+        _practiceState.update { it.copy(newlyUnlockedTopicNotice = null) }
+    }
 
     private fun assembleSelectedTiles(question: MathQuestion, indices: List<Int>): String {
         val tokens = indices.mapNotNull { question.tilePool.getOrNull(it) }
@@ -716,9 +800,26 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 crossedBirthdayAges.maxOrNull() ?: profile.highestBirthdayAgeCelebrated
             )
 
+            val dailyGoalResult = DailyMiniGoalEngine.recordAnsweredQuestion(
+                dailyGoalDate = profile.dailyGoalDate,
+                dailyGoalCount = profile.dailyGoalCount,
+                dailyGoalClaimedDate = profile.dailyGoalClaimedDate
+            )
+            sessionDailyGoalAnsweredToday = dailyGoalResult.newCount
+            if (dailyGoalResult.justCompleted) {
+                sessionDailyGoalCompleted = true
+                sessionLootItems.add(
+                    SessionLootItem.BonusStarsLoot(
+                        stars = dailyGoalResult.starsAwarded,
+                        label = "Daily Goal!",
+                        subtitle = "+${dailyGoalResult.starsAwarded} ★ & ${dailyGoalResult.keysAwarded} Key"
+                    )
+                )
+            }
+
             val achievementStarsEarned = newlyEarned.size * AccessoryCatalog.STARS_PER_ACHIEVEMENT
             val birthdayStarsEarned = crossedBirthdayAges.size * FrogBirthdayEngine.BIRTHDAY_BONUS_STARS
-            val totalTurnStars = levelStarsEarned + achievementStarsEarned + birthdayStarsEarned
+            val totalTurnStars = levelStarsEarned + achievementStarsEarned + birthdayStarsEarned + dailyGoalResult.starsAwarded
             sessionStarsEarned += totalTurnStars
 
             if (crossedBirthdayAges.isNotEmpty()) {
@@ -741,18 +842,13 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 }
             }
 
-            // Trigger Shop offer before the next level on every 10th completed level!
-            if (isCorrect && newLevelsCompleted > 0 && newLevelsCompleted % AccessoryCatalog.LEVELS_PER_SHOP_OFFER == 0) {
-                queuedShopMilestone = newLevelsCompleted
-            }
-
             if (isCorrect) {
                 // Big hot-streak milestone (every 15+ streak): spawn celebratory Tadpole Wheel of Fortune!
                 if (WorldEncounterEngine.shouldTriggerTadpoleWheel(newStreak)) {
                     queuedEncounter = WorldEncounter.TadpoleWheel(streakMilestone = newStreak)
                     correctSinceLastEncounter = 0
-                } else if (queuedShopMilestone == null) {
-                    // Random pond encounters (~every 10 correct answers): Slot, Chest, Lily Pads, Frog Hop, mini-games & Seasonal Surprise
+                } else {
+                    // Random pond encounters (~every 10 correct answers): PondShop (most common!), Slot, Chest, Lily Pads, Frog Hop, mini-games & Seasonal Surprise
                     correctSinceLastEncounter++
                     if (queuedEncounter == null && WorldEncounterEngine.shouldTriggerEncounter(correctSinceLastEncounter)) {
                         val ownedStampIds = repository.getCollectedStamps(profileId).map { it.stampId }.toSet()
@@ -760,13 +856,28 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                         val ownedCritterIds = repository.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
                         val bestByGame = repository.getMiniGameStats(profileId).associate { it.gameId to it.highScore }
                         val rolled = WorldEncounterEngine.rollWorldEncounter(
-                            currentKeys = profile.keys,
+                            currentKeys = profile.keys + dailyGoalResult.keysAwarded,
                             ownedStampIds = ownedStampIds,
                             ownedFoodIds = ownedFoodIds,
                             ownedCritterIds = ownedCritterIds,
                             activeSeason = SeasonalCalendar.currentSeason()
                         )
                         queuedEncounter = when (rolled) {
+                            is WorldEncounter.PondShop -> {
+                                val ownedAcc = profile.parsedOwnedAccessories()
+                                val shopItems = AccessoryCatalog.rollShopItems(
+                                    ownedIds = ownedAcc,
+                                    levelsCompleted = newLevelsCompleted,
+                                    activeSeason = currentSeason
+                                )
+                                pendingShopItemsForEncounter = shopItems
+                                val nextStars = profile.stars + totalTurnStars
+                                rolled.copy(
+                                    offeredItemIds = shopItems.map { it.id },
+                                    previewRarities = shopItems.map { it.rarity },
+                                    maxAffordable = shopItems.any { it.price <= nextStars }
+                                )
+                            }
                             is WorldEncounter.FlyFrenzy -> rolled.copy(bestScore = bestByGame[MiniGameId.FLY_FRENZY.id] ?: 0)
                             is WorldEncounter.FrogspawnDefence -> rolled.copy(bestScore = bestByGame[MiniGameId.FROGSPAWN_DEFENCE.id] ?: 0)
                             is WorldEncounter.TadpoleDash -> rolled.copy(bestScore = bestByGame[MiniGameId.TADPOLE_DASH.id] ?: 0)
@@ -786,8 +897,12 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                     englishCompositeScore = newSubjectComposite,
                     englishAgeMonths = newSubjectAge,
                     stars = profile.stars + totalTurnStars,
+                    keys = profile.keys + dailyGoalResult.keysAwarded,
                     levelsCompleted = newLevelsCompleted,
-                    highestBirthdayAgeCelebrated = updatedHighestBirthday
+                    highestBirthdayAgeCelebrated = updatedHighestBirthday,
+                    dailyGoalDate = dailyGoalResult.newDateKey,
+                    dailyGoalCount = dailyGoalResult.newCount,
+                    dailyGoalClaimedDate = dailyGoalResult.newClaimedDate
                 )
             } else {
                 profile.copy(
@@ -797,8 +912,12 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                     compositeScore = newSubjectComposite,
                     mathsAgeMonths = newSubjectAge,
                     stars = profile.stars + totalTurnStars,
+                    keys = profile.keys + dailyGoalResult.keysAwarded,
                     levelsCompleted = newLevelsCompleted,
-                    highestBirthdayAgeCelebrated = updatedHighestBirthday
+                    highestBirthdayAgeCelebrated = updatedHighestBirthday,
+                    dailyGoalDate = dailyGoalResult.newDateKey,
+                    dailyGoalCount = dailyGoalResult.newCount,
+                    dailyGoalClaimedDate = dailyGoalResult.newClaimedDate
                 )
             }
 
@@ -855,24 +974,33 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                     val sourceLabel = "Level $newLevelsCompleted Milestone"
                     milestoneCollectibles.forEach { item ->
                         when (item) {
-                            is PondCritter -> pendingPetRevealQueue.addLast(
-                                PendingPetReveal(
-                                    critter = item,
-                                    sourceLabel = "$sourceLabel!"
+                            is PondCritter -> {
+                                sessionLootItems.add(SessionLootItem.PetLoot(item.id, item.name, item.rarity.label))
+                                pendingPetRevealQueue.addLast(
+                                    PendingPetReveal(
+                                        critter = item,
+                                        sourceLabel = "$sourceLabel!"
+                                    )
                                 )
-                            )
-                            is FrogSkin -> pendingFrogRewardQueue.addLast(
-                                PendingFrogRewardReveal.Skin(
-                                    skin = item,
-                                    sourceLabel = sourceLabel
+                            }
+                            is FrogSkin -> {
+                                sessionLootItems.add(SessionLootItem.SkinLoot(item.id, item.name, item.rarity.label))
+                                pendingFrogRewardQueue.addLast(
+                                    PendingFrogRewardReveal.Skin(
+                                        skin = item,
+                                        sourceLabel = sourceLabel
+                                    )
                                 )
-                            )
-                            is PondBiome -> pendingFrogRewardQueue.addLast(
-                                PendingFrogRewardReveal.Biome(
-                                    biome = item,
-                                    sourceLabel = sourceLabel
+                            }
+                            is PondBiome -> {
+                                sessionLootItems.add(SessionLootItem.BiomeLoot(item.id, item.name, item.rarity.label))
+                                pendingFrogRewardQueue.addLast(
+                                    PendingFrogRewardReveal.Biome(
+                                        biome = item,
+                                        sourceLabel = sourceLabel
+                                    )
                                 )
-                            )
+                            }
                         }
                     }
                 }
@@ -880,6 +1008,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 if (unlockedLooks.isNotEmpty()) {
                     val sourceLabel = "Level $newLevelsCompleted Milestone"
                     unlockedLooks.forEach { traitEvent ->
+                        sessionLootItems.add(SessionLootItem.TraitLoot(traitEvent.traitName, traitEvent.tabLabel))
                         pendingFrogRewardQueue.addLast(
                             PendingFrogRewardReveal.FrogLookTrait(
                                 trait = traitEvent,
@@ -898,6 +1027,9 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 sessionAchievementsEarned.add(ach)
                 val earnedStamp = FrogStampCatalog.byId(ach.stampId)
                 if (earnedStamp != null) {
+                    sessionLootItems.add(
+                        SessionLootItem.StampLoot(earnedStamp.id, earnedStamp.name, "Achievement")
+                    )
                     pendingStampRevealQueue.addLast(
                         PendingStampReveal(
                             stamp = earnedStamp,
@@ -918,8 +1050,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
             val feedback = if (isCorrect) {
                 soundPlayer.playCorrect(newStreak)
                 emitStarBurst(
-                    amount = AccessoryCatalog.STARS_PER_LEVEL,
-                    label = "+1 ★"
+                    amount = AccessoryCatalog.STARS_PER_LEVEL + dailyGoalResult.starsAwarded,
+                    label = if (dailyGoalResult.justCompleted) "+${1 + dailyGoalResult.starsAwarded} ★ Daily Goal!" else "+1 ★"
                 )
                 AnswerFeedback.Correct(
                     message = if (outcome.isFastFluency) "Lightning fast!" else PRAISE_MESSAGES[newStreak % PRAISE_MESSAGES.size],
@@ -936,6 +1068,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
             _practiceState.update {
                 it.copy(
                     feedback = feedback,
+                    wrongAnswerShakeToken = if (isCorrect) it.wrongAnswerShakeToken else it.wrongAnswerShakeToken + 1,
                     currentStreak = newStreak,
                     bestSessionStreak = newBestSessionStreak,
                     sessionQuestionsCount = nextQuestionsCount,
@@ -944,11 +1077,12 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 )
             }
 
-            // Quick, snappy automatic advance on correct answers; on incorrect let the child review and tap "Keep Going"
+            // Relaxed readable advance (tap anywhere to skip immediately!)
             autoAdvanceJob?.cancel()
             if (isCorrect) {
+                val advanceDelayMs = if (speechEngine.isEnabled && question.autoSpeak) 980L else 720L
                 autoAdvanceJob = viewModelScope.launch {
-                    delay(480L)
+                    delay(advanceDelayMs)
                     if (isAdvancingTurn) return@launch
                     isAdvancingTurn = true
                     try {
@@ -1058,10 +1192,68 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 it.copy(
                     feedback = AnswerFeedback.Idle,
                     pendingStampReveal = null,
+                    pendingBatchedRewards = emptyList(),
                     pendingBirthday = nextBirthday
                 )
             }
-        } else if (pendingStampRevealQueue.isNotEmpty()) {
+            return
+        }
+        drainNextRewardOrEncounter()
+    }
+
+    /**
+     * Unified reward & encounter queue drainer (replaces duplicated advanceToShopOrNextQuestion +
+     * showNextSetBonusOrLoadQuestion). When 2+ celebration items are queued together, batches them
+     * into a single consolidated MultiRewardCelebrationOverlay carousel (item 11).
+     */
+    private suspend fun drainNextRewardOrEncounter() {
+        val queuedCount = pendingStampRevealQueue.size +
+            pendingPetRevealQueue.size +
+            pendingFoodUnlockQueue.size +
+            pendingFrogRewardQueue.size +
+            pendingSetBonusQueue.size
+
+        if (queuedCount >= 2) {
+            val batch = mutableListOf<BatchedRewardItem>()
+            while (pendingStampRevealQueue.isNotEmpty()) {
+                val sr = pendingStampRevealQueue.removeFirst()
+                if (sr.achievementBonusStars > 0) {
+                    emitStarBurst(sr.achievementBonusStars, "+${sr.achievementBonusStars} ★ Achievement!")
+                }
+                batch.add(BatchedRewardItem.AchievementStamp(sr))
+            }
+            while (pendingPetRevealQueue.isNotEmpty()) {
+                batch.add(BatchedRewardItem.Pet(pendingPetRevealQueue.removeFirst()))
+            }
+            while (pendingFoodUnlockQueue.isNotEmpty()) {
+                batch.add(BatchedRewardItem.Food(pendingFoodUnlockQueue.removeFirst()))
+            }
+            while (pendingFrogRewardQueue.isNotEmpty()) {
+                batch.add(BatchedRewardItem.FrogReward(pendingFrogRewardQueue.removeFirst()))
+            }
+            while (pendingSetBonusQueue.isNotEmpty()) {
+                val bonus = pendingSetBonusQueue.removeFirst()
+                soundPlayer.playSetBonusFanfare()
+                emitStarBurst(bonus.bonusStars, "+${bonus.bonusStars} ★ Set Bonus!")
+                batch.add(BatchedRewardItem.SetBonus(bonus))
+            }
+            _practiceState.update {
+                it.copy(
+                    feedback = AnswerFeedback.Idle,
+                    pendingEncounter = null,
+                    pendingStampReveal = null,
+                    pendingPetReveal = null,
+                    pendingFoodUnlock = null,
+                    pendingFrogReward = null,
+                    pendingSetBonus = null,
+                    pendingBirthday = null,
+                    pendingBatchedRewards = batch
+                )
+            }
+            return
+        }
+
+        if (pendingStampRevealQueue.isNotEmpty()) {
             val nextStampReveal = pendingStampRevealQueue.removeFirst()
             if (nextStampReveal.isAchievementUnlock) {
                 soundPlayer.playAchievement()
@@ -1075,16 +1267,18 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
             _practiceState.update {
                 it.copy(
                     feedback = AnswerFeedback.Idle,
+                    pendingEncounter = null,
                     pendingBirthday = null,
+                    pendingPetReveal = null,
+                    pendingFoodUnlock = null,
+                    pendingFrogReward = null,
+                    pendingSetBonus = null,
+                    pendingBatchedRewards = emptyList(),
                     pendingStampReveal = nextStampReveal
                 )
             }
-        } else {
-            advanceToShopOrNextQuestion()
+            return
         }
-    }
-
-    private suspend fun advanceToShopOrNextQuestion() {
         if (pendingPetRevealQueue.isNotEmpty()) {
             val nextPet = pendingPetRevealQueue.removeFirst()
             _practiceState.update {
@@ -1094,6 +1288,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                     pendingStampReveal = null,
                     pendingFoodUnlock = null,
                     pendingFrogReward = null,
+                    pendingSetBonus = null,
+                    pendingBatchedRewards = emptyList(),
                     pendingPetReveal = nextPet
                 )
             }
@@ -1108,6 +1304,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                     pendingStampReveal = null,
                     pendingPetReveal = null,
                     pendingFrogReward = null,
+                    pendingSetBonus = null,
+                    pendingBatchedRewards = emptyList(),
                     pendingFoodUnlock = nextFood
                 )
             }
@@ -1122,6 +1320,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                     pendingStampReveal = null,
                     pendingPetReveal = null,
                     pendingFoodUnlock = null,
+                    pendingSetBonus = null,
+                    pendingBatchedRewards = emptyList(),
                     pendingFrogReward = nextReward
                 )
             }
@@ -1139,144 +1339,26 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                     pendingPetReveal = null,
                     pendingFoodUnlock = null,
                     pendingFrogReward = null,
+                    pendingBatchedRewards = emptyList(),
                     pendingSetBonus = bonus
                 )
             }
             return
         }
-        val milestone = queuedShopMilestone
         val encounter = queuedEncounter
-        when {
-            milestone != null -> {
-                queuedShopMilestone = null
-                soundPlayer.playShopOpen()
-                _practiceState.update {
-                    it.copy(
-                        feedback = AnswerFeedback.Idle,
-                        pendingPetReveal = null,
-                        pendingFoodUnlock = null,
-                        pendingFrogReward = null,
-                        pendingShopOfferMilestone = milestone
-                    )
-                }
-            }
-            encounter != null -> {
-                queuedEncounter = null
-                soundPlayer.playShopOpen()
-                _practiceState.update {
-                    it.copy(
-                        feedback = AnswerFeedback.Idle,
-                        pendingPetReveal = null,
-                        pendingFoodUnlock = null,
-                        pendingFrogReward = null,
-                        pendingEncounter = encounter
-                    )
-                }
-            }
-            else -> {
-                loadNextQuestion()
-            }
-        }
-    }
-
-    // === World Encounter Handlers (Slot Machine, Chests, Lily Pads, Risk-or-Keep Hop, Tadpole Wheel) ===
-
-    private fun enqueueCompletedSetBonuses(completedSets: List<StampSetBonusDefinition>) {
-        for (bonus in completedSets) {
-            pendingSetBonusQueue.addLast(bonus)
-            sessionStarsEarned += bonus.bonusStars
-        }
-    }
-
-    private fun enqueueUnlockedFoods(foods: List<PetFoodItem>, sourceLabel: String) {
-        for (food in foods) {
-            pendingFoodUnlockQueue.addLast(
-                PendingFoodUnlockReveal(
-                    food = food,
-                    sourceLabel = sourceLabel
-                )
-            )
-        }
-    }
-
-    private suspend fun showNextSetBonusOrLoadQuestion() {
-        if (pendingPetRevealQueue.isNotEmpty()) {
-            val nextPet = pendingPetRevealQueue.removeFirst()
-            _practiceState.update {
-                it.copy(
-                    pendingEncounter = null,
-                    pendingStampReveal = null,
-                    pendingFoodUnlock = null,
-                    pendingFrogReward = null,
-                    pendingSetBonus = null,
-                    pendingPetReveal = nextPet
-                )
-            }
-        } else if (pendingFoodUnlockQueue.isNotEmpty()) {
-            val nextFood = pendingFoodUnlockQueue.removeFirst()
-            _practiceState.update {
-                it.copy(
-                    pendingEncounter = null,
-                    pendingStampReveal = null,
-                    pendingPetReveal = null,
-                    pendingFrogReward = null,
-                    pendingSetBonus = null,
-                    pendingFoodUnlock = nextFood
-                )
-            }
-        } else if (pendingFrogRewardQueue.isNotEmpty()) {
-            val nextReward = pendingFrogRewardQueue.removeFirst()
-            _practiceState.update {
-                it.copy(
-                    pendingEncounter = null,
-                    pendingStampReveal = null,
-                    pendingPetReveal = null,
-                    pendingFoodUnlock = null,
-                    pendingSetBonus = null,
-                    pendingFrogReward = nextReward
-                )
-            }
-        } else if (pendingSetBonusQueue.isNotEmpty()) {
-            val bonus = pendingSetBonusQueue.removeFirst()
-            soundPlayer.playSetBonusFanfare()
-            emitStarBurst(bonus.bonusStars, "+${bonus.bonusStars} ★ Set Bonus!")
-            _practiceState.update {
-                it.copy(
-                    pendingEncounter = null,
-                    pendingStampReveal = null,
-                    pendingPetReveal = null,
-                    pendingFoodUnlock = null,
-                    pendingFrogReward = null,
-                    pendingSetBonus = bonus
-                )
-            }
-        } else if (queuedShopMilestone != null) {
-            val milestone = queuedShopMilestone
-            queuedShopMilestone = null
-            soundPlayer.playShopOpen()
-            _practiceState.update {
-                it.copy(
-                    pendingEncounter = null,
-                    pendingStampReveal = null,
-                    pendingPetReveal = null,
-                    pendingFoodUnlock = null,
-                    pendingFrogReward = null,
-                    pendingSetBonus = null,
-                    pendingShopOfferMilestone = milestone
-                )
-            }
-        } else if (queuedEncounter != null) {
-            val nextEnc = queuedEncounter
+        if (encounter != null) {
             queuedEncounter = null
             soundPlayer.playShopOpen()
             _practiceState.update {
                 it.copy(
+                    feedback = AnswerFeedback.Idle,
                     pendingStampReveal = null,
                     pendingPetReveal = null,
                     pendingFoodUnlock = null,
                     pendingFrogReward = null,
                     pendingSetBonus = null,
-                    pendingEncounter = nextEnc
+                    pendingBatchedRewards = emptyList(),
+                    pendingEncounter = encounter
                 )
             }
         } else {
@@ -1287,12 +1369,55 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                     pendingPetReveal = null,
                     pendingFoodUnlock = null,
                     pendingFrogReward = null,
-                    pendingSetBonus = null
+                    pendingSetBonus = null,
+                    pendingBatchedRewards = emptyList()
                 )
             }
             loadNextQuestion()
         }
     }
+
+    fun dismissBatchedRewardsAndContinue() {
+        if (isAdvancingTurn) return
+        isAdvancingTurn = true
+        soundPlayer.playTap()
+        viewModelScope.launch {
+            try {
+                _practiceState.update { it.copy(pendingBatchedRewards = emptyList()) }
+                drainNextRewardOrEncounter()
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    private suspend fun advanceToShopOrNextQuestion() = drainNextRewardOrEncounter()
+
+    // === World Encounter Handlers (Pond Shop, Slot Machine, Chests, Lily Pads, Risk-or-Keep Hop, Tadpole Wheel) ===
+
+    private fun enqueueCompletedSetBonuses(completedSets: List<StampSetBonusDefinition>) {
+        for (bonus in completedSets) {
+            pendingSetBonusQueue.addLast(bonus)
+            sessionStarsEarned += bonus.bonusStars
+            sessionLootItems.add(
+                SessionLootItem.BonusStarsLoot(bonus.bonusStars, "${bonus.rarity.label} Set!", "Set Bonus")
+            )
+        }
+    }
+
+    private fun enqueueUnlockedFoods(foods: List<PetFoodItem>, sourceLabel: String) {
+        for (food in foods) {
+            sessionLootItems.add(SessionLootItem.FoodLoot(food.id, food.name, food.rarity.label))
+            pendingFoodUnlockQueue.addLast(
+                PendingFoodUnlockReveal(
+                    food = food,
+                    sourceLabel = sourceLabel
+                )
+            )
+        }
+    }
+
+    private suspend fun showNextSetBonusOrLoadQuestion() = drainNextRewardOrEncounter()
 
     fun pullSlotMachineLever() {
         if (isEncounterActionInFlight) return
@@ -2434,7 +2559,12 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         val profileId = _activeProfileId.value ?: return
         soundPlayer.playPetFeed()
         viewModelScope.launch {
-            repository.performPetCareAction(profileId, critterId, PetCareAction.FEED, foodId = foodId)
+            val res = repository.performPetCareActionWithReward(profileId, critterId, PetCareAction.FEED, foodId = foodId)
+            res?.bondLevelUp?.let { levelUp ->
+                soundPlayer.playAchievement()
+                emitStarBurst(levelUp.bonusStars, "+${levelUp.bonusStars} ★ Bond Lvl ${levelUp.newLevel}!")
+                _petBondLevelUp.value = levelUp
+            }
         }
     }
 
@@ -2442,7 +2572,12 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         val profileId = _activeProfileId.value ?: return
         soundPlayer.playPetCuddle()
         viewModelScope.launch {
-            repository.performPetCareAction(profileId, critterId, PetCareAction.PET)
+            val res = repository.performPetCareActionWithReward(profileId, critterId, PetCareAction.PET)
+            res?.bondLevelUp?.let { levelUp ->
+                soundPlayer.playAchievement()
+                emitStarBurst(levelUp.bonusStars, "+${levelUp.bonusStars} ★ Bond Lvl ${levelUp.newLevel}!")
+                _petBondLevelUp.value = levelUp
+            }
         }
     }
 
@@ -2450,7 +2585,12 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         val profileId = _activeProfileId.value ?: return
         soundPlayer.playPetClean()
         viewModelScope.launch {
-            repository.performPetCareAction(profileId, critterId, PetCareAction.CLEAN)
+            val res = repository.performPetCareActionWithReward(profileId, critterId, PetCareAction.CLEAN)
+            res?.bondLevelUp?.let { levelUp ->
+                soundPlayer.playAchievement()
+                emitStarBurst(levelUp.bonusStars, "+${levelUp.bonusStars} ★ Bond Lvl ${levelUp.newLevel}!")
+                _petBondLevelUp.value = levelUp
+            }
         }
     }
 
@@ -2559,21 +2699,26 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
     fun openShopFromMilestone(onReady: () -> Unit) {
         if (isAdvancingTurn) return
         val profileId = _activeProfileId.value ?: return
-        val milestone = _practiceState.value.pendingShopOfferMilestone ?: return
+        if (_practiceState.value.pendingEncounter !is WorldEncounter.PondShop) return
         isAdvancingTurn = true
         viewModelScope.launch {
             try {
                 val profile = repository.getProfile(profileId) ?: return@launch
                 val owned = profile.parsedOwnedAccessories()
-                val rolled = AccessoryCatalog.rollShopItems(
-                    ownedIds = owned,
-                    levelsCompleted = profile.levelsCompleted,
-                    activeSeason = currentSeason
-                )
-                _practiceState.update { it.copy(pendingShopOfferMilestone = null) }
+                val rolled = pendingShopItemsForEncounter
+                    .filter { it.id !in owned }
+                    .ifEmpty {
+                        AccessoryCatalog.rollShopItems(
+                            ownedIds = owned,
+                            levelsCompleted = profile.levelsCompleted,
+                            activeSeason = currentSeason
+                        )
+                    }
+                pendingShopItemsForEncounter = emptyList()
+                _practiceState.update { it.copy(pendingEncounter = null) }
                 _shopState.value = ShopUiState(
                     isActive = true,
-                    milestoneLevel = milestone,
+                    milestoneLevel = profile.levelsCompleted + 1,
                     offeredItems = rolled,
                     purchasedIds = emptySet(),
                     previewAccessoryId = rolled.firstOrNull()?.id,
@@ -2588,17 +2733,14 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun skipShopAndContinuePractice() {
-        if (isAdvancingTurn || _practiceState.value.pendingShopOfferMilestone == null) return
+        if (isAdvancingTurn || _practiceState.value.pendingEncounter !is WorldEncounter.PondShop) return
         isAdvancingTurn = true
+        pendingShopItemsForEncounter = emptyList()
         soundPlayer.playTap()
         viewModelScope.launch {
             try {
-                _practiceState.update { it.copy(pendingShopOfferMilestone = null) }
-                if (queuedEncounter != null) {
-                    advanceToShopOrNextQuestion()
-                } else {
-                    loadNextQuestion()
-                }
+                _practiceState.update { it.copy(pendingEncounter = null) }
+                drainNextRewardOrEncounter()
             } finally {
                 isAdvancingTurn = false
             }
@@ -2624,17 +2766,30 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                     autoEquipIfSlotEmpty = false
                 )
                 if (updated != null) {
-                    soundPlayer.playShopBuy()
+                    sessionLootItems.add(
+                        SessionLootItem.GearLoot(accessory.id, accessory.name, accessory.rarity.label)
+                    )
+                    if (equipImmediately) {
+                        // Instant sparkle celebration on the Fitting Pad frog instead of redundant pop-up!
+                        soundPlayer.playEquip()
+                        _shopEquipSparkleToken.value += 1
+                    } else {
+                        soundPlayer.playShopBuy()
+                    }
                     _shopState.update { current ->
                         current.copy(
                             purchasedIds = current.purchasedIds + accessory.id,
                             previewAccessoryId = if (equipImmediately) accessory.id else current.previewAccessoryId?.takeUnless { it == accessory.id },
                             justUnlockedWardrobe = current.justUnlockedWardrobe || !hadWardrobeBefore,
-                            pendingRewardReveal = PendingFrogRewardReveal.Accessory(
-                                accessory = accessory,
-                                sourceLabel = "Mystery Pond Shop",
-                                alreadyEquipped = equipImmediately
-                            )
+                            pendingRewardReveal = if (equipImmediately) {
+                                null
+                            } else {
+                                PendingFrogRewardReveal.Accessory(
+                                    accessory = accessory,
+                                    sourceLabel = "Mystery Pond Shop",
+                                    alreadyEquipped = false
+                                )
+                            }
                         )
                     }
                 } else {
@@ -2712,7 +2867,8 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 subject = activeSubject,
                 recentQuestionSignatures = correctlyAnsweredSignatures,
                 lastQuestionSignature = lastQuestionSignature,
-                answeredTimestamps = answeredTimestamps
+                answeredTimestamps = answeredTimestamps,
+                focusedCategoryId = focusedCategoryId
             )
         }
         persistNewlyUnlocked(profileId, progress, plan.newlyUnlockedCategoryIds)
@@ -2722,6 +2878,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
             ?: plan.newlyUnlockedCategoryIds.firstOrNull()?.let { id ->
                 "New topic unlocked: ${CurriculumRegistry.getCategory(id).title}!"
             }
+        if (unlockedNotice != null) topicNoticeCounter += 1L
 
         val completed = profile?.levelsCompleted ?: _practiceState.value.levelsCompletedTotal
         questionShownAtMs = System.currentTimeMillis()
@@ -2729,22 +2886,29 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         _practiceState.update {
             it.copy(
                 activeSubject = activeSubject,
+                focusedCategoryId = focusedCategoryId,
+                focusedCategoryTitle = focusedCategoryTitle,
                 currentQuestion = plan.question,
                 selectionReason = plan.reason,
                 userInput = "",
                 selectedTileIndices = emptyList(),
                 feedback = AnswerFeedback.Idle,
+                hintUsedForCurrentQuestion = false,
+                hintText = null,
+                eliminatedChoiceIndices = emptySet(),
+                hintRevealedPrefix = null,
                 currentLevelNumber = completed + 1,
                 levelsCompletedTotal = completed,
-                pendingShopOfferMilestone = null,
                 pendingEncounter = null,
                 pendingStampReveal = null,
                 pendingPetReveal = null,
                 pendingFoodUnlock = null,
                 pendingFrogReward = null,
                 pendingSetBonus = null,
+                pendingBatchedRewards = emptyList(),
                 pendingBirthday = null,
-                newlyUnlockedTopicNotice = unlockedNotice
+                newlyUnlockedTopicNotice = unlockedNotice,
+                newlyUnlockedTopicNoticeId = topicNoticeCounter
             )
         }
         speakIfAuto(plan.question)
@@ -2840,13 +3004,13 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                 _practiceState.update {
                     it.copy(
                         isActive = false,
-                        pendingShopOfferMilestone = null,
                         pendingEncounter = null,
                         pendingStampReveal = null,
                         pendingPetReveal = null,
                         pendingFoodUnlock = null,
                         pendingFrogReward = null,
                         pendingSetBonus = null,
+                        pendingBatchedRewards = emptyList(),
                         pendingBirthday = null
                     )
                 }
@@ -2910,7 +3074,11 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                     categoryDiffs = sortedDiffs,
                     achievementsEarned = sessionAchievementsEarned.toList(),
                     starsEarnedInSession = sessionStarsEarned,
-                    celebratedBirthdayAges = sessionCelebratedBirthdays.toList()
+                    celebratedBirthdayAges = sessionCelebratedBirthdays.toList(),
+                    sessionLoot = sessionLootItems.toList(),
+                    dailyGoalJustCompleted = sessionDailyGoalCompleted,
+                    dailyGoalAnsweredToday = sessionDailyGoalAnsweredToday,
+                    dailyGoalTarget = DailyMiniGoalEngine.TARGET_QUESTIONS
                 )
                 soundPlayer.playSessionFinish()
                 onFinished(true)

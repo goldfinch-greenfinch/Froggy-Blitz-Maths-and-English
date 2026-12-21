@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -42,6 +44,7 @@ import com.example.domain.gamification.PetCareSnapshot
 import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.domain.gamification.SeasonalCalendar
 import com.example.domain.gamification.StartupRouteDecision
+import com.example.ui.components.LocalTopRightHudWidth
 import com.example.ui.components.PersistentStarHudOverlay
 import com.example.ui.dev.DevEnvironment
 import com.example.ui.dev.DevSamplerScreen
@@ -83,9 +86,21 @@ class MainActivity : ComponentActivity() {
         volumeControlStream = AudioManager.STREAM_MUSIC
         enableEdgeToEdge()
         setContent {
-            val activeSeason = remember { SeasonalCalendar.currentSeason() }
+            val lifecycleOwner = LocalLifecycleOwner.current
+            var activeSeason by remember { mutableStateOf(SeasonalCalendar.currentSeason()) }
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) {
+                        activeSeason = SeasonalCalendar.currentSeason()
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose {
+                    lifecycleOwner.lifecycle.removeObserver(observer)
+                }
+            }
             NumberSproutTheme(activeSeason = activeSeason) {
-                NumberSproutApp()
+                NumberSproutApp(activeSeason = activeSeason)
             }
         }
     }
@@ -93,7 +108,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun NumberSproutApp(
-    viewModel: NumberSproutViewModel = viewModel()
+    viewModel: NumberSproutViewModel = viewModel(),
+    activeSeason: com.example.domain.gamification.SeasonalEvent = SeasonalCalendar.currentSeason()
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
@@ -120,7 +136,9 @@ fun NumberSproutApp(
     val activeProfile = liveActiveProfile ?: activeProfileSnapshot
     val starBurstEvent by viewModel.starBurstEvent.collectAsStateWithLifecycle()
     val lastDailyBonusOutcome by viewModel.lastDailyBonusOutcome.collectAsStateWithLifecycle()
-    val activeSeason = remember { SeasonalCalendar.currentSeason() }
+    val petBondLevelUp by viewModel.petBondLevelUp.collectAsStateWithLifecycle()
+    val shopEquipSparkleToken by viewModel.shopEquipSparkleToken.collectAsStateWithLifecycle()
+    var hudWidthDp by remember { mutableStateOf(0.dp) }
 
     val hudFrogAppearance = remember(activeProfile?.avatarKey, activeProfile?.equippedSkinId) {
         activeProfile?.resolvedFrogAppearance()
@@ -136,6 +154,7 @@ fun NumberSproutApp(
 
     val showStarHud = currentRoute != null &&
         currentRoute != ROUTE_LOADING &&
+        currentRoute != ROUTE_CREATE_FROG &&
         currentRoute != ROUTE_DEV_SAMPLER
     val displayedStars = when {
         currentRoute == ROUTE_CREATE_FROG -> 0
@@ -174,6 +193,7 @@ fun NumberSproutApp(
         }
     }
 
+    CompositionLocalProvider(LocalTopRightHudWidth provides hudWidthDp) {
     Box(modifier = Modifier.fillMaxSize()) {
         NavHost(
             navController = navController,
@@ -183,7 +203,14 @@ fun NumberSproutApp(
                 LoadingScreen(
                     isReady = profilesLoaded,
                     onFinished = {
-                        when (val decision = DailyBonusEngine.resolveStartupRoute(profiles.map { it.id })) {
+                        val canClaimMap = profiles.associate { p ->
+                            p.id to DailyBonusEngine.evaluateStatus(
+                                dailyBonusStreak = p.dailyBonusStreak,
+                                lastDailyBonusDate = p.lastDailyBonusDate,
+                                totalDailyBonusesClaimed = p.totalDailyBonusesClaimed
+                            ).canClaimToday
+                        }
+                        when (val decision = DailyBonusEngine.resolveStartupRoute(profiles.map { it.id }, canClaimMap)) {
                             is StartupRouteDecision.OpenDailyReward -> {
                                 viewModel.selectProfile(decision.profileId, playSound = false)
                                 navController.navigate(ROUTE_PROFILES) {
@@ -194,6 +221,16 @@ fun NumberSproutApp(
                                     launchSingleTop = true
                                 }
                                 navController.navigate(ROUTE_DAILY_REWARD) {
+                                    launchSingleTop = true
+                                }
+                            }
+                            is StartupRouteDecision.OpenHome -> {
+                                viewModel.selectProfile(decision.profileId, playSound = false)
+                                navController.navigate(ROUTE_PROFILES) {
+                                    popUpTo(ROUTE_LOADING) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                                navController.navigate(ROUTE_HOME) {
                                     launchSingleTop = true
                                 }
                             }
@@ -213,11 +250,21 @@ fun NumberSproutApp(
                     profiles = profiles,
                     onSelectProfile = { profileId ->
                         viewModel.selectProfile(profileId)
+                        val selected = profiles.find { it.id == profileId }
+                        val canClaimToday = selected?.let { p ->
+                            DailyBonusEngine.evaluateStatus(
+                                dailyBonusStreak = p.dailyBonusStreak,
+                                lastDailyBonusDate = p.lastDailyBonusDate,
+                                totalDailyBonusesClaimed = p.totalDailyBonusesClaimed
+                            ).canClaimToday
+                        } ?: false
                         navController.navigate(ROUTE_HOME) {
                             launchSingleTop = true
                         }
-                        navController.navigate(ROUTE_DAILY_REWARD) {
-                            launchSingleTop = true
+                        if (canClaimToday) {
+                            navController.navigate(ROUTE_DAILY_REWARD) {
+                                launchSingleTop = true
+                            }
                         }
                     },
                     onOpenCreateProfile = {
@@ -406,6 +453,9 @@ fun NumberSproutApp(
                         onToggleSound = {
                             viewModel.toggleSound()
                         },
+                        onToggleTts = {
+                            viewModel.toggleTts()
+                        },
                         onToggleCritter = { critterId ->
                             viewModel.toggleEquipCritter(critterId)
                         },
@@ -473,6 +523,8 @@ fun NumberSproutApp(
                         unlockedCritters = unlockedCritters,
                         petCareById = petCareById,
                         unlockedFoodIds = unlockedFoodIds,
+                        bondLevelUp = petBondLevelUp?.takeIf { it.critterId == activeCritter.id },
+                        onDismissBondLevelUp = { viewModel.dismissPetBondLevelUp() },
                         onSelectOtherPet = { otherId -> selectedCritterId = otherId },
                         onRenamePet = { newName -> viewModel.renamePet(activeCritter.id, newName) },
                         onSelectFood = { foodId -> viewModel.selectPetFood(activeCritter.id, foodId) },
@@ -542,8 +594,10 @@ fun NumberSproutApp(
                 PracticeScreen(
                     state = practiceState,
                     soundEnabled = activeProfile?.soundEnabled ?: true,
+                    ttsEnabled = activeProfile?.ttsEnabled ?: true,
                     isSpeaking = isSpeaking,
                     playerKeys = activeProfile?.keys ?: 0,
+                    starBalance = activeProfile?.stars ?: 0,
                     frogName = activeProfile?.name ?: "Your Frog",
                     activeBiome = activeBiome,
                     frogAppearance = hudFrogAppearance ?: FrogAppearance.starterPresets.first().second,
@@ -562,6 +616,10 @@ fun NumberSproutApp(
                     onSpeakPrompt = { slow -> viewModel.speakCurrentPrompt(slow) },
                     onSpeakSentence = { viewModel.speakCurrentSentence() },
                     onSpeakQuestion = { viewModel.speakCurrentQuestion() },
+                    onUseHint = { viewModel.useHintForCurrentQuestion() },
+                    onSkipCorrectAutoAdvance = { viewModel.skipCorrectAutoAdvance() },
+                    onDismissTopicNotice = { viewModel.dismissTopicNotice() },
+                    onDismissBatchedRewards = { viewModel.dismissBatchedRewardsAndContinue() },
                     onContinueAfterFeedback = { viewModel.continueAfterFeedback() },
                     onVisitShop = {
                         viewModel.openShopFromMilestone {
@@ -616,6 +674,7 @@ fun NumberSproutApp(
                     onPickBirthdayGift = { index -> viewModel.pickBirthdayGift(index) },
                     onClaimBirthdayGift = { equipIfPossible -> viewModel.claimBirthdayGiftAndContinue(equipIfPossible) },
                     onToggleSound = { viewModel.toggleSound() },
+                    onToggleTts = { viewModel.toggleTts() },
                     onFinishSession = {
                         viewModel.finishPracticeSession { hasSummary ->
                             if (hasSummary) {
@@ -638,6 +697,7 @@ fun NumberSproutApp(
                     ShopScreen(
                         profile = profile,
                         shopState = shopState,
+                        equipSparkleToken = shopEquipSparkleToken,
                         onPreviewItem = { viewModel.selectShopPreview(it) },
                         onBuyItem = { viewModel.buyShopAccessory(it, equipImmediately = false) },
                         onBuyAndEquipItem = { viewModel.buyShopAccessory(it, equipImmediately = true) },
@@ -761,6 +821,11 @@ fun NumberSproutApp(
                         onSelectCategoryForDrillDown = { catId ->
                             viewModel.setDrillDownCategory(catId)
                         },
+                        onStartFocusedTopic = { subject, catId ->
+                            viewModel.startPracticeSession(subject, catId) {
+                                navController.navigate(ROUTE_PRACTICE) { launchSingleTop = true }
+                            }
+                        },
                         onTapSound = { viewModel.playTapSound() },
                         onTabSwitchSound = { viewModel.playTabSwitchSound() },
                         onBackSound = { viewModel.playBackNavSound() },
@@ -790,7 +855,10 @@ fun NumberSproutApp(
             starBurstEvent = starBurstEvent,
             onBurstConsumed = { viewModel.consumeStarBurst(it) },
             frogAppearance = if (showCornerFrog) hudFrogAppearance else null,
-            equippedAccessories = hudEquippedAccessories
+            equippedAccessories = hudEquippedAccessories,
+            labelPrefix = if (currentRoute == ROUTE_PROFILES) "Pond Total" else null,
+            onHudWidthMeasured = { hudWidthDp = it }
         )
+    }
     }
 }

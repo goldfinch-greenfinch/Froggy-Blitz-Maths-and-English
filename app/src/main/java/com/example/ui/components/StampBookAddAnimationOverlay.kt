@@ -15,6 +15,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -105,6 +106,7 @@ fun StampBookAddAnimationOverlay(
     onContinue: () -> Unit
 ) {
     val stamp = reveal.stamp
+    val haptics = rememberFroggyHaptics()
     val stampScale = remember(reveal) { Animatable(2.4f) }
     val stampOffsetY = remember(reveal) { Animatable(-240f) }
     val stampRotation = remember(reveal) { Animatable(-18f) }
@@ -113,6 +115,8 @@ fun StampBookAddAnimationOverlay(
     val stamperAlpha = remember(reveal) { Animatable(0f) }
     val burstProgress = remember(reveal) { Animatable(0f) }
     var showDetails by remember(reveal) { mutableStateOf(false) }
+    var skipAnimation by remember(reveal) { mutableStateOf(false) }
+    var didPlaySlam by remember(reveal) { mutableStateOf(false) }
 
     val currentOnStampSlamSound by rememberUpdatedState(onStampSlamSound)
     val infinite = rememberInfiniteTransition(label = "stamp_celebration_rays")
@@ -123,7 +127,23 @@ fun StampBookAddAnimationOverlay(
         label = "rays"
     )
 
-    LaunchedEffect(reveal) {
+    LaunchedEffect(reveal, skipAnimation) {
+        if (showDetails) return@LaunchedEffect
+        if (skipAnimation) {
+            stampOffsetY.snapTo(0f)
+            stampScale.snapTo(1f)
+            stampRotation.snapTo(0f)
+            bookTilt.snapTo(0f)
+            stamperAlpha.snapTo(0f)
+            burstProgress.snapTo(1f)
+            if (!didPlaySlam) {
+                didPlaySlam = true
+                haptics.rewardSlam()
+                currentOnStampSlamSound()
+            }
+            showDetails = true
+            return@LaunchedEffect
+        }
         // Phase 1: Stamp swoops into the album slot
         launch {
             stampOffsetY.animateTo(
@@ -149,7 +169,11 @@ fun StampBookAddAnimationOverlay(
         // Phase 2: Wooden rubber stamper drops & SLAMS onto the page!
         stamperAlpha.snapTo(1f)
         stamperDrop.animateTo(0f, tween(170, easing = FastOutSlowInEasing))
-        currentOnStampSlamSound()
+        if (!didPlaySlam) {
+            didPlaySlam = true
+            haptics.rewardSlam()
+            currentOnStampSlamSound()
+        }
 
         // Book impact shake + ink & sparkle burst
         launch {
@@ -182,6 +206,7 @@ fun StampBookAddAnimationOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF0A2418).copy(alpha = 0.78f))
+            .clickable(enabled = !showDetails) { skipAnimation = true }
             .safeDrawingPadding()
             .testTag("stamp_add_animation_overlay"),
         contentAlignment = Alignment.Center

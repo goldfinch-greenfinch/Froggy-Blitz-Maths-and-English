@@ -134,4 +134,25 @@ class DailyRewardLaunchTest {
         composeTestRule.waitForIdle()
         assertTrue(switchedProfile)
     }
+
+    @Test
+    fun startupRouteSkipsDailyRewardWhenAlreadyClaimedToday() {
+        val claimedRoute = DailyBonusEngine.resolveStartupRoute(
+            profileIds = listOf(42L),
+            canClaimDailyByProfileId = mapOf(42L to false)
+        )
+        assertEquals(
+            com.example.domain.gamification.StartupRouteDecision.OpenHome(42L),
+            claimedRoute
+        )
+
+        val unclaimedRoute = DailyBonusEngine.resolveStartupRoute(
+            profileIds = listOf(42L),
+            canClaimDailyByProfileId = mapOf(42L to true)
+        )
+        assertEquals(
+            com.example.domain.gamification.StartupRouteDecision.OpenDailyReward(42L),
+            unclaimedRoute
+        )
+    }
 }

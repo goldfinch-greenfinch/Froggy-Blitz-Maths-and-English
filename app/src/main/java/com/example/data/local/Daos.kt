@@ -29,6 +29,9 @@ interface ProfileDao {
 
     @Query("UPDATE child_profiles SET soundEnabled = :enabled WHERE id = :profileId")
     suspend fun updateSoundEnabled(profileId: Long, enabled: Boolean)
+
+    @Query("UPDATE child_profiles SET ttsEnabled = :enabled WHERE id = :profileId")
+    suspend fun updateTtsEnabled(profileId: Long, enabled: Boolean)
 }
 
 @Dao

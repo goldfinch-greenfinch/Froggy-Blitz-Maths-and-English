@@ -142,11 +142,12 @@ fun DailyRewardScreen(
                         .padding(horizontal = 18.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    val topRightHudClearance = com.example.ui.components.LocalTopRightHudWidth.current.takeIf { it > 0.dp } ?: 168.dp
                     // Top Utility Bar — leave top-right clear for PersistentStarHudOverlay
                     FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(end = 168.dp),
+                            .padding(end = topRightHudClearance),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {

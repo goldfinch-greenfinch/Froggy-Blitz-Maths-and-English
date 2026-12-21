@@ -57,7 +57,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -108,6 +110,8 @@ fun TreasureChestEncounterOverlay(
 ) {
     val tier = encounter.tier
     val hasEnoughKeys = playerKeys >= tier.keysRequired
+    val haptics = rememberFroggyHaptics()
+    var skipOpenAnim by remember(encounter.tier, encounter.isOpened) { mutableStateOf(false) }
 
     val shakeOffset = remember(encounter.tier) { Animatable(0f) }
     val wobbleDeg = remember(encounter.tier) { Animatable(0f) }
@@ -129,8 +133,16 @@ fun TreasureChestEncounterOverlay(
         label = "ready_bob"
     )
 
-    LaunchedEffect(encounter.isOpened) {
+    LaunchedEffect(encounter.isOpened, skipOpenAnim) {
         if (encounter.isOpened) {
+            if (skipOpenAnim) {
+                shakeOffset.snapTo(0f)
+                wobbleDeg.snapTo(0f)
+                chestScaleX.snapTo(1f)
+                chestScaleY.snapTo(1f)
+                lidOpenProgress.snapTo(1f)
+                return@LaunchedEffect
+            }
             // Anticipation squash + rumble wobble
             launch { chestScaleX.animateTo(1.08f, tween(90)) }
             launch { chestScaleY.animateTo(0.91f, tween(90)) }
@@ -144,6 +156,7 @@ fun TreasureChestEncounterOverlay(
             shakeOffset.animateTo(0f, tween(45))
 
             // Explosive pop open!
+            haptics.rewardSlam()
             launch {
                 chestScaleX.animateTo(0.94f, tween(90))
                 chestScaleX.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
@@ -172,6 +185,10 @@ fun TreasureChestEncounterOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF0A1D24).copy(alpha = 0.78f))
+            .clickable(enabled = encounter.isOpened && !skipOpenAnim && lidOpenProgress.value < 0.99f) {
+                haptics.tap()
+                skipOpenAnim = true
+            }
             .safeDrawingPadding()
             .testTag("chest_encounter_overlay"),
         contentAlignment = Alignment.Center
@@ -465,7 +482,7 @@ fun TreasureChestEncounterOverlay(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         encounter.loot.forEachIndexed { idx, item ->
-                            StaggeredChestLootItem(index = idx) {
+                            StaggeredChestLootItem(index = idx, fastReveal = skipOpenAnim) {
                                 ChestLootCard(item = item)
                             }
                         }
@@ -507,10 +524,15 @@ fun TreasureChestEncounterOverlay(
 @Composable
 private fun StaggeredChestLootItem(
     index: Int,
+    fastReveal: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val reveal = remember(index) { Animatable(0f) }
-    LaunchedEffect(index) {
+    val reveal = remember(index) { Animatable(if (fastReveal) 1f else 0f) }
+    LaunchedEffect(index, fastReveal) {
+        if (fastReveal) {
+            reveal.snapTo(1f)
+            return@LaunchedEffect
+        }
         delay(220L + index * 110L)
         reveal.animateTo(
             targetValue = 1f,

@@ -302,7 +302,8 @@ object AdaptiveEngine {
         recentQuestionSignatures: Set<String> = emptySet(),
         rng: Random = Random.Default,
         lastQuestionSignature: String? = null,
-        answeredTimestamps: Map<String, Long> = emptyMap()
+        answeredTimestamps: Map<String, Long> = emptyMap(),
+        focusedCategoryId: String? = null
     ): NextQuestionPlan {
         val subjectCats = CurriculumRegistry.categoriesFor(subject)
         val subjectIds = subjectCats.map { it.id }.toSet()
@@ -313,6 +314,27 @@ object AdaptiveEngine {
             if (it.categoryId in newlyUnlocked) it.copy(isUnlocked = true) else it
         }
         val byId = workingList.associateBy { it.categoryId }
+
+        if (focusedCategoryId != null && focusedCategoryId in subjectIds) {
+            val focusedProgress = byId[focusedCategoryId]
+            val targetLevel = (focusedProgress?.currentLevel ?: 1).coerceIn(1, 5)
+            val targetScale = ((focusedProgress?.masteryScore ?: 20.0) / 100.0).coerceIn(0.18, 0.92)
+            val question = generateFreshQuestion(
+                categoryId = focusedCategoryId,
+                level = targetLevel,
+                targetScale = targetScale,
+                avoidSignatures = recentQuestionSignatures,
+                lastQuestionSignature = lastQuestionSignature,
+                answeredTimestamps = answeredTimestamps,
+                rng = rng
+            )
+            return NextQuestionPlan(
+                question = question,
+                reason = SelectionReason.FRONTIER,
+                newlyUnlockedCategoryIds = newlyUnlocked
+            )
+        }
+
         val unlocked = subjectCats
             .sortedBy { it.baseDifficultyRank }
             .mapNotNull { byId[it.id] }

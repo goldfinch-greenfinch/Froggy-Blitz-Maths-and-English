@@ -81,12 +81,14 @@ import com.example.domain.gamification.PetFoodCatalog
 import com.example.domain.gamification.PetFoodItem
 import com.example.domain.gamification.PondBiome
 import com.example.domain.gamification.PondCritter
+import com.example.ui.components.LocalTopRightHudWidth
 import com.example.ui.components.PetSanctuaryStage
 import com.example.ui.components.PetStageEffectEvent
 import com.example.ui.components.PetTreatIcon
 import com.example.ui.components.PondBiomeBackdrop
 import com.example.ui.components.PondCritterPreviewIcon
 import com.example.ui.components.WaterRippleProgressBar
+import com.example.ui.components.rememberFroggyHaptics
 import com.example.ui.theme.BerryPlum
 import com.example.ui.theme.FrogGold
 import com.example.ui.theme.InkCharcoal
@@ -111,6 +113,8 @@ fun PetDetailScreen(
     unlockedCritters: List<PondCritter>,
     petCareById: Map<String, PetCareSnapshot>,
     unlockedFoodIds: Set<String> = emptySet(),
+    bondLevelUp: PetCareEngine.BondLevelUpEvent? = null,
+    onDismissBondLevelUp: () -> Unit = {},
     onSelectOtherPet: (String) -> Unit,
     onRenamePet: (String) -> Unit,
     onSelectFood: (String) -> Unit = {},
@@ -152,6 +156,9 @@ fun PetDetailScreen(
     var effectCounter by remember { mutableLongStateOf(0L) }
     var activeEffect by remember(critter.id) { mutableStateOf<PetStageEffectEvent?>(null) }
 
+    val haptics = rememberFroggyHaptics()
+    val topRightHudClearance = LocalTopRightHudWidth.current.takeIf { it > 0.dp } ?: 196.dp
+
     LaunchedEffect(activeEffect?.id) {
         val currentId = activeEffect?.id ?: return@LaunchedEffect
         delay(1750L)
@@ -160,7 +167,16 @@ fun PetDetailScreen(
         }
     }
 
+    LaunchedEffect(bondLevelUp?.newLevel, bondLevelUp?.critterId) {
+        if (bondLevelUp != null) {
+            haptics.rewardSlam()
+            delay(3600L)
+            onDismissBondLevelUp()
+        }
+    }
+
     fun triggerAction(action: PetCareAction) {
+        haptics.tap()
         effectCounter += 1L
         val reaction = when (action) {
             PetCareAction.FEED -> {
@@ -208,7 +224,7 @@ fun PetDetailScreen(
                     FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(end = 196.dp),
+                            .padding(end = topRightHudClearance),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -341,7 +357,56 @@ fun PetDetailScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    if (bondLevelUp != null) {
+                        Surface(
+                            onClick = onDismissBondLevelUp,
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color(0xFFFFF3CC),
+                            border = BorderStroke(1.8.dp, FrogGold),
+                            shadowElevation = 4.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp)
+                                .testTag("pet_bond_level_up_banner")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = FrogGold,
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Filled.AutoAwesome,
+                                            contentDescription = "Bond level up",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Bond Level ${bondLevelUp.newLevel}! ${bondLevelUp.newTitle}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = InkCharcoal
+                                    )
+                                    Text(
+                                        text = "+${bondLevelUp.bonusStars} ★ bonus for caring for $displayName!",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF8A5400)
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     // Interactive Pet Sanctuary Stage (rub to pet, drag food to feed, sponge & shower hose to wash!)
                     PetSanctuaryStage(
@@ -580,7 +645,9 @@ fun PetDetailScreen(
                             ) {
                                 unlockedCritters.forEach { other ->
                                     val selected = other.id == critter.id
-                                    val otherName = petCareById[other.id]?.displayName(other)
+                                    val otherSnap = petCareById[other.id]
+                                    val otherNeedsCare = otherSnap != null && PetCareEngine.withTimeDrift(otherSnap).needsCare
+                                    val otherName = otherSnap?.displayName(other)
                                         ?: other.name.substringBefore(" ")
                                     Surface(
                                         onClick = {
@@ -603,20 +670,34 @@ fun PetDetailScreen(
                                             .minimumInteractiveComponentSize()
                                             .testTag("pet_switcher_${other.id}")
                                     ) {
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                                        ) {
-                                            PondCritterPreviewIcon(critter = other, size = 38.dp)
-                                            Text(
-                                                text = otherName,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.widthIn(max = 76.dp)
-                                            )
+                                        Box {
+                                            if (otherNeedsCare) {
+                                                Surface(
+                                                    shape = CircleShape,
+                                                    color = Color(0xFFFF6B9D),
+                                                    border = BorderStroke(1.2.dp, Color.White),
+                                                    modifier = Modifier
+                                                        .align(Alignment.TopEnd)
+                                                        .padding(5.dp)
+                                                        .size(9.dp)
+                                                        .testTag("pet_switcher_care_dot_${other.id}")
+                                                ) {}
+                                            }
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                            ) {
+                                                PondCritterPreviewIcon(critter = other, size = 38.dp)
+                                                Text(
+                                                    text = otherName,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.widthIn(max = 76.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }

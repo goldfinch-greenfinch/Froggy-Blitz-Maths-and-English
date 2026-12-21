@@ -242,7 +242,8 @@ class MiniGameEncounterTest {
             bestCombo = 5
         )
         assertEquals(6, result.gemsCollected)
-        assertEquals(3 * 2 + 2 * 3 + 1 * 6, result.totalStars)
+        assertEquals(2, result.comboBonusStars)
+        assertEquals(3 * 2 + 2 * 3 + 1 * 6 + 2, result.totalStars)
         assertEquals(6, result.hazardsDodged)
         assertEquals(5, result.bestCombo)
     }

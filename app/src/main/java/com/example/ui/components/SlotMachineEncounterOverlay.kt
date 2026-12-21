@@ -113,6 +113,8 @@ fun SlotMachineEncounterOverlay(
     var spinning by remember(encounter.hasSpun) { mutableStateOf(false) }
     var revealDone by remember(encounter.hasSpun) { mutableStateOf(false) }
     var nearMissAnticipation by remember(encounter.hasSpun) { mutableStateOf(false) }
+    var skipSpin by remember(encounter.hasSpun) { mutableStateOf(false) }
+    val haptics = rememberFroggyHaptics()
 
     val leverOffset = remember { Animatable(0f) }
     val reelScales = remember { List(3) { Animatable(1f) } }
@@ -144,8 +146,26 @@ fun SlotMachineEncounterOverlay(
     )
 
     // Animate the 3 reels whenever outcome arrives from the ViewModel
-    LaunchedEffect(encounter.outcome) {
+    LaunchedEffect(encounter.outcome, skipSpin) {
         val outcome = encounter.outcome ?: return@LaunchedEffect
+        if (revealDone) return@LaunchedEffect
+        if (skipSpin) {
+            reel0 = outcome.reels[0]
+            reel1 = outcome.reels[1]
+            reel2 = outcome.reels[2]
+            nearMissAnticipation = false
+            leverOffset.snapTo(0f)
+            reelSlideY.forEach { it.snapTo(0f) }
+            reelScales.forEach { it.snapTo(1f) }
+            spinning = false
+            revealDone = true
+            haptics.rewardSlam()
+            if (outcome !is SlotOutcome.Nothing) {
+                launch { winBurst.animateTo(1f, tween(450, easing = FastOutSlowInEasing)) }
+            }
+            currentOnRevealComplete(outcome)
+            return@LaunchedEffect
+        }
         spinning = true
         revealDone = false
         nearMissAnticipation = false
@@ -170,6 +190,7 @@ fun SlotMachineEncounterOverlay(
         }
         reel0 = outcome.reels[0]
         currentOnReelTick()
+        haptics.tap()
         reelSlideY[0].snapTo(-18f)
         launch { reelSlideY[0].animateTo(0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium)) }
         reelScales[0].snapTo(1.22f)
@@ -189,6 +210,7 @@ fun SlotMachineEncounterOverlay(
         }
         reel1 = outcome.reels[1]
         currentOnReelTick()
+        haptics.tap()
         reelSlideY[1].snapTo(-18f)
         launch { reelSlideY[1].animateTo(0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium)) }
         reelScales[1].snapTo(1.22f)
@@ -222,7 +244,10 @@ fun SlotMachineEncounterOverlay(
         spinning = false
         revealDone = true
         if (outcome !is SlotOutcome.Nothing) {
+            haptics.rewardSlam()
             launch { winBurst.animateTo(1f, tween(780, easing = FastOutSlowInEasing)) }
+        } else {
+            haptics.tap()
         }
         currentOnRevealComplete(outcome)
     }
@@ -234,6 +259,7 @@ fun SlotMachineEncounterOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF072318).copy(alpha = 0.76f))
+            .clickable(enabled = spinning) { skipSpin = true }
             .safeDrawingPadding()
             .testTag("slot_machine_encounter_overlay"),
         contentAlignment = Alignment.Center

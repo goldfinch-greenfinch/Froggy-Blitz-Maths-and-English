@@ -225,13 +225,22 @@ object DailyBonusEngine {
 
     /**
      * Resolves where the app should land immediately after the loading screen finishes.
-     * - Single frog profile: automatically selects that frog and opens the Daily Reward screen directly.
-     * - Zero or multiple frog profiles: opens the Profiles screen first so the player can spawn or pick their frog,
-     *   after which they immediately land on the Daily Reward screen.
+     * - Single frog profile with an unclaimed daily reward: open Daily Reward directly.
+     * - Single frog profile already claimed today: skip the detour and land straight on Home!
+     * - Zero or multiple frog profiles: open Profiles so the player can pick or create a frog.
      */
-    fun resolveStartupRoute(profileIds: List<Long>): StartupRouteDecision =
+    fun resolveStartupRoute(
+        profileIds: List<Long>,
+        canClaimDailyByProfileId: Map<Long, Boolean> = emptyMap()
+    ): StartupRouteDecision =
         if (profileIds.size == 1) {
-            StartupRouteDecision.OpenDailyReward(profileIds.first())
+            val id = profileIds.first()
+            val shouldClaim = canClaimDailyByProfileId[id] ?: true
+            if (shouldClaim) {
+                StartupRouteDecision.OpenDailyReward(id)
+            } else {
+                StartupRouteDecision.OpenHome(id)
+            }
         } else {
             StartupRouteDecision.OpenProfiles
         }
@@ -239,6 +248,7 @@ object DailyBonusEngine {
 
 sealed class StartupRouteDecision {
     data class OpenDailyReward(val profileId: Long) : StartupRouteDecision()
+    data class OpenHome(val profileId: Long) : StartupRouteDecision()
     data object OpenProfiles : StartupRouteDecision()
 }
 

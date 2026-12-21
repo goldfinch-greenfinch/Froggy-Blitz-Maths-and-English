@@ -379,10 +379,11 @@ fun FrogCreatorScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+                            val topRightHudClearance = com.example.ui.components.LocalTopRightHudWidth.current.takeIf { it > 0.dp } ?: 152.dp
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(end = 152.dp),
+                                    .padding(end = topRightHudClearance),
                                 horizontalArrangement = Arrangement.Start,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {

@@ -76,6 +76,66 @@ class PetCareAndMigrationTest {
     }
 
     @Test
+    fun migration11To12AddsTtsAndDailyMiniGoalColumns() {
+        assertEquals(11, AppDatabase.MIGRATION_11_12.startVersion)
+        assertEquals(12, AppDatabase.MIGRATION_11_12.endVersion)
+
+        val executedSql = mutableListOf<String>()
+        val db = RecordingSqliteDb(executedSql)
+        AppDatabase.MIGRATION_11_12.migrate(db)
+
+        assertTrue(executedSql.any { it.contains("ADD COLUMN ttsEnabled") })
+        assertTrue(executedSql.any { it.contains("ADD COLUMN dailyGoalDate") })
+        assertTrue(executedSql.any { it.contains("ADD COLUMN dailyGoalCount") })
+        assertTrue(executedSql.any { it.contains("ADD COLUMN dailyGoalClaimedDate") })
+    }
+
+    @Test
+    fun petBondLevelUpAwardsBonusStarsOnlyWhenCrossingThreshold() {
+        val before = PetCareEngine.defaultSnapshot("critter_pond_snail").copy(bondXp = 35)
+        val sameLevel = before.copy(bondXp = 39)
+        assertEquals(null, PetCareEngine.detectBondLevelUp(before, sameLevel))
+
+        val crossed = before.copy(bondXp = 45)
+        val event = PetCareEngine.detectBondLevelUp(before, crossed)
+        assertEquals(1, event?.previousLevel)
+        assertEquals(2, event?.newLevel)
+        assertEquals(PetCareEngine.BOND_LEVEL_UP_BONUS_STARS, event?.bonusStars)
+    }
+
+    @Test
+    fun dailyMiniGoalCompletesAtTenQuestionsOncePerDay() {
+        val today = "2026-12-21"
+        val step9 = com.example.domain.gamification.DailyMiniGoalEngine.recordAnsweredQuestion(
+            dailyGoalDate = today,
+            dailyGoalCount = 8,
+            dailyGoalClaimedDate = "",
+            todayKey = today
+        )
+        assertFalse(step9.justCompleted)
+        assertEquals(9, step9.newCount)
+
+        val step10 = com.example.domain.gamification.DailyMiniGoalEngine.recordAnsweredQuestion(
+            dailyGoalDate = step9.newDateKey,
+            dailyGoalCount = step9.newCount,
+            dailyGoalClaimedDate = step9.newClaimedDate,
+            todayKey = today
+        )
+        assertTrue(step10.justCompleted)
+        assertEquals(10, step10.starsAwarded)
+        assertEquals(1, step10.keysAwarded)
+
+        val step11 = com.example.domain.gamification.DailyMiniGoalEngine.recordAnsweredQuestion(
+            dailyGoalDate = step10.newDateKey,
+            dailyGoalCount = step10.newCount,
+            dailyGoalClaimedDate = step10.newClaimedDate,
+            todayKey = today
+        )
+        assertFalse(step11.justCompleted)
+        assertEquals(0, step11.starsAwarded)
+    }
+
+    @Test
     fun petCareActionsRaiseStatsAndBondAndClampSafely() {
         val baseTime = 1_000_000L
         val start = PetCareSnapshot(

@@ -38,10 +38,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.domain.frog.EquippedAccessories
 import com.example.domain.frog.FrogAppearance
@@ -69,8 +72,12 @@ fun PersistentStarHudOverlay(
     currentLevel: Int? = null,
     keyCount: Int = 0,
     frogAppearance: FrogAppearance? = null,
-    equippedAccessories: EquippedAccessories = EquippedAccessories.EMPTY
+    equippedAccessories: EquippedAccessories = EquippedAccessories.EMPTY,
+    labelPrefix: String? = null,
+    onHudWidthMeasured: (Dp) -> Unit = {}
 ) {
+    val density = LocalDensity.current
+    val currentOnHudWidthMeasured by rememberUpdatedState(onHudWidthMeasured)
     val currentOnBurstConsumed by rememberUpdatedState(onBurstConsumed)
 
     val pillScale = remember { Animatable(1f) }
@@ -126,6 +133,12 @@ fun PersistentStarHudOverlay(
             activeBurst = null
         }
         currentOnBurstConsumed(event.id)
+    }
+
+    LaunchedEffect(visible) {
+        if (!visible) {
+            currentOnHudWidthMeasured(0.dp)
+        }
     }
 
     if (!visible) return
@@ -267,10 +280,29 @@ fun PersistentStarHudOverlay(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
-                .padding(top = 10.dp, end = 10.dp),
+                .padding(top = 10.dp, end = 10.dp)
+                .onSizeChanged { size ->
+                    val widthDp = with(density) { size.width.toDp() } + 18.dp
+                    currentOnHudWidthMeasured(widthDp)
+                },
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (!labelPrefix.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.94f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Text(
+                        text = labelPrefix,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                    )
+                }
+            }
             if (frogAppearance != null) {
                 Surface(
                     shape = CircleShape,

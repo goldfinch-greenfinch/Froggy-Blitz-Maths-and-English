@@ -139,12 +139,13 @@ class DevSamplerTest {
         }
 
         val visuals = DevVisualPreset.entries
-        assertEquals(34, visuals.size)
+        assertEquals(35, visuals.size)
         visuals.forEach { preset ->
             assertTrue("Blank title for ${preset.name}", preset.title.isNotBlank())
             assertTrue("Blank subtitle for ${preset.name}", preset.subtitle.isNotBlank())
             assertTrue("Blank badgeTag for ${preset.name}", preset.badgeTag.isNotBlank())
         }
+        assertTrue(DevVisualPreset.MULTI_REWARD_CAROUSEL in visuals)
         assertTrue(DevVisualPreset.UNLOCK_PET_FOOD_OVERLAY in visuals)
         assertTrue(DevVisualPreset.UNLOCK_FROG_ACCESSORY_OVERLAY in visuals)
         assertTrue(DevVisualPreset.UNLOCK_FROG_SKIN_OVERLAY in visuals)

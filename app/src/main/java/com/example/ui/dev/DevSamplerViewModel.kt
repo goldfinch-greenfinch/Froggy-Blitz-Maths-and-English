@@ -690,6 +690,7 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
                     else -> Unit
                 }
             }
+            is WorldEncounter.PondShop -> Unit
         }
         advanceNextQaEncounterRevealOrNext()
     }

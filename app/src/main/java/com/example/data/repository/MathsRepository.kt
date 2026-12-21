@@ -206,6 +206,10 @@ class MathsRepository(private val db: AppDatabase) {
         profileDao.updateSoundEnabled(profileId, enabled)
     }
 
+    suspend fun setTtsEnabled(profileId: Long, enabled: Boolean) {
+        profileDao.updateTtsEnabled(profileId, enabled)
+    }
+
     suspend fun updateProfile(profile: ChildProfileEntity) {
         profileDao.updateProfile(profile)
     }
@@ -1147,12 +1151,25 @@ class MathsRepository(private val db: AppDatabase) {
         updated
     }
 
+    data class PetCareActionResult(
+        val snapshot: PetCareSnapshot,
+        val bondLevelUp: PetCareEngine.BondLevelUpEvent? = null,
+        val updatedStars: Int? = null
+    )
+
     suspend fun performPetCareAction(
         profileId: Long,
         critterId: String,
         action: PetCareAction,
         foodId: String? = null
-    ): PetCareSnapshot? = db.withTransaction {
+    ): PetCareSnapshot? = performPetCareActionWithReward(profileId, critterId, action, foodId)?.snapshot
+
+    suspend fun performPetCareActionWithReward(
+        profileId: Long,
+        critterId: String,
+        action: PetCareAction,
+        foodId: String? = null
+    ): PetCareActionResult? = db.withTransaction {
         if (PondCollectibleCatalog.critterById(critterId) == null) return@withTransaction null
         val ownedIds = pondCollectibleDao.getUnlockedCollectibles(profileId).map { it.collectibleId }.toSet()
         if (critterId !in ownedIds) return@withTransaction null
@@ -1177,7 +1194,17 @@ class MathsRepository(private val db: AppDatabase) {
             baseUpdated
         }
         petCareDao.upsertPetCare(updated.toEntity(profileId))
-        updated
+
+        val levelUp = PetCareEngine.detectBondLevelUp(existing, updated)
+        var newStars: Int? = null
+        if (levelUp != null && levelUp.bonusStars > 0) {
+            val profile = profileDao.getProfileById(profileId)
+            if (profile != null) {
+                newStars = profile.stars + levelUp.bonusStars
+                profileDao.updateProfile(profile.copy(stars = newStars))
+            }
+        }
+        PetCareActionResult(snapshot = updated, bondLevelUp = levelUp, updatedStars = newStars)
     }
 
     /**
