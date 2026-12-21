@@ -35,11 +35,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import android.os.SystemClock
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -136,6 +137,7 @@ fun PetSanctuaryStage(
     val activeTreat = effectEvent?.treat ?: selectedTreat.ifDefault(defaultTreat)
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
+    val haptics = rememberFroggyHaptics()
 
     val latestCareMode by rememberUpdatedState(careMode)
     val latestOnFeedCompleted by rememberUpdatedState(onFeedCompleted)
@@ -201,8 +203,10 @@ fun PetSanctuaryStage(
     var lastScrubSoundMs by remember { mutableLongStateOf(0L) }
     var lastShowerSoundMs by remember { mutableLongStateOf(0L) }
 
-    // Live 60fps floating particles (love hearts, soap bubbles, shower splash drops)
-    val particles = remember(critter.id) { mutableStateListOf<StageParticle>() }
+    // Plain mutable particle list + single draw-phase tick avoids per-particle snapshot churn (#29)
+    val particles = remember(critter.id) { ArrayList<StageParticle>(48) }
+    var particleTick by remember(critter.id) { mutableIntStateOf(0) }
+    var hasActiveParticles by remember(critter.id) { mutableStateOf(false) }
 
     fun spawnHeart(pos: Offset, extraPop: Boolean = false) {
         val px = with(density) { 1.dp.toPx() }
@@ -221,6 +225,7 @@ fun PetSanctuaryStage(
             )
         )
         if (particles.size > 46) particles.removeAt(0)
+        hasActiveParticles = true
     }
 
     fun spawnSoapBubble(pos: Offset) {
@@ -239,6 +244,7 @@ fun PetSanctuaryStage(
             )
         )
         if (particles.size > 46) particles.removeAt(0)
+        hasActiveParticles = true
     }
 
     fun spawnWaterSplash(petPos: Offset) {
@@ -259,6 +265,7 @@ fun PetSanctuaryStage(
             )
         )
         if (particles.size > 46) particles.removeAt(0)
+        hasActiveParticles = true
     }
 
     // Clear active drag tools cleanly when switching modes
@@ -275,8 +282,8 @@ fun PetSanctuaryStage(
     }
 
     // 60fps simulation loop for live particles AND continuous shower-hose spraying/rinsing
-    LaunchedEffect(particles.isNotEmpty(), activeWashTool == WashTool.SHOWER_HOSE) {
-        if (particles.isEmpty() && activeWashTool != WashTool.SHOWER_HOSE) return@LaunchedEffect
+    LaunchedEffect(hasActiveParticles, activeWashTool == WashTool.SHOWER_HOSE) {
+        if (!hasActiveParticles && activeWashTool != WashTool.SHOWER_HOSE) return@LaunchedEffect
         var lastNanos = 0L
         var splashAccumSec = 0f
         val petRadiusPx = with(density) { 46.dp.toPx() }
@@ -311,6 +318,8 @@ fun PetSanctuaryStage(
                     }
                     idx--
                 }
+                hasActiveParticles = particles.isNotEmpty()
+                particleTick++
 
                 // Live shower hose water stream hit detection & rinsing
                 val headPos = showerDragPos
@@ -340,13 +349,15 @@ fun PetSanctuaryStage(
                             }
                         }
 
-                        val nowMs = System.currentTimeMillis()
+                        val nowMs = SystemClock.elapsedRealtime()
                         if (nowMs - lastShowerSoundMs >= 340L) {
                             lastShowerSoundMs = nowMs
+                            haptics.tap()
                             latestOnShowerSpraySound()
                         }
 
                         if (nextWash.isBathComplete) {
+                            haptics.rewardSlam()
                             washProgress = PetWashProgress()
                             activeWashTool = null
                             showerDragPos = null
@@ -579,9 +590,10 @@ fun PetSanctuaryStage(
                                                 if (heartSpawnAccumDp >= 16f) {
                                                     heartSpawnAccumDp = 0f
                                                     spawnHeart(pos)
-                                                    val nowMs = System.currentTimeMillis()
+                                                    val nowMs = SystemClock.elapsedRealtime()
                                                     if (nowMs - lastHeartSoundMs >= 340L) {
                                                         lastHeartSoundMs = nowMs
+                                                        haptics.tap()
                                                         latestOnHeartPopSound()
                                                     }
                                                 }
@@ -591,6 +603,7 @@ fun PetSanctuaryStage(
                                                 )
                                                 petRubProgress = nextProgress
                                                 if (completed) {
+                                                    haptics.success()
                                                     repeat(6) { spawnHeart(currentPetCenter, extraPop = true) }
                                                     latestOnPetRubCompleted()
                                                 }
@@ -664,6 +677,7 @@ fun PetSanctuaryStage(
                                                             isDraggingFood = false
                                                             foodEagerness = 0f
                                                             foodRespawning = true
+                                                            haptics.rewardSlam()
                                                             latestOnFeedCompleted()
                                                             scope.launch {
                                                                 foodRespawnScale.snapTo(0f)
@@ -760,9 +774,10 @@ fun PetSanctuaryStage(
                                                             if (Random.nextFloat() < 0.45f) {
                                                                 spawnSoapBubble(currentPetCenter)
                                                             }
-                                                            val nowMs = System.currentTimeMillis()
+                                                            val nowMs = SystemClock.elapsedRealtime()
                                                             if (nowMs - lastScrubSoundMs >= 380L) {
                                                                 lastScrubSoundMs = nowMs
+                                                                haptics.tap()
                                                                 latestOnScrubSound()
                                                             }
                                                         }
@@ -1147,27 +1162,30 @@ fun PetSanctuaryStage(
                 }
 
                 // === LIVE FLOATING PARTICLES (Love hearts, soap bubbles, shower splashes) ===
-                particles.forEach { pt ->
-                    val lifeFrac = (pt.ageSec / pt.maxAgeSec).coerceIn(0f, 1f)
-                    val popScale = if (lifeFrac < 0.18f) lifeFrac / 0.18f else 1f
-                    val alpha = (1f - lifeFrac * lifeFrac).coerceIn(0f, 1f)
-                    when (pt.kind) {
-                        StageParticleKind.HEART -> drawLoveHeart(
-                            center = Offset(pt.x, pt.y),
-                            sizePx = pt.sizePx * (0.75f + 0.35f * popScale),
-                            color = pt.color,
-                            alpha = alpha
-                        )
-                        StageParticleKind.BUBBLE -> drawSoapBubble(
-                            center = Offset(pt.x, pt.y),
-                            radiusPx = pt.sizePx * popScale,
-                            alpha = alpha
-                        )
-                        StageParticleKind.WATER_SPLASH -> drawCircle(
-                            color = pt.color.copy(alpha = alpha * 0.92f),
-                            radius = pt.sizePx * (1f - lifeFrac * 0.35f),
-                            center = Offset(pt.x, pt.y)
-                        )
+                val drawParticleTick = particleTick
+                if (drawParticleTick >= 0) {
+                    particles.forEach { pt ->
+                        val lifeFrac = (pt.ageSec / pt.maxAgeSec).coerceIn(0f, 1f)
+                        val popScale = if (lifeFrac < 0.18f) lifeFrac / 0.18f else 1f
+                        val alpha = (1f - lifeFrac * lifeFrac).coerceIn(0f, 1f)
+                        when (pt.kind) {
+                            StageParticleKind.HEART -> drawLoveHeart(
+                                center = Offset(pt.x, pt.y),
+                                sizePx = pt.sizePx * (0.75f + 0.35f * popScale),
+                                color = pt.color,
+                                alpha = alpha
+                            )
+                            StageParticleKind.BUBBLE -> drawSoapBubble(
+                                center = Offset(pt.x, pt.y),
+                                radiusPx = pt.sizePx * popScale,
+                                alpha = alpha
+                            )
+                            StageParticleKind.WATER_SPLASH -> drawCircle(
+                                color = pt.color.copy(alpha = alpha * 0.92f),
+                                radius = pt.sizePx * (1f - lifeFrac * 0.35f),
+                                center = Offset(pt.x, pt.y)
+                            )
+                        }
                     }
                 }
 

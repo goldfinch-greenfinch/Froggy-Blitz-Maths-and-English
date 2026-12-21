@@ -675,6 +675,19 @@ fun NumberSproutApp(
                     onClaimBirthdayGift = { equipIfPossible -> viewModel.claimBirthdayGiftAndContinue(equipIfPossible) },
                     onToggleSound = { viewModel.toggleSound() },
                     onToggleTts = { viewModel.toggleTts() },
+                    miniGameSounds = com.example.ui.components.MiniGameSoundHooks(
+                        onUiTap = { viewModel.playTapSound() },
+                        onHopSafe = { step -> viewModel.playFrogHopSafeSound(step) },
+                        onHopSplash = { viewModel.playFrogHopSplashSound() },
+                        onLilyFlip = { viewModel.playPondSplashSound() },
+                        onLilyWin = { viewModel.playStarWinSound(2) },
+                        onChestUnlock = { viewModel.playChestUnlockSound() },
+                        onChestLocked = { viewModel.playLockedBumpSound() },
+                        onSeasonalOpen = { viewModel.playSeasonalSurpriseOpenSound() },
+                        onSeasonalTap = { viewModel.playTapSound() },
+                        onBalloonPop = { viewModel.playBirthdayBalloonPopSound() },
+                        onCountdownTick = { isGo -> viewModel.playCountdownTickSound(isGo) }
+                    ),
                     onFinishSession = {
                         viewModel.finishPracticeSession { hasSummary ->
                             if (hasSummary) {

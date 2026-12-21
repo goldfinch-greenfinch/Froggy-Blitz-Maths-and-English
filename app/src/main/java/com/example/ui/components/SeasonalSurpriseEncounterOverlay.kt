@@ -52,7 +52,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +65,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -68,6 +74,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.domain.gamification.SeasonalEncounterEngine
 import com.example.domain.gamification.SeasonalEncounterPrize
 import com.example.domain.gamification.SeasonalEvent
@@ -102,6 +109,30 @@ fun SeasonalSurpriseEncounterOverlay(
     val badgeBgColor = Color(season.badgeBgHex)
     val badgeTextColor = Color(season.badgeTextHex)
 
+    val haptics = rememberFroggyHaptics()
+    val sounds = LocalMiniGameSounds.current
+    val biome = LocalActivePondBiome.current
+    val reducedMotion = LocalReducedMotion.current
+    val scope = rememberCoroutineScope()
+
+    // Holiday-matched multi-tap micro-interaction before opening (#27)
+    val requiredTaps = remember(season) {
+        when (season) {
+            SeasonalEvent.EASTER,
+            SeasonalEvent.CHRISTMAS,
+            SeasonalEvent.WINTER_SOLSTICE,
+            SeasonalEvent.DIWALI,
+            SeasonalEvent.VALENTINES,
+            SeasonalEvent.HALLOWEEN,
+            SeasonalEvent.BONFIRE_NIGHT,
+            SeasonalEvent.NEW_YEAR,
+            SeasonalEvent.CHINESE_NEW_YEAR -> 3
+            else -> 2
+        }
+    }
+    var tapCount by remember(season, encounter.isOpened) { mutableIntStateOf(0) }
+    var skipReveal by remember(season, encounter.isOpened) { mutableStateOf(false) }
+
     val shakeX = remember(season) { Animatable(0f) }
     val wobbleDeg = remember(season) { Animatable(0f) }
     val scaleX = remember(season) { Animatable(1f) }
@@ -109,11 +140,40 @@ fun SeasonalSurpriseEncounterOverlay(
     val openProgress = remember(season) { Animatable(if (encounter.isOpened) 1f else 0f) }
     val prizeReveal = remember(season) { Animatable(if (encounter.isOpened) 1f else 0f) }
 
+    fun handleInteractiveTap() {
+        if (encounter.isOpened) return
+        val next = tapCount + 1
+        if (next >= requiredTaps) {
+            tapCount = requiredTaps
+            haptics.rewardSlam()
+            sounds.onSeasonalOpen()
+            onOpenSurprise()
+        } else {
+            tapCount = next
+            haptics.tap()
+            sounds.onSeasonalTap()
+            // Tactile crack / tug / wipe feedback pulse
+            scope.launch {
+                launch {
+                    scaleX.animateTo(1.08f, tween(60))
+                    scaleX.animateTo(1f, spring(dampingRatio = 0.55f))
+                }
+                launch {
+                    scaleY.animateTo(0.92f, tween(60))
+                    scaleY.animateTo(1f, spring(dampingRatio = 0.55f))
+                }
+                val dir = if (next % 2 == 1) 1f else -1f
+                wobbleDeg.animateTo(dir * 7f, tween(55))
+                wobbleDeg.animateTo(0f, spring(dampingRatio = 0.55f))
+            }
+        }
+    }
+
     val ambient = rememberInfiniteTransition(label = "seasonal_ambient")
     val shimmerPhaseState = ambient.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(if (reducedMotion) 5200 else 2400, easing = LinearEasing), RepeatMode.Restart),
         label = "seasonal_shimmer"
     )
     val idleBobState = ambient.animateFloat(
@@ -123,8 +183,17 @@ fun SeasonalSurpriseEncounterOverlay(
         label = "seasonal_bob"
     )
 
-    LaunchedEffect(encounter.isOpened) {
+    LaunchedEffect(encounter.isOpened, skipReveal) {
         if (encounter.isOpened) {
+            if (skipReveal || reducedMotion) {
+                shakeX.snapTo(0f)
+                wobbleDeg.snapTo(0f)
+                scaleX.snapTo(1f)
+                scaleY.snapTo(1f)
+                openProgress.snapTo(1f)
+                prizeReveal.snapTo(1f)
+                return@LaunchedEffect
+            }
             // Anticipation tug/squash -> joyful spring pop open!
             launch { scaleX.animateTo(1.10f, tween(80)) }
             launch { scaleY.animateTo(0.90f, tween(80)) }
@@ -176,10 +245,16 @@ fun SeasonalSurpriseEncounterOverlay(
         else -> Icons.Filled.CardGiftcard
     }
 
+    val scrimColor = Color(biome.bottomBgHex).copy(alpha = 0.45f)
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(spec.backdropScrimHex).copy(alpha = 0.80f))
+            .background(Color(spec.backdropScrimHex).copy(alpha = 0.76f))
+            .background(scrimColor)
+            .clickable(enabled = encounter.isOpened && !skipReveal && prizeReveal.value < 0.99f) {
+                haptics.tap()
+                skipReveal = true
+            }
             .safeDrawingPadding()
             .testTag("seasonal_surprise_overlay_${season.id}"),
         contentAlignment = Alignment.Center
@@ -265,7 +340,7 @@ fun SeasonalSurpriseEncounterOverlay(
                                 Modifier
                                     .clickable(
                                         role = Role.Button,
-                                        onClick = onOpenSurprise
+                                        onClick = ::handleInteractiveTap
                                     )
                                     .semantics {
                                         contentDescription = spec.openButtonLabel
@@ -279,7 +354,10 @@ fun SeasonalSurpriseEncounterOverlay(
                 ) {
                     SeasonalSurpriseArtwork(
                         season = season,
-                        openProgressProvider = { openProgress.value },
+                        openProgressProvider = {
+                            if (encounter.isOpened) openProgress.value
+                            else (tapCount.toFloat() / requiredTaps.toFloat()) * 0.24f
+                        },
                         shimmerPhaseProvider = { shimmerPhaseState.value },
                         size = 162.dp,
                         modifier = Modifier.graphicsLayer {
@@ -292,23 +370,51 @@ fun SeasonalSurpriseEncounterOverlay(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                // Multi-tap progress indicator dots (#27)
+                if (!encounter.isOpened) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        repeat(requiredTaps) { dotIdx ->
+                            val filled = dotIdx < tapCount
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (filled) accentColor else accentColor.copy(alpha = 0.22f),
+                                modifier = Modifier.size(width = if (filled) 22.dp else 10.dp, height = 8.dp)
+                            ) {}
+                        }
+                    }
+                    if (tapCount > 0) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.seasonal_tap_more, (requiredTaps - tapCount).coerceAtLeast(1)),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
 
                 if (!encounter.isOpened) {
                     Button(
-                        onClick = onOpenSurprise,
+                        onClick = ::handleInteractiveTap,
                         shape = RoundedCornerShape(20.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = accentColor),
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
+                            .miniGameActionSemantics(spec.openButtonLabel)
                             .testTag("seasonal_open_button")
                     ) {
                         Icon(badgeIcon, contentDescription = null, tint = Color.White)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = spec.openButtonLabel,
+                            text = if (tapCount == 0) spec.openButtonLabel else "${spec.openButtonLabel} (${tapCount}/$requiredTaps)",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White,

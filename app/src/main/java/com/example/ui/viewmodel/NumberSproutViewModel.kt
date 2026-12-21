@@ -2696,6 +2696,34 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
         soundPlayer.playAchievement()
     }
 
+    fun playFrogHopSafeSound(step: Int) {
+        soundPlayer.playFrogHopSafe(step)
+    }
+
+    fun playFrogHopSplashSound() {
+        soundPlayer.playFrogHopSplash()
+    }
+
+    fun playChestUnlockSound() {
+        soundPlayer.playChestUnlock()
+    }
+
+    fun playSeasonalSurpriseOpenSound() {
+        soundPlayer.playSeasonalSurpriseOpen()
+    }
+
+    fun playBirthdayBalloonPopSound() {
+        soundPlayer.playBirthdayBalloonPop()
+    }
+
+    fun playStarWinSound(count: Int = 2) {
+        soundPlayer.playStarCollect(count)
+    }
+
+    fun playCountdownTickSound(isGo: Boolean) {
+        if (isGo) soundPlayer.playCorrect(2) else soundPlayer.playWheelTick(0.15)
+    }
+
     fun openShopFromMilestone(onReady: () -> Unit) {
         if (isAdvancingTurn) return
         val profileId = _activeProfileId.value ?: return

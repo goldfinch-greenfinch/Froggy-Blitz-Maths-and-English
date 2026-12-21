@@ -57,7 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.luminance
 import com.example.domain.model.EnglishVisual
 import com.example.ui.theme.BerryPlum
 import com.example.ui.theme.BerryPlumOnSoft
@@ -608,7 +608,7 @@ private fun SyllableBeatsDiagramView(visual: EnglishVisual.SyllableBeatsDiagram)
             .fillMaxWidth()
             .testTag("english_visual_syllables")
     ) {
-        val isDark = isSystemInDarkTheme()
+        val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = if (isDark) Color(0xFF2A2447) else BerryPlumSoft,
@@ -664,7 +664,7 @@ private fun SyllableBeatsDiagramView(visual: EnglishVisual.SyllableBeatsDiagram)
 
 @Composable
 private fun ReadingPassageCardView(visual: EnglishVisual.ReadingPassageCard) {
-    val isDark = isSystemInDarkTheme()
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val cardBg = if (isDark) Color(0xFF26231B) else SunnyAmberSoft.copy(alpha = 0.58f)
     val titleColor = if (isDark) Color(0xFFFFF8E7) else InkCharcoal
     val passageColor = if (isDark) Color(0xFFF3F6F1) else InkCharcoal

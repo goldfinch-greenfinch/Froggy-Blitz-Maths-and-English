@@ -150,7 +150,15 @@ import com.example.ui.components.TadpoleWheelEncounterOverlay
 import com.example.ui.components.TreasureChestEncounterOverlay
 import com.example.ui.components.drawTactilePondKeycap
 import com.example.ui.components.lilyPadCornerWatermark
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ui.components.LocalActivePondBiome
+import com.example.ui.components.LocalMiniGameFrog
+import com.example.ui.components.LocalMiniGameSounds
+import com.example.ui.components.LocalReducedMotion
+import com.example.ui.components.MiniGameFrogContext
+import com.example.ui.components.MiniGameSoundHooks
 import com.example.ui.components.rememberFroggyHaptics
+import com.example.ui.components.rememberSystemReducedMotion
 import com.example.ui.theme.FrogGold
 import com.example.ui.theme.SproutEmeraldDark
 import com.example.ui.theme.SunnyAmberOnSoft
@@ -238,6 +246,7 @@ fun PracticeScreen(
     onClaimBirthdayGift: (Boolean) -> Unit = {},
     onToggleSound: () -> Unit,
     onToggleTts: () -> Unit = {},
+    miniGameSounds: MiniGameSoundHooks = MiniGameSoundHooks(),
     onFinishSession: () -> Unit
 ) {
     val haptics = rememberFroggyHaptics()
@@ -780,6 +789,10 @@ fun PracticeScreen(
             }
 
             // Random Pond World Encounters (incl. commonest WorldEncounter.PondShop!)
+            val reducedMotion = rememberSystemReducedMotion()
+            val miniGameFrogContext = remember(frogAppearance, equippedAccessories) {
+                MiniGameFrogContext(frogAppearance, equippedAccessories)
+            }
             AnimatedVisibility(
                 visible = state.pendingEncounter != null &&
                     !hasBatchedRewards &&
@@ -791,6 +804,12 @@ fun PracticeScreen(
                 enter = fadeIn(tween(220)) + scaleIn(spring(dampingRatio = 0.72f, stiffness = 320f)),
                 exit = fadeOut(tween(160))
             ) {
+                CompositionLocalProvider(
+                    LocalActivePondBiome provides activeBiome,
+                    LocalMiniGameFrog provides miniGameFrogContext,
+                    LocalMiniGameSounds provides miniGameSounds,
+                    LocalReducedMotion provides reducedMotion
+                ) {
                 when (val enc = state.pendingEncounter) {
                     is WorldEncounter.SlotMachine -> {
                         SlotMachineEncounterOverlay(
@@ -890,6 +909,7 @@ fun PracticeScreen(
                     }
                     null -> Unit
                 }
+                }
             }
 
             // Theatrical Add-to-Stamp-Book Press Animation whenever a Frog Stamp is won!
@@ -975,14 +995,21 @@ fun PracticeScreen(
                 exit = fadeOut(tween(180))
             ) {
                 state.pendingBirthday?.let { birthday ->
-                    FrogBirthdayOverlay(
-                        birthday = birthday,
-                        frogName = frogName,
-                        frogAppearance = frogAppearance,
-                        equippedAccessories = equippedAccessories,
-                        onPickGift = onPickBirthdayGift,
-                        onClaimGift = onClaimBirthdayGift
-                    )
+                    CompositionLocalProvider(
+                        LocalActivePondBiome provides activeBiome,
+                        LocalMiniGameFrog provides miniGameFrogContext,
+                        LocalMiniGameSounds provides miniGameSounds,
+                        LocalReducedMotion provides reducedMotion
+                    ) {
+                        FrogBirthdayOverlay(
+                            birthday = birthday,
+                            frogName = frogName,
+                            frogAppearance = frogAppearance,
+                            equippedAccessories = equippedAccessories,
+                            onPickGift = onPickBirthdayGift,
+                            onClaimGift = onClaimBirthdayGift
+                        )
+                    }
                 }
             }
         }

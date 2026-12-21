@@ -124,7 +124,9 @@ data class FrogspawnDefenceResult(
     val survivingEggs: Int,
     val totalEggs: Int,
     val predatorsRepelled: Int,
-    val survivingByType: Map<FrogspawnType, Int>
+    val survivingByType: Map<FrogspawnType, Int>,
+    val bestRepelStreak: Int = 0,
+    val streakBonusGold: Int = 0
 )
 
 object FrogspawnDefenceEngine {
@@ -296,11 +298,27 @@ object FrogspawnDefenceEngine {
             val dx = targetEgg.x - predator.x
             val dy = targetEgg.y - predator.y
             val dist = hypot(dx, dy)
+            val baseAngle = atan2(dy, dx)
             val liveTargetSpeed = predator.type.speedPerSec * clampedSpeedMult
             val speed = maxOf(hypot(predator.vx, predator.vy), liveTargetSpeed)
-            val angle = atan2(dy, dx)
-            val nx = predator.x + cos(angle) * speed * dtSec
-            val ny = predator.y + sin(angle) * speed * dtSec
+
+            // Distinct movement patterns per predator (#18):
+            // Pike swims in steady bursts, Beetle darts with a zig-zag, Crayfish flanks sideways.
+            val steerOffset = when {
+                dist < 0.14f -> 0f // Final straight lunge into egg
+                predator.type == PredatorType.DIVING_BEETLE -> sin(nextPhase * 0.9f) * 0.42f
+                predator.type == PredatorType.SNAPPING_CRAYFISH -> (if (predator.id % 2 == 0) 1f else -1f) * 0.34f * (dist / 0.55f).coerceIn(0f, 1f)
+                else -> 0f
+            }
+            val speedPulse = when (predator.type) {
+                PredatorType.POND_FISH -> 0.85f + 0.30f * (0.5f + 0.5f * sin(nextPhase * 0.45f))
+                PredatorType.SNAPPING_CRAYFISH -> if (sin(nextPhase * 0.55f) > 0.72f) 0.45f else 1.15f
+                PredatorType.DIVING_BEETLE -> 1.0f
+            }
+            val angle = baseAngle + steerOffset
+            val stepSpeed = speed * speedPulse
+            val nx = predator.x + cos(angle) * stepSpeed * dtSec
+            val ny = predator.y + sin(angle) * stepSpeed * dtSec
             val postDist = hypot(targetEgg.x - nx, targetEgg.y - ny)
 
             if (dist <= EAT_DISTANCE_NORM || postDist <= EAT_DISTANCE_NORM) {
@@ -359,24 +377,64 @@ object FrogspawnDefenceEngine {
         )
     }
 
+    /**
+     * Nudges nearby incoming predators slightly outward when the player taps empty water nearby,
+     * making near-miss water ripples feel responsive and fair (#20).
+     */
+    fun nudgePredatorsFromRipple(
+        predators: List<PondPredator>,
+        tapX: Float,
+        tapY: Float,
+        rippleRadiusNorm: Float = 0.24f,
+        pushDistanceNorm: Float = 0.055f
+    ): List<PondPredator> {
+        return predators.map { pred ->
+            if (pred.isFleeing) return@map pred
+            val dx = pred.x - tapX
+            val dy = pred.y - tapY
+            val dist = hypot(dx, dy)
+            if (dist in 0.001f..rippleRadiusNorm) {
+                val strength = (1f - dist / rippleRadiusNorm) * pushDistanceNorm
+                pred.copy(
+                    x = (pred.x + (dx / dist) * strength).coerceIn(-0.08f, 1.08f),
+                    y = (pred.y + (dy / dist) * strength).coerceIn(-0.08f, 1.08f)
+                )
+            } else {
+                pred
+            }
+        }
+    }
+
+    fun streakBonusGoldFor(bestStreak: Int): Int = when {
+        bestStreak >= 8 -> 6
+        bestStreak >= 5 -> 4
+        bestStreak >= 3 -> 2
+        else -> 0
+    }
+
     fun makeAllPredatorsFlee(predators: List<PondPredator>): List<PondPredator> =
         predators.map { if (it.isFleeing) it else makeFleeing(it) }
 
     fun calculateResult(
         eggs: List<FrogspawnEgg>,
-        predatorsRepelled: Int
+        predatorsRepelled: Int,
+        bestRepelStreak: Int = 0
     ): FrogspawnDefenceResult {
         val surviving = eggs.filter { it.isAlive }
         val byType = FrogspawnType.entries.associateWith { type ->
             surviving.count { it.type == type }
         }.filterValues { it > 0 }
-        val totalGold = surviving.sumOf { it.type.goldValue }
+        val baseGold = surviving.sumOf { it.type.goldValue }
+        val safeStreak = bestRepelStreak.coerceAtLeast(0)
+        val bonusGold = streakBonusGoldFor(safeStreak)
         return FrogspawnDefenceResult(
-            totalGold = totalGold,
+            totalGold = baseGold + bonusGold,
             survivingEggs = surviving.size,
             totalEggs = eggs.size,
             predatorsRepelled = predatorsRepelled.coerceAtLeast(0),
-            survivingByType = byType
+            survivingByType = byType,
+            bestRepelStreak = safeStreak,
+            streakBonusGold = bonusGold
         )
     }
 

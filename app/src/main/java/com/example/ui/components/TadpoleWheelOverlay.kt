@@ -17,6 +17,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,7 +67,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +77,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.domain.gamification.TadpoleWheelOutcome
 import com.example.domain.gamification.TadpoleWheelPrize
 import com.example.domain.gamification.TadpoleWheelSlice
@@ -105,12 +110,18 @@ fun TadpoleWheelEncounterOverlay(
     val slices = TadpoleWheelSlice.entries
     val sliceSweep = 360f / slices.size.toFloat()
 
+    val haptics = rememberFroggyHaptics()
+    val biome = LocalActivePondBiome.current
+    val reducedMotion = LocalReducedMotion.current
+
     val wheelRotation = remember { Animatable(0f) }
     val pointerTilt = remember { Animatable(0f) }
     val winSparkle = remember { Animatable(0f) }
     var revealFinished by remember(encounter.hasSpun) { mutableStateOf(false) }
+    var skipSpin by remember(encounter.hasSpun) { mutableStateOf(false) }
     var lastCrossedWedge by remember { mutableIntStateOf(-1) }
     var prevAngle by remember { mutableFloatStateOf(0f) }
+    var dragAccum by remember { mutableFloatStateOf(0f) }
 
     val currentOnWheelTick by rememberUpdatedState(onWheelTick)
     val currentOnRevealComplete by rememberUpdatedState(onRevealComplete)
@@ -119,7 +130,7 @@ fun TadpoleWheelEncounterOverlay(
     val idleLightPhaseState = ambient.animateFloat(
         initialValue = 0f,
         targetValue = 16f,
-        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(if (reducedMotion) 2800 else 1400, easing = LinearEasing), RepeatMode.Restart),
         label = "idle_lights"
     )
     val winGlowPulseState = ambient.animateFloat(
@@ -130,15 +141,23 @@ fun TadpoleWheelEncounterOverlay(
     )
 
     val outcome = encounter.outcome
-    LaunchedEffect(outcome) {
+    LaunchedEffect(outcome, skipSpin) {
         if (outcome != null && !revealFinished) {
             winSparkle.snapTo(0f)
-            // Slice i occupies [i*45 .. (i+1)*45] clockwise from 0 deg (3 o'clock).
-            // Top pointer sits at 270 deg (-90 deg).
             val sliceCenter = outcome.sliceIndex * sliceSweep + sliceSweep * 0.5f
             val baseTarget = ((270f - sliceCenter) % 360f + 360f) % 360f
             val fullSpins = 5 * 360f
             val targetAngle = fullSpins + baseTarget
+
+            if (skipSpin || reducedMotion) {
+                wheelRotation.snapTo(targetAngle)
+                pointerTilt.snapTo(0f)
+                haptics.rewardSlam()
+                launch { winSparkle.animateTo(1f, tween(420, easing = FastOutSlowInEasing)) }
+                revealFinished = true
+                currentOnRevealComplete(outcome)
+                return@LaunchedEffect
+            }
 
             lastCrossedWedge = floor(wheelRotation.value / sliceSweep).toInt()
             prevAngle = wheelRotation.value
@@ -153,6 +172,7 @@ fun TadpoleWheelEncounterOverlay(
                 val wedgeIdx = floor(value / sliceSweep).toInt()
                 if (wedgeIdx != lastCrossedWedge) {
                     lastCrossedWedge = wedgeIdx
+                    haptics.tap()
                     val speedRatio = ((value - prevAngle).coerceIn(0f, 25f) / 25f).toDouble()
                     currentOnWheelTick(speedRatio * 240.0)
                 }
@@ -160,6 +180,7 @@ fun TadpoleWheelEncounterOverlay(
             }
             pointerTilt.animateTo(-20f, tween(70))
             pointerTilt.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+            haptics.rewardSlam()
             launch { winSparkle.animateTo(1f, tween(760, easing = FastOutSlowInEasing)) }
             delay(110)
             revealFinished = true
@@ -187,7 +208,11 @@ fun TadpoleWheelEncounterOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF1A1038).copy(alpha = 0.82f))
+            .background(Color(biome.bottomBgHex).copy(alpha = 0.84f))
+            .clickable(enabled = outcome != null && !revealFinished) {
+                haptics.tap()
+                skipSpin = true
+            }
             .safeDrawingPadding()
             .testTag("tadpole_wheel_overlay"),
         contentAlignment = Alignment.Center
@@ -244,15 +269,27 @@ fun TadpoleWheelEncounterOverlay(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MiniGameFrogPilotBadge(size = 34.dp)
+                    Text(
+                        text = "Tadpole Wheel of Fortune",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+                }
                 Text(
-                    text = "Tadpole Wheel of Fortune",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "Amazing streak! Every spin is a guaranteed hot-streak pond prize!",
+                    text = if (!encounter.hasSpun) {
+                        stringResource(R.string.tadpole_wheel_drag_hint)
+                    } else if (!revealFinished) {
+                        stringResource(R.string.mini_game_tap_to_skip)
+                    } else {
+                        "Amazing streak! Every spin is a guaranteed hot-streak pond prize!"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -260,9 +297,25 @@ fun TadpoleWheelEncounterOverlay(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Spinning Wheel + Pointer + Win Sparkle Canvas
+                // Spinning Wheel + Direct Drag/Flick Gesture + Pointer + Win Sparkle Canvas (#26)
                 Box(
-                    modifier = Modifier.size(258.dp),
+                    modifier = Modifier
+                        .size(258.dp)
+                        .pointerInput(encounter.hasSpun) {
+                            if (encounter.hasSpun) return@pointerInput
+                            detectDragGestures(
+                                onDragStart = { dragAccum = 0f },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    dragAccum += kotlin.math.hypot(dragAmount.x.toDouble(), dragAmount.y.toDouble()).toFloat()
+                                    if (dragAccum >= 64f) {
+                                        dragAccum = 0f
+                                        haptics.tap()
+                                        onSpinWheel()
+                                    }
+                                }
+                            )
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
@@ -339,20 +392,35 @@ fun TadpoleWheelEncounterOverlay(
                                 val radialSpan = (outerEdge - innerEdge).coerceAtLeast(1f)
                                 val radialStart = innerEdge + ((radialSpan - measured.size.width) * 0.5f).coerceAtLeast(0f)
 
+                                // Keep slice labels upright on left half of wheel (#26)
+                                val worldAngle = (((midAngle + currentRotation) % 360f) + 360f) % 360f
+                                val flipLabel = worldAngle in 90f..270f
                                 rotate(degrees = midAngle, pivot = Offset(cx, cy)) {
-                                    // Subtle outer gold accent pip near rim
                                     drawCircle(
                                         color = Color.White.copy(alpha = 0.55f),
                                         radius = 2.dp.toPx(),
                                         center = Offset(cx + wheelR - 5.5.dp.toPx(), cy)
                                     )
-                                    drawText(
-                                        textLayoutResult = measured,
-                                        topLeft = Offset(
-                                            x = cx + radialStart,
-                                            y = cy - measured.size.height * 0.5f
+                                    val labelCx = cx + radialStart + measured.size.width * 0.5f
+                                    if (flipLabel) {
+                                        rotate(degrees = 180f, pivot = Offset(labelCx, cy)) {
+                                            drawText(
+                                                textLayoutResult = measured,
+                                                topLeft = Offset(
+                                                    x = cx + radialStart,
+                                                    y = cy - measured.size.height * 0.5f
+                                                )
+                                            )
+                                        }
+                                    } else {
+                                        drawText(
+                                            textLayoutResult = measured,
+                                            topLeft = Offset(
+                                                x = cx + radialStart,
+                                                y = cy - measured.size.height * 0.5f
+                                            )
                                         )
-                                    )
+                                    }
                                 }
                             }
                         }

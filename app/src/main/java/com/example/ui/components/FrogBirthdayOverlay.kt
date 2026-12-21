@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -84,6 +85,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.domain.frog.EquippedAccessories
 import com.example.domain.frog.FrogAppearance
 import com.example.domain.gamification.FrogBirthdayEngine
@@ -142,18 +144,23 @@ fun FrogBirthdayOverlay(
     onPickGift: (Int) -> Unit,
     onClaimGift: (equipIfPossible: Boolean) -> Unit
 ) {
+    val haptics = rememberFroggyHaptics()
+    val sounds = LocalMiniGameSounds.current
+    val reducedMotion = LocalReducedMotion.current
+
     var stage by remember(birthday.ageYears) {
         mutableStateOf(
             if (birthday.pickedIndex != null) BirthdayOverlayStage.BALLOON_GAME
             else BirthdayOverlayStage.CELEBRATION
         )
     }
+    var skipReveal by remember(birthday.pickedIndex) { mutableStateOf(false) }
 
     val infiniteTransition = rememberInfiniteTransition(label = "frog_birthday_fx")
     val confettiPhase by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(3400, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(if (reducedMotion) 7200 else 3400, easing = LinearEasing), RepeatMode.Restart),
         label = "birthday_confetti"
     )
     val bobPhase by infiniteTransition.animateFloat(
@@ -170,8 +177,19 @@ fun FrogBirthdayOverlay(
     )
 
     val revealScale = remember(birthday.pickedIndex) { Animatable(if (birthday.pickedIndex != null) 0.55f else 1f) }
-    LaunchedEffect(birthday.pickedIndex) {
+    val popBurst = remember(birthday.pickedIndex) { Animatable(0f) }
+
+    LaunchedEffect(birthday.pickedIndex, skipReveal) {
         if (birthday.pickedIndex != null) {
+            if (skipReveal || reducedMotion) {
+                popBurst.snapTo(1f)
+                revealScale.snapTo(1f)
+                return@LaunchedEffect
+            }
+            sounds.onBalloonPop()
+            haptics.rewardSlam()
+            popBurst.snapTo(0f)
+            popBurst.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
             revealScale.snapTo(0.55f)
             revealScale.animateTo(
                 targetValue = 1f,
@@ -187,6 +205,9 @@ fun FrogBirthdayOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF0A241A).copy(alpha = 0.82f))
+            .clickable(enabled = birthday.pickedIndex != null && !skipReveal && revealScale.value < 0.99f) {
+                skipReveal = true
+            }
             .testTag("frog_birthday_overlay"),
         contentAlignment = Alignment.Center
     ) {
@@ -238,7 +259,7 @@ fun FrogBirthdayOverlay(
                     .fillMaxWidth()
                     .widthIn(max = 440.dp),
                 shape = RoundedCornerShape(32.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFDF7)),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = BorderStroke(3.dp, FrogGold),
                 elevation = CardDefaults.cardElevation(defaultElevation = 18.dp)
             ) {
@@ -270,7 +291,11 @@ fun FrogBirthdayOverlay(
                                 equippedAccessories = equippedAccessories,
                                 bobPhase = bobPhase,
                                 revealScale = revealScale.value,
-                                onPickGift = onPickGift,
+                                popBurst = popBurst.value,
+                                onPickGift = { idx ->
+                                    haptics.tap()
+                                    onPickGift(idx)
+                                },
                                 onClaimGift = onClaimGift
                             )
                         }
@@ -301,9 +326,9 @@ private fun BirthdayPartyStage(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color(0xFFFFF3C4),
-                        Color(0xFFFFFDF7),
-                        Color(0xFFE8FAEE)
+                        FrogGold.copy(alpha = 0.22f),
+                        MaterialTheme.colorScheme.surface,
+                        SproutEmerald.copy(alpha = 0.14f)
                     )
                 )
             )
@@ -338,10 +363,10 @@ private fun BirthdayPartyStage(
         Spacer(modifier = Modifier.height(10.dp))
 
         Text(
-            text = "Happy $ordinal Birthday, $cleanName!",
+            text = stringResource(R.string.birthday_happy_title, ordinal, cleanName),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.ExtraBold,
-            color = InkCharcoal,
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
             modifier = Modifier.testTag("birthday_headline")
         )
@@ -351,7 +376,7 @@ private fun BirthdayPartyStage(
         Text(
             text = FrogBirthdayEngine.birthdayWish(birthday.ageYears, cleanName),
             style = MaterialTheme.typography.bodyMedium,
-            color = InkMuted,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
 
@@ -477,7 +502,7 @@ private fun BirthdayPartyStage(
         Text(
             text = "Pop a mystery party balloon to win a FREE birthday gift!",
             style = MaterialTheme.typography.labelMedium,
-            color = InkMuted,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
     }
@@ -492,6 +517,7 @@ private fun BirthdayBalloonGameStage(
     equippedAccessories: EquippedAccessories,
     bobPhase: Float,
     revealScale: Float,
+    popBurst: Float = 1f,
     onPickGift: (Int) -> Unit,
     onClaimGift: (equipIfPossible: Boolean) -> Unit
 ) {
@@ -505,9 +531,9 @@ private fun BirthdayBalloonGameStage(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color(0xFFEAF7FF),
-                        Color(0xFFFFFDF7),
-                        Color(0xFFFFF5E1)
+                        SkyCerulean.copy(alpha = 0.16f),
+                        MaterialTheme.colorScheme.surface,
+                        FrogGold.copy(alpha = 0.14f)
                     )
                 )
             )
@@ -546,14 +572,14 @@ private fun BirthdayBalloonGameStage(
                 text = "Pick a Mystery Balloon!",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.ExtraBold,
-                color = InkCharcoal,
+                color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Every balloon hides a FREE ${FrogBirthdayEngine.ordinalAge(birthday.ageYears)} birthday gift for $cleanName. Tap one to pop it!",
+                text = stringResource(R.string.birthday_pop_hint),
                 style = MaterialTheme.typography.bodyMedium,
-                color = InkMuted,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
 
@@ -603,25 +629,57 @@ private fun BirthdayBalloonGameStage(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                        scaleX = revealScale
-                        scaleY = revealScale
+            // Balloon-pop latex shards & confetti burst before gift card (#28)
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
+                if (popBurst < 0.99f) {
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        val cx = size.width * 0.5f
+                        val cy = size.height * 0.35f
+                        val alpha = (1f - popBurst).coerceIn(0f, 1f)
+                        for (i in 0 until 16) {
+                            val ang = (i * (360.0 / 16.0)) * PI / 180.0
+                            val dist = (18f + popBurst * 130f).dp.toPx()
+                            val px = cx + (cos(ang) * dist).toFloat()
+                            val py = cy + (sin(ang) * dist * 0.72f).toFloat()
+                            val shardCol = BALLOON_PALETTE[i % BALLOON_PALETTE.size].copy(alpha = alpha)
+                            if (i % 2 == 0) {
+                                rotate(degrees = (popBurst * 220f + i * 28f), pivot = Offset(px, py)) {
+                                    drawRoundRect(
+                                        color = shardCol,
+                                        topLeft = Offset(px - 6.dp.toPx(), py - 3.dp.toPx()),
+                                        size = Size(12.dp.toPx(), 6.dp.toPx()),
+                                        cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                                    )
+                                }
+                            } else {
+                                drawFourPointSparkle(
+                                    center = Offset(px, py),
+                                    r = (7f * alpha + 2f).dp.toPx(),
+                                    color = FrogGold.copy(alpha = alpha)
+                                )
+                            }
+                        }
                     }
-                    .testTag("birthday_gift_showcase_card"),
-                shape = RoundedCornerShape(26.dp),
-                color = Color.White,
-                border = BorderStroke(2.5.dp, Color(pickedGift.accentHex)),
-                shadowElevation = 6.dp
-            ) {
-                Column(
+                }
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .graphicsLayer {
+                            scaleX = revealScale
+                            scaleY = revealScale
+                        }
+                        .testTag("birthday_gift_showcase_card"),
+                    shape = RoundedCornerShape(26.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(2.5.dp, Color(pickedGift.accentHex)),
+                    shadowElevation = 6.dp
                 ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -666,7 +724,7 @@ private fun BirthdayBalloonGameStage(
                         text = pickedGift.title,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = InkCharcoal,
+                        color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center
                     )
 
@@ -675,10 +733,11 @@ private fun BirthdayBalloonGameStage(
                     Text(
                         text = pickedGift.subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = InkMuted,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
                 }
+            }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -691,7 +750,7 @@ private fun BirthdayBalloonGameStage(
                 Text(
                     text = "Also hidden in the other balloons:",
                     style = MaterialTheme.typography.labelSmall,
-                    color = InkMuted
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 FlowRow(
@@ -702,13 +761,13 @@ private fun BirthdayBalloonGameStage(
                     unpicked.forEach { other ->
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFFF3F7F4),
-                            border = BorderStroke(1.dp, Color(0xFFD5E3DA))
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Text(
                                 text = other.title,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = InkMuted,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -805,6 +864,8 @@ private fun FloatingGiftBalloon(
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        val stringPath = remember { Path() }
+        val knotPath = remember { Path() }
         Box(
             modifier = Modifier.size(width = 76.dp, height = 104.dp),
             contentAlignment = Alignment.TopCenter
@@ -815,15 +876,14 @@ private fun FloatingGiftBalloon(
                 val rx = size.width * 0.39f
                 val ry = size.height * 0.31f
 
-                // Wavy balloon string down to gift box
-                val stringPath = Path().apply {
-                    moveTo(cx, balloonCy + ry + 5f)
-                    cubicTo(
-                        cx - 7f, balloonCy + ry + 16f,
-                        cx + 7f, balloonCy + ry + 26f,
-                        cx, size.height * 0.74f
-                    )
-                }
+                // Wavy balloon string down to gift box (hoisted Path #34)
+                stringPath.reset()
+                stringPath.moveTo(cx, balloonCy + ry + 5f)
+                stringPath.cubicTo(
+                    cx - 7f, balloonCy + ry + 16f,
+                    cx + 7f, balloonCy + ry + 26f,
+                    cx, size.height * 0.74f
+                )
                 drawPath(
                     path = stringPath,
                     color = Color(0xFF7A8B82),
@@ -870,14 +930,13 @@ private fun FloatingGiftBalloon(
                     radius = 2.8f,
                     center = Offset(cx - rx * 0.56f, balloonCy - ry * 0.08f)
                 )
-                // Knot triangle
-                val knot = Path().apply {
-                    moveTo(cx - 5f, balloonCy + ry + 5f)
-                    lineTo(cx + 5f, balloonCy + ry + 5f)
-                    lineTo(cx, balloonCy + ry - 1f)
-                    close()
-                }
-                drawPath(knot, color = deeperShade)
+                // Knot triangle (hoisted Path #34)
+                knotPath.reset()
+                knotPath.moveTo(cx - 5f, balloonCy + ry + 5f)
+                knotPath.lineTo(cx + 5f, balloonCy + ry + 5f)
+                knotPath.lineTo(cx, balloonCy + ry - 1f)
+                knotPath.close()
+                drawPath(knotPath, color = deeperShade)
 
                 // Shaded wrapped mystery gift box hanging below with lid & bow loops
                 val boxW = size.width * 0.38f
@@ -939,7 +998,7 @@ private fun FloatingGiftBalloon(
             text = "Pop #${index + 1}",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.ExtraBold,
-            color = InkCharcoal
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }
@@ -950,7 +1009,8 @@ private fun BirthdayCakeIllustration(
     flicker: Float,
     modifier: Modifier = Modifier
 ) {
-    val visibleCandles = candleCount.coerceIn(1, 7)
+    // Support up to 11 candles cleanly without capping at 7 (#3)
+    val visibleCandles = candleCount.coerceIn(1, 11)
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -1043,10 +1103,10 @@ private fun BirthdayCakeIllustration(
             )
         }
 
-        // Lit striped birthday candles with luminous multi-layered flames
-        val candleStartX = tierLeft + tierWidth * 0.16f
-        val candleSpan = tierWidth * 0.68f
-        val candleW = (w * 0.062f).coerceAtLeast(6.5f)
+        // Lit striped birthday candles spaced dynamically for ages 4–11 (#3)
+        val candleStartX = tierLeft + tierWidth * (if (visibleCandles > 7) 0.10f else 0.16f)
+        val candleSpan = tierWidth * (if (visibleCandles > 7) 0.80f else 0.68f)
+        val candleW = (w * (if (visibleCandles > 8) 0.044f else 0.062f)).coerceAtLeast(4.5f)
         val candleH = h * 0.24f
         val candleTop = tierTop - candleH + 2f
         for (i in 0 until visibleCandles) {

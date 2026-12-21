@@ -12,7 +12,9 @@ enum class StreamObjectType(
     val shortName: String,
     val starValue: Int,
     val isHazard: Boolean,
-    val spawnWeight: Int
+    val spawnWeight: Int,
+    val isShieldPickup: Boolean = false,
+    val isBoostPickup: Boolean = false
 ) {
     DEWDROP_PEARL(
         displayName = "Dewdrop Pearl",
@@ -34,6 +36,22 @@ enum class StreamObjectType(
         starValue = 6,
         isHazard = false,
         spawnWeight = 12
+    ),
+    BUBBLE_SHIELD(
+        displayName = "Bubble Shield",
+        shortName = "Shield",
+        starValue = 3,
+        isHazard = false,
+        spawnWeight = 7,
+        isShieldPickup = true
+    ),
+    LILY_BOOST(
+        displayName = "Lily Whirlpool",
+        shortName = "Boost",
+        starValue = 4,
+        isHazard = false,
+        spawnWeight = 6,
+        isBoostPickup = true
     ),
     MOSSY_LOG(
         displayName = "Mossy Log",
@@ -60,7 +78,8 @@ data class TadpoleStepOutcome(
     val objects: List<StreamObject>,
     val collected: List<StreamObject>,
     val hitHazard: Boolean,
-    val hazardsDodged: Int
+    val hazardsDodged: Int,
+    val absorbedByShield: Boolean = false
 )
 
 data class TadpoleDashResult(
@@ -70,7 +89,9 @@ data class TadpoleDashResult(
     val hitsTaken: Int,
     val bestCombo: Int,
     val collectedByType: Map<StreamObjectType, Int>,
-    val comboBonusStars: Int = 0
+    val comboBonusStars: Int = 0,
+    val cleanRunBonusStars: Int = 0,
+    val comboMultiplierBonusStars: Int = 0
 )
 
 object TadpoleDashEngine {
@@ -80,6 +101,9 @@ object TadpoleDashEngine {
     const val TADPOLE_Y = 0.80f
     const val HIT_WINDOW_Y = 0.085f
     const val INVULNERABLE_DURATION_SEC = 0.95f
+    const val SHIELD_DURATION_SEC = 4.5f
+    const val BOOST_DURATION_SEC = 2.6f
+    const val CLEAN_RUN_BONUS_STARS = 6
     const val MAX_ACTIVE_OBJECTS = 14
     const val BASE_STREAM_SPEED = 0.44f
     const val MAX_STREAM_SPEED = 0.96f
@@ -186,15 +210,18 @@ object TadpoleDashEngine {
         tadpoleLane: Int,
         dtSec: Float,
         elapsedSec: Float,
-        isInvulnerable: Boolean
+        isInvulnerable: Boolean,
+        hasShield: Boolean = false,
+        speedBoostFactor: Float = 1f
     ): TadpoleStepOutcome {
         if (dtSec <= 0f) {
             return TadpoleStepOutcome(objects, emptyList(), hitHazard = false, hazardsDodged = 0)
         }
-        val speed = streamSpeedForElapsed(elapsedSec)
+        val speed = streamSpeedForElapsed(elapsedSec) * speedBoostFactor.coerceAtLeast(1f)
         val remaining = ArrayList<StreamObject>(objects.size)
         val collected = mutableListOf<StreamObject>()
         var hitHazard = false
+        var absorbedByShield = false
         var dodged = 0
 
         for (obj in objects) {
@@ -208,7 +235,10 @@ object TadpoleDashEngine {
 
             if (sameLane && inHitZone) {
                 if (obj.type.isHazard) {
-                    if (!isInvulnerable) {
+                    if (hasShield && !isInvulnerable) {
+                        absorbedByShield = true
+                        dodged += 1
+                    } else if (!isInvulnerable) {
                         hitHazard = true
                     }
                     // Consume the bonked log so it doesn't hit twice
@@ -232,7 +262,8 @@ object TadpoleDashEngine {
             objects = remaining,
             collected = collected,
             hitHazard = hitHazard,
-            hazardsDodged = dodged
+            hazardsDodged = dodged,
+            absorbedByShield = absorbedByShield
         )
     }
 
@@ -249,12 +280,23 @@ object TadpoleDashEngine {
         else -> 6
     }
 
+    /**
+     * Awards real combo-multiplied stars for each pickup (1× for combo 1–5, 2× for 6–8, 3× for 9+)
+     * plus flat combo milestone bonus and an optional clean-run bonus when finishing with 0 hits.
+     */
+    fun earnedStarsForPickup(type: StreamObjectType, newCombo: Int): Int {
+        if (type.isHazard) return 0
+        return type.starValue * comboMultiplierFor(newCombo)
+    }
+
     fun calculateResult(
         collectedByType: Map<StreamObjectType, Int>,
         hazardsDodged: Int,
         hitsTaken: Int,
         bestCombo: Int,
-        comboBonusStars: Int = comboBonusStarsFor(bestCombo)
+        comboBonusStars: Int = comboBonusStarsFor(bestCombo),
+        comboMultiplierBonusStars: Int = 0,
+        awardCleanRunBonus: Boolean = false
     ): TadpoleDashResult {
         val sanitized = StreamObjectType.entries
             .filter { !it.isHazard }
@@ -262,14 +304,24 @@ object TadpoleDashEngine {
         val totalCollected = sanitized.values.sum()
         val baseStars = sanitized.entries.sumOf { (type, count) -> type.starValue * count }
         val safeBonus = comboBonusStars.coerceAtLeast(0)
+        val safeMultBonus = comboMultiplierBonusStars.coerceAtLeast(0)
+        val safeHits = hitsTaken.coerceAtLeast(0)
+        val safeDodged = hazardsDodged.coerceAtLeast(0)
+        val cleanRunBonus = if (awardCleanRunBonus && safeHits == 0 && (totalCollected > 0 || safeDodged > 0)) {
+            CLEAN_RUN_BONUS_STARS
+        } else {
+            0
+        }
         return TadpoleDashResult(
-            totalStars = baseStars + safeBonus,
+            totalStars = baseStars + safeMultBonus + safeBonus + cleanRunBonus,
             gemsCollected = totalCollected,
-            hazardsDodged = hazardsDodged.coerceAtLeast(0),
-            hitsTaken = hitsTaken.coerceAtLeast(0),
+            hazardsDodged = safeDodged,
+            hitsTaken = safeHits,
             bestCombo = bestCombo.coerceAtLeast(0),
             collectedByType = sanitized.filterValues { it > 0 },
-            comboBonusStars = safeBonus
+            comboBonusStars = safeBonus,
+            cleanRunBonusStars = cleanRunBonus,
+            comboMultiplierBonusStars = safeMultBonus
         )
     }
 

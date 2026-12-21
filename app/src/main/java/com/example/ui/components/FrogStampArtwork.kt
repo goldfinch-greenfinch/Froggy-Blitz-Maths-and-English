@@ -45,7 +45,7 @@ import kotlin.math.sin
  * Renders an authentic, collectible naturalist postage-style Amphibian Stamp with perforated edges,
  * engraved framing, escalating denominations (`5c` -> `★1000`), vintage wavy cancellation postmark,
  * bespoke multi-order amphibian artwork, and progressively richer metallic/holographic/filigree
- * prestige effects for higher-numbered & Mythic stamps (#30-#36).
+ * prestige effects for higher-numbered & Mythic stamps (#01–#40).
  */
 @Composable
 fun FrogStampArtwork(

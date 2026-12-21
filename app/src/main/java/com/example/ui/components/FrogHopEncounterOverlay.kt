@@ -67,10 +67,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.domain.frog.EquippedAccessories
 import com.example.domain.frog.FrogAppearance
 import com.example.domain.gamification.FrogHopBonusPrize
@@ -86,7 +88,9 @@ import com.example.ui.theme.InkMuted
 import com.example.ui.theme.SproutEmerald
 import com.example.ui.theme.SproutEmeraldOnSoft
 import com.example.ui.theme.SproutEmeraldSoft
+import com.example.ui.theme.SunnyAmber
 import com.example.ui.theme.SunnyAmberOnSoft
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
@@ -110,11 +114,17 @@ fun RiskOrKeepHopEncounterOverlay(
     onBankPot: () -> Unit,
     onContinue: () -> Unit
 ) {
+    val haptics = rememberFroggyHaptics()
+    val sounds = LocalMiniGameSounds.current
+    val biome = LocalActivePondBiome.current
+    val reducedMotion = LocalReducedMotion.current
+
     val frogTrackPos = remember { Animatable(encounter.currentStep.toFloat()) }
     val hopArc = remember { Animatable(0f) }
     val frogScaleX = remember { Animatable(1f) }
     val frogScaleY = remember { Animatable(1f) }
     val splashProgress = remember { Animatable(if (encounter.hasSplashed) 1f else 0f) }
+    val splashWobble = remember { Animatable(0f) }
     val victoryBurst = remember { Animatable(0f) }
     val potPopScale = remember { Animatable(1f) }
 
@@ -128,7 +138,7 @@ fun RiskOrKeepHopEncounterOverlay(
     val waterPhaseState = ambient.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(2800, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(if (reducedMotion) 6000 else 2800, easing = LinearEasing), RepeatMode.Restart),
         label = "water_phase"
     )
     val crownPulseState = ambient.animateFloat(
@@ -147,9 +157,13 @@ fun RiskOrKeepHopEncounterOverlay(
             frogScaleX.snapTo(1f)
             frogScaleY.snapTo(1f)
             splashProgress.snapTo(0f)
+            splashWobble.snapTo(0f)
             victoryBurst.snapTo(0f)
             return@LaunchedEffect
         }
+
+        haptics.tap()
+        sounds.onHopSafe(encounter.currentStep)
 
         // Quick crouch anticipation
         launch { frogScaleX.animateTo(1.18f, tween(80)) }
@@ -182,15 +196,27 @@ fun RiskOrKeepHopEncounterOverlay(
             potPopScale.animateTo(1f, spring(dampingRatio = 0.55f))
         }
         if (encounter.currentStep >= WorldEncounterEngine.FROG_HOP_MAX_STEPS) {
+            haptics.rewardSlam()
             victoryBurst.snapTo(0f)
-            launch { victoryBurst.animateTo(1f, tween(820, easing = FastOutSlowInEasing)) }
+            launch { victoryBurst.animateTo(1f, tween(860, easing = FastOutSlowInEasing)) }
+        } else {
+            haptics.success()
         }
     }
 
-    // Animated tumble into the water on a splash!
+    // Wobble anticipation + crack before tumbling into the water on a splash! (#21)
     LaunchedEffect(encounter.hasSplashed) {
         if (encounter.hasSplashed) {
+            haptics.wrong()
+            sounds.onHopSplash()
             val targetX = (encounter.currentStep + 0.55f).coerceAtMost(3f)
+            if (!reducedMotion) {
+                repeat(2) {
+                    splashWobble.animateTo(1f, tween(48))
+                    splashWobble.animateTo(-1f, tween(48))
+                }
+                splashWobble.animateTo(0f, tween(40))
+            }
             launch {
                 frogTrackPos.animateTo(targetX, tween(360, easing = FastOutSlowInEasing))
             }
@@ -198,18 +224,33 @@ fun RiskOrKeepHopEncounterOverlay(
             splashProgress.animateTo(1f, tween(680, easing = FastOutSlowInEasing))
         } else {
             splashProgress.snapTo(0f)
+            splashWobble.snapTo(0f)
         }
     }
 
     val nextStep = encounter.currentStep + 1
     val nextSafeChancePct = (WorldEncounterEngine.safeChanceForFrogHopStep(nextStep) * 100f).toInt()
     val finished = encounter.hasSplashed || encounter.hasBanked
-    val padBasePot = WorldEncounterEngine.FROG_HOP_START_POT_STARS
+    val riskDroplets = when {
+        nextSafeChancePct >= 75 -> 1
+        nextSafeChancePct >= 55 -> 2
+        else -> 3
+    }
+    val riskText = when (riskDroplets) {
+        1 -> stringResource(R.string.frog_hop_risk_low)
+        2 -> stringResource(R.string.frog_hop_risk_medium)
+        else -> stringResource(R.string.frog_hop_risk_high)
+    }
+    val riskColor = when (riskDroplets) {
+        1 -> SproutEmerald
+        2 -> SunnyAmber
+        else -> GentleCoral
+    }
     val padLabels = listOf(
         "Start",
-        "Pad 1\n$padBasePot★",
-        "Pad 2\n${padBasePot * 2}★",
-        "Pad 3\n${padBasePot * 4}★+"
+        stringResource(R.string.frog_hop_pad_1),
+        stringResource(R.string.frog_hop_pad_2),
+        stringResource(R.string.frog_hop_pad_3)
     )
 
     Box(
@@ -254,7 +295,7 @@ fun RiskOrKeepHopEncounterOverlay(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = "RISK OR KEEP • FROG HOP!",
+                            text = stringResource(R.string.frog_hop_badge),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.ExtraBold,
                             color = SproutEmeraldOnSoft
@@ -348,13 +389,13 @@ fun RiskOrKeepHopEncounterOverlay(
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val waterPhase = waterPhaseState.value
                             val crownPulse = crownPulseState.value
-                            // Sunlit sky-to-deep pond water gradient
+                            // Biome-harmonized pond water gradient (#31)
                             drawRect(
                                 brush = Brush.verticalGradient(
                                     colors = listOf(
-                                        Color(0xFF1F8E8A),
-                                        Color(0xFF136B70),
-                                        Color(0xFF0A4048)
+                                        Color(biome.topBgHex).copy(alpha = 0.72f),
+                                        Color(biome.midBgHex),
+                                        Color(biome.bottomBgHex)
                                     )
                                 )
                             )
@@ -424,8 +465,11 @@ fun RiskOrKeepHopEncounterOverlay(
                             // Stepping pads with underwater shadow, 3D shading, leaf veins & ripples
                             for (i in 0..3) {
                                 val cx = padCenters[i]
+                                val wobbleExtra = if (encounter.hasSplashed && i == (encounter.currentStep + 1).coerceAtMost(3)) {
+                                    splashWobble.value * 5.dp.toPx()
+                                } else 0f
                                 val bobY = sin(waterPhase + i * 1.15f) * 3.dp.toPx()
-                                val cy = padBaseY + bobY
+                                val cy = padBaseY + bobY + wobbleExtra
                                 val isReached = i <= encounter.currentStep && !encounter.hasSplashed
                                 val isFinalPad = i == 3
 
@@ -660,20 +704,71 @@ fun RiskOrKeepHopEncounterOverlay(
                     padLabels.forEachIndexed { idx, label ->
                         val isActivePad = idx == encounter.currentStep && !encounter.hasSplashed
                         val isPassedPad = idx < encounter.currentStep && !encounter.hasSplashed
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (isActivePad || idx == 3) FontWeight.ExtraBold else FontWeight.SemiBold,
-                            color = when {
-                                idx == 3 -> FrogGold
-                                isActivePad -> SproutEmerald
-                                isPassedPad -> MaterialTheme.colorScheme.onSurface
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            modifier = Modifier.weight(1f)
-                        )
+                        if (idx == 3) {
+                            // High-contrast gold pill for Pad 3 in both Light & Dark themes (#2)
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color(0xFFFFF3C4),
+                                border = BorderStroke(1.dp, SunnyAmber),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = SunnyAmberOnSoft,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (isActivePad) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                color = when {
+                                    isActivePad -> SproutEmerald
+                                    isPassedPad -> MaterialTheme.colorScheme.onSurface
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+
+                // Visual risk droplet gauge alongside percentage (#21)
+                if (!finished && encounter.currentStep < WorldEncounterEngine.FROG_HOP_MAX_STEPS) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = riskColor.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, riskColor.copy(alpha = 0.45f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            repeat(3) { dropIdx ->
+                                Icon(
+                                    imageVector = Icons.Filled.WaterDrop,
+                                    contentDescription = null,
+                                    tint = if (dropIdx < riskDroplets) riskColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "$riskText • $nextSafeChancePct%",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
 
@@ -753,20 +848,26 @@ fun RiskOrKeepHopEncounterOverlay(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         if (encounter.potStars > 0) {
+                            val bankLabel = stringResource(R.string.frog_hop_bank_cta, encounter.potStars)
                             Button(
-                                onClick = onBankPot,
+                                onClick = {
+                                    haptics.success()
+                                    sounds.onUiTap()
+                                    onBankPot()
+                                },
                                 shape = RoundedCornerShape(18.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = FrogGold),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 54.dp)
+                                    .miniGameActionSemantics(bankLabel)
                                     .testTag("frog_hop_bank_button")
                             ) {
                                 Icon(Icons.Filled.Savings, contentDescription = null, tint = InkCharcoal, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = "Bank +${encounter.potStars} ★",
+                                    text = bankLabel,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = InkCharcoal,
@@ -775,22 +876,23 @@ fun RiskOrKeepHopEncounterOverlay(
                             }
                         }
 
+                        val hopLabel = stringResource(R.string.frog_hop_next_cta, nextStep, nextSafeChancePct)
                         Button(
-                            onClick = onHopNextPad,
+                            onClick = {
+                                haptics.tap()
+                                onHopNextPad()
+                            },
                             shape = RoundedCornerShape(18.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = SproutEmerald),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                             modifier = Modifier
                                 .weight(1.2f)
                                 .heightIn(min = 54.dp)
+                                .miniGameActionSemantics(hopLabel)
                                 .testTag("frog_hop_jump_button")
                         ) {
                             Text(
-                                text = if (encounter.currentStep == 0) {
-                                    "Hop to Pad 1! ($nextSafeChancePct%)"
-                                } else {
-                                    "Risk Pad $nextStep! ($nextSafeChancePct%)"
-                                },
+                                text = hopLabel,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White,

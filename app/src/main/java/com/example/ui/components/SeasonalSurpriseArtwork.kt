@@ -25,12 +25,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Custom illustrated Canvas artwork for all 5 UK seasonal pond encounters:
- * - CHRISTMAS: British Christmas Cracker (snaps apart with BANG starburst & snowflakes)
- * - EASTER: Painted Easter Surprise Egg (cracks zig-zag open with pastel confetti)
- * - VALENTINES: Wax-Sealed Love Letter Envelope (unseals heart & unfolds rising note)
- * - HEART_AVERSARY: Twin-Heart Keepsake Box (lid pops open with sunlit twin hearts)
- * - HALLOWEEN: Glowing Trick-or-Treat Pumpkin (lid lifts with amber glow & tiny bats)
+ * Custom illustrated Canvas artwork for all 17 global & UK seasonal pond encounters
+ * (Christmas, Easter, Valentine's, Heart-aversary, Halloween, New Year's, Chinese New Year,
+ * Ramadan, St. Patrick's Day, Holi, Summer Solstice, Summer Carnival, Mid-Autumn,
+ * Bonfire Night, Diwali, Thanksgiving, and Winter Solstice).
  */
 @Composable
 fun SeasonalSurpriseArtwork(

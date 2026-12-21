@@ -69,9 +69,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.domain.gamification.SlotOutcome
 import com.example.domain.gamification.SlotSymbol
 import com.example.domain.gamification.WorldEncounter
@@ -115,6 +117,9 @@ fun SlotMachineEncounterOverlay(
     var nearMissAnticipation by remember(encounter.hasSpun) { mutableStateOf(false) }
     var skipSpin by remember(encounter.hasSpun) { mutableStateOf(false) }
     val haptics = rememberFroggyHaptics()
+    val biome = LocalActivePondBiome.current
+    val leftTriPath = remember { Path() }
+    val rightTriPath = remember { Path() }
 
     val leverOffset = remember { Animatable(0f) }
     val reelScales = remember { List(3) { Animatable(1f) } }
@@ -281,9 +286,9 @@ fun SlotMachineEncounterOverlay(
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                PondMid.copy(alpha = 0.14f),
+                                Color(biome.midBgHex).copy(alpha = 0.22f),
                                 MaterialTheme.colorScheme.surface,
-                                FrogGold.copy(alpha = 0.10f)
+                                FrogGold.copy(alpha = 0.12f)
                             )
                         )
                     )
@@ -319,21 +324,43 @@ fun SlotMachineEncounterOverlay(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Text(
-                    text = "Lily-Pad Spinner",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MiniGameFrogPilotBadge(size = 34.dp)
+                    Text(
+                        text = "Lily-Pad Spinner",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+                }
                 Text(
                     text = "Match 3 to win Gold Stars, Pond Keys, or a Rare Frog Stamp!",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
+                Spacer(modifier = Modifier.height(6.dp))
+                // Compact paytable legend (#25)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                    border = BorderStroke(1.dp, FrogGold.copy(alpha = 0.35f))
+                ) {
+                    Text(
+                        text = stringResource(R.string.slot_paytable_title),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // Arcade Machine Housing + Win Sparkle Burst + 3 Spinning Reels + Clickable Lever Arm
                 Box(
@@ -344,30 +371,31 @@ fun SlotMachineEncounterOverlay(
                         Canvas(
                             modifier = Modifier
                                 .matchParentSize()
+                                .graphicsLayer { clip = false }
                         ) {
                             val p = winBurst.value
                             if (p >= 0.99f) return@Canvas
                             val alpha = (1f - p).coerceIn(0f, 1f)
                             val cx = size.width * 0.46f
-                            val cy = size.height * 0.5f
-                            for (i in 0 until 14) {
-                                val angle = (i * (360.0 / 14.0)) * PI / 180.0
-                                val radius = (size.minDimension * 0.25f) + (size.width * 0.42f * p)
+                            val cy = size.height * 0.36f
+                            for (i in 0 until 18) {
+                                val angle = (i * (360.0 / 18.0)) * PI / 180.0
+                                val radius = (size.minDimension * 0.25f) + (size.width * 0.56f * p)
                                 val pos = Offset(
                                     cx + (cos(angle) * radius).toFloat(),
-                                    cy + (sin(angle) * radius * 0.72f).toFloat()
+                                    cy + (sin(angle) * radius * 0.88f).toFloat()
                                 )
-                                val col = SLOT_BURST_COLORS[i % SLOT_BURST_COLORS.size].copy(alpha = alpha * 0.92f)
+                                val col = SLOT_BURST_COLORS[i % SLOT_BURST_COLORS.size].copy(alpha = alpha * 0.95f)
                                 if (i % 2 == 0) {
                                     drawFourPointSparkle(
                                         center = pos,
-                                        r = (7.5f * alpha + 2f).dp.toPx(),
+                                        r = (8.0f * alpha + 2.2f).dp.toPx(),
                                         color = col
                                     )
                                 } else {
                                     drawCircle(
                                         color = col,
-                                        radius = (4.5f * alpha + 1.2f).dp.toPx(),
+                                        radius = (4.8f * alpha + 1.4f).dp.toPx(),
                                         center = pos
                                     )
                                 }
@@ -441,6 +469,7 @@ fun SlotMachineEncounterOverlay(
                                     ) {
                                         SlotReelWindow(
                                             symbol = reel0,
+                                            isSpinning = spinning,
                                             scaleProvider = { reelScales[0].value },
                                             slideOffsetYProvider = { reelSlideY[0].value },
                                             highlightWin = isWinReveal,
@@ -450,6 +479,7 @@ fun SlotMachineEncounterOverlay(
                                         )
                                         SlotReelWindow(
                                             symbol = reel1,
+                                            isSpinning = spinning,
                                             scaleProvider = { reelScales[1].value },
                                             slideOffsetYProvider = { reelSlideY[1].value },
                                             highlightWin = isWinReveal,
@@ -459,6 +489,7 @@ fun SlotMachineEncounterOverlay(
                                         )
                                         SlotReelWindow(
                                             symbol = reel2,
+                                            isSpinning = spinning,
                                             scaleProvider = { reelScales[2].value },
                                             slideOffsetYProvider = { reelSlideY[2].value },
                                             highlightWin = isWinReveal,
@@ -467,26 +498,24 @@ fun SlotMachineEncounterOverlay(
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
-                                    // Left & right golden center payline indicator arrows
+                                    // Left & right golden center payline indicator arrows (hoisted Paths #34)
                                     Canvas(modifier = Modifier.matchParentSize()) {
                                         val midY = size.height * 0.5f
                                         val arrowH = 6.dp.toPx()
                                         val arrowW = 6.5.dp.toPx()
                                         val arrowColor = if (isWinReveal) Color(0xFFFFF0A8) else FrogGold
-                                        val leftTri = Path().apply {
-                                            moveTo(0f, midY - arrowH)
-                                            lineTo(arrowW, midY)
-                                            lineTo(0f, midY + arrowH)
-                                            close()
-                                        }
-                                        val rightTri = Path().apply {
-                                            moveTo(size.width, midY - arrowH)
-                                            lineTo(size.width - arrowW, midY)
-                                            lineTo(size.width, midY + arrowH)
-                                            close()
-                                        }
-                                        drawPath(leftTri, arrowColor)
-                                        drawPath(rightTri, arrowColor)
+                                        leftTriPath.reset()
+                                        leftTriPath.moveTo(0f, midY - arrowH)
+                                        leftTriPath.lineTo(arrowW, midY)
+                                        leftTriPath.lineTo(0f, midY + arrowH)
+                                        leftTriPath.close()
+                                        rightTriPath.reset()
+                                        rightTriPath.moveTo(size.width, midY - arrowH)
+                                        rightTriPath.lineTo(size.width - arrowW, midY)
+                                        rightTriPath.lineTo(size.width, midY + arrowH)
+                                        rightTriPath.close()
+                                        drawPath(leftTriPath, arrowColor)
+                                        drawPath(rightTriPath, arrowColor)
                                     }
                                 }
 
@@ -538,6 +567,7 @@ fun SlotMachineEncounterOverlay(
                                 .graphicsLayer {
                                     translationY = leverOffset.value + if (!encounter.hasSpun) leverIdleBobState.value else 0f
                                 }
+                                .miniGameActionSemantics(stringResource(R.string.slot_pull_lever_cd))
                                 .testTag("slot_lever_handle")
                         ) {
                             Box(
@@ -693,6 +723,7 @@ fun SlotMachineEncounterOverlay(
 @Composable
 private fun SlotReelWindow(
     symbol: SlotSymbol,
+    isSpinning: Boolean = false,
     scaleProvider: () -> Float,
     slideOffsetYProvider: () -> Float,
     highlightWin: Boolean,
@@ -700,6 +731,11 @@ private fun SlotReelWindow(
     glowPulseProvider: () -> Float,
     modifier: Modifier = Modifier
 ) {
+    val allSymbols = SlotSymbol.entries
+    val symIdx = allSymbols.indexOf(symbol).coerceAtLeast(0)
+    val prevSymbol = allSymbols[(symIdx - 1 + allSymbols.size) % allSymbols.size]
+    val nextSymbol = allSymbols[(symIdx + 1) % allSymbols.size]
+
     val (labelColor, bgTop, bgMid, bgBot) = when (symbol) {
         SlotSymbol.STAR -> Quad(SunnyAmberOnSoft, Color(0xFFFFF0BF), Color(0xFFFFFBF0), Color(0xFFFDE6A2))
         SlotSymbol.KEY -> Quad(SkyCeruleanOnSoft, Color(0xFFD5F1FA), Color(0xFFF2FBFF), Color(0xFFC9EAF6))
@@ -738,6 +774,28 @@ private fun SlotReelWindow(
                 ),
             contentAlignment = Alignment.Center
         ) {
+            // Continuous scrolling vertical strip with neighboring symbols passing behind glass (#24)
+            if (isSpinning) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { translationY = slideOffsetYProvider() - 62.dp.toPx() * density / density }
+                        .graphicsLayer { alpha = 0.36f },
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    SlotSymbolGlyph(prevSymbol, size = 34.dp)
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { translationY = slideOffsetYProvider() + 62.dp.toPx() }
+                        .graphicsLayer { alpha = 0.36f },
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    SlotSymbolGlyph(nextSymbol, size = 34.dp)
+                }
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -748,12 +806,7 @@ private fun SlotReelWindow(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                when (symbol) {
-                    SlotSymbol.STAR -> GoldStarTreasureEmblem(size = 44.dp)
-                    SlotSymbol.KEY -> OrnatePondKeyEmblem(size = 44.dp)
-                    SlotSymbol.STAMP -> FrogStampSealEmblem(size = 44.dp)
-                    SlotSymbol.SPLASH -> WaterSplashEmblem(size = 44.dp)
-                }
+                SlotSymbolGlyph(symbol = symbol, size = 44.dp)
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = when (symbol) {
@@ -858,6 +911,16 @@ private fun SlotOutcomeBanner(outcome: SlotOutcome) {
                 textAlign = TextAlign.Center
             )
         }
+    }
+}
+
+@Composable
+private fun SlotSymbolGlyph(symbol: SlotSymbol, size: androidx.compose.ui.unit.Dp) {
+    when (symbol) {
+        SlotSymbol.STAR -> GoldStarTreasureEmblem(size = size)
+        SlotSymbol.KEY -> OrnatePondKeyEmblem(size = size)
+        SlotSymbol.STAMP -> FrogStampSealEmblem(size = size)
+        SlotSymbol.SPLASH -> WaterSplashEmblem(size = size)
     }
 }
 

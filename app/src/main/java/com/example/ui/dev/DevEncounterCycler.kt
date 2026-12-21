@@ -29,7 +29,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,12 +57,19 @@ import com.example.domain.gamification.TadpoleDashResult
 import com.example.domain.gamification.TadpoleWheelOutcome
 import com.example.domain.gamification.WorldEncounter
 import com.example.domain.gamification.WorldEncounterEngine
+import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.ui.components.CroakChorusEncounterOverlay
 import com.example.ui.components.FlyFrenzyEncounterOverlay
 import com.example.ui.components.FrogBirthdayOverlay
 import com.example.ui.components.FrogRewardUnlockedOverlay
 import com.example.ui.components.FrogspawnDefenceEncounterOverlay
+import com.example.ui.components.LocalActivePondBiome
+import com.example.ui.components.LocalMiniGameFrog
+import com.example.ui.components.LocalMiniGameSounds
+import com.example.ui.components.LocalReducedMotion
 import com.example.ui.components.LuckyLilyPadEncounterOverlay
+import com.example.ui.components.MiniGameFrogContext
+import com.example.ui.components.MiniGameSoundHooks
 import com.example.ui.components.PendingFoodUnlockReveal
 import com.example.ui.components.PendingFrogRewardReveal
 import com.example.ui.components.PendingPetReveal
@@ -74,6 +83,7 @@ import com.example.ui.components.StampBookAddAnimationOverlay
 import com.example.ui.components.TadpoleDashEncounterOverlay
 import com.example.ui.components.TadpoleWheelEncounterOverlay
 import com.example.ui.components.TreasureChestEncounterOverlay
+import com.example.ui.components.rememberSystemReducedMotion
 import com.example.ui.theme.BerryPlum
 import com.example.ui.theme.BerryPlumOnSoft
 import com.example.ui.theme.BerryPlumSoft
@@ -498,6 +508,37 @@ fun DevEncounterCyclerHost(
         }
 
         // Exact production encounter overlay hosted inside a clipped sandbox viewport
+        val qaBiome = remember(state.encounter) {
+            val seasonalEvent = (state.encounter as? WorldEncounter.SeasonalSurprise)?.season
+            if (seasonalEvent != null) {
+                PondCollectibleCatalog.biomes.firstOrNull { it.seasonalEvent == seasonalEvent }
+                    ?: PondCollectibleCatalog.biomes.first()
+            } else {
+                PondCollectibleCatalog.biomes.first()
+            }
+        }
+        val qaFrogCtx = remember {
+            MiniGameFrogContext(
+                appearance = FrogAppearance.starterPresets.first().second,
+                equippedAccessories = EquippedAccessories.EMPTY
+            )
+        }
+        val qaSounds = remember(onSlotReelTick, onChorusRoundClearSound, onLogBonkSound) {
+            MiniGameSoundHooks(
+                onUiTap = { onSlotReelTick() },
+                onHopSafe = { onChorusRoundClearSound(it) },
+                onHopSplash = { onLogBonkSound() },
+                onLilyFlip = { onSlotReelTick() },
+                onLilyWin = { onChorusRoundClearSound(1) },
+                onChestUnlock = { onChorusRoundClearSound(2) },
+                onChestLocked = { onLogBonkSound() },
+                onSeasonalOpen = { onChorusRoundClearSound(2) },
+                onSeasonalTap = { onSlotReelTick() },
+                onBalloonPop = { onChorusRoundClearSound(1) },
+                onCountdownTick = { isGo -> if (isGo) onChorusRoundClearSound(1) else onSlotReelTick() }
+            )
+        }
+        val reducedMotion = rememberSystemReducedMotion()
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -505,6 +546,12 @@ fun DevEncounterCyclerHost(
                 .clip(RoundedCornerShape(24.dp))
                 .testTag("dev_encounter_viewport")
         ) {
+            CompositionLocalProvider(
+                LocalActivePondBiome provides qaBiome,
+                LocalMiniGameFrog provides qaFrogCtx,
+                LocalMiniGameSounds provides qaSounds,
+                LocalReducedMotion provides reducedMotion
+            ) {
             val stampReveal = state.pendingStampReveal
             val petReveal = state.pendingPetReveal
             val foodReveal = state.pendingFoodUnlock
@@ -662,6 +709,7 @@ fun DevEncounterCyclerHost(
                         }
                     }
                 }
+            }
             }
             }
         }

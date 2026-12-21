@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -17,6 +18,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,6 +43,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Waves
@@ -86,6 +89,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.domain.gamification.PondBiome
 import com.example.domain.gamification.StreamObject
 import com.example.domain.gamification.StreamObjectType
 import com.example.domain.gamification.TadpoleDashEngine
@@ -95,12 +99,15 @@ import com.example.ui.theme.FrogGold
 import com.example.ui.theme.GentleCoral
 import com.example.ui.theme.GentleCoralOnSoft
 import com.example.ui.theme.InkCharcoal
+import com.example.ui.theme.SkyCerulean
 import com.example.ui.theme.SproutEmerald
 import com.example.ui.theme.SunnyAmber
 import com.example.ui.theme.SunnyAmberOnSoft
 import com.example.ui.theme.SunnyAmberSoft
+import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -108,7 +115,9 @@ import kotlin.math.sin
 
 private enum class TadpoleDashPhase {
     READY,
+    COUNTDOWN,
     PLAYING,
+    PAUSED,
     FINISHED
 }
 
@@ -117,16 +126,30 @@ private data class TadpolePopup(
     val lane: Int,
     val label: String,
     val isBonk: Boolean,
+    val isPowerUp: Boolean = false,
     val ageSec: Float = 0f,
-    val durationSec: Float = 0.65f
+    val durationSec: Float = 0.68f
 )
 
 private data class StreamBurstEffect(
     val lane: Int,
     val isBonk: Boolean,
+    val isShield: Boolean = false,
     val ageSec: Float = 0f,
     val durationSec: Float = 0.42f
 )
+
+private class TadpoleDashSimState {
+    var objects: List<StreamObject> = TadpoleDashEngine.createInitialObjects()
+    var nextObjId: Int = 3
+    var popups: List<TadpolePopup> = emptyList()
+    var bursts: List<StreamBurstEffect> = emptyList()
+    var nextPopupId: Int = 1
+    var flowOffset: Float = 0f
+    var spawnAccum: Float = 0.25f
+    var hitstopSec: Float = 0f
+    var shakeSec: Float = 0f
+}
 
 private val StreamTeal = Color(0xFF009688)
 private val StreamTealSoft = Color(0xFFD8F5F0)
@@ -134,8 +157,10 @@ private val StreamTealOnSoft = Color(0xFF06544D)
 
 /**
  * Interactive 3-lane Tadpole Dash mini-game!
- * Guide a speedy tadpole down an accelerating emerald stream, tapping lanes (or Left/Centre/Right buttons)
- * to collect Dewdrop Pearls (2★), Lotus Blooms (3★), and Dragonfly Gems (6★) while dodging Mossy Logs.
+ * Features real combo multiplier math (#1), swipe steering + camera shake/hitstop + clean-run bonus (#14),
+ * Bubble Shield & Lily Whirlpool pickups (#15), biome backdrop (#31), custom frog badge (#30),
+ * 3-2-1-GO countdown (#9), pause/auto-pause (#8), medal banner (#32), hoisted Paths (#34),
+ * reduced recomposition (#35), and responsive tablet sizing (#36).
  */
 @Composable
 fun TadpoleDashEncounterOverlay(
@@ -146,33 +171,44 @@ fun TadpoleDashEncounterOverlay(
     onContinue: () -> Unit
 ) {
     val haptics = rememberFroggyHaptics()
+    val soundHooks = LocalMiniGameSounds.current
+    val activeBiome = LocalActivePondBiome.current
+    val reducedMotion = LocalReducedMotion.current
+    val frogCtx = LocalMiniGameFrog.current
+
     var phase by remember {
         mutableStateOf(if (encounter.isFinished) TadpoleDashPhase.FINISHED else TadpoleDashPhase.READY)
     }
+    var countdownValue by remember { mutableIntStateOf(3) }
     var remainingSec by remember { mutableFloatStateOf(TadpoleDashEngine.ROUND_DURATION_SECONDS) }
     var tadpoleLane by remember { mutableIntStateOf(1) }
-    var objects by remember { mutableStateOf(TadpoleDashEngine.createInitialObjects()) }
-    var nextObjId by remember { mutableIntStateOf(3) }
     var collectedByType by remember { mutableStateOf(encounter.collectedByType) }
-    var liveStars by remember { mutableIntStateOf(encounter.starsEarned) }
+    var liveEarnedStars by remember { mutableIntStateOf(encounter.starsEarned) }
+    var liveMultBonusStars by remember { mutableIntStateOf(0) }
     var liveGems by remember { mutableIntStateOf(encounter.gemsCollected) }
     var hazardsDodged by remember { mutableIntStateOf(encounter.hazardsDodged) }
     var hitsTaken by remember { mutableIntStateOf(0) }
     var currentCombo by remember { mutableIntStateOf(0) }
     var bestCombo by remember { mutableIntStateOf(encounter.bestCombo) }
     var invulnRemainingSec by remember { mutableFloatStateOf(0f) }
-    var popups by remember { mutableStateOf<List<TadpolePopup>>(emptyList()) }
-    var bursts by remember { mutableStateOf<List<StreamBurstEffect>>(emptyList()) }
-    var nextPopupId by remember { mutableIntStateOf(1) }
+    var shieldRemainingSec by remember { mutableFloatStateOf(0f) }
+    var boostRemainingSec by remember { mutableFloatStateOf(0f) }
     var hasReportedFinish by remember { mutableStateOf(encounter.isFinished) }
+    var frameTick by remember { mutableIntStateOf(0) }
+    var popupTick by remember { mutableIntStateOf(0) }
+
+    val sim = remember { TadpoleDashSimState() }
+
+    // Hoisted reusable Path objects (#34)
+    val diamondPath = remember { Path() }
+    val finPath = remember { Path() }
+    val tailPath = remember { Path() }
 
     val smoothTadpoleX by animateFloatAsState(
         targetValue = TadpoleDashEngine.laneCenterX(tadpoleLane),
         animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
         label = "tadpole_lane_x"
     )
-
-    var flowOffset by remember { mutableFloatStateOf(0f) }
 
     val ambient = rememberInfiniteTransition(label = "tadpole_stream_ambient")
     val idleFlowOffset by ambient.animateFloat(
@@ -188,6 +224,14 @@ fun TadpoleDashEncounterOverlay(
         label = "tadpole_tail"
     )
 
+    MiniGameLifecycleAutoPause(enabled = phase == TadpoleDashPhase.PLAYING) {
+        phase = TadpoleDashPhase.PAUSED
+    }
+
+    BackHandler(enabled = phase == TadpoleDashPhase.PLAYING || phase == TadpoleDashPhase.PAUSED) {
+        phase = if (phase == TadpoleDashPhase.PLAYING) TadpoleDashPhase.PAUSED else TadpoleDashPhase.PLAYING
+    }
+
     LaunchedEffect(encounter.isFinished) {
         if (encounter.isFinished) {
             phase = TadpoleDashPhase.FINISHED
@@ -195,10 +239,21 @@ fun TadpoleDashEncounterOverlay(
         }
     }
 
+    // 3-2-1-GO countdown (#9)
+    LaunchedEffect(phase) {
+        if (phase != TadpoleDashPhase.COUNTDOWN) return@LaunchedEffect
+        for (tick in listOf(3, 2, 1, 0)) {
+            countdownValue = tick
+            soundHooks.onCountdownTick(tick == 0)
+            if (tick == 0) haptics.success() else haptics.tap()
+            delay(if (tick == 0) 420L else 540L)
+        }
+        phase = TadpoleDashPhase.PLAYING
+    }
+
     LaunchedEffect(phase) {
         if (phase != TadpoleDashPhase.PLAYING) return@LaunchedEffect
         var lastNanos = 0L
-        var spawnAccum = 0.25f
 
         while (phase == TadpoleDashPhase.PLAYING) {
             withFrameNanos { frameNanos ->
@@ -206,36 +261,47 @@ fun TadpoleDashEncounterOverlay(
                     lastNanos = frameNanos
                     return@withFrameNanos
                 }
-                val dt = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                val rawDt = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
                 lastNanos = frameNanos
 
-                val elapsed = (TadpoleDashEngine.ROUND_DURATION_SECONDS - remainingSec).coerceAtLeast(0f)
-                val liveStreamSpeed = TadpoleDashEngine.streamSpeedForElapsed(elapsed)
-                flowOffset = (flowOffset + dt * liveStreamSpeed * 2.15f) % 1f
-                if (invulnRemainingSec > 0f) {
-                    invulnRemainingSec = (invulnRemainingSec - dt).coerceAtLeast(0f)
+                // Brief impact hitstop & camera shake on mossy log bonks (#14)
+                if (sim.shakeSec > 0f) sim.shakeSec = (sim.shakeSec - rawDt).coerceAtLeast(0f)
+                if (sim.hitstopSec > 0f) {
+                    sim.hitstopSec = (sim.hitstopSec - rawDt).coerceAtLeast(0f)
+                    frameTick++
+                    return@withFrameNanos
                 }
+                val dt = rawDt
 
-                if (popups.isNotEmpty()) {
-                    popups = popups.mapNotNull { p ->
+                val elapsed = (TadpoleDashEngine.ROUND_DURATION_SECONDS - remainingSec).coerceAtLeast(0f)
+                val boostFactor = if (boostRemainingSec > 0f) 1.38f else 1f
+                val liveStreamSpeed = TadpoleDashEngine.streamSpeedForElapsed(elapsed) * boostFactor
+                sim.flowOffset = (sim.flowOffset + dt * liveStreamSpeed * 2.15f) % 1f
+                if (invulnRemainingSec > 0f) invulnRemainingSec = (invulnRemainingSec - dt).coerceAtLeast(0f)
+                if (shieldRemainingSec > 0f) shieldRemainingSec = (shieldRemainingSec - dt).coerceAtLeast(0f)
+                if (boostRemainingSec > 0f) boostRemainingSec = (boostRemainingSec - dt).coerceAtLeast(0f)
+
+                if (sim.popups.isNotEmpty()) {
+                    sim.popups = sim.popups.mapNotNull { p ->
                         val nextAge = p.ageSec + dt
                         if (nextAge >= p.durationSec) null else p.copy(ageSec = nextAge)
                     }
+                    popupTick++
                 }
-                if (bursts.isNotEmpty()) {
-                    bursts = bursts.mapNotNull { b ->
+                if (sim.bursts.isNotEmpty()) {
+                    sim.bursts = sim.bursts.mapNotNull { b ->
                         val nextAge = b.ageSec + dt
                         if (nextAge >= b.durationSec) null else b.copy(ageSec = nextAge)
                     }
                 }
 
-                spawnAccum += dt
-                val interval = TadpoleDashEngine.spawnIntervalForElapsed(elapsed)
-                var currentObjs = objects
-                if (spawnAccum >= interval && currentObjs.size < TadpoleDashEngine.MAX_ACTIVE_OBJECTS) {
-                    spawnAccum = 0f
+                sim.spawnAccum += dt
+                val interval = TadpoleDashEngine.spawnIntervalForElapsed(elapsed) / (if (boostRemainingSec > 0f) 1.2f else 1f)
+                var currentObjs = sim.objects
+                if (sim.spawnAccum >= interval && currentObjs.size < TadpoleDashEngine.MAX_ACTIVE_OBJECTS) {
+                    sim.spawnAccum = 0f
                     currentObjs = currentObjs + TadpoleDashEngine.spawnStreamObject(
-                        id = nextObjId++,
+                        id = sim.nextObjId++,
                         existingObjects = currentObjs
                     )
                 }
@@ -245,9 +311,11 @@ fun TadpoleDashEncounterOverlay(
                     tadpoleLane = tadpoleLane,
                     dtSec = dt,
                     elapsedSec = elapsed,
-                    isInvulnerable = invulnRemainingSec > 0f
+                    isInvulnerable = invulnRemainingSec > 0f,
+                    hasShield = shieldRemainingSec > 0f,
+                    speedBoostFactor = boostFactor
                 )
-                objects = step.objects
+                sim.objects = step.objects
                 hazardsDodged += step.hazardsDodged
 
                 if (step.collected.isNotEmpty()) {
@@ -256,49 +324,97 @@ fun TadpoleDashEncounterOverlay(
                         val prev = nextMap[item.type] ?: 0
                         nextMap = nextMap + (item.type to (prev + 1))
                         liveGems += 1
-                        liveStars += item.type.starValue
                         currentCombo += 1
                         if (currentCombo > bestCombo) bestCombo = currentCombo
-                        popups = popups + TadpolePopup(
-                            id = nextPopupId++,
+
+                        // Real combo multiplier applied (#1)!
+                        val earned = TadpoleDashEngine.earnedStarsForPickup(item.type, currentCombo)
+                        val multBonus = (earned - item.type.starValue).coerceAtLeast(0)
+                        liveEarnedStars += earned
+                        liveMultBonusStars += multBonus
+
+                        val mult = TadpoleDashEngine.comboMultiplierFor(currentCombo)
+                        val label = when {
+                            item.type.isShieldPickup -> "SHIELD! +${earned}★"
+                            item.type.isBoostPickup -> "BOOST! +${earned}★"
+                            mult > 1 -> "+${earned}★ (${mult}x!)"
+                            else -> "+${earned} ★"
+                        }
+                        if (item.type.isShieldPickup) {
+                            shieldRemainingSec = TadpoleDashEngine.SHIELD_DURATION_SEC
+                            haptics.success()
+                        } else if (item.type.isBoostPickup) {
+                            boostRemainingSec = TadpoleDashEngine.BOOST_DURATION_SEC
+                            haptics.success()
+                        } else {
+                            haptics.tap()
+                        }
+
+                        sim.popups = sim.popups + TadpolePopup(
+                            id = sim.nextPopupId++,
                             lane = item.lane,
-                            label = "+${item.type.starValue} ★",
-                            isBonk = false
+                            label = label,
+                            isBonk = false,
+                            isPowerUp = item.type.isShieldPickup || item.type.isBoostPickup
                         )
-                        bursts = bursts + StreamBurstEffect(lane = item.lane, isBonk = false)
-                        onGemCollectedSound(item.type.starValue)
-                        haptics.tap()
+                        sim.bursts = sim.bursts + StreamBurstEffect(
+                            lane = item.lane,
+                            isBonk = false,
+                            isShield = item.type.isShieldPickup
+                        )
+                        onGemCollectedSound(earned)
+                        popupTick++
                     }
                     collectedByType = nextMap
                 }
 
-                if (step.hitHazard) {
+                if (step.absorbedByShield) {
+                    shieldRemainingSec = 0f
+                    invulnRemainingSec = 0.65f
+                    sim.popups = sim.popups + TadpolePopup(
+                        id = sim.nextPopupId++,
+                        lane = tadpoleLane,
+                        label = "SAVED!",
+                        isBonk = false,
+                        isPowerUp = true
+                    )
+                    sim.bursts = sim.bursts + StreamBurstEffect(lane = tadpoleLane, isBonk = false, isShield = true)
+                    soundHooks.onLilyWin()
+                    haptics.success()
+                    popupTick++
+                } else if (step.hitHazard) {
                     hitsTaken += 1
                     currentCombo = 0
                     invulnRemainingSec = TadpoleDashEngine.INVULNERABLE_DURATION_SEC
-                    popups = popups + TadpolePopup(
-                        id = nextPopupId++,
+                    sim.hitstopSec = 0.065f
+                    sim.shakeSec = 0.28f
+                    sim.popups = sim.popups + TadpolePopup(
+                        id = sim.nextPopupId++,
                         lane = tadpoleLane,
                         label = "SPLASH!",
                         isBonk = true
                     )
-                    bursts = bursts + StreamBurstEffect(lane = tadpoleLane, isBonk = true)
+                    sim.bursts = sim.bursts + StreamBurstEffect(lane = tadpoleLane, isBonk = true)
                     onLogBonkSound()
                     haptics.errorBump()
+                    popupTick++
                 }
+                frameTick++
 
                 val nextRemaining = (remainingSec - dt).coerceAtLeast(0f)
                 remainingSec = nextRemaining
                 if (nextRemaining <= 0f) {
                     phase = TadpoleDashPhase.FINISHED
-                    objects = emptyList()
+                    sim.objects = emptyList()
                     if (!hasReportedFinish) {
                         hasReportedFinish = true
                         val result = TadpoleDashEngine.calculateResult(
                             collectedByType = collectedByType,
                             hazardsDodged = hazardsDodged,
                             hitsTaken = hitsTaken,
-                            bestCombo = bestCombo
+                            bestCombo = bestCombo,
+                            comboMultiplierBonusStars = liveMultBonusStars,
+                            awardCleanRunBonus = true
                         )
                         onFinish(result)
                     }
@@ -309,17 +425,23 @@ fun TadpoleDashEncounterOverlay(
 
     val isUrgent = phase == TadpoleDashPhase.PLAYING && remainingSec <= 3.5f
     val elapsedForHud = (TadpoleDashEngine.ROUND_DURATION_SECONDS - remainingSec).coerceAtLeast(0f)
-    val liveSpeedMultiplier = TadpoleDashEngine.speedMultiplierForElapsed(elapsedForHud)
-    val activeFlowOffset = if (phase == TadpoleDashPhase.PLAYING) flowOffset else idleFlowOffset
+    val liveSpeedMultiplier = TadpoleDashEngine.speedMultiplierForElapsed(elapsedForHud) *
+        (if (boostRemainingSec > 0f) 1.38f else 1f)
     val liveComboBonus = TadpoleDashEngine.comboBonusStarsFor(bestCombo)
+    val cleanRunPreview = if (hitsTaken == 0 && (liveGems > 0 || hazardsDodged > 0)) TadpoleDashEngine.CLEAN_RUN_BONUS_STARS else 0
     val finishedComboBonus = TadpoleDashEngine.comboBonusStarsFor(encounter.bestCombo)
-    val displayStars = if (encounter.isFinished) encounter.starsEarned else (liveStars + liveComboBonus)
+    val displayStars = if (encounter.isFinished) encounter.starsEarned else (liveEarnedStars + liveComboBonus + cleanRunPreview)
     val displayGems = if (encounter.isFinished) encounter.gemsCollected else liveGems
+    val displayDodged = if (encounter.isFinished) encounter.hazardsDodged else hazardsDodged
     val displayByType = if (encounter.isFinished) encounter.collectedByType else collectedByType
     val displayComboBonus = if (encounter.isFinished) finishedComboBonus else liveComboBonus
     val displayBest = maxOf(encounter.bestScore, displayStars)
     val timerFraction = (remainingSec / TadpoleDashEngine.ROUND_DURATION_SECONDS).coerceIn(0f, 1f)
     val secondsDisplay = ceil(remainingSec.toDouble()).toInt().coerceAtLeast(0)
+    val currentMult = TadpoleDashEngine.comboMultiplierFor(currentCombo)
+    val tadpoleTint = remember(frogCtx.appearance.color) {
+        Color(frogCtx.appearance.color.skinHex)
+    }
 
     Box(
         modifier = Modifier
@@ -329,253 +451,340 @@ fun TadpoleDashEncounterOverlay(
             .testTag("tadpole_dash_encounter_overlay"),
         contentAlignment = Alignment.Center
     ) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 440.dp)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            shape = RoundedCornerShape(32.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(3.dp, if (isUrgent) GentleCoral else StreamTeal),
-            elevation = CardDefaults.cardElevation(defaultElevation = 14.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 18.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = StreamTealSoft,
-                    border = BorderStroke(1.3.dp, StreamTeal)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Waves,
-                            contentDescription = null,
-                            tint = StreamTealOnSoft,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.tadpole_dash_badge),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = StreamTealOnSoft
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Text(
-                    text = stringResource(R.string.tadpole_dash_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Stream item legend chips
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    StreamLegendChip(StreamObjectType.DEWDROP_PEARL, "${StreamObjectType.DEWDROP_PEARL.starValue}★", Color(0xFFE0F7FA), Color(0xFF26C6DA), Modifier.weight(1f))
-                    StreamLegendChip(StreamObjectType.LOTUS_BLOOM, "${StreamObjectType.LOTUS_BLOOM.starValue}★", Color(0xFFFCE4EC), Color(0xFFEC407A), Modifier.weight(1f))
-                    StreamLegendChip(StreamObjectType.DRAGONFLY_GEM, "${StreamObjectType.DRAGONFLY_GEM.starValue}★", Color(0xFFFFF5D6), FrogGold, Modifier.weight(1f))
-                    StreamLegendChip(StreamObjectType.MOSSY_LOG, "Dodge", Color(0xFFEFEBE9), Color(0xFF795548), Modifier.weight(1f))
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Timer + Progress + Score HUD
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isUrgent) Color(0xFFFFECE9) else SunnyAmberSoft,
-                        border = BorderStroke(1.4.dp, if (isUrgent) GentleCoral else SunnyAmber),
-                        modifier = Modifier.testTag("tadpole_dash_timer_chip")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Timer,
-                                contentDescription = null,
-                                tint = if (isUrgent) GentleCoralOnSoft else SunnyAmberOnSoft,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "${secondsDisplay}s",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (isUrgent) GentleCoralOnSoft else SunnyAmberOnSoft
-                            )
-                        }
-                    }
-
-                    LinearProgressIndicator(
-                        progress = { timerFraction },
-                        color = if (isUrgent) GentleCoral else StreamTeal,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(10.dp)
-                            .clip(RoundedCornerShape(50))
-                    )
-
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFFFFF5D6),
-                        border = BorderStroke(1.4.dp, FrogGold),
-                        modifier = Modifier.testTag("tadpole_dash_score_chip")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Star,
-                                contentDescription = null,
-                                tint = SunnyAmberOnSoft,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "+$displayStars ★",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = SunnyAmberOnSoft
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Interactive 3-Lane Stream Arena
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color(0xFF07575B),
-                    border = BorderStroke(2.5.dp, Color(0xFF56E0D0).copy(alpha = 0.72f)),
+        MiniGameResponsiveShell(modifier = Modifier.fillMaxSize()) { arenaHeight, cardMaxWidth ->
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(260.dp)
-                        .testTag("tadpole_dash_arena")
+                        .widthIn(max = cardMaxWidth)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    shape = RoundedCornerShape(32.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(
+                        3.dp,
+                        when {
+                            boostRemainingSec > 0f -> FrogGold
+                            shieldRemainingSec > 0f -> SkyCerulean
+                            isUrgent -> GentleCoral
+                            else -> StreamTeal
+                        }
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 14.dp)
                 ) {
-                    BoxWithConstraints(
+                    Column(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(24.dp))
-                            .pointerInput(phase) {
-                                if (phase != TadpoleDashPhase.PLAYING) return@pointerInput
-                                awaitEachGesture {
-                                    val down = awaitFirstDown(requireUnconsumed = false)
-                                    val w = size.width.toFloat().coerceAtLeast(1f)
-                                    val normX = (down.position.x / w).coerceIn(0f, 1f)
-                                    tadpoleLane = TadpoleDashEngine.laneForTapX(normX)
-                                }
-                            }
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        val density = LocalDensity.current
-                        val arenaW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-                        val arenaH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
-                        val targetLaneX = TadpoleDashEngine.laneCenterX(tadpoleLane)
-                        val bankDeg = ((targetLaneX - smoothTadpoleX) * 68f).coerceIn(-22f, 22f)
-
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            drawRushingStreamBackdrop(
-                                flowOffset = activeFlowOffset,
-                                activeLane = tadpoleLane
-                            )
-
-                            for (obj in objects) {
-                                val cx = TadpoleDashEngine.laneCenterX(obj.lane) * size.width
-                                val cy = obj.y * size.height
-                                drawStreamObject(center = Offset(cx, cy), obj = obj)
-                            }
-
-                            // Collect sparkles & log-bonk splash rings
-                            for (b in bursts) {
-                                val p = (b.ageSec / b.durationSec).coerceIn(0f, 1f)
-                                val alpha = (1f - p).coerceIn(0f, 1f)
-                                val bc = Offset(
-                                    x = TadpoleDashEngine.laneCenterX(b.lane) * size.width,
-                                    y = TadpoleDashEngine.TADPOLE_Y * size.height
-                                )
-                                drawCircle(
-                                    color = (if (b.isBonk) GentleCoral else FrogGold).copy(alpha = alpha * 0.85f),
-                                    radius = (12f + p * 26f).dp.toPx(),
-                                    center = bc,
-                                    style = Stroke(width = 2.4.dp.toPx())
-                                )
-                                if (!b.isBonk) {
-                                    for (s in 0 until 6) {
-                                        val ang = s * (PI / 3.0) + p * 0.4
-                                        val dist = (10f + p * 24f).dp.toPx()
-                                        drawFourPointSparkle(
-                                            center = Offset(bc.x + (cos(ang) * dist).toFloat(), bc.y + (sin(ang) * dist).toFloat()),
-                                            r = (4.2f * alpha + 1.2f).dp.toPx(),
-                                            color = if (s % 2 == 0) FrogGold.copy(alpha = alpha) else Color.White.copy(alpha = alpha)
-                                        )
-                                    }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            MiniGameFrogPilotBadge(size = 38.dp)
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = StreamTealSoft,
+                                border = BorderStroke(1.3.dp, StreamTeal)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(Icons.Filled.Waves, contentDescription = null, tint = StreamTealOnSoft, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        text = stringResource(R.string.tadpole_dash_badge),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = StreamTealOnSoft
+                                    )
                                 }
                             }
-
-                            // Draw the player's swimming tadpole with smooth steering bank & glowing combo wake trail
-                            val isBlinking = invulnRemainingSec > 0f && ((invulnRemainingSec * 14f).toInt() % 2 == 0)
-                            drawSwimmingTadpole(
-                                center = Offset(smoothTadpoleX * size.width, TadpoleDashEngine.TADPOLE_Y * size.height),
-                                tailPhase = tailPhase,
-                                bankDeg = bankDeg,
-                                isHurtBlink = isBlinking,
-                                comboLevel = currentCombo
-                            )
+                            if (phase == TadpoleDashPhase.PLAYING) {
+                                MiniGamePauseButton(onClick = { phase = TadpoleDashPhase.PAUSED })
+                            } else {
+                                Spacer(modifier = Modifier.width(38.dp))
+                            }
                         }
 
-                        // Live Speed + Combo Streak pills in top-left of stream
-                        if (phase == TadpoleDashPhase.PLAYING && (liveSpeedMultiplier >= 1.15f || currentCombo >= 3)) {
-                            Row(
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .padding(10.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Text(
+                            text = stringResource(R.string.tadpole_dash_title),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            StreamLegendChip(StreamObjectType.DEWDROP_PEARL, "2★", Color(0xFFE0F7FA), Color(0xFF26C6DA), diamondPath, Modifier.weight(1f))
+                            StreamLegendChip(StreamObjectType.LOTUS_BLOOM, "3★", Color(0xFFFCE4EC), Color(0xFFEC407A), diamondPath, Modifier.weight(1f))
+                            StreamLegendChip(StreamObjectType.DRAGONFLY_GEM, "6★", Color(0xFFFFF5D6), FrogGold, diamondPath, Modifier.weight(1f))
+                            StreamLegendChip(StreamObjectType.BUBBLE_SHIELD, "Shield", Color(0xFFE0F2FE), SkyCerulean, diamondPath, Modifier.weight(1f))
+                            StreamLegendChip(StreamObjectType.MOSSY_LOG, "Dodge", Color(0xFFEFEBE9), Color(0xFF795548), diamondPath, Modifier.weight(1f))
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isUrgent) Color(0xFFFFECE9) else SunnyAmberSoft,
+                                border = BorderStroke(1.4.dp, if (isUrgent) GentleCoral else SunnyAmber),
+                                modifier = Modifier.testTag("tadpole_dash_timer_chip")
                             ) {
-                                if (liveSpeedMultiplier >= 1.15f) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Filled.Timer, contentDescription = null, tint = if (isUrgent) GentleCoralOnSoft else SunnyAmberOnSoft, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        text = "${secondsDisplay}s",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (isUrgent) GentleCoralOnSoft else SunnyAmberOnSoft
+                                    )
+                                }
+                            }
+
+                            LinearProgressIndicator(
+                                progress = { timerFraction },
+                                color = if (isUrgent) GentleCoral else StreamTeal,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(10.dp)
+                                    .clip(RoundedCornerShape(50))
+                            )
+
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xFFFFF5D6),
+                                border = BorderStroke(1.4.dp, FrogGold),
+                                modifier = Modifier.testTag("tadpole_dash_score_chip")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Filled.Star, contentDescription = null, tint = SunnyAmberOnSoft, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        text = "+$displayStars ★",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = SunnyAmberOnSoft
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        val shakeOffset = if (!reducedMotion && sim.shakeSec > 0f) {
+                            sin(sim.shakeSec * 55f) * 8f * (sim.shakeSec / 0.28f)
+                        } else 0f
+
+                        // Interactive 3-Lane Stream Arena (#14 swipe + #36 responsive height)
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = Color(0xFF07575B),
+                            border = BorderStroke(
+                                2.5.dp,
+                                when {
+                                    boostRemainingSec > 0f -> FrogGold
+                                    shieldRemainingSec > 0f -> SkyCerulean
+                                    else -> Color(activeBiome.accentHex).copy(alpha = 0.72f)
+                                }
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(arenaHeight)
+                                .graphicsLayer { translationX = shakeOffset }
+                                .testTag("tadpole_dash_arena")
+                        ) {
+                            BoxWithConstraints(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .pointerInput(phase) {
+                                        if (phase != TadpoleDashPhase.PLAYING) return@pointerInput
+                                        awaitEachGesture {
+                                            val down = awaitFirstDown(requireUnconsumed = false)
+                                            val startX = down.position.x
+                                            var totalDragX = 0f
+                                            var swiped = false
+                                            drag(down.id) { change ->
+                                                totalDragX += change.position.x - change.previousPosition.x
+                                                if (!swiped && abs(totalDragX) > 36f) {
+                                                    swiped = true
+                                                    val nextLane = (tadpoleLane + if (totalDragX > 0f) 1 else -1).coerceIn(0, 2)
+                                                    if (nextLane != tadpoleLane) {
+                                                        tadpoleLane = nextLane
+                                                        haptics.tap()
+                                                    }
+                                                }
+                                            }
+                                            if (!swiped) {
+                                                val w = size.width.toFloat().coerceAtLeast(1f)
+                                                val normX = (startX / w).coerceIn(0f, 1f)
+                                                val target = TadpoleDashEngine.laneForTapX(normX)
+                                                if (target != tadpoleLane) haptics.tap()
+                                                tadpoleLane = target
+                                            }
+                                        }
+                                    }
+                            ) {
+                                val density = LocalDensity.current
+                                val arenaW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+                                val arenaH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+                                val targetLaneX = TadpoleDashEngine.laneCenterX(tadpoleLane)
+                                val bankDeg = ((targetLaneX - smoothTadpoleX) * 68f).coerceIn(-22f, 22f)
+
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val _tick = frameTick
+                                    val activeFlow = if (phase == TadpoleDashPhase.PLAYING) sim.flowOffset else if (reducedMotion) 0f else idleFlowOffset
+                                    drawRushingStreamBackdrop(
+                                        flowOffset = activeFlow,
+                                        activeLane = tadpoleLane,
+                                        biome = activeBiome,
+                                        isBoosted = boostRemainingSec > 0f
+                                    )
+
+                                    for (obj in sim.objects) {
+                                        val cx = TadpoleDashEngine.laneCenterX(obj.lane) * size.width
+                                        val cy = obj.y * size.height
+                                        drawStreamObject(center = Offset(cx, cy), obj = obj, diamondPath = diamondPath)
+                                    }
+
+                                    for (b in sim.bursts) {
+                                        val p = (b.ageSec / b.durationSec).coerceIn(0f, 1f)
+                                        val alpha = (1f - p).coerceIn(0f, 1f)
+                                        val bc = Offset(
+                                            x = TadpoleDashEngine.laneCenterX(b.lane) * size.width,
+                                            y = TadpoleDashEngine.TADPOLE_Y * size.height
+                                        )
+                                        val ringColor = when {
+                                            b.isBonk -> GentleCoral
+                                            b.isShield -> SkyCerulean
+                                            else -> FrogGold
+                                        }
+                                        drawCircle(ringColor.copy(alpha = alpha * 0.85f), (12f + p * 26f).dp.toPx(), bc, style = Stroke(width = 2.4.dp.toPx()))
+                                    }
+
+                                    val isBlinking = invulnRemainingSec > 0f && ((invulnRemainingSec * 14f).toInt() % 2 == 0)
+                                    drawSwimmingTadpole(
+                                        center = Offset(smoothTadpoleX * size.width, TadpoleDashEngine.TADPOLE_Y * size.height),
+                                        tailPhase = if (reducedMotion) 0f else tailPhase,
+                                        bankDeg = bankDeg,
+                                        isHurtBlink = isBlinking,
+                                        comboLevel = currentCombo,
+                                        hasShield = shieldRemainingSec > 0f,
+                                        isBoosted = boostRemainingSec > 0f,
+                                        bodyTint = tadpoleTint,
+                                        finPath = finPath,
+                                        tailPath = tailPath
+                                    )
+                                    if (_tick < 0) Unit
+                                }
+
+                                // Top-left HUD pills: Speed / Shield / Boost / Multiplier Combo
+                                Column(
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    if (phase == TadpoleDashPhase.PLAYING && (liveSpeedMultiplier >= 1.15f || currentCombo >= 3)) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            if (liveSpeedMultiplier >= 1.15f) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    color = if (boostRemainingSec > 0f) FrogGold else if (liveSpeedMultiplier >= 1.65f) GentleCoral.copy(alpha = 0.90f) else Color(0xFF042422).copy(alpha = 0.78f),
+                                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.85f)),
+                                                    modifier = Modifier.testTag("tadpole_dash_speed_badge")
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                                    ) {
+                                                        Icon(Icons.Filled.Bolt, contentDescription = null, tint = if (boostRemainingSec > 0f) InkCharcoal else FrogGold, modifier = Modifier.size(12.dp))
+                                                        Text(
+                                                            text = "${String.format(Locale.US, "%.1f", liveSpeedMultiplier)}×",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            color = if (boostRemainingSec > 0f) InkCharcoal else Color.White
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            if (currentCombo >= 3) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    color = FrogGold.copy(alpha = 0.94f),
+                                                    border = BorderStroke(1.2.dp, Color(0xFFFFF8D6))
+                                                ) {
+                                                    Text(
+                                                        text = if (currentMult > 1) "${currentCombo}× • ${currentMult}x ★!" else "${currentCombo}× Streak",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        color = InkCharcoal,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (phase == TadpoleDashPhase.PLAYING && shieldRemainingSec > 0f) {
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = SkyCerulean.copy(alpha = 0.90f),
+                                            border = BorderStroke(1.dp, Color.White)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                            ) {
+                                                Icon(Icons.Filled.Shield, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                                Text(stringResource(R.string.mini_game_shield_active), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (displayBest > 0) {
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
-                                        color = if (liveSpeedMultiplier >= 1.65f) GentleCoral.copy(alpha = 0.90f) else Color(0xFF042422).copy(alpha = 0.78f),
-                                        border = BorderStroke(1.dp, if (liveSpeedMultiplier >= 1.65f) Color.White.copy(alpha = 0.85f) else SunnyAmber),
-                                        modifier = Modifier.testTag("tadpole_dash_speed_badge")
+                                        color = Color(0xFF042422).copy(alpha = 0.74f),
+                                        border = BorderStroke(1.dp, FrogGold.copy(alpha = 0.65f)),
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(10.dp)
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.Bolt,
-                                                contentDescription = null,
-                                                tint = if (liveSpeedMultiplier >= 1.65f) Color.White else FrogGold,
-                                                modifier = Modifier.size(12.dp)
-                                            )
+                                            Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = FrogGold, modifier = Modifier.size(13.dp))
                                             Text(
-                                                text = "${String.format(Locale.US, "%.1f", liveSpeedMultiplier)}×",
+                                                text = stringResource(R.string.mini_game_best_label, "$displayBest ★"),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = Color.White
@@ -583,323 +792,298 @@ fun TadpoleDashEncounterOverlay(
                                         }
                                     }
                                 }
-                                if (currentCombo >= 3) {
-                                    val mult = TadpoleDashEngine.comboMultiplierFor(currentCombo)
-                                    val bonusStars = TadpoleDashEngine.comboBonusStarsFor(currentCombo)
+
+                                if (popupTick >= 0) {
+                                    sim.popups.forEach { popup ->
+                                        val p = (popup.ageSec / popup.durationSec).coerceIn(0f, 1f)
+                                        val risePx = with(density) { (32.dp * p).toPx() }
+                                        val fadeAlpha = (1f - p * p).coerceIn(0f, 1f)
+                                        val popScale = if (p < 0.2f) 0.78f + (p / 0.2f) * 0.28f else 1.06f - p * 0.10f
+                                        val laneX = TadpoleDashEngine.laneCenterX(popup.lane) * arenaW
+                                        val halfPillW = with(density) { 36.dp.toPx() }
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = when {
+                                                popup.isBonk -> Color(0xFFFFECE9)
+                                                popup.isPowerUp -> Color(0xFFDDF5FF)
+                                                else -> Color(0xFFFFF5D6)
+                                            },
+                                            border = BorderStroke(
+                                                1.3.dp,
+                                                when {
+                                                    popup.isBonk -> GentleCoral
+                                                    popup.isPowerUp -> SkyCerulean
+                                                    else -> FrogGold
+                                                }
+                                            ),
+                                            shadowElevation = 3.dp,
+                                            modifier = Modifier
+                                                .offset {
+                                                    IntOffset(
+                                                        x = (laneX - halfPillW).roundToInt()
+                                                            .coerceIn(8, (arenaW - halfPillW * 2.1f).roundToInt().coerceAtLeast(8)),
+                                                        y = (TadpoleDashEngine.TADPOLE_Y * arenaH - with(density) { 30.dp.toPx() } - risePx).roundToInt().coerceAtLeast(6)
+                                                    )
+                                                }
+                                                .graphicsLayer {
+                                                    alpha = fadeAlpha
+                                                    scaleX = popScale
+                                                    scaleY = popScale
+                                                }
+                                        ) {
+                                            Text(
+                                                text = popup.label,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (popup.isBonk) GentleCoralOnSoft else InkCharcoal,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (phase == TadpoleDashPhase.READY) {
                                     Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = FrogGold.copy(alpha = 0.94f),
-                                        border = BorderStroke(1.2.dp, Color(0xFFFFF8D6))
+                                        shape = RoundedCornerShape(18.dp),
+                                        color = Color(0xFF042422).copy(alpha = 0.84f),
+                                        border = BorderStroke(1.5.dp, Color(0xFF7BE8E0)),
+                                        modifier = Modifier
+                                            .align(Alignment.TopCenter)
+                                            .padding(horizontal = 14.dp, vertical = 14.dp)
                                     ) {
                                         Text(
-                                            text = if (bonusStars > 0) "${currentCombo}× • +${bonusStars}★" else "${currentCombo}× (${mult}x)",
-                                            style = MaterialTheme.typography.labelSmall,
+                                            text = stringResource(R.string.tadpole_dash_intro_hint),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color.White,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                        )
+                                    }
+                                }
+
+                                if (phase == TadpoleDashPhase.COUNTDOWN) {
+                                    MiniGameCountdownOverlay(countdownValue = countdownValue)
+                                }
+                            }
+                        }
+
+                        if (phase == TadpoleDashPhase.PLAYING) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val labels = listOf(
+                                    stringResource(R.string.tadpole_dash_lane_left),
+                                    stringResource(R.string.tadpole_dash_lane_centre),
+                                    stringResource(R.string.tadpole_dash_lane_right)
+                                )
+                                labels.forEachIndexed { laneIdx, label ->
+                                    val selected = tadpoleLane == laneIdx
+                                    Button(
+                                        onClick = {
+                                            if (tadpoleLane != laneIdx) haptics.tap()
+                                            tadpoleLane = laneIdx
+                                        },
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = if (selected) StreamTeal else StreamTealSoft,
+                                            contentColor = if (selected) Color.White else StreamTealOnSoft
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("tadpole_lane_btn_$laneIdx")
+                                    ) {
+                                        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+                                    }
+                                }
+                            }
+                        }
+
+                        AnimatedVisibility(
+                            visible = phase == TadpoleDashPhase.FINISHED,
+                            enter = fadeIn(tween(240)) + scaleIn(spring(dampingRatio = 0.72f))
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = if (displayStars > 0) Color(0xFFFFF5D6) else Color(0xFFFFECE9),
+                                    border = BorderStroke(2.dp, if (displayStars > 0) FrogGold else GentleCoral),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("tadpole_dash_result_card")
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        if (encounter.isNewHighScore) {
+                                            NewHighScoreBadge(modifier = Modifier.testTag("tadpole_dash_new_high_badge"))
+                                        }
+                                        Text(
+                                            text = if (displayStars > 0) stringResource(R.string.tadpole_dash_time_up)
+                                            else stringResource(R.string.tadpole_dash_none_collected),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (displayStars > 0) SunnyAmberOnSoft else GentleCoralOnSoft,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Text(
+                                            text = "$displayGems treasures  •  ${stringResource(R.string.tadpole_dash_dodged, displayDodged)}  •  +$displayStars ★",
+                                            style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = InkCharcoal,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                            textAlign = TextAlign.Center
                                         )
-                                    }
-                                }
-                            }
-                        }
-
-                        // Best score pill in top-right of stream
-                        if (displayBest > 0) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF042422).copy(alpha = 0.74f),
-                                border = BorderStroke(1.dp, FrogGold.copy(alpha = 0.65f)),
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(10.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.EmojiEvents,
-                                        contentDescription = null,
-                                        tint = FrogGold,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.mini_game_best_label, "$displayBest ★"),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color.White
-                                    )
-                                }
-                            }
-                        }
-
-                        // Floating +Star / SPLASH popups with smooth whole-pill alpha & scale pop
-                        popups.forEach { popup ->
-                            val p = (popup.ageSec / popup.durationSec).coerceIn(0f, 1f)
-                            val risePx = with(density) { (32.dp * p).toPx() }
-                            val fadeAlpha = (1f - p * p).coerceIn(0f, 1f)
-                            val popScale = if (p < 0.2f) 0.78f + (p / 0.2f) * 0.28f else 1.06f - p * 0.10f
-                            val laneX = TadpoleDashEngine.laneCenterX(popup.lane) * arenaW
-                            val halfPillW = with(density) { 28.dp.toPx() }
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = if (popup.isBonk) Color(0xFFFFECE9) else Color(0xFFFFF5D6),
-                                border = BorderStroke(1.3.dp, if (popup.isBonk) GentleCoral else FrogGold),
-                                shadowElevation = 3.dp,
-                                modifier = Modifier
-                                    .offset {
-                                        IntOffset(
-                                            x = (laneX - halfPillW).roundToInt()
-                                                .coerceIn(8, (arenaW - halfPillW * 2.2f).roundToInt().coerceAtLeast(8)),
-                                            y = (TadpoleDashEngine.TADPOLE_Y * arenaH - with(density) { 30.dp.toPx() } - risePx).roundToInt().coerceAtLeast(6)
-                                        )
-                                    }
-                                    .graphicsLayer {
-                                        alpha = fadeAlpha
-                                        scaleX = popScale
-                                        scaleY = popScale
-                                    }
-                            ) {
-                                Text(
-                                    text = popup.label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (popup.isBonk) GentleCoralOnSoft else SunnyAmberOnSoft,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-
-                        if (phase == TadpoleDashPhase.READY) {
-                            Surface(
-                                shape = RoundedCornerShape(18.dp),
-                                color = Color(0xFF042422).copy(alpha = 0.84f),
-                                border = BorderStroke(1.5.dp, Color(0xFF7BE8E0)),
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .padding(horizontal = 14.dp, vertical = 14.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.tadpole_dash_intro_hint),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Accessible 3-lane steering buttons while playing
-                if (phase == TadpoleDashPhase.PLAYING) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val labels = listOf(
-                            stringResource(R.string.tadpole_dash_lane_left),
-                            stringResource(R.string.tadpole_dash_lane_centre),
-                            stringResource(R.string.tadpole_dash_lane_right)
-                        )
-                        labels.forEachIndexed { laneIdx, label ->
-                            val selected = tadpoleLane == laneIdx
-                            Button(
-                                onClick = { tadpoleLane = laneIdx },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (selected) StreamTeal else StreamTealSoft,
-                                    contentColor = if (selected) Color.White else StreamTealOnSoft
-                                ),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .testTag("tadpole_lane_btn_$laneIdx")
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Result summary card
-                AnimatedVisibility(
-                    visible = phase == TadpoleDashPhase.FINISHED,
-                    enter = fadeIn(tween(240)) + scaleIn(spring(dampingRatio = 0.72f))
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = if (displayStars > 0) Color(0xFFFFF5D6) else Color(0xFFFFECE9),
-                            border = BorderStroke(2.dp, if (displayStars > 0) FrogGold else GentleCoral),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("tadpole_dash_result_card")
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                if (encounter.isNewHighScore) {
-                                    NewHighScoreBadge(modifier = Modifier.testTag("tadpole_dash_new_high_badge"))
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                }
-                                Text(
-                                    text = if (displayStars > 0) {
-                                        stringResource(R.string.tadpole_dash_time_up)
-                                    } else {
-                                        stringResource(R.string.tadpole_dash_none_collected)
-                                    },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (displayStars > 0) SunnyAmberOnSoft else GentleCoralOnSoft,
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "$displayGems treasures  •  +$displayStars Gold Stars!",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = InkCharcoal,
-                                    textAlign = TextAlign.Center
-                                )
-                                if (displayComboBonus > 0) {
-                                    Spacer(modifier = Modifier.height(3.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = FrogGold.copy(alpha = 0.25f),
-                                        border = BorderStroke(1.dp, FrogGold)
-                                    ) {
-                                        Text(
-                                            text = "Combo Bonus: +$displayComboBonus ★ (Best ${if (encounter.isFinished) encounter.bestCombo else bestCombo}×)",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = SunnyAmberOnSoft,
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                        )
-                                    }
-                                }
-                                if (displayBest > 0) {
-                                    Spacer(modifier = Modifier.height(3.dp))
-                                    Text(
-                                        text = stringResource(R.string.mini_game_best_label, "$displayBest ★"),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = StreamTealOnSoft
-                                    )
-                                }
-                                if (displayByType.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        StreamObjectType.entries.filter { !it.isHazard }.forEach { type ->
-                                            val count = displayByType[type] ?: 0
-                                            if (count > 0) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            if (displayComboBonus > 0) {
                                                 Surface(
-                                                    shape = RoundedCornerShape(10.dp),
-                                                    color = Color.White.copy(alpha = 0.85f),
-                                                    border = BorderStroke(1.dp, SunnyAmber.copy(alpha = 0.6f))
+                                                    shape = RoundedCornerShape(50),
+                                                    color = FrogGold.copy(alpha = 0.25f),
+                                                    border = BorderStroke(1.dp, FrogGold)
                                                 ) {
                                                     Text(
-                                                        text = "${count}× ${type.shortName} (${type.starValue}★)",
+                                                        text = "Combo +${displayComboBonus}★",
                                                         style = MaterialTheme.typography.labelSmall,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = InkCharcoal,
-                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        color = SunnyAmberOnSoft,
+                                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                                    )
+                                                }
+                                            }
+                                            if (cleanRunPreview > 0 && !encounter.isFinished || (encounter.isFinished && hitsTaken == 0 && displayDodged > 0)) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(50),
+                                                    color = SproutEmerald.copy(alpha = 0.2f),
+                                                    border = BorderStroke(1.dp, SproutEmerald)
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(R.string.tadpole_dash_clean_run, TadpoleDashEngine.CLEAN_RUN_BONUS_STARS),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        color = StreamTealOnSoft,
+                                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                                     )
                                                 }
                                             }
                                         }
+                                        MiniGameMedalBanner(
+                                            score = displayStars,
+                                            previousBest = encounter.bestScore,
+                                            isNewHighScore = encounter.isNewHighScore,
+                                            unitSuffix = "★",
+                                            bronze = 14,
+                                            silver = 26,
+                                            gold = 40,
+                                            crown = 58
+                                        )
                                     }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        when (phase) {
+                            TadpoleDashPhase.READY -> {
+                                Button(
+                                    onClick = {
+                                        remainingSec = TadpoleDashEngine.ROUND_DURATION_SECONDS
+                                        tadpoleLane = 1
+                                        sim.objects = TadpoleDashEngine.createInitialObjects()
+                                        sim.nextObjId = 3
+                                        sim.popups = emptyList()
+                                        sim.bursts = emptyList()
+                                        sim.hitstopSec = 0f
+                                        sim.shakeSec = 0f
+                                        collectedByType = emptyMap()
+                                        liveEarnedStars = 0
+                                        liveMultBonusStars = 0
+                                        liveGems = 0
+                                        hazardsDodged = 0
+                                        hitsTaken = 0
+                                        currentCombo = 0
+                                        bestCombo = 0
+                                        invulnRemainingSec = 0f
+                                        shieldRemainingSec = 0f
+                                        boostRemainingSec = 0f
+                                        haptics.tap()
+                                        phase = TadpoleDashPhase.COUNTDOWN
+                                    },
+                                    shape = RoundedCornerShape(20.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = StreamTeal),
+                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 54.dp)
+                                        .testTag("tadpole_dash_start_button")
+                                ) {
+                                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(stringResource(R.string.tadpole_dash_start_cta), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                                }
+                            }
+                            TadpoleDashPhase.COUNTDOWN, TadpoleDashPhase.PLAYING, TadpoleDashPhase.PAUSED -> {
+                                Text(
+                                    text = stringResource(R.string.tadpole_dash_swipe_hint),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = StreamTeal,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                            TadpoleDashPhase.FINISHED -> {
+                                Button(
+                                    onClick = {
+                                        haptics.tap()
+                                        onContinue()
+                                    },
+                                    shape = RoundedCornerShape(20.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = SproutEmerald),
+                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 54.dp)
+                                        .testTag("tadpole_dash_continue_button")
+                                ) {
+                                    Text(stringResource(R.string.tadpole_dash_continue), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
                                 }
                             }
                         }
                     }
                 }
+            }
+        }
 
-                Spacer(modifier = Modifier.height(14.dp))
-
-                when (phase) {
-                    TadpoleDashPhase.READY -> {
-                        Button(
-                            onClick = {
-                                remainingSec = TadpoleDashEngine.ROUND_DURATION_SECONDS
-                                tadpoleLane = 1
-                                objects = TadpoleDashEngine.createInitialObjects()
-                                nextObjId = 3
-                                collectedByType = emptyMap()
-                                liveStars = 0
-                                liveGems = 0
-                                hazardsDodged = 0
-                                hitsTaken = 0
-                                currentCombo = 0
-                                bestCombo = 0
-                                invulnRemainingSec = 0f
-                                popups = emptyList()
-                                bursts = emptyList()
-                                phase = TadpoleDashPhase.PLAYING
-                            },
-                            shape = RoundedCornerShape(20.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = StreamTeal),
-                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 54.dp)
-                                .testTag("tadpole_dash_start_button")
-                        ) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.tadpole_dash_start_cta),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White
+        if (phase == TadpoleDashPhase.PAUSED) {
+            MiniGamePauseOverlay(
+                gameTitle = stringResource(R.string.tadpole_dash_title),
+                onResume = { phase = TadpoleDashPhase.PLAYING },
+                onFinishEarly = {
+                    phase = TadpoleDashPhase.FINISHED
+                    sim.objects = emptyList()
+                    if (!hasReportedFinish) {
+                        hasReportedFinish = true
+                        onFinish(
+                            TadpoleDashEngine.calculateResult(
+                                collectedByType = collectedByType,
+                                hazardsDodged = hazardsDodged,
+                                hitsTaken = hitsTaken,
+                                bestCombo = bestCombo,
+                                comboMultiplierBonusStars = liveMultBonusStars,
+                                awardCleanRunBonus = true
                             )
-                        }
-                    }
-                    TadpoleDashPhase.PLAYING -> {
-                        Text(
-                            text = "Tap any stream lane to dodge logs! ($displayGems collected)",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = StreamTeal,
-                            textAlign = TextAlign.Center
                         )
                     }
-                    TadpoleDashPhase.FINISHED -> {
-                        Button(
-                            onClick = onContinue,
-                            shape = RoundedCornerShape(20.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = SproutEmerald),
-                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 54.dp)
-                                .testTag("tadpole_dash_continue_button")
-                        ) {
-                            Text(
-                                text = stringResource(R.string.tadpole_dash_continue),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White
-                            )
-                        }
-                    }
                 }
-            }
+            )
         }
     }
 }
@@ -917,12 +1101,7 @@ internal fun NewHighScoreBadge(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Icon(
-                imageVector = Icons.Filled.EmojiEvents,
-                contentDescription = null,
-                tint = Color(0xFF5C3400),
-                modifier = Modifier.size(16.dp)
-            )
+            Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = Color(0xFF5C3400), modifier = Modifier.size(16.dp))
             Text(
                 text = stringResource(R.string.mini_game_new_high_score),
                 style = MaterialTheme.typography.labelMedium,
@@ -939,63 +1118,58 @@ private fun StreamLegendChip(
     tagText: String,
     bgColor: Color,
     borderColor: Color,
+    diamondPath: Path,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(11.dp),
+        shape = RoundedCornerShape(10.dp),
         color = bgColor,
-        border = BorderStroke(1.2.dp, borderColor),
+        border = BorderStroke(1.1.dp, borderColor),
         modifier = modifier
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 3.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            Canvas(modifier = Modifier.size(13.dp)) {
+            Canvas(modifier = Modifier.size(12.dp)) {
                 val c = Offset(size.width * 0.5f, size.height * 0.5f)
                 val r = size.minDimension * 0.42f
                 when (type) {
                     StreamObjectType.DEWDROP_PEARL -> {
                         drawCircle(Color(0xFFE0F7FA), r, c)
-                        drawCircle(Color(0xFF26C6DA), r, c, style = Stroke(1.3.dp.toPx()))
-                        drawCircle(Color.White, r * 0.35f, Offset(c.x - r * 0.25f, c.y - r * 0.25f))
+                        drawCircle(Color(0xFF26C6DA), r, c, style = Stroke(1.2.dp.toPx()))
                     }
                     StreamObjectType.LOTUS_BLOOM -> {
                         drawCircle(Color(0xFF279B5B), r * 1.05f, c)
                         drawCircle(Color(0xFFFF80AB), r * 0.72f, c)
-                        drawCircle(FrogGold, r * 0.35f, c)
                     }
                     StreamObjectType.DRAGONFLY_GEM -> {
-                        val d = Path().apply {
-                            moveTo(c.x, c.y - r)
-                            lineTo(c.x + r * 0.85f, c.y)
-                            lineTo(c.x, c.y + r)
-                            lineTo(c.x - r * 0.85f, c.y)
-                            close()
-                        }
-                        drawPath(d, FrogGold)
-                        drawPath(d, Color(0xFFB36B00), style = Stroke(1.dp.toPx()))
+                        diamondPath.reset()
+                        diamondPath.moveTo(c.x, c.y - r)
+                        diamondPath.lineTo(c.x + r * 0.85f, c.y)
+                        diamondPath.lineTo(c.x, c.y + r)
+                        diamondPath.lineTo(c.x - r * 0.85f, c.y)
+                        diamondPath.close()
+                        drawPath(diamondPath, FrogGold)
+                    }
+                    StreamObjectType.BUBBLE_SHIELD -> {
+                        drawCircle(SkyCerulean.copy(alpha = 0.45f), r, c)
+                        drawCircle(SkyCerulean, r, c, style = Stroke(1.4.dp.toPx()))
+                    }
+                    StreamObjectType.LILY_BOOST -> {
+                        drawCircle(FrogGold.copy(alpha = 0.55f), r, c)
+                        drawCircle(SunnyAmber, r * 0.6f, c, style = Stroke(1.4.dp.toPx()))
                     }
                     StreamObjectType.MOSSY_LOG -> {
-                        drawRoundRect(
-                            color = Color(0xFF6D4C41),
-                            topLeft = Offset(c.x - r, c.y - r * 0.55f),
-                            size = Size(r * 2f, r * 1.1f),
-                            cornerRadius = CornerRadius(3.dp.toPx())
-                        )
-                        drawOval(
-                            color = Color(0xFF66BB6A),
-                            topLeft = Offset(c.x - r * 0.6f, c.y - r * 0.65f),
-                            size = Size(r * 0.9f, r * 0.55f)
-                        )
+                        drawRoundRect(Color(0xFF6D4C41), Offset(c.x - r, c.y - r * 0.55f), Size(r * 2f, r * 1.1f), CornerRadius(3.dp.toPx()))
                     }
                 }
             }
-            Spacer(modifier = Modifier.width(3.dp))
+            Spacer(modifier = Modifier.width(2.dp))
             Text(
                 text = tagText,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
                 fontWeight = FontWeight.ExtraBold,
                 color = InkCharcoal,
                 maxLines = 1
@@ -1006,31 +1180,19 @@ private fun StreamLegendChip(
 
 private fun DrawScope.drawRushingStreamBackdrop(
     flowOffset: Float,
-    activeLane: Int
+    activeLane: Int,
+    biome: PondBiome,
+    isBoosted: Boolean
 ) {
-    // Rich rushing emerald-teal river gradient
     drawRect(
         brush = Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFF0E8890),
-                Color(0xFF0A616C),
-                Color(0xFF063A47)
-            )
+            colors = listOf(Color(biome.midBgHex), Color(biome.bottomBgHex))
         )
     )
-
-    // Subtle parallax underwater pebbles scrolling smoothly
-    for (p in 0..5) {
-        val px = size.width * (0.16f + (p * 0.14f) % 0.70f)
-        val py = (((p * 0.19f + flowOffset * 0.5f) % 1.15f) - 0.08f) * size.height
-        drawOval(
-            color = Color(0xFF042A33).copy(alpha = 0.25f),
-            topLeft = Offset(px - 8.dp.toPx(), py - 5.dp.toPx()),
-            size = Size(16.dp.toPx(), 10.dp.toPx())
-        )
+    if (isBoosted) {
+        drawRect(FrogGold.copy(alpha = 0.14f))
     }
 
-    // Lush mossy river banks on far left and right edges with scrolling foliage tufts & wildflowers
     val bankW = size.width * 0.062f
     drawRect(
         brush = Brush.horizontalGradient(listOf(Color(0xFF145E3B), Color(0xFF248C56)), 0f, bankW),
@@ -1042,75 +1204,36 @@ private fun DrawScope.drawRushingStreamBackdrop(
         topLeft = Offset(size.width - bankW, 0f),
         size = Size(bankW, size.height)
     )
-    // Shoreline foam edge
-    drawLine(Color(0xFFA6FAF0).copy(alpha = 0.35f), Offset(bankW, 0f), Offset(bankW, size.height), 1.8.dp.toPx())
-    drawLine(Color(0xFFA6FAF0).copy(alpha = 0.35f), Offset(size.width - bankW, 0f), Offset(size.width - bankW, size.height), 1.8.dp.toPx())
 
-    for (tuft in 0..5) {
-        val ty = (((tuft / 6f + flowOffset) % 1.18f) - 0.09f) * size.height
-        val tuftR = (7f + (tuft % 2) * 3f).dp.toPx()
-        // Left bank mossy tuft
-        drawCircle(Color(0xFF34B36E), tuftR, Offset(bankW * 0.45f, ty))
-        if (tuft % 2 == 0) {
-            drawCircle(Color(0xFFFFEB7F), 2.5.dp.toPx(), Offset(bankW * 0.50f, ty))
-        }
-        // Right bank mossy tuft
-        val rty = (((tuft / 6f + 0.08f + flowOffset) % 1.18f) - 0.09f) * size.height
-        drawCircle(Color(0xFF34B36E), tuftR, Offset(size.width - bankW * 0.45f, rty))
-        if (tuft % 2 == 1) {
-            drawCircle(Color(0xFFFF9EC4), 2.5.dp.toPx(), Offset(size.width - bankW * 0.50f, rty))
-        }
-    }
-
-    // Soft glowing highlight column for the active lane
     val laneWidth = (size.width - bankW * 2f) / 3f
     val activeLeft = bankW + activeLane * laneWidth
     drawRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFF7BE8E0).copy(alpha = 0.06f),
-                Color(0xFF7BE8E0).copy(alpha = 0.16f),
-                Color(0xFF7BE8E0).copy(alpha = 0.08f)
-            )
-        ),
+        color = Color(biome.accentHex).copy(alpha = 0.16f),
         topLeft = Offset(activeLeft, 0f),
         size = Size(laneWidth, size.height)
     )
 
-    // Lane divider water-current lines
     for (div in 1..2) {
         val x = bankW + div * laneWidth
         for (dash in 0..6) {
             val y = ((dash / 6f + flowOffset) % 1.15f - 0.08f) * size.height
-            drawLine(
-                color = Color(0xFF9DF6EE).copy(alpha = 0.28f),
-                start = Offset(x, y),
-                end = Offset(x, y + 20.dp.toPx()),
-                strokeWidth = 2.dp.toPx(),
-                cap = StrokeCap.Round
-            )
+            drawLine(Color(0xFF9DF6EE).copy(alpha = 0.28f), Offset(x, y), Offset(x, y + 20.dp.toPx()), 2.dp.toPx(), StrokeCap.Round)
         }
     }
 
-    // Animated rushing water foam streaks in each lane
     for (lane in 0..2) {
         val cx = TadpoleDashEngine.laneCenterX(lane) * size.width
         for (s in 0..2) {
             val y = (((s * 0.34f + lane * 0.17f + flowOffset) % 1.1f) - 0.05f) * size.height
-            drawLine(
-                color = Color.White.copy(alpha = 0.20f),
-                start = Offset(cx - 12.dp.toPx() + s * 10.dp.toPx(), y),
-                end = Offset(cx - 12.dp.toPx() + s * 10.dp.toPx(), y + 18.dp.toPx()),
-                strokeWidth = 2.dp.toPx(),
-                cap = StrokeCap.Round
-            )
+            drawLine(Color.White.copy(alpha = 0.22f), Offset(cx - 12.dp.toPx() + s * 10.dp.toPx(), y), Offset(cx - 12.dp.toPx() + s * 10.dp.toPx(), y + 18.dp.toPx()), 2.dp.toPx(), StrokeCap.Round)
         }
     }
 }
 
 private fun DrawScope.drawStreamObject(
     center: Offset,
-    obj: StreamObject
+    obj: StreamObject,
+    diamondPath: Path
 ) {
     val bob = sin(obj.wobblePhase) * 2.5.dp.toPx()
     val c = Offset(center.x + bob * 0.5f, center.y)
@@ -1118,149 +1241,58 @@ private fun DrawScope.drawStreamObject(
     when (obj.type) {
         StreamObjectType.DEWDROP_PEARL -> {
             val r = 13.5.dp.toPx()
-            drawCircle(
-                brush = Brush.radialGradient(listOf(Color(0xFF80DEEA).copy(alpha = 0.45f), Color.Transparent), c, r * 1.55f),
-                radius = r * 1.55f,
-                center = c
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color.White, Color(0xFFE0F7FA), Color(0xFF4DD0E1)),
-                    center = Offset(c.x - r * 0.25f, c.y - r * 0.28f),
-                    radius = r * 1.2f
-                ),
-                radius = r,
-                center = c
-            )
-            drawCircle(color = Color(0xFF00ACC1), radius = r, center = c, style = Stroke(1.8.dp.toPx()))
-            drawCircle(color = Color.White, radius = r * 0.28f, center = Offset(c.x - r * 0.32f, c.y - r * 0.32f))
+            drawCircle(brush = Brush.radialGradient(listOf(Color(0xFF80DEEA).copy(alpha = 0.45f), Color.Transparent), c, r * 1.55f), radius = r * 1.55f, center = c)
+            drawCircle(brush = Brush.radialGradient(listOf(Color.White, Color(0xFFE0F7FA), Color(0xFF4DD0E1)), Offset(c.x - r * 0.25f, c.y - r * 0.28f), r * 1.2f), radius = r, center = c)
+            drawCircle(Color(0xFF00ACC1), r, c, style = Stroke(1.8.dp.toPx()))
+            drawCircle(Color.White, r * 0.28f, Offset(c.x - r * 0.32f, c.y - r * 0.32f))
         }
         StreamObjectType.LOTUS_BLOOM -> {
             val r = 15.5.dp.toPx()
-            // Drop shadow + notched green lily pad backing
-            drawCircle(Color(0xFF04262E).copy(alpha = 0.35f), r * 1.18f, Offset(c.x + 1.5.dp.toPx(), c.y + 2.dp.toPx()))
-            drawCircle(
-                brush = Brush.radialGradient(listOf(Color(0xFF39C074), Color(0xFF1A7C4A)), c, r * 1.2f),
-                radius = r * 1.18f,
-                center = c
-            )
-            // Outer dark pink petals + inner bright pink petals
+            drawCircle(brush = Brush.radialGradient(listOf(Color(0xFF39C074), Color(0xFF1A7C4A)), c, r * 1.2f), radius = r * 1.18f, center = c)
             for (p in 0 until 6) {
                 val ang = p * (PI / 3.0) + obj.wobblePhase * 0.14
-                val px = c.x + (cos(ang) * r * 0.56f).toFloat()
-                val py = c.y + (sin(ang) * r * 0.56f).toFloat()
-                drawCircle(color = Color(0xFFF06292), radius = r * 0.44f, center = Offset(px, py))
-                val ipx = c.x + (cos(ang + 0.52) * r * 0.34f).toFloat()
-                val ipy = c.y + (sin(ang + 0.52) * r * 0.34f).toFloat()
-                drawCircle(color = Color(0xFFFFC1E3), radius = r * 0.32f, center = Offset(ipx, ipy))
+                drawCircle(Color(0xFFF06292), r * 0.44f, Offset(c.x + (cos(ang) * r * 0.56f).toFloat(), c.y + (sin(ang) * r * 0.56f).toFloat()))
             }
-            drawCircle(color = FrogGold, radius = r * 0.34f, center = c)
-            drawCircle(color = Color(0xFFFFF8D6), radius = r * 0.14f, center = Offset(c.x - r * 0.1f, c.y - r * 0.1f))
+            drawCircle(FrogGold, r * 0.34f, c)
         }
         StreamObjectType.DRAGONFLY_GEM -> {
             val r = 16.5.dp.toPx()
             val wingLift = sin(obj.wobblePhase * 3.5f) * 2.dp.toPx()
-            drawCircle(
-                brush = Brush.radialGradient(listOf(FrogGold.copy(alpha = 0.48f), Color.Transparent), c, r * 1.7f),
-                radius = r * 1.7f,
-                center = c
-            )
-            // Translucent shimmering dragonfly wings flanking the gem
-            drawOval(
-                color = Color(0xFFD6F9FF).copy(alpha = 0.72f),
-                topLeft = Offset(c.x - r * 1.45f, c.y - r * 0.35f + wingLift),
-                size = Size(r * 0.95f, r * 0.48f)
-            )
-            drawOval(
-                color = Color(0xFFD6F9FF).copy(alpha = 0.72f),
-                topLeft = Offset(c.x + r * 0.50f, c.y - r * 0.35f + wingLift),
-                size = Size(r * 0.95f, r * 0.48f)
-            )
-            // Faceted sparkling diamond gem
-            val diamond = Path().apply {
-                moveTo(c.x, c.y - r)
-                lineTo(c.x + r * 0.82f, c.y)
-                lineTo(c.x, c.y + r)
-                lineTo(c.x - r * 0.82f, c.y)
-                close()
-            }
-            drawPath(
-                path = diamond,
-                brush = Brush.verticalGradient(
-                    colors = listOf(Color(0xFFFFF5A8), FrogGold, Color(0xFFD97706)),
-                    startY = c.y - r,
-                    endY = c.y + r
-                )
-            )
-            drawPath(diamond, color = Color(0xFFFFF8D6), style = Stroke(1.8.dp.toPx()))
-            // Inner facet shine
+            drawOval(Color(0xFFD6F9FF).copy(alpha = 0.72f), Offset(c.x - r * 1.45f, c.y - r * 0.35f + wingLift), Size(r * 0.95f, r * 0.48f))
+            drawOval(Color(0xFFD6F9FF).copy(alpha = 0.72f), Offset(c.x + r * 0.50f, c.y - r * 0.35f + wingLift), Size(r * 0.95f, r * 0.48f))
+            diamondPath.reset()
+            diamondPath.moveTo(c.x, c.y - r)
+            diamondPath.lineTo(c.x + r * 0.82f, c.y)
+            diamondPath.lineTo(c.x, c.y + r)
+            diamondPath.lineTo(c.x - r * 0.82f, c.y)
+            diamondPath.close()
+            drawPath(diamondPath, Brush.verticalGradient(listOf(Color(0xFFFFF5A8), FrogGold, Color(0xFFD97706)), c.y - r, c.y + r))
+            drawPath(diamondPath, Color(0xFFFFF8D6), style = Stroke(1.8.dp.toPx()))
             drawFourPointSparkle(Offset(c.x - r * 0.25f, c.y - r * 0.35f), r * 0.34f, Color.White)
+        }
+        StreamObjectType.BUBBLE_SHIELD -> {
+            val r = 15.dp.toPx()
+            drawCircle(SkyCerulean.copy(alpha = 0.32f), r * 1.3f, c)
+            drawCircle(Color(0xFFE0F7FF).copy(alpha = 0.7f), r, c)
+            drawCircle(SkyCerulean, r, c, style = Stroke(2.4.dp.toPx()))
+            drawCircle(Color.White.copy(alpha = 0.85f), r * 0.28f, Offset(c.x - r * 0.32f, c.y - r * 0.32f))
+        }
+        StreamObjectType.LILY_BOOST -> {
+            val r = 16.dp.toPx()
+            drawCircle(FrogGold.copy(alpha = 0.35f), r * 1.35f, c)
+            drawCircle(SunnyAmber, r, c, style = Stroke(3.dp.toPx()))
+            drawCircle(Color(0xFFFFF8C4), r * 0.62f, c, style = Stroke(2.dp.toPx()))
+            drawFourPointSparkle(c, r * 0.45f, FrogGold)
         }
         StreamObjectType.MOSSY_LOG -> {
             val w = 54.dp.toPx()
             val h = 22.dp.toPx()
             val topLeft = Offset(c.x - w * 0.5f, c.y - h * 0.5f)
-            // Deep water drop shadow under floating log
-            drawRoundRect(
-                color = Color(0xFF031F26).copy(alpha = 0.44f),
-                topLeft = Offset(topLeft.x + 2.dp.toPx(), topLeft.y + 4.dp.toPx()),
-                size = Size(w, h),
-                cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx())
-            )
-            // Upstream whitewater foam curling around top edge of log
-            drawLine(
-                color = Color.White.copy(alpha = 0.55f),
-                start = Offset(topLeft.x + 6.dp.toPx(), topLeft.y - 2.dp.toPx()),
-                end = Offset(topLeft.x + w - 6.dp.toPx(), topLeft.y - 2.dp.toPx()),
-                strokeWidth = 2.6.dp.toPx(),
-                cap = StrokeCap.Round
-            )
-            // Rich 3D shaded warm brown log bark
-            drawRoundRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(Color(0xFF8D6E63), Color(0xFF6D4C41), Color(0xFF4E342E)),
-                    startY = topLeft.y,
-                    endY = topLeft.y + h
-                ),
-                topLeft = topLeft,
-                size = Size(w, h),
-                cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx())
-            )
-            // Bark grain grooves
-            drawLine(
-                color = Color(0xFF3E2723).copy(alpha = 0.55f),
-                start = Offset(topLeft.x + 8.dp.toPx(), c.y + 2.dp.toPx()),
-                end = Offset(topLeft.x + w * 0.62f, c.y + 2.dp.toPx()),
-                strokeWidth = 1.4.dp.toPx(),
-                cap = StrokeCap.Round
-            )
-            drawRoundRect(
-                color = Color(0xFF3E2723),
-                topLeft = topLeft,
-                size = Size(w, h),
-                cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx()),
-                style = Stroke(1.8.dp.toPx())
-            )
-            // Cut timber end ring with concentric growth ring
-            val endC = Offset(c.x + w * 0.37f, c.y)
-            drawCircle(color = Color(0xFFD7CCC8), radius = h * 0.36f, center = endC)
-            drawCircle(color = Color(0xFFA1887F), radius = h * 0.21f, center = endC, style = Stroke(1.2.dp.toPx()))
-            // Lush green moss cushions on top
-            drawOval(
-                color = Color(0xFF66BB6A),
-                topLeft = Offset(c.x - w * 0.36f, c.y - h * 0.46f),
-                size = Size(w * 0.36f, h * 0.48f)
-            )
-            drawOval(
-                color = Color(0xFFA5D6A7).copy(alpha = 0.6f),
-                topLeft = Offset(c.x - w * 0.30f, c.y - h * 0.38f),
-                size = Size(w * 0.18f, h * 0.22f)
-            )
-            drawOval(
-                color = Color(0xFF43A047),
-                topLeft = Offset(c.x + w * 0.02f, c.y - h * 0.34f),
-                size = Size(w * 0.24f, h * 0.36f)
-            )
+            drawRoundRect(Color(0xFF031F26).copy(alpha = 0.44f), Offset(topLeft.x + 2.dp.toPx(), topLeft.y + 4.dp.toPx()), Size(w, h), CornerRadius(10.dp.toPx()))
+            drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF8D6E63), Color(0xFF4E342E)), topLeft.y, topLeft.y + h), topLeft, Size(w, h), CornerRadius(10.dp.toPx()))
+            drawRoundRect(Color(0xFF3E2723), topLeft, Size(w, h), CornerRadius(10.dp.toPx()), style = Stroke(1.8.dp.toPx()))
+            drawOval(Color(0xFF66BB6A), Offset(c.x - w * 0.36f, c.y - h * 0.46f), Size(w * 0.36f, h * 0.48f))
+            drawCircle(Color(0xFFD7CCC8), h * 0.36f, Offset(c.x + w * 0.37f, c.y))
         }
     }
 }
@@ -1270,137 +1302,63 @@ private fun DrawScope.drawSwimmingTadpole(
     tailPhase: Float,
     bankDeg: Float,
     isHurtBlink: Boolean,
-    comboLevel: Int = 0
+    comboLevel: Int,
+    hasShield: Boolean,
+    isBoosted: Boolean,
+    bodyTint: Color,
+    finPath: Path,
+    tailPath: Path
 ) {
     val alpha = if (isHurtBlink) 0.45f else 1f
     val r = 16.5.dp.toPx()
     val tailWag = sin(tailPhase) * 9.dp.toPx()
 
-    // Glowing golden wake trail when on a 3+ treasure combo!
-    if (comboLevel >= 3) {
-        val wakeIntensity = (comboLevel / 8f).coerceIn(0.45f, 1f)
-        val wakeColor = if (comboLevel >= 8) Color(0xFFFFF0A8) else FrogGold
-        val wakeH = r * (3.2f + wakeIntensity * 1.4f)
+    if (comboLevel >= 3 || isBoosted) {
+        val wakeColor = if (isBoosted) Color(0xFFFFF0A8) else FrogGold
         drawOval(
-            brush = Brush.verticalGradient(
-                colors = listOf(wakeColor.copy(alpha = 0.52f * wakeIntensity * alpha), Color.Transparent),
-                startY = center.y + r * 0.4f,
-                endY = center.y + wakeH
-            ),
+            brush = Brush.verticalGradient(listOf(wakeColor.copy(alpha = 0.50f * alpha), Color.Transparent), center.y + r * 0.4f, center.y + r * 3.8f),
             topLeft = Offset(center.x - r * 0.95f, center.y + r * 0.3f),
-            size = Size(r * 1.9f, wakeH)
+            size = Size(r * 1.9f, r * 3.6f)
         )
-        for (i in 1..3) {
-            val sparkY = center.y + r * (1.2f + i * 0.72f)
-            val sparkX = center.x + sin(tailPhase + i * 1.4f) * (r * 0.65f)
-            drawFourPointSparkle(
-                center = Offset(sparkX, sparkY),
-                r = (3.6f - i * 0.6f).dp.toPx(),
-                color = wakeColor.copy(alpha = (0.9f - i * 0.22f) * alpha)
-            )
-        }
     }
 
-    // Soft glowing water halo
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                (if (comboLevel >= 3) FrogGold else Color(0xFF80F5E6)).copy(alpha = (if (comboLevel >= 3) 0.42f else 0.34f) * alpha),
-                Color.Transparent
-            ),
-            center = center,
-            radius = r * 1.75f
-        ),
-        radius = r * 1.75f,
-        center = center
-    )
+    if (hasShield) {
+        drawCircle(SkyCerulean.copy(alpha = 0.24f), r * 1.8f, center)
+        drawCircle(Color(0xFF8BE2FF), r * 1.8f, center, style = Stroke(width = 2.6.dp.toPx()))
+    }
 
     rotate(degrees = bankDeg, pivot = center) {
-        // Trailing swim bubbles behind tail
-        val b1Offset = ((tailPhase / (2f * PI.toFloat())) % 1f)
-        drawCircle(
-            color = Color(0xFFCFFAF4).copy(alpha = (1f - b1Offset) * 0.55f * alpha),
-            radius = 2.6.dp.toPx(),
-            center = Offset(center.x + tailWag * 0.5f, center.y + r * (1.8f + b1Offset * 1.1f))
-        )
-        drawCircle(
-            color = Color.White.copy(alpha = (1f - b1Offset) * 0.45f * alpha),
-            radius = 1.8.dp.toPx(),
-            center = Offset(center.x - tailWag * 0.3f, center.y + r * (2.2f + b1Offset * 0.9f))
-        )
+        finPath.reset()
+        finPath.moveTo(center.x - r * 0.44f, center.y + r * 0.55f)
+        finPath.quadraticTo(center.x + tailWag * 0.7f - r * 0.14f, center.y + r * 1.45f, center.x + tailWag, center.y + r * 2.30f)
+        finPath.quadraticTo(center.x + tailWag * 0.5f + r * 0.34f, center.y + r * 1.45f, center.x + r * 0.44f, center.y + r * 0.55f)
+        finPath.close()
+        drawPath(finPath, color = bodyTint.copy(alpha = 0.42f * alpha))
 
-        // Translucent outer tail fin membrane
-        val finPath = Path().apply {
-            moveTo(center.x - r * 0.44f, center.y + r * 0.55f)
-            quadraticTo(
-                center.x + tailWag * 0.7f - r * 0.14f,
-                center.y + r * 1.45f,
-                center.x + tailWag,
-                center.y + r * 2.30f
-            )
-            quadraticTo(
-                center.x + tailWag * 0.5f + r * 0.34f,
-                center.y + r * 1.45f,
-                center.x + r * 0.44f,
-                center.y + r * 0.55f
-            )
-            close()
-        }
-        drawPath(finPath, color = Color(0xFF7CF7B5).copy(alpha = 0.42f * alpha))
+        tailPath.reset()
+        tailPath.moveTo(center.x - r * 0.30f, center.y + r * 0.55f)
+        tailPath.quadraticTo(center.x + tailWag * 0.6f, center.y + r * 1.35f, center.x + tailWag, center.y + r * 2.12f)
+        tailPath.quadraticTo(center.x + tailWag * 0.4f + r * 0.22f, center.y + r * 1.35f, center.x + r * 0.30f, center.y + r * 0.55f)
+        tailPath.close()
+        drawPath(tailPath, color = bodyTint.copy(alpha = alpha))
 
-        // Wiggling emerald tadpole tail streaming downward
-        val tailPath = Path().apply {
-            moveTo(center.x - r * 0.30f, center.y + r * 0.55f)
-            quadraticTo(
-                center.x + tailWag * 0.6f,
-                center.y + r * 1.35f,
-                center.x + tailWag,
-                center.y + r * 2.12f
-            )
-            quadraticTo(
-                center.x + tailWag * 0.4f + r * 0.22f,
-                center.y + r * 1.35f,
-                center.x + r * 0.30f,
-                center.y + r * 0.55f
-            )
-            close()
-        }
-        drawPath(tailPath, color = Color(0xFF2ED47A).copy(alpha = alpha))
-
-        // Plump glossy 3D emerald tadpole body
         drawOval(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFF4BE08E).copy(alpha = alpha), Color(0xFF169859).copy(alpha = alpha), Color(0xFF0B5C35).copy(alpha = alpha)),
-                center = Offset(center.x - r * 0.25f, center.y - r * 0.30f),
-                radius = r * 1.35f
+                listOf(bodyTint.copy(alpha = alpha), Color(0xFF0B5C35).copy(alpha = alpha)),
+                Offset(center.x - r * 0.25f, center.y - r * 0.30f),
+                r * 1.35f
             ),
             topLeft = Offset(center.x - r * 0.88f, center.y - r * 0.96f),
             size = Size(r * 1.76f, r * 1.90f)
         )
-        drawOval(
-            color = Color(0xFF0A472A).copy(alpha = 0.72f * alpha),
-            topLeft = Offset(center.x - r * 0.88f, center.y - r * 0.96f),
-            size = Size(r * 1.76f, r * 1.90f),
-            style = Stroke(1.6.dp.toPx())
-        )
-        drawOval(
-            color = Color(0xFFA7F3D0).copy(alpha = 0.48f * alpha),
-            topLeft = Offset(center.x - r * 0.50f, center.y - r * 0.74f),
-            size = Size(r * 0.80f, r * 0.52f)
-        )
+        drawOval(Color(0xFF0A472A).copy(alpha = 0.72f * alpha), Offset(center.x - r * 0.88f, center.y - r * 0.96f), Size(r * 1.76f, r * 1.90f), style = Stroke(1.6.dp.toPx()))
+        drawOval(Color.White.copy(alpha = 0.42f * alpha), Offset(center.x - r * 0.50f, center.y - r * 0.74f), Size(r * 0.80f, r * 0.52f))
 
-        // Cute rosy cheeks
-        drawCircle(Color(0xFFFF85A2).copy(alpha = 0.55f * alpha), r * 0.16f, Offset(center.x - r * 0.56f, center.y - r * 0.08f))
-        drawCircle(Color(0xFFFF85A2).copy(alpha = 0.55f * alpha), r * 0.16f, Offset(center.x + r * 0.56f, center.y - r * 0.08f))
-
-        // Bright cartoon eyes pointing upstream with glossy catchlights
         val eyeY = center.y - r * 0.36f
         val eyeOffsetX = r * 0.36f
         drawCircle(Color.White.copy(alpha = alpha), r * 0.29f, Offset(center.x - eyeOffsetX, eyeY))
         drawCircle(Color.White.copy(alpha = alpha), r * 0.29f, Offset(center.x + eyeOffsetX, eyeY))
         drawCircle(InkCharcoal.copy(alpha = alpha), r * 0.15f, Offset(center.x - eyeOffsetX, eyeY - r * 0.06f))
         drawCircle(InkCharcoal.copy(alpha = alpha), r * 0.15f, Offset(center.x + eyeOffsetX, eyeY - r * 0.06f))
-        drawCircle(Color.White.copy(alpha = alpha), r * 0.06f, Offset(center.x - eyeOffsetX - r * 0.05f, eyeY - r * 0.12f))
-        drawCircle(Color.White.copy(alpha = alpha), r * 0.06f, Offset(center.x + eyeOffsetX - r * 0.05f, eyeY - r * 0.12f))
     }
 }

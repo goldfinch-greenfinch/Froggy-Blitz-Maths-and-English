@@ -15,12 +15,14 @@ enum class FlyType(
     val spawnWeight: Int,
     val minSpeedPerSec: Float,
     val maxSpeedPerSec: Float,
-    val visualRadiusDp: Float
+    val visualRadiusDp: Float,
+    val isSlowMoPowerUp: Boolean = false,
+    val isHazardDecoy: Boolean = false
 ) {
     POND_FLY(
         displayName = "Black Pond Fly",
         starValue = 2,
-        spawnWeight = 56,
+        spawnWeight = 50,
         minSpeedPerSec = 0.42f,
         maxSpeedPerSec = 0.58f,
         visualRadiusDp = 12f
@@ -28,7 +30,7 @@ enum class FlyType(
     STRIPE_HOVERFLY(
         displayName = "Zippy Hoverfly",
         starValue = 3,
-        spawnWeight = 31,
+        spawnWeight = 26,
         minSpeedPerSec = 0.58f,
         maxSpeedPerSec = 0.76f,
         visualRadiusDp = 13.5f
@@ -36,10 +38,28 @@ enum class FlyType(
     ROYAL_GOLD_FLY(
         displayName = "Golden Crown Fly",
         starValue = 6,
-        spawnWeight = 13,
+        spawnWeight = 11,
         minSpeedPerSec = 0.72f,
         maxSpeedPerSec = 0.92f,
         visualRadiusDp = 14.5f
+    ),
+    ICE_FLY(
+        displayName = "Frost Chill Fly",
+        starValue = 4,
+        spawnWeight = 7,
+        minSpeedPerSec = 0.50f,
+        maxSpeedPerSec = 0.66f,
+        visualRadiusDp = 13.5f,
+        isSlowMoPowerUp = true
+    ),
+    BUMBLEBEE(
+        displayName = "Buzzy Bee (Avoid!)",
+        starValue = -2,
+        spawnWeight = 8,
+        minSpeedPerSec = 0.36f,
+        maxSpeedPerSec = 0.48f,
+        visualRadiusDp = 14.5f,
+        isHazardDecoy = true
     )
 }
 
@@ -69,7 +89,10 @@ data class FlyCatchHit(
 data class FlyFrenzyResult(
     val totalStars: Int,
     val fliesCaught: Int,
-    val caughtByType: Map<FlyType, Int>
+    val caughtByType: Map<FlyType, Int>,
+    val bestCombo: Int = 0,
+    val comboBonusStars: Int = 0,
+    val beesBumped: Int = 0
 )
 
 object FlyFrenzyEngine {
@@ -81,6 +104,8 @@ object FlyFrenzyEngine {
     const val DEFAULT_HIT_RADIUS_NORM = 0.125f
     const val MIN_SPEED_MULTIPLIER = 1.0f
     const val MAX_SPEED_MULTIPLIER = 1.90f
+    const val SLOW_MO_DURATION_SEC = 2.6f
+    const val SLOW_MO_FACTOR = 0.42f
 
     private const val MIN_FLY_Y = 0.11f
     private const val MAX_FLY_Y = 0.66f
@@ -144,11 +169,15 @@ object FlyFrenzyEngine {
             FlyType.POND_FLY -> lerp(0.025f, 0.05f, rng.nextFloat())
             FlyType.STRIPE_HOVERFLY -> lerp(0.04f, 0.075f, rng.nextFloat())
             FlyType.ROYAL_GOLD_FLY -> lerp(0.055f, 0.09f, rng.nextFloat())
+            FlyType.ICE_FLY -> lerp(0.03f, 0.055f, rng.nextFloat())
+            FlyType.BUMBLEBEE -> lerp(0.035f, 0.06f, rng.nextFloat())
         }
         val bobFreq = when (type) {
             FlyType.POND_FLY -> lerp(4.5f, 7.0f, rng.nextFloat())
             FlyType.STRIPE_HOVERFLY -> lerp(6.5f, 9.5f, rng.nextFloat())
             FlyType.ROYAL_GOLD_FLY -> lerp(8.0f, 11.5f, rng.nextFloat())
+            FlyType.ICE_FLY -> lerp(5.0f, 7.5f, rng.nextFloat())
+            FlyType.BUMBLEBEE -> lerp(4.0f, 6.0f, rng.nextFloat())
         }
         val bobPhase = rng.nextFloat() * (2f * PI.toFloat())
         return ActiveFly(
@@ -239,14 +268,32 @@ object FlyFrenzyEngine {
         )
     }
 
-    fun calculateResult(caughtByType: Map<FlyType, Int>): FlyFrenzyResult {
+    fun comboBonusStarsFor(bestCombo: Int): Int = when {
+        bestCombo >= 10 -> 8
+        bestCombo >= 6 -> 4
+        bestCombo >= 3 -> 2
+        else -> 0
+    }
+
+    fun calculateResult(
+        caughtByType: Map<FlyType, Int>,
+        bestCombo: Int = 0
+    ): FlyFrenzyResult {
         val sanitized = FlyType.entries.associateWith { (caughtByType[it] ?: 0).coerceAtLeast(0) }
-        val totalCaught = sanitized.values.sum()
-        val totalStars = sanitized.entries.sumOf { (type, count) -> type.starValue * count }
+        val nonHazardCaught = sanitized.entries
+            .filterNot { it.key.isHazardDecoy }
+            .sumOf { it.value }
+        val beesBumped = sanitized[FlyType.BUMBLEBEE] ?: 0
+        val rawStars = sanitized.entries.sumOf { (type, count) -> type.starValue * count }
+        val safeCombo = bestCombo.coerceAtLeast(0)
+        val comboBonus = comboBonusStarsFor(safeCombo)
         return FlyFrenzyResult(
-            totalStars = totalStars,
-            fliesCaught = totalCaught,
-            caughtByType = sanitized.filterValues { it > 0 }
+            totalStars = (rawStars + comboBonus).coerceAtLeast(0),
+            fliesCaught = nonHazardCaught,
+            caughtByType = sanitized.filterValues { it > 0 },
+            bestCombo = safeCombo,
+            comboBonusStars = comboBonus,
+            beesBumped = beesBumped
         )
     }
 

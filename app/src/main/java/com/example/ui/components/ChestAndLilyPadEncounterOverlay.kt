@@ -71,11 +71,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.domain.gamification.ChestLootItem
 import com.example.domain.gamification.ChestTier
 import com.example.domain.gamification.LilyPadPrize
@@ -111,6 +113,8 @@ fun TreasureChestEncounterOverlay(
     val tier = encounter.tier
     val hasEnoughKeys = playerKeys >= tier.keysRequired
     val haptics = rememberFroggyHaptics()
+    val sounds = LocalMiniGameSounds.current
+    val biome = LocalActivePondBiome.current
     var skipOpenAnim by remember(encounter.tier, encounter.isOpened) { mutableStateOf(false) }
 
     val shakeOffset = remember(encounter.tier) { Animatable(0f) }
@@ -118,6 +122,7 @@ fun TreasureChestEncounterOverlay(
     val chestScaleX = remember(encounter.tier) { Animatable(1f) }
     val chestScaleY = remember(encounter.tier) { Animatable(1f) }
     val lidOpenProgress = remember(encounter.tier) { Animatable(if (encounter.isOpened) 1f else 0f) }
+    val keyTurnProgress = remember(encounter.tier) { Animatable(0f) }
 
     val ambient = rememberInfiniteTransition(label = "chest_ambient")
     val shimmerPhaseState = ambient.animateFloat(
@@ -140,9 +145,16 @@ fun TreasureChestEncounterOverlay(
                 wobbleDeg.snapTo(0f)
                 chestScaleX.snapTo(1f)
                 chestScaleY.snapTo(1f)
+                keyTurnProgress.snapTo(0f)
                 lidOpenProgress.snapTo(1f)
                 return@LaunchedEffect
             }
+            // Key-into-keyhole slide & turn animation (#23)!
+            sounds.onChestUnlock()
+            keyTurnProgress.snapTo(0f)
+            keyTurnProgress.animateTo(1f, tween(340, easing = FastOutSlowInEasing))
+            haptics.tap()
+
             // Anticipation squash + rumble wobble
             launch { chestScaleX.animateTo(1.08f, tween(90)) }
             launch { chestScaleY.animateTo(0.91f, tween(90)) }
@@ -157,6 +169,7 @@ fun TreasureChestEncounterOverlay(
 
             // Explosive pop open!
             haptics.rewardSlam()
+            keyTurnProgress.snapTo(0f)
             launch {
                 chestScaleX.animateTo(0.94f, tween(90))
                 chestScaleX.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
@@ -171,6 +184,7 @@ fun TreasureChestEncounterOverlay(
             )
         } else {
             lidOpenProgress.snapTo(0f)
+            keyTurnProgress.snapTo(0f)
             shakeOffset.snapTo(0f)
             wobbleDeg.snapTo(0f)
             chestScaleX.snapTo(1f)
@@ -184,7 +198,7 @@ fun TreasureChestEncounterOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0A1D24).copy(alpha = 0.78f))
+            .background(Color(biome.bottomBgHex).copy(alpha = 0.80f))
             .clickable(enabled = encounter.isOpened && !skipOpenAnim && lidOpenProgress.value < 0.99f) {
                 haptics.tap()
                 skipOpenAnim = true
@@ -285,21 +299,46 @@ fun TreasureChestEncounterOverlay(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Custom Canvas Treasure Chest with idle shimmer, wobble/squash unlock, sweeping rays & sparkles
-                TreasureChestArtwork(
-                    tier = tier,
-                    openProgressProvider = { lidOpenProgress.value },
-                    shimmerPhaseProvider = { shimmerPhaseState.value },
-                    showReadyGlow = hasEnoughKeys && !encounter.isOpened,
-                    size = 136.dp,
-                    modifier = Modifier.graphicsLayer {
-                        translationX = shakeOffset.value
-                        translationY = if (hasEnoughKeys && !encounter.isOpened) readyBobState.value else 0f
-                        rotationZ = wobbleDeg.value
-                        scaleX = chestScaleX.value
-                        scaleY = chestScaleY.value
+                // Custom Canvas Treasure Chest with key-turn animation, idle shimmer, wobble/squash unlock & rays
+                Box(contentAlignment = Alignment.Center) {
+                    TreasureChestArtwork(
+                        tier = tier,
+                        openProgressProvider = { lidOpenProgress.value },
+                        shimmerPhaseProvider = { shimmerPhaseState.value },
+                        showReadyGlow = hasEnoughKeys && !encounter.isOpened,
+                        size = 136.dp,
+                        modifier = Modifier.graphicsLayer {
+                            translationX = shakeOffset.value
+                            translationY = if (hasEnoughKeys && !encounter.isOpened) readyBobState.value else 0f
+                            rotationZ = wobbleDeg.value
+                            scaleX = chestScaleX.value
+                            scaleY = chestScaleY.value
+                        }
+                    )
+                    if (keyTurnProgress.value > 0.01f) {
+                        val kp = keyTurnProgress.value
+                        Icon(
+                            imageVector = Icons.Filled.Key,
+                            contentDescription = null,
+                            tint = FrogGold,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .graphicsLayer {
+                                    translationY = (1f - kp.coerceAtMost(0.55f) / 0.55f) * 38f
+                                    rotationZ = ((kp - 0.5f).coerceAtLeast(0f) * 2f) * 90f
+                                    val sc = 1f + 0.25f * sin(kp * PI).toFloat()
+                                    scaleX = sc
+                                    scaleY = sc
+                                }
+                        )
                     }
-                )
+                    MiniGameFrogPilotBadge(
+                        size = 34.dp,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 2.dp, bottom = 2.dp)
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -377,7 +416,7 @@ fun TreasureChestEncounterOverlay(
 
                             if (!hasEnoughKeys) {
                                 Text(
-                                    text = "Win Pond Keys from Slot Machines, Lily Pads, Frog Hop, or the Tadpole Wheel!",
+                                    text = stringResource(R.string.chest_locked_summary),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = GentleCoralOnSoft.copy(alpha = 0.90f),
                                     textAlign = TextAlign.Center
@@ -397,6 +436,7 @@ fun TreasureChestEncounterOverlay(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 56.dp)
+                                .miniGameActionSemantics("Unlock treasure chest")
                                 .testTag("unlock_chest_button")
                         ) {
                             Icon(Icons.Filled.LockOpen, contentDescription = null, tint = Color.White)
@@ -411,7 +451,10 @@ fun TreasureChestEncounterOverlay(
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedButton(
-                            onClick = onContinue,
+                            onClick = {
+                                sounds.onUiTap()
+                                onContinue()
+                            },
                             shape = RoundedCornerShape(18.dp),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                             modifier = Modifier
@@ -425,51 +468,28 @@ fun TreasureChestEncounterOverlay(
                             )
                         }
                     } else {
+                        // Single consolidated shortage action button (#23)
                         Button(
-                            onClick = {},
-                            enabled = false,
-                            shape = RoundedCornerShape(20.dp),
-                            border = BorderStroke(1.5.dp, GentleCoral.copy(alpha = 0.7f)),
-                            colors = ButtonDefaults.buttonColors(
-                                disabledContainerColor = GentleCoralSoft,
-                                disabledContentColor = GentleCoralOnSoft
-                            ),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 52.dp)
-                                .testTag("chest_locked_indicator_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Lock,
-                                contentDescription = null,
-                                tint = GentleCoralOnSoft,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Locked — Need $missingKeys More $keyWordMissing",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = GentleCoralOnSoft,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Button(
-                            onClick = onContinue,
+                            onClick = {
+                                sounds.onChestLocked()
+                                haptics.tap()
+                                onContinue()
+                            },
                             shape = RoundedCornerShape(20.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = SproutEmerald),
                             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 52.dp)
+                                .miniGameActionSemantics("Leave locked chest and keep hopping")
                                 .testTag("chest_leave_button")
                         ) {
+                            Icon(Icons.Filled.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Leave Chest & Keep Hopping",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
+                                text = "Need $missingKeys More $keyWordMissing • Keep Hopping",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
                                 color = Color.White,
                                 textAlign = TextAlign.Center
                             )
@@ -741,6 +761,9 @@ fun TreasureChestArtwork(
     val body = Color(tier.primaryColorHex)
     val trim = Color(tier.trimColorHex)
     val glow = Color(tier.glowColorHex)
+    val facetPath = remember { Path() }
+    val crownPath = remember { Path() }
+    val slotPath = remember { Path() }
 
     Canvas(modifier = modifier.size(size)) {
         val resolvedOpenProgress = openProgressProvider?.invoke() ?: openProgress
@@ -873,16 +896,15 @@ fun TreasureChestArtwork(
                 drawLine(bodyDeep.copy(alpha = 0.75f), Offset(boxLeft + 4f, boxTop + boxH * 0.67f), Offset(boxLeft + boxW - 4f, boxTop + boxH * 0.67f), 2.dp.toPx())
             }
             ChestTier.EMERALD -> {
-                // Crystal facet sheen diamonds on emerald panels
-                val facet = Path().apply {
-                    moveTo(cx, boxTop + boxH * 0.18f)
-                    lineTo(cx + boxW * 0.14f, boxTop + boxH * 0.50f)
-                    lineTo(cx, boxTop + boxH * 0.82f)
-                    lineTo(cx - boxW * 0.14f, boxTop + boxH * 0.50f)
-                    close()
-                }
-                drawPath(facet, Color(0xFF6EE7B7).copy(alpha = 0.32f))
-                drawPath(facet, Color(0xFFA7F3D0).copy(alpha = 0.65f), style = Stroke(1.2.dp.toPx()))
+                // Crystal facet sheen diamonds on emerald panels (hoisted Path #34)
+                facetPath.reset()
+                facetPath.moveTo(cx, boxTop + boxH * 0.18f)
+                facetPath.lineTo(cx + boxW * 0.14f, boxTop + boxH * 0.50f)
+                facetPath.lineTo(cx, boxTop + boxH * 0.82f)
+                facetPath.lineTo(cx - boxW * 0.14f, boxTop + boxH * 0.50f)
+                facetPath.close()
+                drawPath(facetPath, Color(0xFF6EE7B7).copy(alpha = 0.32f))
+                drawPath(facetPath, Color(0xFFA7F3D0).copy(alpha = 0.65f), style = Stroke(1.2.dp.toPx()))
             }
             ChestTier.ROYAL -> {
                 // Quilted royal diamond tufting lines
@@ -964,19 +986,18 @@ fun TreasureChestArtwork(
             drawRect(strapBrush, Offset(sx, lidTop), Size(boxW * 0.10f, lidH))
         }
         if (tier == ChestTier.ROYAL) {
-            // Tiny golden filigree crown crest centered on royal lid
+            // Tiny golden filigree crown crest centered on royal lid (hoisted Path #34)
             val cTop = lidTop + lidH * 0.22f
             val cBot = lidTop + lidH * 0.68f
-            val crownPath = Path().apply {
-                moveTo(cx - w * 0.10f, cBot)
-                lineTo(cx - w * 0.12f, cTop + 6f)
-                lineTo(cx - w * 0.04f, cBot - 8f)
-                lineTo(cx, cTop)
-                lineTo(cx + w * 0.04f, cBot - 8f)
-                lineTo(cx + w * 0.12f, cTop + 6f)
-                lineTo(cx + w * 0.10f, cBot)
-                close()
-            }
+            crownPath.reset()
+            crownPath.moveTo(cx - w * 0.10f, cBot)
+            crownPath.lineTo(cx - w * 0.12f, cTop + 6f)
+            crownPath.lineTo(cx - w * 0.04f, cBot - 8f)
+            crownPath.lineTo(cx, cTop)
+            crownPath.lineTo(cx + w * 0.04f, cBot - 8f)
+            crownPath.lineTo(cx + w * 0.12f, cTop + 6f)
+            crownPath.lineTo(cx + w * 0.10f, cBot)
+            crownPath.close()
             drawPath(crownPath, FrogGold)
             drawCircle(Color(0xFF38BDF8), 2.2.dp.toPx(), Offset(cx, (cTop + cBot) * 0.54f))
         }
@@ -1008,13 +1029,12 @@ fun TreasureChestArtwork(
         // Keyhole silhouette (circle + tapered slot)
         val keyCy = lockTop + lockH * 0.42f
         drawCircle(Color(0xFF2B1B0E), w * 0.028f, Offset(cx, keyCy))
-        val slotPath = Path().apply {
-            moveTo(cx - w * 0.014f, keyCy)
-            lineTo(cx + w * 0.014f, keyCy)
-            lineTo(cx + w * 0.022f, lockTop + lockH * 0.78f)
-            lineTo(cx - w * 0.022f, lockTop + lockH * 0.78f)
-            close()
-        }
+        slotPath.reset()
+        slotPath.moveTo(cx - w * 0.014f, keyCy)
+        slotPath.lineTo(cx + w * 0.014f, keyCy)
+        slotPath.lineTo(cx + w * 0.022f, lockTop + lockH * 0.78f)
+        slotPath.lineTo(cx - w * 0.022f, lockTop + lockH * 0.78f)
+        slotPath.close()
         drawPath(slotPath, Color(0xFF2B1B0E))
         // Subtle metallic star glint on corner of lock plate
         val glintPulse = ((sin(shimmerPhase * 1.5f) + 1f) * 0.5f)
@@ -1035,21 +1055,56 @@ fun LuckyLilyPadEncounterOverlay(
     onPickPad: (Int) -> Unit,
     onContinue: () -> Unit
 ) {
+    val haptics = rememberFroggyHaptics()
+    val sounds = LocalMiniGameSounds.current
+    val biome = LocalActivePondBiome.current
+    val reducedMotion = LocalReducedMotion.current
+
+    var shuffling by remember(encounter.pads) { mutableStateOf(!reducedMotion && encounter.pickedIndex == null) }
+    var skipReveal by remember(encounter.pickedIndex) { mutableStateOf(false) }
+    val shuffleProgress = remember(encounter.pads) { Animatable(0f) }
+
+    LaunchedEffect(encounter.pads, encounter.pickedIndex) {
+        if (encounter.pickedIndex == null && !reducedMotion) {
+            shuffling = true
+            shuffleProgress.snapTo(0f)
+            shuffleProgress.animateTo(1f, tween(680, easing = FastOutSlowInEasing))
+            shuffling = false
+        } else {
+            shuffling = false
+            shuffleProgress.snapTo(1f)
+        }
+    }
+
     val bobTransition = rememberInfiniteTransition(label = "lily_pad_bob")
     val bobPhaseState = bobTransition.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(if (reducedMotion) 5500 else 2400, easing = LinearEasing), RepeatMode.Restart),
         label = "bob"
     )
 
     val picked = encounter.pickedIndex
     val pickedPrize = picked?.let { encounter.pads.getOrNull(it) }
 
+    LaunchedEffect(picked) {
+        if (picked != null) {
+            sounds.onLilyFlip()
+            if (pickedPrize != null && pickedPrize !is LilyPadPrize.Splash) {
+                delay(240L)
+                sounds.onLilyWin()
+                haptics.rewardSlam()
+            } else {
+                haptics.tap()
+            }
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF072821).copy(alpha = 0.78f))
+            .background(Color(biome.bottomBgHex).copy(alpha = 0.80f))
+            .clickable(enabled = picked != null && !skipReveal) { skipReveal = true }
             .safeDrawingPadding()
             .testTag("lily_pad_encounter_overlay"),
         contentAlignment = Alignment.Center
@@ -1098,31 +1153,37 @@ fun LuckyLilyPadEncounterOverlay(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MiniGameFrogPilotBadge(size = 34.dp)
+                    Text(
+                        text = if (picked == null) "Pick a Lucky Lily Pad!" else "Lily Pad Flipped!",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+                }
                 Text(
-                    text = if (picked == null) "Pick a Lucky Lily Pad!" else "Lily Pad Flipped!",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = if (picked == null) {
-                        "One pad hides a shiny pond treasure—tap your lucky pad!"
-                    } else {
-                        "Let's see what was hiding underneath all 3 pads!"
+                    text = when {
+                        picked != null -> "Let's see what was hiding underneath all 3 pads!"
+                        shuffling -> stringResource(R.string.lucky_lily_shuffling)
+                        else -> stringResource(R.string.lucky_lily_pick_prompt)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
-                // Sunlit pond water tray behind the 3 floating lily-pad cards
+                // Biome-harmonized pond water tray behind the 3 floating lily-pad cards (#31)
                 Surface(
                     shape = RoundedCornerShape(26.dp),
-                    color = Color(0xFF0E5A5E),
-                    border = BorderStroke(2.dp, Color(0xFF4AD3C5).copy(alpha = 0.65f)),
+                    color = Color(biome.bottomBgHex),
+                    border = BorderStroke(2.dp, Color(biome.accentHex).copy(alpha = 0.65f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Box(modifier = Modifier.fillMaxWidth()) {
@@ -1130,7 +1191,7 @@ fun LuckyLilyPadEncounterOverlay(
                             val phase = bobPhaseState.value
                             drawRect(
                                 brush = Brush.verticalGradient(
-                                    colors = listOf(Color(0xFF177D7B), Color(0xFF0B464D))
+                                    colors = listOf(Color(biome.midBgHex), Color(biome.bottomBgHex))
                                 )
                             )
                             // Drifting sunlit water shimmer lines
@@ -1138,7 +1199,7 @@ fun LuckyLilyPadEncounterOverlay(
                                 val lx = ((phase * 16f + line * 74f) % (size.width + 48f)) - 24f
                                 val ly = size.height * (0.14f + line * 0.18f)
                                 drawLine(
-                                    color = Color(0xFF90F7EC).copy(alpha = 0.22f),
+                                    color = Color(biome.accentHex).copy(alpha = 0.24f),
                                     start = Offset(lx, ly),
                                     end = Offset(lx + 28.dp.toPx(), ly),
                                     strokeWidth = 1.8.dp.toPx()
@@ -1150,7 +1211,7 @@ fun LuckyLilyPadEncounterOverlay(
                                 val ry = size.height * 0.56f
                                 val expand = (sin(phase + col * 1.4f) * 0.5f + 0.5f)
                                 drawOval(
-                                    color = Color(0xFF8FF5EC).copy(alpha = 0.16f * (1f - expand * 0.4f)),
+                                    color = Color(biome.accentHex).copy(alpha = 0.18f * (1f - expand * 0.4f)),
                                     topLeft = Offset(rx - (24f + expand * 8f).dp.toPx(), ry - (16f + expand * 5f).dp.toPx()),
                                     size = Size((48f + expand * 16f).dp.toPx(), (32f + expand * 10f).dp.toPx()),
                                     style = Stroke(1.3.dp.toPx())
@@ -1173,8 +1234,16 @@ fun LuckyLilyPadEncounterOverlay(
                                     prize = prize,
                                     isRevealed = isRevealed,
                                     isChosen = isChosen,
+                                    skipReveal = skipReveal,
+                                    shuffling = shuffling,
+                                    shuffleProgressProvider = { shuffleProgress.value },
                                     bobPhaseState = bobPhaseState,
-                                    onClick = { if (!isRevealed) onPickPad(idx) },
+                                    onClick = {
+                                        if (!isRevealed && !shuffling) {
+                                            haptics.tap()
+                                            onPickPad(idx)
+                                        }
+                                    },
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -1250,6 +1319,9 @@ private fun LilyPadPickCard(
     prize: LilyPadPrize,
     isRevealed: Boolean,
     isChosen: Boolean,
+    skipReveal: Boolean = false,
+    shuffling: Boolean = false,
+    shuffleProgressProvider: () -> Float = { 1f },
     bobPhaseState: androidx.compose.runtime.State<Float>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -1258,9 +1330,16 @@ private fun LilyPadPickCard(
     val flipDegrees = remember(index, isRevealed) { Animatable(0f) }
     val popScale = remember(index, isRevealed) { Animatable(1f) }
     val burstProgress = remember(index, isRevealed) { Animatable(0f) }
+    val leafPath = remember { Path() }
 
-    LaunchedEffect(isRevealed, isChosen) {
+    LaunchedEffect(isRevealed, isChosen, skipReveal) {
         if (isRevealed) {
+            if (skipReveal) {
+                flipDegrees.snapTo(180f)
+                popScale.snapTo(if (isChosen) 1.04f else 0.94f)
+                burstProgress.snapTo(1f)
+                return@LaunchedEffect
+            }
             if (!isChosen) {
                 delay(260L)
             }
@@ -1287,6 +1366,17 @@ private fun LilyPadPickCard(
     val showingBack by remember(flipDegrees) {
         androidx.compose.runtime.derivedStateOf { flipDegrees.value >= 90f }
     }
+    val petalOuter = when (index % 3) {
+        0 -> Color(0xFFF472B6)
+        1 -> Color(0xFF38BDF8)
+        else -> Color(0xFFF59E0B)
+    }
+    val petalInner = when (index % 3) {
+        0 -> Color(0xFFFFB6D9)
+        1 -> Color(0xFFBAE6FD)
+        else -> Color(0xFFFDE68A)
+    }
+    val padLabel = stringResource(R.string.lucky_lily_tap_pad, index + 1)
 
     Box(
         modifier = modifier.height(140.dp),
@@ -1297,6 +1387,11 @@ private fun LilyPadPickCard(
                 .fillMaxSize()
                 .graphicsLayer {
                     cameraDistance = 12f * density
+                    val sp = shuffleProgressProvider()
+                    val shuffleX = if (shuffling) {
+                        sin(sp * PI.toFloat() * 3f + index * 2.1f) * (1f - sp) * 26f
+                    } else 0f
+                    translationX = shuffleX
                     translationY = if (!isRevealed) sin(bobPhaseState.value + index * 1.4f) * 6f else 0f
                     rotationY = flipDegrees.value
                     val baseScale = when {
@@ -1308,7 +1403,8 @@ private fun LilyPadPickCard(
                     scaleY = baseScale
                     alpha = if (isRevealed && !isChosen && showingBack) 0.72f else 1f
                 }
-                .clickable(enabled = !isRevealed, onClick = onClick)
+                .clickable(enabled = !isRevealed && !shuffling, onClick = onClick)
+                .miniGameActionSemantics(padLabel)
                 .testTag("lily_pad_choice_$index"),
             shape = RoundedCornerShape(22.dp),
             color = when {
@@ -1317,14 +1413,14 @@ private fun LilyPadPickCard(
                 prize is LilyPadPrize.Key -> Color(0xFFDDF4FC)
                 prize is LilyPadPrize.PetFood -> Color(prize.food.rarity.badgeBgHex)
                 prize is LilyPadPrize.Stamp -> Color(prize.stamp.rarity.badgeBgHex)
-                else -> Color(0xFFEEF4F1)
+                else -> MaterialTheme.colorScheme.surfaceVariant
             },
             border = BorderStroke(
                 width = if (isChosen && showingBack) 3.dp else 1.6.dp,
                 color = when {
                     isChosen && showingBack -> FrogGold
                     !showingBack -> SproutEmerald
-                    else -> Color(0xFFB5C7BD)
+                    else -> MaterialTheme.colorScheme.outlineVariant
                 }
             )
         ) {
@@ -1341,7 +1437,6 @@ private fun LilyPadPickCard(
                         val cy = size.height * 0.5f
                         val r = size.minDimension * 0.40f
                         val phase = bobPhaseState.value
-                        // Subtle pond ripple ring around floating pad
                         val ripple = (sin(phase + index * 1.2f) * 0.5f + 0.5f)
                         drawCircle(
                             color = SproutEmerald.copy(alpha = 0.24f * (1f - ripple * 0.5f)),
@@ -1349,35 +1444,32 @@ private fun LilyPadPickCard(
                             center = Offset(cx, cy),
                             style = Stroke(1.5.dp.toPx())
                         )
-                        // Soft shadow under pad
                         drawCircle(
                             color = Color(0xFF0A4D2F).copy(alpha = 0.22f),
                             radius = r * 0.96f,
                             center = Offset(cx + 1.5.dp.toPx(), cy + 2.5.dp.toPx())
                         )
-                        val path = Path().apply {
-                            moveTo(cx, cy)
-                            arcTo(
-                                rect = androidx.compose.ui.geometry.Rect(
-                                    center = Offset(cx, cy),
-                                    radius = r
-                                ),
-                                startAngleDegrees = 24f,
-                                sweepAngleDegrees = 312f,
-                                forceMoveTo = false
-                            )
-                            close()
-                        }
+                        leafPath.reset()
+                        leafPath.moveTo(cx, cy)
+                        leafPath.arcTo(
+                            rect = androidx.compose.ui.geometry.Rect(
+                                center = Offset(cx, cy),
+                                radius = r
+                            ),
+                            startAngleDegrees = 24f,
+                            sweepAngleDegrees = 312f,
+                            forceMoveTo = false
+                        )
+                        leafPath.close()
                         drawPath(
-                            path = path,
+                            path = leafPath,
                             brush = Brush.radialGradient(
                                 colors = listOf(Color(0xFF4ADE80), Color(0xFF169859), Color(0xFF0D6E40)),
                                 center = Offset(cx - r * 0.22f, cy - r * 0.24f),
                                 radius = r * 1.25f
                             )
                         )
-                        drawPath(path, Color(0xFF0E7041), style = Stroke(1.8.dp.toPx()))
-                        // Delicate 5-spoke radial leaf veins
+                        drawPath(leafPath, Color(0xFF0E7041), style = Stroke(1.8.dp.toPx()))
                         listOf(75.0, 125.0, 180.0, 235.0, 290.0).forEach { deg ->
                             val rad = deg * PI / 180.0
                             drawLine(
@@ -1387,7 +1479,6 @@ private fun LilyPadPickCard(
                                 strokeWidth = 1.3.dp.toPx()
                             )
                         }
-                        // Translucent dewdrop sparkle on leaf
                         drawCircle(
                             color = Color(0xFFE0FAFF).copy(alpha = 0.78f),
                             radius = 2.6.dp.toPx(),
@@ -1398,14 +1489,13 @@ private fun LilyPadPickCard(
                             radius = 1.0.dp.toPx(),
                             center = Offset(cx + r * 0.12f, cy + r * 0.30f)
                         )
-                        // Layered 3-petal pink lotus blossom
+                        // Distinct flower petal colors per pad (#22)
                         val bx = cx - r * 0.26f
                         val by = cy - r * 0.22f
-                        drawCircle(Color(0xFFF472B6), radius = 4.6.dp.toPx(), center = Offset(bx - 2.4.dp.toPx(), by + 1.2.dp.toPx()))
-                        drawCircle(Color(0xFFF472B6), radius = 4.6.dp.toPx(), center = Offset(bx + 2.4.dp.toPx(), by + 1.2.dp.toPx()))
-                        drawCircle(Color(0xFFFFB6D9), radius = 4.8.dp.toPx(), center = Offset(bx, by - 1.5.dp.toPx()))
+                        drawCircle(petalOuter, radius = 4.6.dp.toPx(), center = Offset(bx - 2.4.dp.toPx(), by + 1.2.dp.toPx()))
+                        drawCircle(petalOuter, radius = 4.6.dp.toPx(), center = Offset(bx + 2.4.dp.toPx(), by + 1.2.dp.toPx()))
+                        drawCircle(petalInner, radius = 4.8.dp.toPx(), center = Offset(bx, by - 1.5.dp.toPx()))
                         drawCircle(Color(0xFFFFE57F), radius = 2.2.dp.toPx(), center = Offset(bx, by))
-                        // Subtle mystery sparkle glint
                         val glint = (sin(phase * 1.4f + index * 2.1f) * 0.5f + 0.5f)
                         drawFourPointSparkle(
                             center = Offset(cx + r * 0.42f, cy - r * 0.42f),
@@ -1415,7 +1505,7 @@ private fun LilyPadPickCard(
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Tap!",
+                        text = padLabel,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.ExtraBold,
                         color = SproutEmeraldOnSoft

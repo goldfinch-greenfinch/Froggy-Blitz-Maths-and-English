@@ -34,16 +34,19 @@ class MiniGameEncounterTest {
     @Test
     fun flyFrenzyHasDistinctStarValuesAndFastMovingFlies() {
         val starValues = FlyType.entries.map { it.starValue }.toSet()
-        assertEquals("Expected 3 distinct fly star values", 3, starValues.size)
+        assertEquals("Expected 5 distinct fly star values (incl. Ice Fly & Bumblebee)", 5, starValues.size)
         assertTrue(FlyType.ROYAL_GOLD_FLY.starValue > FlyType.STRIPE_HOVERFLY.starValue)
         assertTrue(FlyType.STRIPE_HOVERFLY.starValue > FlyType.POND_FLY.starValue)
+        assertTrue(FlyType.ICE_FLY.isSlowMoPowerUp)
+        assertTrue(FlyType.BUMBLEBEE.isHazardDecoy && FlyType.BUMBLEBEE.starValue < 0)
 
         val rng = Random(2026)
         val counts = mutableMapOf<FlyType, Int>()
         repeat(2000) { idx ->
             val fly = FlyFrenzyEngine.spawnFly(id = idx + 1, spawnInside = false, rng = rng)
             counts[fly.type] = (counts[fly.type] ?: 0) + 1
-            assertTrue("Fly must move quickly across screen", kotlin.math.abs(fly.vx) >= 0.40f)
+            val minExpectedSpeed = if (fly.type.isHazardDecoy) 0.35f else 0.40f
+            assertTrue("Fly ${fly.type} must move briskly across screen (got ${fly.vx})", kotlin.math.abs(fly.vx) >= minExpectedSpeed)
         }
         FlyType.entries.forEach { type ->
             assertTrue("Expected spawns for $type", (counts[type] ?: 0) > 50)
@@ -509,5 +512,105 @@ class MiniGameEncounterTest {
             "Croak Chorus round star rewards must never decrease on higher rounds: $roundRewards",
             roundRewards.zipWithNext().all { (a, b) -> b >= a }
         )
+    }
+
+    @Test
+    fun flyFrenzyComboBonusAndDecoyClampingWorkCleanly() {
+        assertEquals(0, FlyFrenzyEngine.comboBonusStarsFor(2))
+        assertEquals(2, FlyFrenzyEngine.comboBonusStarsFor(3))
+        assertEquals(4, FlyFrenzyEngine.comboBonusStarsFor(6))
+        assertEquals(8, FlyFrenzyEngine.comboBonusStarsFor(10))
+
+        // Decoy bumblebees never go below 0 total stars and do not inflate fliesCaught
+        val bumpedOnly = FlyFrenzyEngine.calculateResult(
+            caughtByType = mapOf(FlyType.BUMBLEBEE to 3),
+            bestCombo = 0
+        )
+        assertEquals(0, bumpedOnly.totalStars)
+        assertEquals(0, bumpedOnly.fliesCaught)
+        assertEquals(3, bumpedOnly.beesBumped)
+
+        val mixed = FlyFrenzyEngine.calculateResult(
+            caughtByType = mapOf(
+                FlyType.POND_FLY to 2,
+                FlyType.ICE_FLY to 1,
+                FlyType.BUMBLEBEE to 1
+            ),
+            bestCombo = 3
+        )
+        assertEquals(3, mixed.fliesCaught)
+        assertEquals(1, mixed.beesBumped)
+        assertEquals(2, mixed.comboBonusStars)
+        assertEquals(2 * 2 + 4 - 2 + 2, mixed.totalStars)
+    }
+
+    @Test
+    fun tadpoleDashComboMultiplierShieldAndCleanRunBonusWork() {
+        assertEquals(2, TadpoleDashEngine.earnedStarsForPickup(StreamObjectType.DEWDROP_PEARL, newCombo = 1))
+        assertEquals(4, TadpoleDashEngine.earnedStarsForPickup(StreamObjectType.DEWDROP_PEARL, newCombo = 6))
+        assertEquals(6, TadpoleDashEngine.earnedStarsForPickup(StreamObjectType.DEWDROP_PEARL, newCombo = 9))
+        assertEquals(0, TadpoleDashEngine.earnedStarsForPickup(StreamObjectType.MOSSY_LOG, newCombo = 10))
+
+        // Bubble shield absorbs a mossy log hazard without reporting hitHazard
+        val log = listOf(StreamObject(id = 9, type = StreamObjectType.MOSSY_LOG, lane = 1, y = TadpoleDashEngine.TADPOLE_Y - 0.02f))
+        val shieldedStep = TadpoleDashEngine.stepStream(
+            objects = log,
+            tadpoleLane = 1,
+            dtSec = 0.1f,
+            elapsedSec = 5f,
+            isInvulnerable = false,
+            hasShield = true
+        )
+        assertFalse(shieldedStep.hitHazard)
+        assertTrue(shieldedStep.absorbedByShield)
+        assertEquals(1, shieldedStep.hazardsDodged)
+
+        // Clean run bonus awards +6 when zero hits taken and awardCleanRunBonus = true
+        val clean = TadpoleDashEngine.calculateResult(
+            collectedByType = mapOf(StreamObjectType.BUBBLE_SHIELD to 1, StreamObjectType.LILY_BOOST to 1),
+            hazardsDodged = 3,
+            hitsTaken = 0,
+            bestCombo = 2,
+            comboMultiplierBonusStars = 4,
+            awardCleanRunBonus = true
+        )
+        assertEquals(TadpoleDashEngine.CLEAN_RUN_BONUS_STARS, clean.cleanRunBonusStars)
+        assertEquals(3 + 4 + 4 + TadpoleDashEngine.CLEAN_RUN_BONUS_STARS, clean.totalStars)
+
+        // Any hit suppresses clean run bonus
+        val bruised = TadpoleDashEngine.calculateResult(
+            collectedByType = mapOf(StreamObjectType.DEWDROP_PEARL to 1),
+            hazardsDodged = 1,
+            hitsTaken = 1,
+            bestCombo = 1,
+            awardCleanRunBonus = true
+        )
+        assertEquals(0, bruised.cleanRunBonusStars)
+    }
+
+    @Test
+    fun frogspawnRipplePushbackAndStreakBonusWork() {
+        val predator = PondPredator(
+            id = 1,
+            type = PredatorType.DIVING_BEETLE,
+            x = 0.30f,
+            y = 0.50f,
+            vx = 0.2f,
+            vy = 0f,
+            angleRad = 0f,
+            targetEggId = 1,
+            isFleeing = false
+        )
+        val nudged = FrogspawnDefenceEngine.nudgePredatorsFromRipple(
+            predators = listOf(predator),
+            tapX = 0.40f,
+            tapY = 0.50f
+        ).first()
+        assertTrue("Nearby ripple should push predator outward (lower x)", nudged.x < predator.x)
+
+        assertEquals(0, FrogspawnDefenceEngine.streakBonusGoldFor(2))
+        assertEquals(2, FrogspawnDefenceEngine.streakBonusGoldFor(3))
+        assertEquals(4, FrogspawnDefenceEngine.streakBonusGoldFor(5))
+        assertEquals(6, FrogspawnDefenceEngine.streakBonusGoldFor(8))
     }
 }

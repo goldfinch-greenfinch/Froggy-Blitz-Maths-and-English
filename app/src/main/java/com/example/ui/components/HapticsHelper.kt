@@ -16,6 +16,8 @@ class FroggyHaptics(private val haptic: HapticFeedback) {
     fun errorBump() = haptic.performHapticFeedback(HapticFeedbackType.LongPress)
     fun tileSnap() = haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     fun rewardSlam() = haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    fun success() = confirm()
+    fun wrong() = errorBump()
 }
 
 @Composable
