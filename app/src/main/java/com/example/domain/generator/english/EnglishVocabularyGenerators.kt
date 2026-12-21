@@ -455,11 +455,11 @@ object EnglishVocabularyGenerators {
             val (s, boring, pair) = picked.value
             MathQuestion(
                 id = nextId("eng_synonyms_antonyms"), categoryId = "eng_synonyms_antonyms", level = 3, relativeScale = picked.scale,
-                prompt = "Upgrade the highlighted word with a more vivid choice",
-                englishVisual = EnglishVisual.HighlightQuoteCard(text = s, highlightedSubstring = boring, badgeLabel = "UPGRADE word"),
+                prompt = "Upgrade the highlighted words with a more vivid choice",
+                englishVisual = EnglishVisual.HighlightQuoteCard(text = s, highlightedSubstring = boring, badgeLabel = "UPGRADE phrase"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = pair.first, choices = uniqueChoices(pair.first, pair.second, 4, rng),
                 explanation = "'${pair.first}' is a stronger, more vivid way to say '$boring'!",
-                actionCue = "UPGRADE word"
+                actionCue = "UPGRADE phrase"
             )
         }
         4 -> {
@@ -481,10 +481,15 @@ object EnglishVocabularyGenerators {
         else -> {
             val picked = pickPhased(nuanceTriples, scale, rng)
             val (scaleText, ans, dist) = picked.value
+            val ladderSteps = scaleText.removeSuffix(" → ?").split(" → ").map { it.trim() }
             MathQuestion(
                 id = nextId("eng_synonyms_antonyms"), categoryId = "eng_synonyms_antonyms", level = 5, relativeScale = picked.scale,
                 prompt = "Complete the shade-of-meaning ladder with the strongest word!",
-                englishVisual = EnglishVisual.HighlightQuoteCard(text = scaleText, badgeLabel = "Pick STRONGEST word"),
+                englishVisual = EnglishVisual.IntensityScaleCard(
+                    stepOne = ladderSteps.getOrElse(0) { "" },
+                    stepTwo = ladderSteps.getOrElse(1) { "" },
+                    label = "Pick STRONGEST word"
+                ),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "'$ans' is the strongest intensity on this vocabulary ladder!",
                 actionCue = "Pick STRONGEST word"
@@ -836,7 +841,7 @@ object EnglishVocabularyGenerators {
         else -> {
             val picked = pickPhased(subjunctiveItems, scale, rng)
             val (b, a, pair) = picked.value
-            clozeMcqQuestion("eng_formal_informal", 5, picked.scale, "Complete the formal SUBJUNCTIVE verb form (Year 6 SATs)!", b, a, pair.first, pair.second, "The formal subjunctive uses 'were' (for wishes/if) or the base verb ('be', 'wear').", "$b ${pair.first} $a", rng, actionCue = "Pick SUBJUNCTIVE")
+            clozeMcqQuestion("eng_formal_informal", 5, picked.scale, "Complete the formal subjunctive verb form!", b, a, pair.first, pair.second, "The formal subjunctive uses 'were' (for wishes/if) or the base verb ('be', 'wear').", "$b ${pair.first} $a", rng, actionCue = "Pick SUBJUNCTIVE")
         }
     }
 }

@@ -135,7 +135,7 @@ fun UkSpeechControlBar(
                             }
                     )
                     Text(
-                        text = if (isSpeaking) "Listening" else "Listen",
+                        text = if (isSpeaking) "Speaking" else "Listen",
                         style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
                         fontWeight = FontWeight.Bold,
                         color = if (isSpeaking) Color.White else BerryPlumOnSoft
@@ -277,10 +277,15 @@ fun EnglishActionCuePill(
 fun EnglishVisualContent(
     visual: EnglishVisual,
     selectedPreview: String? = null,
+    isCorrectPreview: Boolean? = null,
     actionCue: String? = null,
+    promptText: String? = null,
     modifier: Modifier = Modifier
 ) {
-    val showExternalCue = !actionCue.isNullOrBlank() &&
+    val dedupedCue = actionCue?.takeIf { cue ->
+        cue.isNotBlank() && (promptText.isNullOrBlank() || !promptText.equals(cue, ignoreCase = true))
+    }
+    val showExternalCue = !dedupedCue.isNullOrBlank() &&
         visual !is EnglishVisual.HighlightQuoteCard &&
         visual !is EnglishVisual.ReadingPassageCard
 
@@ -289,17 +294,19 @@ fun EnglishVisualContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (showExternalCue && actionCue != null) {
-            EnglishActionCuePill(cue = actionCue)
+        if (showExternalCue && dedupedCue != null) {
+            EnglishActionCuePill(cue = dedupedCue)
         }
         when (visual) {
             is EnglishVisual.PhonicsSoundButtons -> PhonicsSoundButtonsView(visual)
             is EnglishVisual.WordPartsDiagram -> WordPartsDiagramView(visual)
             is EnglishVisual.SyllableBeatsDiagram -> SyllableBeatsDiagramView(visual)
             is EnglishVisual.ReadingPassageCard -> ReadingPassageCardView(visual)
-            is EnglishVisual.ClozeSentenceCard -> ClozeSentenceCardView(visual, selectedPreview)
-            is EnglishVisual.MissingLettersWordCard -> MissingLettersWordCardView(visual, selectedPreview)
-            is EnglishVisual.HighlightQuoteCard -> HighlightQuoteCardView(visual, actionCue)
+            is EnglishVisual.ClozeSentenceCard -> ClozeSentenceCardView(visual, selectedPreview, isCorrectPreview)
+            is EnglishVisual.MissingLettersWordCard -> MissingLettersWordCardView(visual, selectedPreview, isCorrectPreview)
+            is EnglishVisual.HighlightQuoteCard -> HighlightQuoteCardView(visual, dedupedCue)
+            is EnglishVisual.NonFictionFeatureCard -> NonFictionFeatureCardView(visual)
+            is EnglishVisual.IntensityScaleCard -> IntensityScaleCardView(visual)
         }
     }
 }
@@ -314,6 +321,21 @@ private fun PhonicsSoundButtonsView(visual: EnglishVisual.PhonicsSoundButtons) {
             .fillMaxWidth()
             .testTag("english_visual_phonics")
     ) {
+        if (visual.isAlienWord) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = BerryPlumSoft,
+                border = BorderStroke(1.5.dp, BerryPlum.copy(alpha = 0.75f))
+            ) {
+                Text(
+                    text = "Made-up Alien Word",
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
+                    fontWeight = FontWeight.ExtraBold,
+                    color = BerryPlumOnSoft,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+            }
+        }
         if (visual.isSplitDigraph && visual.segments.size >= 3) {
             // Render split digraph with a curved rainbow arc underneath connecting vowel and final 'e'
             BoxWithConstraints(
@@ -363,10 +385,14 @@ private fun PhonicsSoundButtonsView(visual: EnglishVisual.PhonicsSoundButtons) {
                     ) {
                     val segCount = visual.segments.size.coerceAtLeast(3)
                     val segWidth = size.width / segCount.toFloat()
-                    val vowelIdx = if (visual.highlightIndex in 0 until segCount - 1) {
-                        visual.highlightIndex
-                    } else {
-                        (segCount - 3).coerceAtLeast(0)
+                    val foundVowelIdx = (segCount - 2 downTo 0).firstOrNull { idx ->
+                        val s = visual.segments[idx].lowercase()
+                        s.length == 1 && s in listOf("a", "e", "i", "o", "u")
+                    }
+                    val vowelIdx = when {
+                        visual.highlightIndex in 0 until segCount - 1 -> visual.highlightIndex
+                        foundVowelIdx != null -> foundVowelIdx
+                        else -> (segCount - 3).coerceAtLeast(0)
                     }
                     val startX = (vowelIdx + 0.5f) * segWidth
                     val endX = (segCount - 0.5f) * segWidth
@@ -624,35 +650,68 @@ private fun SyllableBeatsDiagramView(visual: EnglishVisual.SyllableBeatsDiagram)
             )
         }
 
-        // Animated pond lily-pad stepping beats with ripples!
+        // Avoid drawing a misleading fixed 4 lily pads: show exact beat count when known, or a neutral clap wave!
         val beatTransition = rememberInfiniteTransition(label = "syllable_lily_beats")
         val beatPhase by beatTransition.animateFloat(
             initialValue = 0f,
             targetValue = (2.0 * PI).toFloat(),
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2600, easing = LinearEasing),
+                animation = tween(durationMillis = 2200, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "syllable_beat_phase"
         )
-        Canvas(
-            modifier = Modifier
-                .width(164.dp)
-                .height(38.dp)
-        ) {
-            val padCount = 4
-            val stepX = size.width / padCount
-            val cy = size.height / 2f
-            for (i in 0 until padCount) {
-                val cx = stepX * (i + 0.5f)
-                drawCountingLilyPad(
-                    center = Offset(cx, cy),
-                    radius = if (i % 2 == 0) 13.dp.toPx() else 11.dp.toPx(),
-                    primaryGreen = if (i % 2 == 0) SproutEmerald else PondLilyBright,
-                    phase = beatPhase,
-                    index = i,
-                    hasBlossom = i % 2 == 0
-                )
+        if (visual.syllableCount > 0) {
+            val padCount = visual.syllableCount.coerceIn(1, 6)
+            Canvas(
+                modifier = Modifier
+                    .width((padCount * 42).dp.coerceAtMost(260.dp))
+                    .height(38.dp)
+            ) {
+                val stepX = size.width / padCount
+                val cy = size.height / 2f
+                for (i in 0 until padCount) {
+                    val cx = stepX * (i + 0.5f)
+                    drawCountingLilyPad(
+                        center = Offset(cx, cy),
+                        radius = if (i % 2 == 0) 13.dp.toPx() else 11.dp.toPx(),
+                        primaryGreen = if (i % 2 == 0) SproutEmerald else PondLilyBright,
+                        phase = beatPhase,
+                        index = i,
+                        hasBlossom = i % 2 == 0
+                    )
+                }
+            }
+        } else {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = SproutEmeraldSoft,
+                border = BorderStroke(1.2.dp, SproutEmerald.copy(alpha = 0.55f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.GraphicEq,
+                        contentDescription = null,
+                        tint = SproutEmeraldOnSoft,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .graphicsLayer {
+                                val pulse = 0.92f + 0.14f * sin(beatPhase)
+                                scaleX = pulse
+                                scaleY = pulse
+                            }
+                    )
+                    Text(
+                        text = "Clap each beat as you say it aloud",
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
+                        fontWeight = FontWeight.Bold,
+                        color = SproutEmeraldOnSoft
+                    )
+                }
             }
         }
 
@@ -729,23 +788,59 @@ private fun ReadingPassageCardView(visual: EnglishVisual.ReadingPassageCard) {
                 }
             }
 
-            val annotated = buildHighlightedText(
-                fullText = visual.passage,
-                highlight = visual.highlightWord,
-                highlightBg = SunnyAmber.copy(alpha = 0.38f),
-                highlightFg = titleColor
-            )
+            if (visual.showLineNumbers && visual.passage.contains('\n')) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    visual.passage.split('\n').forEachIndexed { lineIdx, line ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Text(
+                                text = "${lineIdx + 1}",
+                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                                fontWeight = FontWeight.ExtraBold,
+                                color = BerryPlum.copy(alpha = 0.72f),
+                                modifier = Modifier
+                                    .widthIn(min = 18.dp)
+                                    .padding(top = 6.dp)
+                            )
+                            Text(
+                                text = buildHighlightedText(
+                                    fullText = line,
+                                    highlight = visual.highlightWord,
+                                    highlightBg = SunnyAmber.copy(alpha = 0.38f),
+                                    highlightFg = titleColor
+                                ),
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontSize = 20.sp,
+                                    lineHeight = 29.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = passageColor,
+                                textAlign = TextAlign.Start
+                            )
+                        }
+                    }
+                }
+            } else {
+                val annotated = buildHighlightedText(
+                    fullText = visual.passage,
+                    highlight = visual.highlightWord,
+                    highlightBg = SunnyAmber.copy(alpha = 0.38f),
+                    highlightFg = titleColor
+                )
 
-            Text(
-                text = annotated,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 22.sp,
-                    lineHeight = 32.sp,
-                    fontWeight = FontWeight.SemiBold
-                ),
-                color = passageColor,
-                textAlign = TextAlign.Start
-            )
+                Text(
+                    text = annotated,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 21.sp,
+                        lineHeight = 31.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = passageColor,
+                    textAlign = TextAlign.Start
+                )
+            }
         }
     }
 }
@@ -753,7 +848,8 @@ private fun ReadingPassageCardView(visual: EnglishVisual.ReadingPassageCard) {
 @Composable
 private fun ClozeSentenceCardView(
     visual: EnglishVisual.ClozeSentenceCard,
-    selectedPreview: String?
+    selectedPreview: String?,
+    isCorrectPreview: Boolean? = null
 ) {
     Surface(
         shape = RoundedCornerShape(22.dp),
@@ -763,16 +859,32 @@ private fun ClozeSentenceCardView(
             .fillMaxWidth()
             .testTag("english_visual_cloze")
     ) {
-        val gapDisplay = if (!selectedPreview.isNullOrBlank()) " $selectedPreview " else " ${visual.blankHint} "
+        val isTrailingPunct = visual.afterBlank.isBlank() && visual.blankHint.length <= 2
+        val gapDisplay = when {
+            !selectedPreview.isNullOrBlank() -> " $selectedPreview "
+            isTrailingPunct -> " ? "
+            else -> " ${visual.blankHint} "
+        }
+        val gapBg = when (isCorrectPreview) {
+            true -> SproutEmeraldSoft
+            false -> SproutEmeraldSoft
+            null -> BerryPlumSoft
+        }
+        val gapFg = when (isCorrectPreview) {
+            true, false -> SproutEmeraldOnSoft
+            null -> BerryPlumOnSoft
+        }
         val annotated = buildAnnotatedString {
             append(visual.beforeBlank)
-            if (visual.beforeBlank.isNotEmpty() && !visual.beforeBlank.endsWith(" ")) {
+            if (visual.beforeBlank.isNotEmpty() && !visual.beforeBlank.endsWith(" ") && !isTrailingPunct) {
+                append(" ")
+            } else if (isTrailingPunct && visual.beforeBlank.isNotEmpty()) {
                 append(" ")
             }
             withStyle(
                 SpanStyle(
-                    background = BerryPlumSoft,
-                    color = BerryPlumOnSoft,
+                    background = gapBg,
+                    color = gapFg,
                     fontWeight = FontWeight.ExtraBold
                 )
             ) {
@@ -804,7 +916,8 @@ private fun ClozeSentenceCardView(
 @Composable
 private fun MissingLettersWordCardView(
     visual: EnglishVisual.MissingLettersWordCard,
-    selectedPreview: String?
+    selectedPreview: String?,
+    isCorrectPreview: Boolean? = null
 ) {
     val slotCount = visual.displaySlots.size
     val fontSize = when {
@@ -850,12 +963,15 @@ private fun MissingLettersWordCardView(
             visual.displaySlots.forEach { slot ->
                 val isGap = slot == "?" || slot == "_" || slot == "__"
                 val shownText = if (isGap && !selectedPreview.isNullOrBlank()) selectedPreview else slot
+                val gapBg = if (isGap && isCorrectPreview != null) SproutEmeraldSoft else if (isGap) BerryPlumSoft else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                val gapBorder = if (isGap && isCorrectPreview != null) SproutEmerald else if (isGap) BerryPlum.copy(alpha = gapPulse) else MaterialTheme.colorScheme.outline
+                val gapFg = if (isGap && isCorrectPreview != null) SproutEmeraldOnSoft else if (isGap) BerryPlumOnSoft else MaterialTheme.colorScheme.onSurface
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = if (isGap) BerryPlumSoft else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                    color = gapBg,
                     border = BorderStroke(
                         width = if (isGap) 2.6.dp else 1.5.dp,
-                        color = if (isGap) BerryPlum.copy(alpha = gapPulse) else MaterialTheme.colorScheme.outline
+                        color = gapBorder
                     ),
                     shadowElevation = if (isGap) 3.dp else 0.dp,
                     modifier = Modifier.widthIn(min = if (isGap) gapMinWidth else regularMinWidth)
@@ -864,7 +980,7 @@ private fun MissingLettersWordCardView(
                         text = shownText,
                         style = MaterialTheme.typography.headlineMedium.copy(fontSize = fontSize),
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (isGap) BerryPlumOnSoft else MaterialTheme.colorScheme.onSurface,
+                        color = gapFg,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = hPad, vertical = vPad)
                     )
@@ -874,6 +990,137 @@ private fun MissingLettersWordCardView(
 
         if (!visual.clueText.isNullOrBlank()) {
             ClueBadge(text = visual.clueText)
+        }
+    }
+}
+
+@Composable
+private fun NonFictionFeatureCardView(visual: EnglishVisual.NonFictionFeatureCard) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = SkyCeruleanSoft.copy(alpha = 0.55f),
+        border = BorderStroke(1.6.dp, SkyCerulean.copy(alpha = 0.6f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("english_visual_nonfiction")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Illustrated mini open-book icon schematic
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Color.White,
+                border = BorderStroke(1.5.dp, SkyCerulean.copy(alpha = 0.7f)),
+                modifier = Modifier.size(width = 58.dp, height = 68.dp)
+            ) {
+                Canvas(modifier = Modifier.padding(8.dp)) {
+                    val w = size.width
+                    val h = size.height
+                    // Header bar
+                    drawRoundRect(SkyCerulean, Offset(0f, 0f), Size(w, h * 0.14f), CornerRadius(3.dp.toPx()))
+                    // Text skeleton lines
+                    for (r in 0..3) {
+                        val y = h * (0.28f + r * 0.16f)
+                        val lineW = if (r == 3) w * 0.6f else w
+                        drawRoundRect(InkCharcoal.copy(alpha = 0.22f), Offset(0f, y), Size(lineW, h * 0.08f), CornerRadius(2.dp.toPx()))
+                    }
+                    // Highlighted "?" badge representing the mystery feature
+                    drawCircle(SunnyAmber, radius = 9.dp.toPx(), center = Offset(w * 0.80f, h * 0.80f))
+                }
+            }
+            Column(
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = BerryPlumSoft,
+                    border = BorderStroke(1.dp, BerryPlum.copy(alpha = 0.4f))
+                ) {
+                    Text(
+                        text = visual.hintTag,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = BerryPlumOnSoft,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                    )
+                }
+                Text(
+                    text = visual.clueText,
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp, lineHeight = 26.sp),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun IntensityScaleCardView(visual: EnglishVisual.IntensityScaleCard) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = SunnyAmberSoft.copy(alpha = 0.48f),
+        border = BorderStroke(1.5.dp, SunnyAmber.copy(alpha = 0.65f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("english_visual_intensity")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = visual.label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = SunnyAmberOnSoft
+            )
+            // Gradient meter bar from soft to strong
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+            ) {
+                drawRoundRect(
+                    brush = Brush.horizontalGradient(
+                        listOf(SkyCerulean.copy(alpha = 0.45f), SunnyAmber, BerryPlum)
+                    ),
+                    cornerRadius = CornerRadius(6.dp.toPx())
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf(visual.stepOne to SkyCeruleanSoft, visual.stepTwo to SunnyAmberSoft, "?" to BerryPlumSoft).forEachIndexed { idx, (word, bg) ->
+                    if (idx > 0) {
+                        Text("→", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = bg,
+                        border = BorderStroke(1.5.dp, if (idx == 2) BerryPlum else MaterialTheme.colorScheme.outline)
+                    ) {
+                        Text(
+                            text = word,
+                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 }

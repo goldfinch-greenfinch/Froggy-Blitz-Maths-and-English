@@ -121,7 +121,7 @@ object EnglishPunctuationGenerators {
                 beforeBlank = s,
                 afterBlank = "",
                 correct = mark,
-                distractors = listOf(".", "?", "!", ","),
+                distractors = listOf(".", "?", "!"),
                 explanation = exp,
                 speechSentence = s,
                 rng = rng,
@@ -570,11 +570,11 @@ object EnglishPunctuationGenerators {
         Triple("Which sentence uses a SINGLE DASH to add dramatic emphasis?", "He opened the dusty chest — it was completely empty!", listOf("He opened — the dusty chest it was empty!", "He opened the dusty — chest it was empty!", "He — opened the dusty chest it was empty!")),
         Triple("Which sentence uses a HYPHEN to prevent ambiguity?", "We watched a slow-moving glacier.", listOf("We watched a slow moving-glacier.", "We watched-a slow moving glacier.", "We watched a slow-moving-glacier.")),
         // Year 6 DfE Appendix 2: consistent Bullet Point punctuation & Semicolons within complex lists
-        Triple("Bullet points (Year 6)! When bullet points are short phrases after 'You will need:', how should they be punctuated consistently?", "Lowercase start and no full stops (e.g. • a compass)", listOf("Random mix of capitals and full stops", "Every bullet must end with a question mark", "Put inverted commas around every bullet")),
-        Triple("Bullet points (Year 6)! When each bullet point is a FULL SENTENCE, how should every bullet be punctuated?", "Start each with a capital letter and end with a full stop", listOf("Use lowercase letters and commas only", "Put a colon at the end of every bullet", "Never use any capital letters in bullets")),
-        Triple("Complex list (Year 6)! Which sentence uses SEMICOLONS correctly to separate items containing commas?", "We visited York, North Yorkshire; Bath, Somerset; and Chester, Cheshire.", listOf("We visited York; North Yorkshire, Bath; Somerset, and Chester; Cheshire.", "We visited York, North Yorkshire, Bath, Somerset, and Chester, Cheshire.", "We visited; York, North Yorkshire; Bath, Somerset; and Chester.")),
-        Triple("Complex list (Year 6)! Which sentence uses SEMICOLONS correctly inside a detailed list?", "Pack warm boots, for mud; a torch, with spare batteries; and a compass.", listOf("Pack warm boots; for mud, a torch; with spare batteries, and a compass.", "Pack; warm boots, for mud, a torch, with spare batteries; and a compass.", "Pack warm boots, for mud, a torch, with spare batteries, and a compass.")),
-        Triple("Which bulleted list is punctuated CONSISTENTLY for Year 6 SATs?", "To stay safe:\n• Walk on the pavement.\n• Cross at zebra crossings.", listOf("To stay safe:\n• walk on the pavement.\n• Cross at zebra crossings", "To stay safe,\n• Walk on the pavement;\n• cross at zebra crossings!", "To stay safe\n• Walk on the pavement\n• Cross at zebra crossings.")),
+        Triple("When bullet points are short phrases after 'You will need:', how should they be punctuated consistently?", "Lowercase start and no full stops (e.g. • a compass)", listOf("Random mix of capitals and full stops", "Every bullet must end with a question mark", "Put inverted commas around every bullet")),
+        Triple("When each bullet point is a FULL SENTENCE, how should every bullet be punctuated?", "Start each with a capital letter and end with a full stop", listOf("Use lowercase letters and commas only", "Put a colon at the end of every bullet", "Never use any capital letters in bullets")),
+        Triple("Which sentence uses SEMICOLONS correctly to separate items containing commas?", "We visited York, North Yorkshire; Bath, Somerset; and Chester, Cheshire.", listOf("We visited York; North Yorkshire, Bath; Somerset, and Chester; Cheshire.", "We visited York, North Yorkshire, Bath, Somerset, and Chester, Cheshire.", "We visited; York, North Yorkshire; Bath, Somerset; and Chester.")),
+        Triple("Which sentence uses SEMICOLONS correctly inside a detailed list?", "Pack warm boots, for mud; a torch, with spare batteries; and a compass.", listOf("Pack warm boots; for mud, a torch; with spare batteries, and a compass.", "Pack; warm boots, for mud, a torch, with spare batteries; and a compass.", "Pack warm boots, for mud, a torch, with spare batteries, and a compass.")),
+        Triple("Which bulleted list is punctuated CONSISTENTLY?", "To stay safe:\n• Walk on the pavement.\n• Cross at zebra crossings.", listOf("To stay safe:\n• walk on the pavement.\n• Cross at zebra crossings", "To stay safe,\n• Walk on the pavement;\n• cross at zebra crossings!", "To stay safe\n• Walk on the pavement\n• Cross at zebra crossings.")),
         Triple("Which sentence uses a COLON to introduce an explanation between two clauses?", "I stayed indoors all afternoon: the gale had blown down our fence.", listOf("I stayed: indoors all afternoon the gale blew.", "Because it was windy: I stayed indoors.", "I stayed indoors; all afternoon: the gale blew."))
     )
 
@@ -618,11 +618,11 @@ object EnglishPunctuationGenerators {
             val (itemPrompt, ans, dist) = picked.value
             MathQuestion(
                 id = nextId("eng_advanced_punctuation"), categoryId = "eng_advanced_punctuation", level = 5, relativeScale = picked.scale,
-                prompt = "Choose the correct Year 6 punctuation",
+                prompt = "Choose the correct punctuation",
                 focusText = itemPrompt,
                 inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
-                explanation = "Year 6 SATs punctuation: colons introduce lists/explanations, semicolons join linked main clauses, ellipses create suspense."
+                explanation = "Colons introduce lists or explanations, semicolons join linked clauses, and ellipses create suspense."
             )
         }
     }

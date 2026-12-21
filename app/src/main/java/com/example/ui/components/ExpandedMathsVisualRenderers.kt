@@ -74,27 +74,35 @@ object ExpandedMathsVisualRenderers {
             style = Stroke(1.6.dp.toPx())
         )
 
-        val rowH = tableH / rows
+        val headerH = 20.dp.toPx()
+        val rowH = (tableH - headerH) / rows
         val splitX = padX + tableW * 0.34f
+        drawRoundRect(
+            color = SproutEmerald.copy(alpha = 0.14f),
+            topLeft = Offset(padX, tableTop),
+            size = Size(tableW, headerH),
+            cornerRadius = CornerRadius(12.dp.toPx())
+        )
+        drawTextCentered("Item", padX + (splitX - padX) / 2f, tableTop + headerH / 2f, 11.sp.toPx(), PondDeep.toArgbInt())
+        drawTextCentered("Tally", splitX + (tableW - (splitX - padX)) / 2f, tableTop + headerH / 2f, 11.sp.toPx(), PondDeep.toArgbInt())
         drawLine(
             color = SproutEmerald.copy(alpha = 0.35f),
             start = Offset(splitX, tableTop),
             end = Offset(splitX, tableTop + tableH),
             strokeWidth = 1.4.dp.toPx()
         )
+        val bodyTop = tableTop + headerH
 
         val rowColors = listOf(SproutEmerald, SkyCerulean, SunnyAmber, BerryPlum)
         for (i in 0 until rows) {
-            val yTop = tableTop + i * rowH
+            val yTop = bodyTop + i * rowH
             val cy = yTop + rowH / 2f
-            if (i > 0) {
-                drawLine(
-                    color = SproutEmerald.copy(alpha = 0.22f),
-                    start = Offset(padX + 4.dp.toPx(), yTop),
-                    end = Offset(padX + tableW - 4.dp.toPx(), yTop),
-                    strokeWidth = 1.dp.toPx()
-                )
-            }
+            drawLine(
+                color = SproutEmerald.copy(alpha = 0.22f),
+                start = Offset(padX + 4.dp.toPx(), yTop),
+                end = Offset(padX + tableW - 4.dp.toPx(), yTop),
+                strokeWidth = 1.dp.toPx()
+            )
             drawTextCentered(
                 text = v.labels[i],
                 x = padX + (splitX - padX) / 2f,
@@ -158,13 +166,14 @@ object ExpandedMathsVisualRenderers {
         val padX = 10.dp.toPx()
         val keyY = 16.dp.toPx()
 
-        // Header title + Key badge on top
-        val keyPillText = "${v.title}   •   Key: 1 symbol = ${v.keyUnit}"
+        // Header title + Key badge showing a mini symbol and half-value when even
+        val halfNote = if (v.keyUnit % 2 == 0 && v.keyUnit >= 2) "  •  Half = ${v.keyUnit / 2}" else ""
+        val keyPillText = "${v.title}   •   Key: ● = ${v.keyUnit}$halfNote"
         drawDimensionPill(
             text = keyPillText,
             cx = size.width / 2f,
             cy = keyY,
-            textSizePx = 12.sp.toPx(),
+            textSizePx = 11.5.sp.toPx(),
             bgColor = Color(0xFFECFDF5),
             borderColor = SproutEmerald.copy(alpha = 0.65f),
             textColor = PondDeep
@@ -320,7 +329,12 @@ object ExpandedMathsVisualRenderers {
         }
 
         drawRegionItems(v.leftOnly, leftC.x - r * 0.38f, cy, InkCharcoal.toArgbInt())
-        drawRegionItems(v.both, size.width / 2f, cy, BerryPlum.toArgbInt())
+        if (v.hideOverlapItems) {
+            drawCircle(GentleCoral, 14.dp.toPx(), Offset(size.width / 2f, cy))
+            drawTextCentered("?", size.width / 2f, cy, 16.sp.toPx(), android.graphics.Color.WHITE)
+        } else {
+            drawRegionItems(v.both, size.width / 2f, cy, BerryPlum.toArgbInt())
+        }
         drawRegionItems(v.rightOnly, rightC.x + r * 0.38f, cy, InkCharcoal.toArgbInt())
 
         if (v.outside.isNotEmpty()) {
@@ -775,9 +789,17 @@ object ExpandedMathsVisualRenderers {
         }
         drawPath(
             path,
-            Brush.linearGradient(listOf(PondLilyBright.copy(alpha = 0.30f), SkyCerulean.copy(alpha = 0.30f)))
+            if (v.emphasiseArea) {
+                Brush.linearGradient(listOf(PondLilyBright.copy(alpha = 0.60f), SproutEmerald.copy(alpha = 0.48f)))
+            } else {
+                Brush.linearGradient(listOf(PondLilyBright.copy(alpha = 0.30f), SkyCerulean.copy(alpha = 0.30f)))
+            }
         )
-        drawPath(path, SkyCerulean, style = Stroke(3.dp.toPx(), join = StrokeJoin.Round))
+        drawPath(
+            path,
+            if (v.emphasisePerimeter) SunnyAmber else SkyCerulean,
+            style = Stroke(if (v.emphasisePerimeter) 5.dp.toPx() else 3.dp.toPx(), join = StrokeJoin.Round)
+        )
 
         val pillPx = 12.5.sp.toPx()
         val topBarW = v.totalWidth - v.cutWidth
@@ -793,6 +815,9 @@ object ExpandedMathsVisualRenderers {
         if (!v.hideInnerDims) {
             drawDimensionPill("${v.cutHeight} ${v.unit}", innerX + 24.dp.toPx(), (top + innerY) / 2f, 11.5.sp.toPx(), borderColor = SunnyAmber)
             drawDimensionPill("${v.cutWidth} ${v.unit}", (innerX + left + w) / 2f, innerY - 13.dp.toPx(), 11.5.sp.toPx(), borderColor = SunnyAmber)
+        } else {
+            drawDimensionPill("?", innerX + 18.dp.toPx(), (top + innerY) / 2f, 11.5.sp.toPx(), bgColor = GentleCoral, borderColor = Color.White, textColor = Color.White)
+            drawDimensionPill("?", (innerX + left + w) / 2f, innerY - 13.dp.toPx(), 11.5.sp.toPx(), bgColor = GentleCoral, borderColor = Color.White, textColor = Color.White)
         }
     }
 

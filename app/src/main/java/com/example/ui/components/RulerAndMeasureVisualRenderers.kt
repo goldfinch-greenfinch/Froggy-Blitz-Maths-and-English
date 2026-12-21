@@ -385,6 +385,14 @@ object RulerAndMeasureVisualRenderers {
             drawCircle(Color.White, radius = 4.2.dp.toPx(), center = Offset(gx, rulerTop))
             drawCircle(GentleCoral, radius = 2.8.dp.toPx(), center = Offset(gx, rulerTop))
         }
+        // Subtle "cm" unit badge at the right corner of the ruler
+        drawTextCentered(
+            text = "cm",
+            x = bodyLeft + bodyW - 14.dp.toPx(),
+            y = rulerTop + rulerH - 9.dp.toPx(),
+            textSizePx = 11.5.sp.toPx(),
+            colorInt = Color(0xFF92400E).toArgbInt()
+        )
     }
 
     private fun DrawScope.drawRulerObjectArtwork(
@@ -1217,10 +1225,25 @@ object RulerAndMeasureVisualRenderers {
             style = Stroke(2.4.dp.toPx(), join = StrokeJoin.Round)
         )
 
-        // Crisp precision ml scale markings & labels
+        // Crisp precision ml scale markings & labels (including 0ml baseline)
         val minor = v.minorStepMl.coerceIn(1, v.stepMl)
         var ml = minor
-        val labelPx = 14.5.sp.toPx()
+        val labelPx = 13.sp.toPx()
+        // Baseline 0ml tick
+        drawLine(
+            color = InkCharcoal.copy(alpha = 0.72f),
+            start = Offset(left + 2.dp.toPx(), zeroY),
+            end = Offset(left + 16.dp.toPx(), zeroY),
+            strokeWidth = 2.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+        drawTextCentered(
+            text = "0ml",
+            x = left + jugW + 20.dp.toPx(),
+            y = zeroY,
+            textSizePx = 11.sp.toPx(),
+            colorInt = InkCharcoal.copy(alpha = 0.7f).toArgbInt()
+        )
         while (ml <= v.maxMl) {
             val ratio = ml.toFloat() / v.maxMl.toFloat()
             val y = zeroY - usableH * ratio
@@ -1244,15 +1267,30 @@ object RulerAndMeasureVisualRenderers {
                 cap = StrokeCap.Round
             )
             if (isMajor) {
-                drawTextCentered(
+                drawDimensionPill(
                     text = "${ml}ml",
-                    x = left + jugW * 0.66f,
-                    y = y,
+                    cx = left + jugW * 0.70f,
+                    cy = y,
                     textSizePx = labelPx,
-                    colorInt = InkCharcoal.toArgbInt()
+                    bgColor = Color.White.copy(alpha = 0.90f),
+                    borderColor = SkyCerulean.copy(alpha = 0.45f),
+                    textColor = InkCharcoal
                 )
             }
             ml += minor
+        }
+        if (v.deltaMl != 0) {
+            val isPourIn = v.deltaMl > 0
+            val badgeText = if (isPourIn) "+${v.deltaMl} ml" else "${v.deltaMl} ml"
+            drawDimensionPill(
+                text = badgeText,
+                cx = left - spoutW * 0.5f,
+                cy = top - 10.dp.toPx(),
+                textSizePx = 12.5.sp.toPx(),
+                bgColor = if (isPourIn) SproutEmerald else GentleCoral,
+                borderColor = Color.White,
+                textColor = Color.White
+            )
         }
     }
 

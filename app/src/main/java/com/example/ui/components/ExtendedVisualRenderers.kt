@@ -781,6 +781,26 @@ object ExtendedVisualRenderers {
         }
         drawRect(PondDeep.copy(alpha = 0.45f), Offset(left, top), Size(gridSize, gridSize), style = Stroke(1.5.dp.toPx()))
 
+        // Optional mirror reflection line (x-axis or y-axis)
+        v.mirrorAxis?.let { axis ->
+            val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()), 0f)
+            if (axis.equals("y", ignoreCase = true) || axis.contains("vertical", ignoreCase = true)) {
+                val mx = xOf(0)
+                drawLine(SunnyAmber, Offset(mx, top), Offset(mx, top + gridSize), 3.dp.toPx(), pathEffect = dash)
+            } else if (axis.equals("x", ignoreCase = true) || axis.contains("horizontal", ignoreCase = true)) {
+                val my = yOf(0)
+                drawLine(SunnyAmber, Offset(left, my), Offset(left + gridSize, my), 3.dp.toPx(), pathEffect = dash)
+            }
+        }
+
+        // Optional extra corner points for missing-vertex rectangle puzzles
+        v.extraPoints.forEach { (ex, ey) ->
+            val epx = xOf(ex)
+            val epy = yOf(ey)
+            drawCircle(Color.White, 6.dp.toPx(), Offset(epx, epy))
+            drawCircle(SkyCerulean, 4.2.dp.toPx(), Offset(epx, epy))
+        }
+
         // Animated expanding water-ripple lily-pad beacon right at the exact plotted coordinate!
         val px = xOf(v.pointX)
         val py = yOf(v.pointY)

@@ -757,7 +757,7 @@ object Ks1Ks2GapGenerators {
                             relativeScale = DifficultyPhasing.calibratedScale(0.88, targetScale),
                             prompt = "Read the Venn diagram",
                             focusText = "Which number belongs in the MIDDLE overlap (both '${rp.leftName}' AND '${rp.rightName}')?",
-                            visual = diagram,
+                            visual = diagram.copy(hideOverlapItems = true),
                             inputMode = InputMode.MULTIPLE_CHOICE,
                             correctAnswer = candidateInBoth.toString(),
                             choices = choices,
@@ -809,7 +809,8 @@ object Ks1Ks2GapGenerators {
                         listOf(rows2[1], sC, sD, r2Tot.toString()),
                         listOf("Total", c1Tot.toString(), c2Tot.toString(), grand.toString())
                     ),
-                    highlightRow = if (hideSlot < 2) 0 else 1
+                    highlightRow = if (hideSlot < 2) 0 else 1,
+                    highlightCol = if (hideSlot % 2 == 0) 1 else 2
                 )
                 val frac = when (tier) { 0 -> 0.24; 1 -> 0.56; else -> 0.88 }
                 MathQuestion(
@@ -1146,7 +1147,8 @@ object Ks1Ks2GapGenerators {
                             level = 4,
                             relativeScale = DifficultyPhasing.calibratedScale(0.56, targetScale),
                             prompt = "Classify the angle",
-                            expression = "$deg°",
+                            focusText = "$deg°",
+                            visual = QuestionVisual.AngleDiagram(degrees = 360 - deg, isReflex = true),
                             inputMode = InputMode.MULTIPLE_CHOICE,
                             correctAnswer = "Reflex",
                             choices = listOf("Acute", "Obtuse", "Right angle", "Reflex").shuffled(rng),
@@ -1163,6 +1165,7 @@ object Ks1Ks2GapGenerators {
                             relativeScale = DifficultyPhasing.calibratedScale(0.88, targetScale),
                             prompt = "Find the reflex angle",
                             focusText = "Two lines meet at $smallAngle°. Find the REFLEX angle on the outside.",
+                            visual = QuestionVisual.AngleDiagram(degrees = smallAngle, isReflex = true),
                             expression = "360° − $smallAngle° = ?",
                             inputMode = InputMode.NUMBER_PAD,
                             correctAnswer = reflex.toString(),
@@ -1312,14 +1315,16 @@ object Ks1Ks2GapGenerators {
                             val mult = listOf(1000, 100, 10, 1)[pos]
                             val targetDigit = digits[pos]
                             val ans = targetDigit * mult
+                            val formatted = fmtUk(num)
+                            val highlightIdx = formatted.indexOf(targetDigit.digitToChar()).coerceAtLeast(0)
                             MathQuestion(
                                 id = nextId("big"),
                                 categoryId = "large_numbers_rounding",
                                 level = 1,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.58, targetScale),
                                 prompt = "Find the place value of the digit",
-                                focusText = "What is the value of the digit $targetDigit?",
-                                expression = fmtUk(num),
+                                focusText = "What is the value of the highlighted digit?",
+                                visual = QuestionVisual.HighlightedNumberDiagram(formattedNumber = formatted, highlightIndex = highlightIdx),
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = ans.toString(),
                                 explanation = "The digit $targetDigit is in the ${listOf("thousands", "hundreds", "tens", "ones")[pos]} column, so its value is ${fmtUk(ans)}."
@@ -1590,6 +1595,13 @@ object Ks1Ks2GapGenerators {
                     prompt = "Round the large number",
                     focusText = "Round to the nearest ${fmtUk(roundBase)}",
                     expression = fmtUk(num),
+                    visual = QuestionVisual.RoundingNumberLineDiagram(
+                        lowLabel = fmtUk(down),
+                        midLabel = fmtUk(down + roundBase / 2),
+                        highLabel = fmtUk(up),
+                        valueLabel = fmtUk(num),
+                        markerFraction = (rem.toFloat() / roundBase.toFloat()).coerceIn(0f, 1f)
+                    ),
                     inputMode = InputMode.MULTIPLE_CHOICE,
                     correctAnswer = fmtUk(ans),
                     choices = choices,

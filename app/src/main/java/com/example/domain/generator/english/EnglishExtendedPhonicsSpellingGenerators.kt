@@ -128,7 +128,8 @@ object EnglishExtendedPhonicsSpellingGenerators {
                 englishVisual = EnglishVisual.PhonicsSoundButtons(
                     segments = item.segments,
                     clueText = "Use the sound buttons to blend this alien word!",
-                    barIndices = item.barIndices
+                    barIndices = item.barIndices,
+                    isAlienWord = true
                 ),
                 inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = item.rhymingRealWord,
@@ -149,7 +150,8 @@ object EnglishExtendedPhonicsSpellingGenerators {
                 englishVisual = EnglishVisual.PhonicsSoundButtons(
                     segments = item.segments,
                     clueText = "Say each consonant blend clearly!",
-                    barIndices = item.barIndices
+                    barIndices = item.barIndices,
+                    isAlienWord = true
                 ),
                 inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = item.rhymingRealWord,
@@ -171,7 +173,8 @@ object EnglishExtendedPhonicsSpellingGenerators {
                     segments = item.segments,
                     isSplitDigraph = item.isSplit,
                     clueText = "The final 'e' stretches the vowel sound!",
-                    barIndices = item.barIndices
+                    barIndices = item.barIndices,
+                    isAlienWord = true
                 ),
                 inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = item.rhymingRealWord,

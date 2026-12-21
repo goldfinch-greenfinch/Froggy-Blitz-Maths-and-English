@@ -89,7 +89,10 @@ import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.domain.gamification.SeasonalEncounterEngine
 import com.example.domain.gamification.SeasonalEvent
 import com.example.domain.gamification.StampRarity
+import com.example.domain.model.EnglishVisual
+import com.example.domain.model.QuestionVisual
 import com.example.ui.components.DailyBonusModal
+import com.example.ui.components.EnglishVisualContent
 import com.example.ui.components.FrogRewardUnlockedOverlay
 import com.example.ui.components.FrogStampArtwork
 import com.example.ui.components.FrogStampSealEmblem
@@ -103,6 +106,7 @@ import com.example.ui.components.PendingFrogRewardReveal
 import com.example.ui.components.PondBiomeBackdrop
 import com.example.ui.components.PendingPetReveal
 import com.example.ui.components.PersistentStarHudOverlay
+import com.example.ui.components.QuestionVisualCanvas
 import com.example.ui.components.PetFoodUnlockedOverlay
 import com.example.ui.components.SeasonalSurpriseArtwork
 import com.example.ui.components.PetTreatIcon
@@ -1727,6 +1731,124 @@ internal fun DevInlineSwitcherBar(
                         color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DevQuestionDiagramsGallery() {
+    val mathsItems = remember {
+        listOf(
+            "Highlighted Number" to QuestionVisual.HighlightedNumberDiagram("4,382,715", highlightIndex = 2, subtitle = "Find digit value"),
+            "Place Value Shift" to QuestionVisual.PlaceValueShiftDiagram("3.45", shiftLeft = true, places = 2, factorLabel = "× 100"),
+            "Rounding Number Line" to QuestionVisual.RoundingNumberLineDiagram("4,000", "4,500", "5,000", "4,680", 0.68f),
+            "Dual Clock Duration" to QuestionVisual.DualClockDiagram(2, 40, 3, 25),
+            "Quad Angles" to QuestionVisual.QuadAnglesDiagram(listOf(90, 90, 115)),
+            "Bar Model Ratio" to QuestionVisual.BarModelDiagram("45", 2, 3, "Blue (?)", "Green"),
+            "Function Machine" to QuestionVisual.FunctionMachineDiagram("7", listOf("× 3", "+ 4"), "?"),
+            "Equal Sharing" to QuestionVisual.EqualSharingDiagram(totalItems = 12, groups = 4),
+            "Mean Blocks" to QuestionVisual.MeanBlocksDiagram(listOf(4, 6, 8, 10)),
+            "Reflex Angle" to QuestionVisual.AngleDiagram(degrees = 240, isReflex = true),
+            "Crossing Lines" to QuestionVisual.AngleDiagram(degrees = 65, showCrossingLines = true),
+            "Beaker Pour Delta" to QuestionVisual.BeakerDiagram(maxMl = 1000, stepMl = 200, filledMl = 450, minorStepMl = 50, deltaMl = 250)
+        )
+    }
+    val englishItems = remember {
+        listOf(
+            "Non-Fiction Feature" to EnglishVisual.NonFictionFeatureCard(
+                clueText = "Which page at the FRONT of a book lists chapters in order with page numbers?"
+            ),
+            "Intensity Scale" to EnglishVisual.IntensityScaleCard(
+                stepOne = "cool",
+                stepTwo = "cold",
+                label = "Pick STRONGEST word"
+            ),
+            "Alien Word Sound Buttons" to EnglishVisual.PhonicsSoundButtons(
+                segments = listOf("sh", "o", "t", "e"),
+                isSplitDigraph = true,
+                barIndices = setOf(0, 1, 3),
+                clueText = "Say each sound to decode!",
+                isAlienWord = true
+            ),
+            "Line-Numbered Poem" to EnglishVisual.ReadingPassageCard(
+                title = "Harbour Night",
+                genreTag = "Poem",
+                passage = "The silver moon climbs high above the bay,\nWhile sleepy fishing boats rock gently down;\nSoft ripples carry golden stars away,\nAnd quiet lanterns glimmer in the town.",
+                showLineNumbers = true
+            )
+        )
+    }
+    var showEnglish by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        DevInlineSwitcherBar(
+            items = listOf("Maths Diagrams (${mathsItems.size})", "English Cards (${englishItems.size})"),
+            selectedIndex = if (showEnglish) 1 else 0,
+            onSelect = { showEnglish = (it == 1) }
+        )
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(1),
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+            if (!showEnglish) {
+                items(mathsItems, key = { it.first }) { (title, visual) ->
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            QuestionVisualCanvas(
+                                visual = visual,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(170.dp)
+                            )
+                        }
+                    }
+                }
+            } else {
+                items(englishItems, key = { it.first }) { (title, visual) ->
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            EnglishVisualContent(
+                                visual = visual,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
                 }
             }
         }

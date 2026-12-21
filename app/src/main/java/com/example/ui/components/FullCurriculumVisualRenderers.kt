@@ -132,7 +132,7 @@ object FullCurriculumVisualRenderers {
         )
         drawLabel(v.monthName, left + cardW / 2f, top + headerH / 2f, headerH * 0.56f, android.graphics.Color.WHITE)
 
-        val headers = listOf("M", "T", "W", "T", "F", "S", "S")
+        val headers = listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")
         val colW = cardW / 7f
         val dowY = top + headerH + cardH * 0.09f
         // Subtle weekend tint columns (Sat & Sun)
@@ -146,7 +146,7 @@ object FullCurriculumVisualRenderers {
                 text = d,
                 x = left + idx * colW + colW / 2f,
                 y = dowY,
-                textSizePx = 12.sp.toPx(),
+                textSizePx = 11.sp.toPx(),
                 colorInt = if (idx >= 5) SproutEmerald.toArgbInt() else SkyCerulean.toArgbInt()
             )
         }
@@ -159,16 +159,28 @@ object FullCurriculumVisualRenderers {
         val cardInk = InkCharcoal
         val dayTextPx = min(12.5.sp.toPx(), rowH * 0.68f)
         val pulse = 1f + 0.07f * sin(pondPhase * 2f)
+        val spanEnd = v.highlightEndDay
         for (day in 1..v.daysInMonth) {
             val slot = v.startWeekdayIndex + day - 1
             val r = slot / 7
             val c = slot % 7
             val cx = left + c * colW + colW / 2f
             val cy = gridTop + r * rowH + rowH / 2f
-            if (day == v.highlightDay) {
+            val isEnd = spanEnd > 0 && day == spanEnd
+            val isInSpan = spanEnd > v.highlightDay && day in (v.highlightDay + 1) until spanEnd
+            if (isInSpan) {
+                drawRoundRect(
+                    color = FrogGold.copy(alpha = 0.24f),
+                    topLeft = Offset(left + c * colW + 2.dp.toPx(), gridTop + r * rowH + 2.dp.toPx()),
+                    size = Size(colW - 4.dp.toPx(), rowH - 4.dp.toPx()),
+                    cornerRadius = CornerRadius(8.dp.toPx())
+                )
+            }
+            if (day == v.highlightDay || isEnd) {
                 val badgeR = min(colW, rowH) * 0.45f
-                drawCircle(FrogGold.copy(alpha = 0.30f), radius = badgeR * 1.25f * pulse, center = Offset(cx, cy))
-                drawCircle(SunnyAmber, radius = badgeR, center = Offset(cx, cy))
+                val badgeColor = if (isEnd) SproutEmerald else SunnyAmber
+                drawCircle(badgeColor.copy(alpha = 0.30f), radius = badgeR * 1.25f * pulse, center = Offset(cx, cy))
+                drawCircle(badgeColor, radius = badgeR, center = Offset(cx, cy))
                 drawCircle(Color.White, radius = badgeR, center = Offset(cx, cy), style = Stroke(1.4.dp.toPx()))
                 drawLabel(day.toString(), cx, cy, dayTextPx, android.graphics.Color.WHITE)
             } else {
@@ -693,14 +705,18 @@ object FullCurriculumVisualRenderers {
             drawLine(SproutEmerald, Offset(cx - r, cy), Offset(cx + r, cy), strokeWidth = 3.6.dp.toPx(), cap = StrokeCap.Round)
             drawCircle(SproutEmerald, 4.5.dp.toPx(), Offset(cx - r, cy))
             drawCircle(SproutEmerald, 4.5.dp.toPx(), Offset(cx + r, cy))
-            with(RulerAndMeasureVisualRenderers) {
-                drawDimensionPill("${v.valueCm} cm", cx, cy - 22.dp.toPx(), labelPx, borderColor = SproutEmerald, textColor = PondDeep)
+            if (!v.hideMeasurementLabel) {
+                with(RulerAndMeasureVisualRenderers) {
+                    drawDimensionPill("${v.valueCm} cm", cx, cy - 22.dp.toPx(), labelPx, borderColor = SproutEmerald, textColor = PondDeep)
+                }
             }
         } else {
             drawLine(GentleCoral, Offset(cx, cy), Offset(cx + r, cy), strokeWidth = 3.6.dp.toPx(), cap = StrokeCap.Round)
             drawCircle(GentleCoral, 4.5.dp.toPx(), Offset(cx + r, cy))
-            with(RulerAndMeasureVisualRenderers) {
-                drawDimensionPill("${v.valueCm} cm", cx + r * 0.52f, cy - 22.dp.toPx(), labelPx, borderColor = GentleCoral, textColor = GentleCoral)
+            if (!v.hideMeasurementLabel) {
+                with(RulerAndMeasureVisualRenderers) {
+                    drawDimensionPill("${v.valueCm} cm", cx + r * 0.52f, cy - 22.dp.toPx(), labelPx, borderColor = GentleCoral, textColor = GentleCoral)
+                }
             }
         }
         // Center golden lotus bead
@@ -857,13 +873,25 @@ object FullCurriculumVisualRenderers {
         var startAngle = -90f
         v.sliceValues.forEachIndexed { i, value ->
             val sweep = (value / total) * 360f
-            drawArc(colors[i % colors.size], startAngle, sweep, true, Offset(cx - r, cy - r), Size(r * 2, r * 2))
-            drawArc(Color.White, startAngle, sweep, true, Offset(cx - r, cy - r), Size(r * 2, r * 2), style = Stroke(2.2.dp.toPx()))
+            val isHighlighted = i == v.highlightSliceIndex
+            val midRad = Math.toRadians((startAngle + sweep / 2f).toDouble())
+            val pop = if (isHighlighted) 6.dp.toPx() else 0f
+            val ox = cx + (pop * cos(midRad)).toFloat()
+            val oy = cy + (pop * sin(midRad)).toFloat()
+            drawArc(colors[i % colors.size], startAngle, sweep, true, Offset(ox - r, oy - r), Size(r * 2, r * 2))
+            drawArc(
+                color = if (isHighlighted) FrogGold else Color.White,
+                startAngle = startAngle,
+                sweepAngle = sweep,
+                useCenter = true,
+                topLeft = Offset(ox - r, oy - r),
+                size = Size(r * 2, r * 2),
+                style = Stroke(if (isHighlighted) 3.4.dp.toPx() else 2.2.dp.toPx())
+            )
             if (v.showPercentLabels && sweep >= 34f) {
                 val pct = kotlin.math.round((value / total) * 100f).toInt()
-                val midRad = Math.toRadians((startAngle + sweep / 2f).toDouble())
-                val lx = cx + (r * 0.58f * cos(midRad)).toFloat()
-                val ly = cy + (r * 0.58f * sin(midRad)).toFloat()
+                val lx = ox + (r * 0.58f * cos(midRad)).toFloat()
+                val ly = oy + (r * 0.58f * sin(midRad)).toFloat()
                 drawLabel("$pct%", lx, ly, 11.5.sp.toPx(), android.graphics.Color.WHITE)
             }
             startAngle += sweep
@@ -955,7 +983,26 @@ object FullCurriculumVisualRenderers {
             }
             drawLine(tableInk.copy(alpha = 0.10f), Offset(left, ry), Offset(left + cardW, ry), 0.9.dp.toPx())
             row.forEachIndexed { c, cell ->
-                drawLabel(cell, left + c * colW + colW / 2f, ry + rowH / 2f, cellPx, tableInk.toArgbInt(), bold = c == 0)
+                val isIntersect = r == v.highlightRow && c == v.highlightCol
+                val isHiCol = c == v.highlightCol && v.highlightCol >= 0
+                if (isHiCol) {
+                    drawRect(
+                        color = if (isIntersect) SunnyAmber.copy(alpha = 0.38f) else SkyCerulean.copy(alpha = 0.12f),
+                        topLeft = Offset(left + c * colW, ry),
+                        size = Size(colW, rowH)
+                    )
+                }
+                if (cell.trim() == "?") {
+                    drawRoundRect(
+                        color = GentleCoral,
+                        topLeft = Offset(left + c * colW + 6.dp.toPx(), ry + 4.dp.toPx()),
+                        size = Size((colW - 12.dp.toPx()).coerceAtLeast(16.dp.toPx()), (rowH - 8.dp.toPx()).coerceAtLeast(16.dp.toPx())),
+                        cornerRadius = CornerRadius(6.dp.toPx())
+                    )
+                    drawLabel("?", left + c * colW + colW / 2f, ry + rowH / 2f, cellPx + 2f, android.graphics.Color.WHITE, bold = true)
+                } else {
+                    drawLabel(cell, left + c * colW + colW / 2f, ry + rowH / 2f, cellPx, tableInk.toArgbInt(), bold = c == 0 || isIntersect)
+                }
             }
         }
         // Subtle vertical column separators

@@ -382,7 +382,7 @@ object UpperCurriculumGenerators {
                         level = 1,
                         relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                         prompt = "Read the bar chart",
-                        focusText = "How many for ${labels[idx]}?",
+                        focusText = "How many did ${labels[idx]} get?",
                         visual = QuestionVisual.BarChartDiagram(title, labels, vals, maxScale = maxScale, stepScale = 1),
                         inputMode = InputMode.NUMBER_PAD,
                         correctAnswer = vals[idx].toString(),
@@ -898,7 +898,7 @@ object UpperCurriculumGenerators {
                                 expression = if (isDiscount) "£$base − $pct% = ?" else "$base + $pct% = ?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = ans.toString(),
-                                unitSuffix = if (isDiscount) "pounds" else null,
+                                unitPrefix = if (isDiscount) "£" else null,
                                 explanation = "$pct% of $base = $delta. ${if (isDiscount) "$base − $delta" else "$base + $delta"} = $ans."
                             )
                         }
@@ -950,7 +950,7 @@ object UpperCurriculumGenerators {
                                 expression = if (isDiscount) "£$base − $pct% = ?" else "$base + $pct% = ?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = ans.toString(),
-                                unitSuffix = if (isDiscount) "pounds" else null,
+                                unitPrefix = if (isDiscount) "£" else null,
                                 explanation = "$pct% of $base = $delta. ${if (isDiscount) "$base − $delta" else "$base + $delta"} = $ans."
                             )
                         }
@@ -998,7 +998,11 @@ object UpperCurriculumGenerators {
                                     level = 1,
                                     relativeScale = DifficultyPhasing.calibratedScale(0.54, targetScale),
                                     prompt = "Follow the function machine! What is the output?",
-                                    expression = "$input → × $mult → + $add → ?",
+                                    visual = QuestionVisual.FunctionMachineDiagram(
+                                        inputText = input.toString(),
+                                        steps = listOf("× $mult", "+ $add"),
+                                        outputText = "?"
+                                    ),
                                     inputMode = InputMode.NUMBER_PAD,
                                     correctAnswer = output.toString(),
                                     explanation = "$input × $mult = ${input * mult}, then + $add = $output."

@@ -441,11 +441,13 @@ object EnglishReadingGenerators {
             rng
         )
         val item = picked.value
-        val genericPrompt = when (level) {
-            1 -> "Read the short story and find the detail"
-            2 -> "Read the passage and find the fact"
-            3 -> "Read the fact card and decide True or False"
-            4 -> "Read the non-fiction extract and answer"
+        val isTrueFalse = item.distractors.size == 1 && (item.answer == "True" || item.answer == "False")
+        val genericPrompt = when {
+            isTrueFalse -> "Read the text and decide True or False"
+            level == 1 -> "Read the short story and find the detail"
+            level == 2 -> "Read the passage and find the fact"
+            level == 3 -> "Read the fact card and find the detail"
+            level == 4 -> "Read the non-fiction extract and answer"
             else -> "Read the text and locate the evidence"
         }
         return MathQuestion(
@@ -1430,14 +1432,14 @@ object EnglishReadingGenerators {
             "Paragraph 1 shows old Henry clutching a brass key at the harbour. Paragraph 2 jumps back fifty years to the stormy night his father first placed that key into his palm.",
             "How does the flashback in Paragraph 2 contribute to the story as a whole?", "It explains why the brass key matters so deeply to Henry",
             listOf("It proves Henry lost the key at sea", "It switches the text into a science report", "It hides the setting of the harbour"),
-            "Domain 2f: a flashback reveals vital backstory that deepens meaning in the present scene!"
+            "A flashback reveals vital backstory that deepens meaning in the present scene!"
         ),
         ReadingQ(
-            "The Circular Ending", "Structure (2f)",
+            "The Circular Ending", "Story Structure",
             "The novel opens with Maya watching a solitary red kite circle above the grey moor on her first lonely morning. In the final chapter, the same red kite glides overhead as Maya laughs with her new friends.",
             "What effect does repeating the red kite image at the end have?", "It shows how much Maya's happiness has changed since the start",
             listOf("It proves the author forgot the first chapter", "It turns the novel into a wildlife manual", "It shows Maya is still completely lonely"),
-            "Domain 2f: a circular structure echoes an opening image to highlight a character's transformation!"
+            "A circular structure echoes an opening image to highlight a character's transformation!"
         )
     )
 
@@ -1471,7 +1473,7 @@ object EnglishReadingGenerators {
             MathQuestion(
                 id = nextId("eng_reading_summary"), categoryId = "eng_reading_summary", level = 3, relativeScale = picked.scale,
                 prompt = "Identify the non-fiction text feature",
-                focusText = itemPrompt,
+                englishVisual = EnglishVisual.NonFictionFeatureCard(clueText = itemPrompt),
                 inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
                 explanation = "Knowing non-fiction layout features (Contents, Index, Glossary, Captions) helps you find facts fast!"

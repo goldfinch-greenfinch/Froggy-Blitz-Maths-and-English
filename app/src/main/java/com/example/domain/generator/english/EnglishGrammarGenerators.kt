@@ -279,7 +279,7 @@ object EnglishGrammarGenerators {
             val (s, tense, exp) = picked.value
             MathQuestion(
                 id = nextId("eng_tenses"), categoryId = "eng_tenses", level = 5, relativeScale = picked.scale,
-                prompt = "Name the exact verb tense used in this Year 6 sentence!",
+                prompt = "Name the exact verb tense used in this sentence!",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = s, badgeLabel = "Name VERB tense"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = tense,
                 choices = listOf("Past perfect", "Present perfect", "Past progressive", "Simple past"),

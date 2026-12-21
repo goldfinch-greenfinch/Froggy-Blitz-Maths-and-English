@@ -152,6 +152,15 @@ fun QuestionVisualCanvas(
             else -> if (compactMode) 158.dp else 188.dp
         }
         is QuestionVisual.RulerDiagram -> if (compactMode) 150.dp else 176.dp
+        is QuestionVisual.HighlightedNumberDiagram,
+        is QuestionVisual.RoundingNumberLineDiagram,
+        is QuestionVisual.FunctionMachineDiagram -> if (compactMode) 136.dp else 156.dp
+        is QuestionVisual.PlaceValueShiftDiagram,
+        is QuestionVisual.DualClockDiagram,
+        is QuestionVisual.QuadAnglesDiagram,
+        is QuestionVisual.BarModelDiagram,
+        is QuestionVisual.EqualSharingDiagram,
+        is QuestionVisual.MeanBlocksDiagram -> if (compactMode) 168.dp else 196.dp
         else -> if (compactMode) 158.dp else 188.dp
     }
     val horizontalPad = when (visual) {
@@ -211,6 +220,15 @@ fun QuestionVisualCanvas(
                 is QuestionVisual.RectilinearLShapeDiagram -> with(ExpandedMathsVisualRenderers) { drawRectilinearLShape(visual, inkColor, pondPhase) }
                 is QuestionVisual.TriangleAreaDiagram -> with(ExpandedMathsVisualRenderers) { drawTriangleArea(visual, inkColor, pondPhase) }
                 is QuestionVisual.ParallelogramAreaDiagram -> with(ExpandedMathsVisualRenderers) { drawParallelogramArea(visual, inkColor, pondPhase) }
+                is QuestionVisual.HighlightedNumberDiagram -> with(ExtraMathsVisualRenderers) { drawHighlightedNumber(visual, inkColor, pondPhase) }
+                is QuestionVisual.PlaceValueShiftDiagram -> with(ExtraMathsVisualRenderers) { drawPlaceValueShift(visual, inkColor, pondPhase) }
+                is QuestionVisual.RoundingNumberLineDiagram -> with(ExtraMathsVisualRenderers) { drawRoundingNumberLine(visual, inkColor, pondPhase) }
+                is QuestionVisual.DualClockDiagram -> with(ExtraMathsVisualRenderers) { drawDualClocks(visual, inkColor, pondPhase) }
+                is QuestionVisual.QuadAnglesDiagram -> with(ExtraMathsVisualRenderers) { drawQuadAngles(visual, inkColor, pondPhase) }
+                is QuestionVisual.BarModelDiagram -> with(ExtraMathsVisualRenderers) { drawBarModel(visual, inkColor, pondPhase) }
+                is QuestionVisual.FunctionMachineDiagram -> with(ExtraMathsVisualRenderers) { drawFunctionMachine(visual, inkColor, pondPhase) }
+                is QuestionVisual.EqualSharingDiagram -> with(ExtraMathsVisualRenderers) { drawEqualSharing(visual, inkColor, pondPhase) }
+                is QuestionVisual.MeanBlocksDiagram -> with(ExtraMathsVisualRenderers) { drawMeanBlocks(visual, inkColor, pondPhase) }
             }
         }
     }
@@ -886,12 +904,21 @@ private fun DrawScope.drawShapeDiagram(v: QuestionVisual.ShapeDiagram, ink: Colo
     val cx = size.width / 2f
     val cy = size.height / 2f
     val r = min(size.width, size.height) * 0.33f
-    val fillBrush = Brush.linearGradient(
-        colors = listOf(PondLilyBright.copy(alpha = 0.32f), SkyCerulean.copy(alpha = 0.34f)),
-        start = Offset(cx - r, cy - r),
-        end = Offset(cx + r, cy + r)
-    )
-    val strokeW = 3.2.dp.toPx()
+    val fillBrush = if (v.emphasiseArea) {
+        Brush.linearGradient(
+            colors = listOf(PondLilyBright.copy(alpha = 0.62f), SproutEmerald.copy(alpha = 0.50f)),
+            start = Offset(cx - r, cy - r),
+            end = Offset(cx + r, cy + r)
+        )
+    } else {
+        Brush.linearGradient(
+            colors = listOf(PondLilyBright.copy(alpha = 0.32f), SkyCerulean.copy(alpha = 0.34f)),
+            start = Offset(cx - r, cy - r),
+            end = Offset(cx + r, cy + r)
+        )
+    }
+    val shapeStrokeColor = if (v.emphasisePerimeter) SunnyAmber else SkyCerulean
+    val strokeW = if (v.emphasisePerimeter) 5.5.dp.toPx() else 3.2.dp.toPx()
     val vertexDotR = 4.2.dp.toPx()
 
     fun drawVertexDot(pt: Offset) {
@@ -928,7 +955,7 @@ private fun DrawScope.drawShapeDiagram(v: QuestionVisual.ShapeDiagram, ink: Colo
                     drawLine(SkyCerulean.copy(alpha = 0.48f), Offset(left, top + row * ch), Offset(left + rectW, top + row * ch), 1.5.dp.toPx())
                 }
             }
-            drawRect(SkyCerulean, Offset(left, top), Size(rectW, rectH), style = Stroke(strokeW, join = StrokeJoin.Round))
+            drawRect(shapeStrokeColor, Offset(left, top), Size(rectW, rectH), style = Stroke(strokeW, join = StrokeJoin.Round))
             listOf(
                 Offset(left, top), Offset(left + rectW, top),
                 Offset(left, top + rectH), Offset(left + rectW, top + rectH)
@@ -954,7 +981,7 @@ private fun DrawScope.drawShapeDiagram(v: QuestionVisual.ShapeDiagram, ink: Colo
                     drawLine(SkyCerulean.copy(alpha = 0.48f), Offset(left, top + row * ch), Offset(left + side, top + row * ch), 1.5.dp.toPx())
                 }
             }
-            drawRect(SkyCerulean, Offset(left, top), Size(side, side), style = Stroke(strokeW, join = StrokeJoin.Round))
+            drawRect(shapeStrokeColor, Offset(left, top), Size(side, side), style = Stroke(strokeW, join = StrokeJoin.Round))
             listOf(
                 Offset(left, top), Offset(left + side, top),
                 Offset(left, top + side), Offset(left + side, top + side)
@@ -995,24 +1022,93 @@ private fun DrawScope.drawAngleDiagram(v: QuestionVisual.AngleDiagram, ink: Colo
     with(RulerAndMeasureVisualRenderers) {
         drawPondDiagramAmbiance(pondPhase, tint = SunnyAmber, intensity = 0.8f)
     }
-    val origin = Offset(size.width * 0.48f, size.height * 0.78f)
-    val rayLen = min(size.width * 0.36f, size.height * 0.64f)
+    if (v.showCrossingLines) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val len = min(size.width * 0.38f, size.height * 0.42f)
+        val ang = Math.toRadians(32.0)
+        drawLine(PondDeep, Offset(cx - len, cy), Offset(cx + len, cy), 3.6.dp.toPx(), StrokeCap.Round)
+        drawLine(
+            SkyCerulean,
+            Offset(cx - (len * cos(ang)).toFloat(), cy + (len * sin(ang)).toFloat()),
+            Offset(cx + (len * cos(ang)).toFloat(), cy - (len * sin(ang)).toFloat()),
+            3.6.dp.toPx(),
+            StrokeCap.Round
+        )
+        val arcR = len * 0.42f
+        drawArc(FrogGold.copy(alpha = 0.30f), -32f, 32f, true, Offset(cx - arcR, cy - arcR), Size(arcR * 2, arcR * 2))
+        drawArc(GentleCoral.copy(alpha = 0.25f), 148f, 32f, true, Offset(cx - arcR, cy - arcR), Size(arcR * 2, arcR * 2))
+        with(RulerAndMeasureVisualRenderers) {
+            drawDimensionPill("${v.degrees}°", cx + arcR * 1.45f, cy - arcR * 0.40f, 14.sp.toPx(), borderColor = SunnyAmber)
+        }
+        drawCircle(GentleCoral, 14.dp.toPx(), Offset(cx - arcR * 1.45f, cy + arcR * 0.40f))
+        drawCenteredText("?", cx - arcR * 1.45f, cy + arcR * 0.40f, 16.sp.toPx(), android.graphics.Color.WHITE)
+        drawCircle(FrogGold, 5.5.dp.toPx(), Offset(cx, cy))
+        return
+    }
+    if (v.showFullTurnPoint) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val len = min(size.width * 0.34f, size.height * 0.40f)
+        val a1 = v.degrees.coerceIn(30, 300)
+        val r1 = Math.toRadians(a1.toDouble())
+        drawLine(PondDeep, Offset(cx, cy), Offset(cx + len, cy), 3.6.dp.toPx(), StrokeCap.Round)
+        drawLine(SkyCerulean, Offset(cx, cy), Offset(cx + (len * cos(r1)).toFloat(), cy - (len * sin(r1)).toFloat()), 3.6.dp.toPx(), StrokeCap.Round)
+        val arcR = len * 0.42f
+        drawArc(FrogGold.copy(alpha = 0.28f), -a1.toFloat(), a1.toFloat(), true, Offset(cx - arcR, cy - arcR), Size(arcR * 2, arcR * 2))
+        drawArc(GentleCoral.copy(alpha = 0.20f), -a1.toFloat(), -(360 - a1).toFloat(), true, Offset(cx - arcR, cy - arcR), Size(arcR * 2, arcR * 2))
+        drawArc(SunnyAmber, -a1.toFloat(), a1.toFloat(), false, Offset(cx - arcR, cy - arcR), Size(arcR * 2, arcR * 2), style = Stroke(3.dp.toPx()))
+        val knownMid = Math.toRadians(a1 / 2.0)
+        with(RulerAndMeasureVisualRenderers) {
+            drawDimensionPill("${a1}°", cx + (arcR * 1.55f * cos(knownMid)).toFloat(), cy - (arcR * 1.55f * sin(knownMid)).toFloat(), 14.sp.toPx(), borderColor = SunnyAmber)
+        }
+        val unkMid = Math.toRadians(a1 + (360 - a1) / 2.0)
+        val ux = cx + (arcR * 1.50f * cos(unkMid)).toFloat()
+        val uy = cy - (arcR * 1.50f * sin(unkMid)).toFloat()
+        drawCircle(GentleCoral, 14.dp.toPx(), Offset(ux, uy))
+        drawCenteredText("?", ux, uy, 16.sp.toPx(), android.graphics.Color.WHITE)
+        drawCircle(FrogGold, 5.5.dp.toPx(), Offset(cx, cy))
+        return
+    }
+
+    val origin = Offset(size.width * 0.48f, if (v.isReflex) size.height * 0.52f else size.height * 0.78f)
+    val rayLen = min(size.width * 0.36f, size.height * (if (v.isReflex) 0.38f else 0.64f))
     val rad = Math.toRadians(v.degrees.toDouble())
     val endX = origin.x + (rayLen * cos(rad)).toFloat()
     val endY = origin.y - (rayLen * sin(rad)).toFloat()
     val rayStroke = 3.8.dp.toPx()
 
     // Soft golden angle fan wedge fill
-    if (v.degrees != 90 || v.showStraightLineCompanion) {
-        val arcR = rayLen * 0.45f
-        drawArc(
-            color = FrogGold.copy(alpha = 0.24f),
-            startAngle = -v.degrees.toFloat(),
-            sweepAngle = v.degrees.toFloat(),
-            useCenter = true,
-            topLeft = Offset(origin.x - arcR, origin.y - arcR),
-            size = Size(arcR * 2, arcR * 2)
-        )
+    if (v.degrees != 90 || v.showStraightLineCompanion || v.isReflex) {
+        val arcR = rayLen * 0.48f
+        if (v.isReflex) {
+            drawArc(
+                color = BerryPlum.copy(alpha = 0.24f),
+                startAngle = 0f,
+                sweepAngle = (360 - v.degrees).toFloat(),
+                useCenter = true,
+                topLeft = Offset(origin.x - arcR, origin.y - arcR),
+                size = Size(arcR * 2, arcR * 2)
+            )
+            drawArc(
+                color = BerryPlum,
+                startAngle = 0f,
+                sweepAngle = (360 - v.degrees).toFloat(),
+                useCenter = false,
+                topLeft = Offset(origin.x - arcR, origin.y - arcR),
+                size = Size(arcR * 2, arcR * 2),
+                style = Stroke(3.4.dp.toPx(), cap = StrokeCap.Round)
+            )
+        } else {
+            drawArc(
+                color = FrogGold.copy(alpha = 0.24f),
+                startAngle = -v.degrees.toFloat(),
+                sweepAngle = v.degrees.toFloat(),
+                useCenter = true,
+                topLeft = Offset(origin.x - arcR, origin.y - arcR),
+                size = Size(arcR * 2, arcR * 2)
+            )
+        }
         if (v.showStraightLineCompanion) {
             drawArc(
                 color = GentleCoral.copy(alpha = 0.16f),
@@ -1036,11 +1132,11 @@ private fun DrawScope.drawAngleDiagram(v: QuestionVisual.AngleDiagram, ink: Colo
     drawLine(SkyCerulean, origin, Offset(endX, endY), strokeWidth = rayStroke, cap = StrokeCap.Round)
     drawCircle(SkyCerulean, 4.5.dp.toPx(), Offset(endX, endY))
 
-    if (v.degrees == 90 && !v.showStraightLineCompanion) {
+    if (v.degrees == 90 && !v.showStraightLineCompanion && !v.isReflex) {
         val box = 19.dp.toPx()
         drawRect(FrogGold.copy(alpha = 0.36f), Offset(origin.x, origin.y - box), Size(box, box))
         drawRect(SunnyAmber, Offset(origin.x, origin.y - box), Size(box, box), style = Stroke(2.4.dp.toPx()))
-    } else {
+    } else if (!v.isReflex) {
         val arcR = rayLen * 0.45f
         drawArc(
             color = SunnyAmber,

@@ -236,6 +236,11 @@ enum class DevVisualPreset(
         subtitle = "Vector emblems, set medallions, live Star Burst HUD & all banners",
         badgeTag = "ART"
     ),
+    QUESTION_DIAGRAMS_GALLERY(
+        title = "Maths & English Question Diagrams",
+        subtitle = "9 new Maths visuals, Non-Fiction & Intensity cards, alien words & poems",
+        badgeTag = "DIAGRAMS"
+    ),
     // --- Core App Screens ---
     SCREEN_LOADING(
         title = "Screen: Animated Splash",
@@ -697,6 +702,10 @@ fun DevVisualsCyclerHost(
 
                     DevVisualPreset.EMBLEMS_HUD_AND_ART_GALLERY -> {
                         DevEmblemsHudAndArtGallery()
+                    }
+
+                    DevVisualPreset.QUESTION_DIAGRAMS_GALLERY -> {
+                        DevQuestionDiagramsGallery()
                     }
 
                     DevVisualPreset.SCREEN_LOADING -> {

@@ -21,7 +21,8 @@ sealed interface EnglishVisual {
         val isSplitDigraph: Boolean = false,
         val highlightIndex: Int = -1,
         val clueText: String? = null,
-        val barIndices: Set<Int> = emptySet()
+        val barIndices: Set<Int> = emptySet(),
+        val isAlienWord: Boolean = false
     ) : EnglishVisual
 
     /** Colour-coded morphology blocks: Prefix + Root + Suffix (or Compound Word parts). */
@@ -33,7 +34,8 @@ sealed interface EnglishVisual {
     /** Visual syllable lily-pad beat indicators for syllable counting. */
     data class SyllableBeatsDiagram(
         val word: String,
-        val clueEmojiLabel: String? = null
+        val clueEmojiLabel: String? = null,
+        val syllableCount: Int = 0
     ) : EnglishVisual
 
     /** Warm parchment story / non-fiction reading passage card (with optional read-aloud & tappable words). */
@@ -41,7 +43,8 @@ sealed interface EnglishVisual {
         val title: String,
         val genreTag: String,
         val passage: String,
-        val highlightWord: String? = null
+        val highlightWord: String? = null,
+        val showLineNumbers: Boolean = false
     ) : EnglishVisual
 
     /** Cloze sentence card with an emphasised glowing blank pill. */
@@ -62,6 +65,19 @@ sealed interface EnglishVisual {
         val text: String,
         val highlightedSubstring: String? = null,
         val badgeLabel: String? = null
+    ) : EnglishVisual
+
+    /** Illustrated mini-page mockup for non-fiction book feature questions. */
+    data class NonFictionFeatureCard(
+        val clueText: String,
+        val hintTag: String = "Book Feature"
+    ) : EnglishVisual
+
+    /** Visual gradient scale for word-intensity nuance triples (e.g. cool → cold → ?). */
+    data class IntensityScaleCard(
+        val stepOne: String,
+        val stepTwo: String,
+        val label: String = "Strength Scale"
     ) : EnglishVisual
 }
 
@@ -94,12 +110,17 @@ sealed interface QuestionVisual {
         val widthLabel: String? = null,
         val heightLabel: String? = null,
         val showGridCols: Int = 0,
-        val showGridRows: Int = 0
+        val showGridRows: Int = 0,
+        val emphasisePerimeter: Boolean = false,
+        val emphasiseArea: Boolean = false
     ) : QuestionVisual
 
     data class AngleDiagram(
         val degrees: Int,
-        val showStraightLineCompanion: Boolean = false
+        val showStraightLineCompanion: Boolean = false,
+        val isReflex: Boolean = false,
+        val showCrossingLines: Boolean = false,
+        val showFullTurnPoint: Boolean = false
     ) : QuestionVisual
 
     data class RulerDiagram(
@@ -113,7 +134,8 @@ sealed interface QuestionVisual {
         val maxMl: Int,
         val stepMl: Int,
         val filledMl: Int,
-        val minorStepMl: Int = stepMl
+        val minorStepMl: Int = stepMl,
+        val deltaMl: Int = 0
     ) : QuestionVisual
 
     data class AnalogueClock(
@@ -182,7 +204,9 @@ sealed interface QuestionVisual {
         val minCoord: Int,
         val maxCoord: Int,
         val pointX: Int,
-        val pointY: Int
+        val pointY: Int,
+        val extraPoints: List<Pair<Int, Int>> = emptyList(),
+        val mirrorAxis: String? = null
     ) : QuestionVisual
 
     // Full KS1–KS2 expansion visual models
@@ -190,7 +214,8 @@ sealed interface QuestionVisual {
         val monthName: String,
         val startWeekdayIndex: Int, // 0 = Mon .. 6 = Sun
         val daysInMonth: Int,
-        val highlightDay: Int
+        val highlightDay: Int,
+        val highlightEndDay: Int = -1
     ) : QuestionVisual
 
     data class CompassDiagram(
@@ -219,7 +244,8 @@ sealed interface QuestionVisual {
 
     data class CircleMeasureDiagram(
         val showDiameter: Boolean,
-        val valueCm: Int
+        val valueCm: Int,
+        val hideMeasurementLabel: Boolean = false
     ) : QuestionVisual
 
     data class TriangleAnglesDiagram(
@@ -240,14 +266,16 @@ sealed interface QuestionVisual {
         val title: String,
         val sliceLabels: List<String>,
         val sliceValues: List<Int>,
-        val showPercentLabels: Boolean = false
+        val showPercentLabels: Boolean = false,
+        val highlightSliceIndex: Int = -1
     ) : QuestionVisual
 
     data class TimetableDiagram(
         val title: String,
         val columns: List<String>,
         val rows: List<List<String>>,
-        val highlightRow: Int = -1
+        val highlightRow: Int = -1,
+        val highlightCol: Int = -1
     ) : QuestionVisual
 
     // UK KS1 & KS2 Complete Curriculum visual models
@@ -271,7 +299,8 @@ sealed interface QuestionVisual {
         val leftOnly: List<String>,
         val both: List<String>,
         val rightOnly: List<String>,
-        val outside: List<String> = emptyList()
+        val outside: List<String> = emptyList(),
+        val hideOverlapItems: Boolean = false
     ) : QuestionVisual
 
     data class LineRelationDiagram(
@@ -294,7 +323,9 @@ sealed interface QuestionVisual {
         val cutWidth: Int,
         val cutHeight: Int,
         val unit: String = "cm",
-        val hideInnerDims: Boolean = false
+        val hideInnerDims: Boolean = false,
+        val emphasisePerimeter: Boolean = false,
+        val emphasiseArea: Boolean = false
     ) : QuestionVisual
 
     data class TriangleAreaDiagram(
@@ -309,6 +340,63 @@ sealed interface QuestionVisual {
         val height: Int,
         val slantSide: Int? = null,
         val unit: String = "cm"
+    ) : QuestionVisual
+
+    // New intuition-boosting visual diagrams
+    data class HighlightedNumberDiagram(
+        val formattedNumber: String,
+        val highlightIndex: Int,
+        val subtitle: String? = null
+    ) : QuestionVisual
+
+    data class PlaceValueShiftDiagram(
+        val valueText: String,
+        val shiftLeft: Boolean,
+        val places: Int,
+        val factorLabel: String
+    ) : QuestionVisual
+
+    data class RoundingNumberLineDiagram(
+        val lowLabel: String,
+        val midLabel: String,
+        val highLabel: String,
+        val valueLabel: String,
+        val markerFraction: Float // 0f..1f
+    ) : QuestionVisual
+
+    data class DualClockDiagram(
+        val startHour: Int,
+        val startMinute: Int,
+        val endHour: Int,
+        val endMinute: Int
+    ) : QuestionVisual
+
+    data class QuadAnglesDiagram(
+        val angles: List<Int>, // 3 known angles (4th is ?)
+        val missingLabel: String = "?"
+    ) : QuestionVisual
+
+    data class BarModelDiagram(
+        val totalLabel: String,
+        val leftParts: Int,
+        val rightParts: Int,
+        val leftLabel: String,
+        val rightLabel: String
+    ) : QuestionVisual
+
+    data class FunctionMachineDiagram(
+        val inputText: String,
+        val steps: List<String>,
+        val outputText: String = "?"
+    ) : QuestionVisual
+
+    data class EqualSharingDiagram(
+        val totalItems: Int,
+        val groups: Int
+    ) : QuestionVisual
+
+    data class MeanBlocksDiagram(
+        val values: List<Int>
     ) : QuestionVisual
 }
 
@@ -381,6 +469,8 @@ data class MathQuestion(
     val choices: List<String> = emptyList(),
     val allowDecimal: Boolean = false,
     val unitSuffix: String? = null,
+    val unitPrefix: String? = null,
+    val contextualAnswer: String? = null,
     val explanation: String,
     // Optional English interactive & UK Text-to-Speech fields
     val speechText: String? = null,

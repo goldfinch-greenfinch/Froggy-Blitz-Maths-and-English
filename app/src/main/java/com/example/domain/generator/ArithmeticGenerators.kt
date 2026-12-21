@@ -913,6 +913,7 @@ object ArithmeticGenerators {
                     relativeScale = computeMultiplicationScale(d, q),
                     prompt = "Share equally",
                     expression = "$n ÷ $d = ?",
+                    visual = if (n <= 24 && d <= 6) QuestionVisual.EqualSharingDiagram(totalItems = n, groups = d) else null,
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = q.toString(),
                     explanation = "$n ÷ $d = $q because $q × $d = $n."

@@ -34,9 +34,9 @@ object EnglishSpellingGenerators {
         InflectItem("bench", "benches", listOf("benchs", "benchies", "benchess"), "Words ending in -ch add -es."),
         InflectItem("watch", "watches", listOf("watchs", "watchies", "watchess"), "Words ending in -ch add -es."),
         InflectItem("glass", "glasses", listOf("glasss", "glasies", "glassies"), "Words ending in -ss add -es."),
-        InflectItem("he + catch", "catches", listOf("catchs", "catchies", "catchess"), "3rd-person verbs ending in -ch add -es!"),
-        InflectItem("she + wash", "washes", listOf("washs", "washies", "washess"), "3rd-person verbs ending in -sh add -es!"),
-        InflectItem("it + buzz", "buzzes", listOf("buzzs", "buzies", "buzzess"), "3rd-person verbs ending in -zz add -es!")
+        InflectItem("catch (with 'he')", "catches", listOf("catchs", "catchies", "catchess"), "3rd-person verbs ending in -ch add -es!"),
+        InflectItem("wash (with 'she')", "washes", listOf("washs", "washies", "washess"), "3rd-person verbs ending in -sh add -es!"),
+        InflectItem("buzz (with 'it')", "buzzes", listOf("buzzs", "buzies", "buzzess"), "3rd-person verbs ending in -zz add -es!")
     )
     // Ordered consonant+y (-ies) -> vowel+y contrast (-s)
     private val pluralIes = listOf(
@@ -309,8 +309,8 @@ object EnglishSpellingGenerators {
         SuffixItem("comfort", "able", "comfortable", listOf("comfortible", "comfertable", "comfortabal"), "Cosy and relaxing", "Full root word 'comfort' takes -able."),
         SuffixItem("depend", "able", "dependable", listOf("dependible", "dependabal", "dependebel"), "Reliable and trustworthy", "Full root word 'depend' takes -able."),
         SuffixItem("adore", "able", "adorable", listOf("adorible", "adoreable", "adorabal"), "Easy to love", "We can say 'adoration', so it uses -able!"),
-        SuffixItem("possib-", "ible", "possible", listOf("possable", "posible", "possibel"), "Able to happen", "'possible' takes -ible (no standalone root word)."),
-        SuffixItem("incred-", "ible", "incredible", listOf("incredable", "incredibel", "incredibul"), "Hard to believe", "'incredible' takes -ible."),
+        SuffixItem("possib (stem)", "ible", "possible", listOf("possable", "posible", "possibel"), "Able to happen", "'possible' takes -ible (no standalone root word)."),
+        SuffixItem("incred (stem)", "ible", "incredible", listOf("incredable", "incredibel", "incredibul"), "Hard to believe", "'incredible' takes -ible."),
         SuffixItem("assist", "ance", "assistance", listOf("assistence", "asistance", "assistans"), "Helpful support", "Linked to 'assistant', so use -ance!"),
         SuffixItem("differ", "ence", "difference", listOf("differance", "diference", "differense"), "How things differ", "Linked to 'different', so use -ence!"),
         SuffixItem("confident", "ence", "confidence", listOf("confidance", "confidense", "confedence"), "Believing in yourself", "Linked to 'confident', so use -ence!"),
@@ -534,7 +534,7 @@ object EnglishSpellingGenerators {
             missingLettersQuestion(
                 categoryId = "eng_silent_letters", level = level, scale = picked.scale,
                 word = item.word, missingChunk = item.missing, distractorChunks = item.wrong,
-                clue = item.clue, sentence = "Listen to the word ${item.word}.",
+                clue = item.clue, sentence = "${item.clue}. The word is ${item.word}.",
                 explanation = item.rule, autoSpeak = true, missingIndex = item.missingIndex, rng = rng
             )
         }

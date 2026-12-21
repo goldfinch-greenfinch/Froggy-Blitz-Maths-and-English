@@ -524,7 +524,7 @@ object LowerExtraGenerators {
                                 relativeScale = DifficultyPhasing.calibratedScale(0.58, targetScale),
                                 prompt = "Work out the number of days",
                                 focusText = "$event starts on ${ordinal(startDay)} ${month.first} and ends on ${ordinal(endDay)} ${month.first}. How many days later is that?",
-                                visual = QuestionVisual.CalendarDiagram(month.first, rng.nextInt(7), month.second, startDay),
+                                visual = QuestionVisual.CalendarDiagram(month.first, rng.nextInt(7), month.second, startDay, highlightEndDay = endDay),
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = gap.toString(),
                                 unitSuffix = "days",
@@ -711,7 +711,7 @@ object LowerExtraGenerators {
                                 expression = "$ml ml = ? litres",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = litres.toString(),
-                                unitSuffix = "l",
+                                unitSuffix = "L",
                                 explanation = "Divide by 1,000: $ml ml = $litres $unitWord."
                             )
                         }
@@ -746,7 +746,7 @@ object LowerExtraGenerators {
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = lStr,
                                 allowDecimal = true,
-                                unitSuffix = "l",
+                                unitSuffix = "L",
                                 explanation = "$ml ÷ 1,000 = $lStr litres."
                             )
                         }
@@ -782,7 +782,7 @@ object LowerExtraGenerators {
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = lStr,
                                 allowDecimal = true,
-                                unitSuffix = "l",
+                                unitSuffix = "L",
                                 explanation = "$ml ÷ 1,000 = $lStr litres."
                             )
                         }
@@ -806,7 +806,7 @@ object LowerExtraGenerators {
                                 relativeScale = DifficultyPhasing.calibratedScale(0.22, targetScale),
                                 prompt = "Solve the capacity problem",
                                 focusText = "The jug has $startMl ml of $drink. You pour in $addMl ml more. How much now?",
-                                visual = QuestionVisual.BeakerDiagram(maxMl = 1000, stepMl = 200, filledMl = startMl, minorStepMl = 50),
+                                visual = QuestionVisual.BeakerDiagram(maxMl = 1000, stepMl = 200, filledMl = startMl, minorStepMl = 50, deltaMl = addMl),
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = total.toString(),
                                 unitSuffix = "ml",
@@ -823,7 +823,7 @@ object LowerExtraGenerators {
                                 relativeScale = DifficultyPhasing.calibratedScale(0.28, targetScale),
                                 prompt = "Solve the capacity problem",
                                 focusText = "The jug holds $startMl ml of $drink. You pour out $pourMl ml into a glass. How much is left?",
-                                visual = QuestionVisual.BeakerDiagram(maxMl = 1000, stepMl = 200, filledMl = startMl, minorStepMl = 50),
+                                visual = QuestionVisual.BeakerDiagram(maxMl = 1000, stepMl = 200, filledMl = startMl, minorStepMl = 50, deltaMl = -pourMl),
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = left.toString(),
                                 unitSuffix = "ml",
@@ -844,7 +844,7 @@ object LowerExtraGenerators {
                                 relativeScale = DifficultyPhasing.calibratedScale(0.54, targetScale),
                                 prompt = "Solve the capacity problem",
                                 focusText = "The jug holds $startMl ml of $drink. You pour out $pourMl ml into a glass. How much is left?",
-                                visual = QuestionVisual.BeakerDiagram(maxMl = 1000, stepMl = 200, filledMl = startMl, minorStepMl = 50),
+                                visual = QuestionVisual.BeakerDiagram(maxMl = 1000, stepMl = 200, filledMl = startMl, minorStepMl = 50, deltaMl = -pourMl),
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = left.toString(),
                                 unitSuffix = "ml",
@@ -1082,8 +1082,8 @@ object LowerExtraGenerators {
                     visual = QuestionVisual.CompassDiagram(
                         showEightPoints = true,
                         startDirectionDeg = start.first,
-                        turnDeg = if (showArc) delta else 0,
-                        showTurnArc = showArc
+                        turnDeg = 0,
+                        showTurnArc = false
                     ),
                     inputMode = InputMode.MULTIPLE_CHOICE,
                     correctAnswer = ans,
@@ -1346,8 +1346,7 @@ object LowerExtraGenerators {
                                 categoryId = "number_sequences",
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.88, targetScale),
-                                prompt = "Find the next number in the sequence",
-                                focusText = "Rule: double and add 1",
+                                prompt = "Spot the rule — what comes next?",
                                 visual = QuestionVisual.SequenceTilesDiagram(items = items, highlightIndex = 4),
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = ans.toString(),
@@ -1488,7 +1487,7 @@ object LowerExtraGenerators {
                     level = 3,
                     relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                     prompt = "Find the Highest Common Factor (HCF)",
-                    focusText = "HCF of $a and $b",
+                    focusText = "Largest number dividing both $a and $b exactly",
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = hcf.toString(),
                     explanation = "$hcf is the biggest number that divides both $a and $b ($hcf × ${a / hcf} = $a, $hcf × ${b / hcf} = $b)."
@@ -1509,7 +1508,7 @@ object LowerExtraGenerators {
                     level = 4,
                     relativeScale = pick.scale,
                     prompt = "Find the Lowest Common Multiple (LCM)",
-                    focusText = "LCM of $a and $b",
+                    focusText = "Smallest number in both the ${a}× and ${b}× tables",
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = lcm.toString(),
                     explanation = "$lcm is the smallest number in both the ${a}× and ${b}× tables."
@@ -1657,6 +1656,12 @@ object LowerExtraGenerators {
                     relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                     prompt = "Shift the digits to multiply!",
                     expression = "$n × $mult = ?",
+                    visual = QuestionVisual.PlaceValueShiftDiagram(
+                        valueText = n.toString(),
+                        shiftLeft = true,
+                        places = if (mult == 100) 2 else 1,
+                        factorLabel = "× $mult"
+                    ),
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = ans.toString(),
                     explanation = "Multiplying by $mult moves digits left, giving $ans."
@@ -1682,6 +1687,12 @@ object LowerExtraGenerators {
                     relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                     prompt = "Shift the digits to divide!",
                     expression = "$n ÷ $div = ?",
+                    visual = QuestionVisual.PlaceValueShiftDiagram(
+                        valueText = n.toString(),
+                        shiftLeft = false,
+                        places = if (div == 100) 2 else 1,
+                        factorLabel = "÷ $div"
+                    ),
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = ans.toString(),
                     explanation = "$n ÷ $div = $ans."

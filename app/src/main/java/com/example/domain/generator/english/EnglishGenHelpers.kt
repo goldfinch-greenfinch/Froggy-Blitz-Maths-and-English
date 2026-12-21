@@ -195,6 +195,7 @@ object EnglishGenHelpers {
             ),
             inputMode = InputMode.MISSING_LETTERS,
             correctAnswer = missingChunk,
+            contextualAnswer = word,
             choices = uniqueChoices(missingChunk, distractorChunks, 4, rng),
             explanation = explanation,
             speechText = word,
@@ -231,6 +232,9 @@ object EnglishGenHelpers {
         ),
         inputMode = InputMode.MULTIPLE_CHOICE,
         correctAnswer = correct,
+        contextualAnswer = if (correct in setOf(".", "?", "!", ",", ":", ";", "—", "…")) {
+            "${beforeBlank.trimEnd()}$correct ${afterBlank.trimStart()}".trim()
+        } else null,
         choices = uniqueChoices(correct, distractors, 4, rng),
         explanation = explanation,
         speechSentence = speechSentence,
@@ -273,6 +277,7 @@ object EnglishGenHelpers {
             ),
             inputMode = InputMode.MULTIPLE_CHOICE,
             correctAnswer = cleanTarget,
+            contextualAnswer = cleanTarget.replaceFirstChar { it.uppercase() },
             choices = uniqueChoices(cleanTarget, distractors, choiceCount, rng),
             explanation = explanation,
             speechText = sentence,
@@ -364,6 +369,9 @@ object EnglishGenHelpers {
             prompt = prompt,
             inputMode = InputMode.PUNCTUATION_DROP,
             correctAnswer = expected,
+            contextualAnswer = tokens.mapIndexed { idx, tok ->
+                if (idx == safeIdx) "$tok$markToPlace" else tok
+            }.joinToString(" "),
             explanation = explanation,
             sentenceTokens = tokens,
             punctuationMarkToPlace = markToPlace,

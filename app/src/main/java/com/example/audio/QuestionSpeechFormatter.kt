@@ -83,6 +83,16 @@ object QuestionSpeechFormatter {
                     }
                 }
             }
+            is EnglishVisual.NonFictionFeatureCard -> {
+                if (visual.clueText.isNotBlank() && !question.prompt.contains(visual.clueText, ignoreCase = true)) {
+                    parts.add(visual.clueText.trim())
+                }
+            }
+            is EnglishVisual.IntensityScaleCard -> {
+                if (visual.stepOne.isNotBlank() && visual.stepTwo.isNotBlank()) {
+                    parts.add("${visual.stepOne.trim()}, ${visual.stepTwo.trim()}, and stronger")
+                }
+            }
             is EnglishVisual.PhonicsSoundButtons,
             is EnglishVisual.MissingLettersWordCard,
             null -> Unit

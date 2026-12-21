@@ -39,6 +39,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.FontFamily
 import com.example.domain.generator.english.EnglishGenHelpers
 import com.example.ui.theme.BerryPlum
 import com.example.ui.theme.BerryPlumOnSoft
@@ -292,7 +297,11 @@ fun SentenceOrderBuilderPad(
     onTapBankTile: (Int) -> Unit,
     onRemoveSlotAt: (Int) -> Unit,
     onClear: () -> Unit,
+    onBackspace: () -> Unit = {
+        if (selectedIndices.isNotEmpty()) onRemoveSlotAt(selectedIndices.lastIndex)
+    },
     onSubmit: () -> Unit,
+    submitLabel: String = "Check Order",
     modifier: Modifier = Modifier,
     compactMode: Boolean = false
 ) {
@@ -492,10 +501,10 @@ fun SentenceOrderBuilderPad(
             }
         }
 
-        // Clear + Check row
+        // Clear + Backspace + Check row
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Surface(
                 onClick = onClear,
@@ -503,7 +512,7 @@ fun SentenceOrderBuilderPad(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier
-                    .weight(0.9f)
+                    .weight(0.85f)
                     .height(50.dp)
                     .testTag("sentence_clear_button")
             ) {
@@ -513,15 +522,34 @@ fun SentenceOrderBuilderPad(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Close,
-                        contentDescription = "Clear sentence",
+                        contentDescription = "Clear order",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "Clear",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Surface(
+                onClick = onBackspace,
+                enabled = isInteractive && selectedIndices.isNotEmpty(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier
+                    .weight(0.70f)
+                    .height(50.dp)
+                    .testTag("sentence_backspace_button")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Backspace,
+                        contentDescription = "Undo last word",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -532,16 +560,17 @@ fun SentenceOrderBuilderPad(
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = BerryPlum),
                 modifier = Modifier
-                    .weight(1.3f)
+                    .weight(1.35f)
                     .height(50.dp)
                     .testTag("sentence_check_button")
             ) {
                 Icon(Icons.Filled.Check, contentDescription = null)
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "Check Order",
+                    text = submitLabel,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
                 )
             }
         }
@@ -563,6 +592,8 @@ fun TapWordSentencePad(
 ) {
     val isInteractive = feedback is AnswerFeedback.Idle
     val haptics = rememberFroggyHaptics()
+    var pendingIdx by remember(sentenceTokens, feedback) { mutableStateOf<Int?>(null) }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -580,7 +611,8 @@ fun TapWordSentencePad(
         ) {
             sentenceTokens.forEachIndexed { idx, rawToken ->
                 val cleaned = EnglishGenHelpers.cleanToken(rawToken)
-                val isSelected = selectedWord.isNotBlank() && cleaned.equals(selectedWord, ignoreCase = true)
+                val isPending = isInteractive && pendingIdx == idx
+                val isSelected = isPending || (selectedWord.isNotBlank() && cleaned.equals(selectedWord, ignoreCase = true))
                 val bg = when {
                     isSelected && feedback is AnswerFeedback.Correct -> SproutEmeraldSoft
                     isSelected -> BerryPlumSoft
@@ -589,37 +621,64 @@ fun TapWordSentencePad(
                 val border = when {
                     isSelected && feedback is AnswerFeedback.Correct -> SproutEmerald
                     isSelected -> BerryPlum
-                    else -> BerryPlum.copy(alpha = 0.45f)
+                    else -> BerryPlum.copy(alpha = 0.40f)
                 }
 
                 Surface(
                     onClick = {
                         if (isInteractive) {
                             haptics.tileSnap()
-                            onTapWord(rawToken)
+                            pendingIdx = idx
                         }
                     },
                     enabled = isInteractive,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = bg,
-                    border = BorderStroke(2.dp, border),
-                    shadowElevation = 2.dp,
+                    border = BorderStroke(if (isSelected) 2.2.dp else 1.4.dp, border),
+                    shadowElevation = if (isSelected) 3.dp else 1.dp,
                     modifier = Modifier
-                        .heightIn(min = 52.dp)
+                        .heightIn(min = 50.dp)
                         .testTag("tap_word_$idx")
                 ) {
                     Box(
-                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = rawToken,
-                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 23.sp),
+                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp),
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = if (isSelected) BerryPlumOnSoft else MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
+            }
+        }
+        if (isInteractive) {
+            val chosenToken = pendingIdx?.let { sentenceTokens.getOrNull(it) }
+            Button(
+                onClick = {
+                    if (chosenToken != null) {
+                        haptics.confirm()
+                        onTapWord(chosenToken)
+                    }
+                },
+                enabled = chosenToken != null,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = BerryPlum),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("tap_word_confirm_button")
+            ) {
+                Icon(Icons.Filled.Check, contentDescription = null)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (chosenToken != null) "Confirm \"$chosenToken\"" else "Tap a word above",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
             }
         }
     }
@@ -639,12 +698,13 @@ fun PunctuationDropPad(
 ) {
     val isInteractive = feedback is AnswerFeedback.Idle
     val haptics = rememberFroggyHaptics()
+    var previewGapIdx by remember(sentenceTokens, feedback) { mutableStateOf<Int?>(null) }
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        EnglishActionCuePill(cue = "Tap GAP for  $markToPlace")
+        EnglishActionCuePill(cue = "Tap GAP to place  $markToPlace")
 
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
@@ -667,45 +727,74 @@ fun PunctuationDropPad(
                     ) {
                         Text(
                             text = token,
-                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 23.sp),
+                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
 
-                // Glowing clickable insertion gap between tokens
+                // Clean neutral "+" insertion gap; previews the target mark only when selected!
                 if (idx < sentenceTokens.lastIndex) {
+                    val isPreview = isInteractive && previewGapIdx == idx
                     Surface(
                         onClick = {
                             if (isInteractive) {
                                 haptics.tileSnap()
-                                onTapGapAfterToken(idx)
+                                previewGapIdx = idx
                             }
                         },
                         enabled = isInteractive,
                         shape = RoundedCornerShape(14.dp),
-                        color = BerryPlumSoft,
-                        border = BorderStroke(2.dp, BerryPlum),
-                        shadowElevation = 2.dp,
+                        color = if (isPreview) BerryPlum else BerryPlumSoft,
+                        border = BorderStroke(if (isPreview) 2.2.dp else 1.5.dp, BerryPlum.copy(alpha = if (isPreview) 1f else 0.55f)),
+                        shadowElevation = if (isPreview) 3.dp else 1.dp,
                         modifier = Modifier
-                            .widthIn(min = 50.dp)
-                            .heightIn(min = 50.dp)
+                            .widthIn(min = 48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("punctuation_gap_$idx")
                     ) {
                         Box(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = markToPlace,
-                                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 27.sp),
+                                text = if (isPreview) markToPlace else "+",
+                                style = MaterialTheme.typography.headlineSmall.copy(fontSize = if (isPreview) 26.sp else 20.sp),
                                 fontWeight = FontWeight.ExtraBold,
-                                color = BerryPlumOnSoft
+                                color = if (isPreview) Color.White else BerryPlumOnSoft.copy(alpha = 0.72f)
                             )
                         }
                     }
                 }
+            }
+        }
+
+        if (isInteractive) {
+            val chosenGap = previewGapIdx
+            Button(
+                onClick = {
+                    if (chosenGap != null) {
+                        haptics.confirm()
+                        onTapGapAfterToken(chosenGap)
+                    }
+                },
+                enabled = chosenGap != null,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = BerryPlum),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("punctuation_confirm_button")
+            ) {
+                Icon(Icons.Filled.Check, contentDescription = null)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (chosenGap != null) "Place \"$markToPlace\" after \"${sentenceTokens.getOrElse(chosenGap) { "" }}\"" else "Tap a + spot above",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
             }
         }
     }
@@ -798,7 +887,10 @@ fun ResponsiveChoiceCards(
 ) {
     val haptics = rememberFroggyHaptics()
     val maxLen = choices.maxOfOrNull { it.length } ?: 0
-    val useStackedLayout = maxLen > 16
+    val useStackedLayout = maxLen > 16 || (choices.size == 3 && maxLen > 9)
+    val looksLikeRoman = choices.isNotEmpty() && choices.all { s ->
+        s.length in 2..15 && s.all { it in "IVXLCDM" }
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -937,7 +1029,7 @@ fun ResponsiveChoiceCards(
                                 }
                                 Text(
                                     text = option,
-                                    style = optionStyle,
+                                    style = if (looksLikeRoman) optionStyle.copy(fontFamily = FontFamily.Monospace, letterSpacing = 1.sp) else optionStyle,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     textAlign = TextAlign.Center
                                 )

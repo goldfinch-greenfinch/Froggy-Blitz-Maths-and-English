@@ -967,7 +967,8 @@ object UpperKs2GapGenerators {
                         totalHeight = totalH,
                         cutWidth = cutW,
                         cutHeight = cutH,
-                        hideInnerDims = hideInner
+                        hideInnerDims = hideInner,
+                        emphasisePerimeter = true
                     ),
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = perim.toString(),
@@ -1007,7 +1008,8 @@ object UpperKs2GapGenerators {
                         totalHeight = totalH,
                         cutWidth = cutW,
                         cutHeight = cutH,
-                        hideInnerDims = hideInner
+                        hideInnerDims = hideInner,
+                        emphasiseArea = true
                     ),
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = area.toString(),
@@ -1164,7 +1166,7 @@ object UpperKs2GapGenerators {
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.24, targetScale),
                                 prompt = "Convert between metric and imperial units",
-                                focusText = "Use 5 miles ≈ 8 km",
+                                focusText = "Rule: 5 miles ≈ 8 km (≈ means 'about')",
                                 expression = "$miles miles ≈ ? km",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = km.toString(),
@@ -1183,7 +1185,7 @@ object UpperKs2GapGenerators {
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.54, targetScale),
                                 prompt = "Convert between metric and imperial units",
-                                focusText = "Use 1 inch ≈ 2.5 cm",
+                                focusText = "Rule: 1 inch ≈ 2.5 cm (≈ means 'about')",
                                 expression = "$inches inches ≈ ? cm",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = cm.toString(),
@@ -1334,7 +1336,7 @@ object UpperKs2GapGenerators {
                             focusText = "$baseQty $item cost £$givenCost. How many pounds do $targetQty $item cost?",
                             inputMode = InputMode.NUMBER_PAD,
                             correctAnswer = ans.toString(),
-                            unitSuffix = "pounds",
+                            unitPrefix = "£",
                             explanation = "1 item costs £$givenCost ÷ $baseQty = £$unitCost. So $targetQty cost $targetQty × £$unitCost = £$ans."
                         )
                     }
@@ -1400,6 +1402,13 @@ object UpperKs2GapGenerators {
                             prompt = "Share an amount in a ratio",
                             focusText = "Find the ${if (askLarger) "LARGER" else "SMALLER"} share",
                             expression = "Share $total in ratio $a : $b",
+                            visual = QuestionVisual.BarModelDiagram(
+                                totalLabel = total.toString(),
+                                leftParts = a,
+                                rightParts = b,
+                                leftLabel = if (!askLarger) "?" else "A",
+                                rightLabel = if (askLarger) "?" else "B"
+                            ),
                             inputMode = InputMode.NUMBER_PAD,
                             correctAnswer = ans.toString(),
                             explanation = "Total parts = $a + $b = ${a + b}. 1 part = $total ÷ ${a + b} = $partValue. Answer = ${if (askLarger) b else a} × $partValue = $ans."
@@ -1420,6 +1429,13 @@ object UpperKs2GapGenerators {
                             prompt = "Share an amount in a ratio",
                             focusText = "Find the ${if (askLarger) "LARGER" else "SMALLER"} share",
                             expression = "Share $total in ratio $a : $b",
+                            visual = QuestionVisual.BarModelDiagram(
+                                totalLabel = total.toString(),
+                                leftParts = a,
+                                rightParts = b,
+                                leftLabel = if (!askLarger) "?" else "A",
+                                rightLabel = if (askLarger) "?" else "B"
+                            ),
                             inputMode = InputMode.NUMBER_PAD,
                             correctAnswer = ans.toString(),
                             explanation = "Total parts = $a + $b = ${a + b}. 1 part = $total ÷ ${a + b} = $partValue. Answer = ${if (askLarger) b else a} × $partValue = $ans."
@@ -1467,6 +1483,13 @@ object UpperKs2GapGenerators {
                             prompt = "Solve the ratio problem",
                             focusText = "There are $givenA blue counters. How many GREEN counters are there?",
                             expression = "Blue : Green = $a : $b",
+                            visual = QuestionVisual.BarModelDiagram(
+                                totalLabel = "?",
+                                leftParts = a,
+                                rightParts = b,
+                                leftLabel = "Blue ($givenA)",
+                                rightLabel = "Green (?)"
+                            ),
                             inputMode = InputMode.NUMBER_PAD,
                             correctAnswer = ans.toString(),
                             explanation = "$a parts = $givenA, so 1 part = $partVal. Green = $b × $partVal = $ans."
@@ -1484,6 +1507,13 @@ object UpperKs2GapGenerators {
                             prompt = "Solve the ratio problem",
                             focusText = "There are $givenA blue counters. How many counters are there ALTOGETHER?",
                             expression = "Blue : Green = $a : $b",
+                            visual = QuestionVisual.BarModelDiagram(
+                                totalLabel = "?",
+                                leftParts = a,
+                                rightParts = b,
+                                leftLabel = "Blue ($givenA)",
+                                rightLabel = "Green"
+                            ),
                             inputMode = InputMode.NUMBER_PAD,
                             correctAnswer = ans.toString(),
                             explanation = "$a parts = $givenA, so 1 part = $partVal. Total = ${a + b} × $partVal = $ans."
@@ -1528,7 +1558,7 @@ object UpperKs2GapGenerators {
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.18, targetScale),
                                 prompt = "Use scale factors",
-                                focusText = "A rectangle is $w cm long and $h cm wide. It is enlarged by scale factor $sf. What is its NEW LENGTH?",
+                                focusText = "A rectangle is $w cm by $h cm. Make every side $sf times bigger (scale factor $sf). What is its NEW LENGTH?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = ans.toString(),
                                 unitSuffix = "cm",
@@ -1563,7 +1593,7 @@ object UpperKs2GapGenerators {
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.54, targetScale),
                                 prompt = "Find the scale factor",
-                                focusText = "A triangle has a base of $orig cm. After enlargement, the similar triangle has a base of $enlarged cm. What is the scale factor?",
+                                focusText = "A triangle base grows from $orig cm to $enlarged cm (same shape). How many times bigger is it (scale factor)?",
                                 expression = "$orig cm → $enlarged cm",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = sf.toString(),

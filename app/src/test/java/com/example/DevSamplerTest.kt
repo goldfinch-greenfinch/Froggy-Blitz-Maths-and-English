@@ -139,7 +139,7 @@ class DevSamplerTest {
         }
 
         val visuals = DevVisualPreset.entries
-        assertEquals(35, visuals.size)
+        assertEquals(36, visuals.size)
         visuals.forEach { preset ->
             assertTrue("Blank title for ${preset.name}", preset.title.isNotBlank())
             assertTrue("Blank subtitle for ${preset.name}", preset.subtitle.isNotBlank())
@@ -167,6 +167,7 @@ class DevSamplerTest {
                 DevVisualPreset.POND_BIOMES_AND_CRITTERS.subtitle.contains("16 pets unlocked", ignoreCase = true)
         )
         assertTrue(DevVisualPreset.ACCESSORIES_AND_SKINS in visuals)
+        assertTrue(DevVisualPreset.QUESTION_DIAGRAMS_GALLERY in visuals)
         assertTrue(DevVisualPreset.SCREEN_DAILY_REWARD in visuals)
         assertTrue(DevVisualPreset.SCREEN_HOME in visuals)
         assertTrue(DevVisualPreset.SCREEN_STATS in visuals)

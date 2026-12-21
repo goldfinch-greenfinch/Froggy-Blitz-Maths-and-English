@@ -615,7 +615,7 @@ fun PracticeScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text(
-                                        text = "Good hop! The answer is ${fb.correctAnswer}",
+                                        text = "Good hop! The answer is ${state.currentQuestion?.contextualAnswer ?: fb.correctAnswer}",
                                         style = MaterialTheme.typography.headlineSmall.copy(
                                             fontSize = if (isCompactHeight) 20.sp else 24.sp,
                                             lineHeight = if (isCompactHeight) 26.sp else 30.sp,
@@ -704,8 +704,10 @@ fun PracticeScreen(
                                             feedback = state.feedback,
                                             onTapBankTile = onTapBankTile,
                                             onRemoveSlotAt = onRemovePlacedSlot,
+                                            onBackspace = onBackspaceTile,
                                             onClear = onClearTiles,
                                             onSubmit = onSubmitAssembledTiles,
+                                            submitLabel = if (q.categoryId == "eng_alphabet_order") "Check A–Z Order" else "Check Order",
                                             compactMode = isCompactHeight
                                         )
                                     }
@@ -1290,7 +1292,7 @@ private fun QuestionPromptHeader(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Filled.Mic,
+                        imageVector = Icons.AutoMirrored.Filled.VolumeUp,
                         contentDescription = "Read question aloud",
                         tint = if (isSpeaking) {
                             MaterialTheme.colorScheme.onPrimary
@@ -1430,9 +1432,15 @@ internal fun QuestionCardContent(
                         EnglishVisualContent(
                             visual = question.englishVisual,
                             selectedPreview = if (question.inputMode == InputMode.MISSING_LETTERS || question.inputMode == InputMode.MULTIPLE_CHOICE) {
-                                userInput.takeIf { it.isNotBlank() && feedback !is AnswerFeedback.Idle }
+                                when (feedback) {
+                                    is AnswerFeedback.Incorrect -> question.correctAnswer
+                                    is AnswerFeedback.Correct -> userInput.takeIf { it.isNotBlank() } ?: question.correctAnswer
+                                    AnswerFeedback.Idle -> null
+                                }
                             } else null,
-                            actionCue = question.actionCue
+                            isCorrectPreview = feedback !is AnswerFeedback.Idle,
+                            actionCue = question.actionCue,
+                            promptText = question.prompt
                         )
                     }
 
@@ -1528,10 +1536,12 @@ internal fun QuestionCardContent(
                                 )
                                 Text(
                                     text = buildString {
-                                        if (!hintText.isNullOrBlank()) append(hintText)
-                                        if (!hintRevealedPrefix.isNullOrBlank()) {
+                                        val cleanHint = hintText?.trim().orEmpty()
+                                        val cleanPrefix = hintRevealedPrefix?.trim().orEmpty()
+                                        if (cleanHint.isNotEmpty()) append(cleanHint)
+                                        if (cleanPrefix.isNotEmpty() && !cleanHint.contains(cleanPrefix, ignoreCase = true)) {
                                             if (isNotEmpty()) append(" ")
-                                            append("Starts with \"$hintRevealedPrefix\"")
+                                            append("Starts with \"$cleanPrefix\"")
                                         }
                                     },
                                     style = MaterialTheme.typography.bodySmall,
@@ -1591,6 +1601,18 @@ internal fun QuestionCardContent(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                 }
+                                if (!question.unitPrefix.isNullOrBlank()) {
+                                    Text(
+                                        text = question.unitPrefix,
+                                        style = if (compactMode) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
+                                        color = when {
+                                            isCorrectFlash -> SproutEmerald
+                                            isIncorrectFlash -> MaterialTheme.colorScheme.error
+                                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
+                                    )
+                                    Spacer(modifier = Modifier.width(2.dp))
+                                }
                                 Text(
                                     text = userInput.ifEmpty { "?" },
                                     style = if (compactMode) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
@@ -1614,6 +1636,17 @@ internal fun QuestionCardContent(
                                     )
                                 }
                             }
+                        }
+                        val expectsLargeInteger = !question.allowDecimal &&
+                            question.correctAnswer.length >= 4 &&
+                            question.correctAnswer.all { it.isDigit() }
+                        if (expectsLargeInteger && feedback is AnswerFeedback.Idle) {
+                            Text(
+                                text = "Digits only — no commas needed",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                textAlign = TextAlign.Center
+                            )
                         }
                     } else if (feedback is AnswerFeedback.Correct) {
                         Icon(
