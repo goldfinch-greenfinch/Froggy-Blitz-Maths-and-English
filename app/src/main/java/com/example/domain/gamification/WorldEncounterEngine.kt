@@ -320,21 +320,20 @@ object WorldEncounterEngine {
 
     /**
      * Decides whether a random pond encounter appears after a correct quiz answer.
-     * Tuned to average ~10 correct answers (min gap 7, mode & median 10) so quizzes stay
-     * snappy while pond surprises arrive at an exciting pace.
+     * Tuned to average ~6 correct answers (min gap 4, mode & median 6) so pond surprises
+     * arrive frequently while keeping quizzes snappy.
      */
     fun shouldTriggerEncounter(
         correctSinceLastEncounter: Int,
         rng: Random = Random.Default
     ): Boolean {
         val chance = when {
-            correctSinceLastEncounter < 7 -> 0f
-            correctSinceLastEncounter == 7 -> 0.10f
-            correctSinceLastEncounter == 8 -> 0.16f
-            correctSinceLastEncounter == 9 -> 0.24f
-            correctSinceLastEncounter == 10 -> 0.34f
-            correctSinceLastEncounter == 11 -> 0.44f
-            else -> 0.55f
+            correctSinceLastEncounter < 4 -> 0f
+            correctSinceLastEncounter == 4 -> 0.15f
+            correctSinceLastEncounter == 5 -> 0.28f
+            correctSinceLastEncounter == 6 -> 0.44f
+            correctSinceLastEncounter == 7 -> 0.60f
+            else -> 0.72f
         }
         return chance > 0f && rng.nextFloat() < chance
     }

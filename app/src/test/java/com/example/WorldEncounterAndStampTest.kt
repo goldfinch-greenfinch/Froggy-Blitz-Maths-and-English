@@ -171,9 +171,9 @@ class WorldEncounterAndStampTest {
     }
 
     @Test
-    fun encountersAverageAroundTenCorrectAnswersWithMinGapSeven() {
+    fun encountersAverageAroundSixCorrectAnswersWithMinGapFour() {
         val rng = Random(77)
-        for (count in 0..6) {
+        for (count in 0..3) {
             repeat(200) {
                 assertFalse("Should not trigger encounter at count=$count", WorldEncounterEngine.shouldTriggerEncounter(count, rng))
             }
@@ -190,7 +190,7 @@ class WorldEncounterAndStampTest {
             }
         }
         val avgSpacing = totalCorrect.toDouble() / encounters
-        assertTrue("Expected encounters roughly every 10 correct answers (9.2..10.8), got $avgSpacing", avgSpacing in 9.2..10.8)
+        assertTrue("Expected encounters roughly every 6 correct answers (5.5..6.5), got $avgSpacing", avgSpacing in 5.5..6.5)
     }
 
     @Test

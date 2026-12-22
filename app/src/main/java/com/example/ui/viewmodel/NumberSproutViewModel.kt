@@ -851,7 +851,7 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                     queuedEncounter = WorldEncounter.TadpoleWheel(streakMilestone = newStreak)
                     correctSinceLastEncounter = 0
                 } else {
-                    // Random pond encounters (~every 10 correct answers): PondShop (most common!), Slot, Chest, Lily Pads, Frog Hop, mini-games & Seasonal Surprise
+                    // Random pond encounters (~every 6 correct answers): PondShop (most common!), Slot, Chest, Lily Pads, Frog Hop, mini-games & Seasonal Surprise
                     correctSinceLastEncounter++
                     if (queuedEncounter == null && WorldEncounterEngine.shouldTriggerEncounter(correctSinceLastEncounter)) {
                         val ownedStampIds = repository.getCollectedStamps(profileId).map { it.stampId }.toSet()

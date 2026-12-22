@@ -1,6 +1,7 @@
+• More frequent pond encounters (now averaging every 6 correct answers!).
 • Full audit across all 82 Maths & English topics (410 levels):
-  - Fixed visual leaks in Timetables L1, Circles L1 & Multiplication L1 arrays.
-  - Resolved geometry, February leap-year, line-graph & rectangle scale ambiguities.
-  - Removed answer/suffix leaks across Phonics, Word Classes, Tenses, Clauses & Hyphens.
-  - Improved compound-word, abstract-noun, determiner & adverb variety and explanations.
+  - Fixed visual leaks in Timetables, Circles & Multiplication arrays.
+  - Resolved geometry, leap-year, line-graph & scale ambiguities.
+  - Removed answer/suffix leaks across Phonics, Word Classes, Tenses & Clauses.
+  - Improved word-class variety and explanations.
 • Smoother adaptive pacing (max 1 level/answer, mastery 92+ & 10 Qs).
