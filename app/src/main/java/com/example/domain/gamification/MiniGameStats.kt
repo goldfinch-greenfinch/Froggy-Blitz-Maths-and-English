@@ -57,6 +57,39 @@ enum class MiniGameId(
         accentHex = 0xFF7B4FD6,
         softBgHex = 0xFFEDE6FC,
         onSoftTextHex = 0xFF47218C
+    ),
+    LILY_PAD_LEAP(
+        id = "lily_pad_leap",
+        displayName = "Lily Pad Leap",
+        shortTitle = "Lily Leap",
+        scoreUnit = "★",
+        detailUnitSingular = "pad",
+        detailUnitPlural = "pads",
+        accentHex = 0xFF2EA44F,
+        softBgHex = 0xFFDCF7E3,
+        onSoftTextHex = 0xFF0E5A27
+    ),
+    PEBBLE_SKIM(
+        id = "pebble_skim",
+        displayName = "Pebble Skim",
+        shortTitle = "Pebble Skim",
+        scoreUnit = "★",
+        detailUnitSingular = "skip",
+        detailUnitPlural = "skips",
+        accentHex = 0xFF0288D1,
+        softBgHex = 0xFFD9F1FC,
+        onSoftTextHex = 0xFF064C78
+    ),
+    FIREFLY_CONNECT(
+        id = "firefly_connect",
+        displayName = "Firefly Connect",
+        shortTitle = "Fireflies",
+        scoreUnit = "★",
+        detailUnitSingular = "chain",
+        detailUnitPlural = "chains",
+        accentHex = 0xFFD99000,
+        softBgHex = 0xFFFFF2CC,
+        onSoftTextHex = 0xFF6B4600
     );
 
     fun formatScore(score: Int): String =

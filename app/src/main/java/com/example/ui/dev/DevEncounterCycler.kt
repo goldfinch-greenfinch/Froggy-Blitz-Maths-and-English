@@ -46,10 +46,13 @@ import com.example.domain.frog.EquippedAccessories
 import com.example.domain.frog.FrogAppearance
 import com.example.domain.gamification.ChestTier
 import com.example.domain.gamification.CroakChorusResult
+import com.example.domain.gamification.FireflyConnectResult
 import com.example.domain.gamification.FlyFrenzyResult
 import com.example.domain.gamification.FrogBirthdayEngine
 import com.example.domain.gamification.FrogspawnDefenceResult
+import com.example.domain.gamification.LilyPadLeapResult
 import com.example.domain.gamification.MiniGameId
+import com.example.domain.gamification.PebbleSkimResult
 import com.example.domain.gamification.PendingFrogBirthday
 import com.example.domain.gamification.SeasonalEvent
 import com.example.domain.gamification.SlotOutcome
@@ -59,10 +62,13 @@ import com.example.domain.gamification.WorldEncounter
 import com.example.domain.gamification.WorldEncounterEngine
 import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.ui.components.CroakChorusEncounterOverlay
+import com.example.ui.components.FireflyConnectEncounterOverlay
 import com.example.ui.components.FlyFrenzyEncounterOverlay
 import com.example.ui.components.FrogBirthdayOverlay
 import com.example.ui.components.FrogRewardUnlockedOverlay
 import com.example.ui.components.FrogspawnDefenceEncounterOverlay
+import com.example.ui.components.LilyPadLeapEncounterOverlay
+import com.example.ui.components.PebbleSkimEncounterOverlay
 import com.example.ui.components.LocalActivePondBiome
 import com.example.ui.components.LocalMiniGameFrog
 import com.example.ui.components.LocalMiniGameSounds
@@ -157,6 +163,21 @@ enum class DevEncounterPreset(
         title = "Croak Chorus",
         subtitle = "Repeat the glowing amphibian pond melody to grow Stars",
         badgeTag = "CHORUS"
+    ),
+    LILY_PAD_LEAP(
+        title = "Lily Pad Leap",
+        subtitle = "1-fall river jumper — lily pads, fast currents & bouncy shrooms",
+        badgeTag = "LEAP"
+    ),
+    PEBBLE_SKIM(
+        title = "Pebble Skim",
+        subtitle = "Dock slingshot stone skimmer with wind, moving logs & bank boulders",
+        badgeTag = "SKIM"
+    ),
+    FIREFLY_CONNECT(
+        title = "Firefly Swarm",
+        subtitle = "Sweep glowing matching firefly chains & dodge purple Storm Gnats",
+        badgeTag = "FIREFLY"
     ),
     TADPOLE_WHEEL(
         title = "Tadpole Wheel of Fortune",
@@ -292,6 +313,9 @@ enum class DevEncounterPreset(
             FROGSPAWN_DEFENCE -> WorldEncounter.FrogspawnDefence(bestScore = bestScore)
             TADPOLE_DASH -> WorldEncounter.TadpoleDash(bestScore = bestScore)
             CROAK_CHORUS -> WorldEncounter.CroakChorus(bestScore = bestScore)
+            LILY_PAD_LEAP -> WorldEncounter.LilyPadLeap(bestScore = bestScore)
+            PEBBLE_SKIM -> WorldEncounter.PebbleSkim(bestScore = bestScore)
+            FIREFLY_CONNECT -> WorldEncounter.FireflyConnect(bestScore = bestScore)
             TADPOLE_WHEEL -> WorldEncounter.TadpoleWheel(streakMilestone = 15)
             BIRTHDAY_BALLOON_POP -> WorldEncounter.SlotMachine()
             else -> WorldEncounter.SlotMachine()
@@ -303,6 +327,9 @@ enum class DevEncounterPreset(
         FROGSPAWN_DEFENCE -> MiniGameId.FROGSPAWN_DEFENCE
         TADPOLE_DASH -> MiniGameId.TADPOLE_DASH
         CROAK_CHORUS -> MiniGameId.CROAK_CHORUS
+        LILY_PAD_LEAP -> MiniGameId.LILY_PAD_LEAP
+        PEBBLE_SKIM -> MiniGameId.PEBBLE_SKIM
+        FIREFLY_CONNECT -> MiniGameId.FIREFLY_CONNECT
         else -> null
     }
 
@@ -364,6 +391,18 @@ fun DevEncounterCyclerHost(
     onChorusRoundClearSound: (Int) -> Unit = {},
     onChorusWrongSound: () -> Unit = {},
     onFinishCroakChorus: (CroakChorusResult) -> Unit = {},
+    onLeapJumpSound: (Boolean) -> Unit = {},
+    onLeapLandSound: (Boolean) -> Unit = {},
+    onLeapSplashSound: () -> Unit = {},
+    onFinishLilyPadLeap: (LilyPadLeapResult) -> Unit = {},
+    onPebbleSkipSound: (Int) -> Unit = {},
+    onPebbleTargetHitSound: (Int) -> Unit = {},
+    onPebbleReedBumpSound: () -> Unit = {},
+    onFinishPebbleSkim: (PebbleSkimResult) -> Unit = {},
+    onFireflyChimeSound: (Int) -> Unit = {},
+    onFireflyRoundClearSound: (Int) -> Unit = {},
+    onFireflyWrongSound: () -> Unit = {},
+    onFinishFireflyConnect: (FireflyConnectResult) -> Unit = {},
     onOpenSeasonalSurprise: () -> Unit = {},
     onEncounterContinue: () -> Unit,
     onStampSlamSound: (Int) -> Unit,
@@ -689,6 +728,36 @@ fun DevEncounterCyclerHost(
                                 onRoundClearSound = onChorusRoundClearSound,
                                 onWrongSound = onChorusWrongSound,
                                 onFinish = onFinishCroakChorus,
+                                onContinue = onEncounterContinue
+                            )
+                        }
+                        is WorldEncounter.LilyPadLeap -> {
+                            LilyPadLeapEncounterOverlay(
+                                encounter = enc,
+                                onJumpSound = onLeapJumpSound,
+                                onLandSound = onLeapLandSound,
+                                onSplashSound = onLeapSplashSound,
+                                onFinish = onFinishLilyPadLeap,
+                                onContinue = onEncounterContinue
+                            )
+                        }
+                        is WorldEncounter.PebbleSkim -> {
+                            PebbleSkimEncounterOverlay(
+                                encounter = enc,
+                                onSkipSound = onPebbleSkipSound,
+                                onTargetHitSound = onPebbleTargetHitSound,
+                                onReedBumpSound = onPebbleReedBumpSound,
+                                onFinish = onFinishPebbleSkim,
+                                onContinue = onEncounterContinue
+                            )
+                        }
+                        is WorldEncounter.FireflyConnect -> {
+                            FireflyConnectEncounterOverlay(
+                                encounter = enc,
+                                onChimeSound = onFireflyChimeSound,
+                                onRoundClearSound = onFireflyRoundClearSound,
+                                onWrongSound = onFireflyWrongSound,
+                                onFinish = onFinishFireflyConnect,
                                 onContinue = onEncounterContinue
                             )
                         }

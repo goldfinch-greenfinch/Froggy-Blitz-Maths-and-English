@@ -805,8 +805,8 @@ object UpperKs2GapGenerators {
                         )
                     }
                     else -> {
-                        val aH = rng.nextInt(125, 895)
-                        val bH = rng.nextInt(115, 485)
+                        val aH = rng.nextInt(125, 895).let { if (it % 10 == 0) it + rng.nextInt(1, 9) else it }
+                        val bH = rng.nextInt(115, 485).let { if (it % 10 == 0) it + rng.nextInt(1, 9) else it }
                         val add = rng.nextBoolean() || aH <= bH
                         val resH = if (add) aH + bH else aH - bH
                         val op = if (add) "+" else "−"
@@ -1548,8 +1548,8 @@ object UpperKs2GapGenerators {
                 when (tier) {
                     0 -> {
                         if (rng.nextBoolean()) {
-                            val w = rng.nextInt(3, 10)
-                            val h = rng.nextInt(2, 8)
+                            val h = rng.nextInt(2, 7)
+                            val w = h + rng.nextInt(1, 6)
                             val sf = rng.nextInt(2, 6)
                             val ans = w * sf
                             MathQuestion(
@@ -1558,7 +1558,7 @@ object UpperKs2GapGenerators {
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.18, targetScale),
                                 prompt = "Use scale factors",
-                                focusText = "A rectangle is $w cm by $h cm. Make every side $sf times bigger (scale factor $sf). What is its NEW LENGTH?",
+                                focusText = "A rectangle is $w cm long and $h cm wide. Make every side $sf times bigger (scale factor $sf). What is its NEW LENGTH?",
                                 inputMode = InputMode.NUMBER_PAD,
                                 correctAnswer = ans.toString(),
                                 unitSuffix = "cm",

@@ -1168,7 +1168,8 @@ object UpperCurriculumGenerators {
                         } else {
                             // UK Y6 writing algebraic expressions from words
                             val k = rng.nextInt(2, 7)
-                            val c = rng.nextInt(2, 12)
+                            var c = rng.nextInt(2, 12)
+                            if (c == k) c = if (k < 11) k + 1 else k - 1
                             val plus = rng.nextBoolean()
                             val phrase = if (plus) {
                                 "$c more than $k times $v"
@@ -1178,10 +1179,10 @@ object UpperCurriculumGenerators {
                             val correct = if (plus) "${k}$v + $c" else "${k}$v − $c"
                             val distractors = linkedSetOf(
                                 if (plus) "${k}$v − $c" else "${k}$v + $c",
-                                if (plus) "${c}$v + $k" else "${c}$v − $k",
+                                if (plus) "${c}$v + $k" else "$c − ${k}$v",
                                 "${k}($v + $c)",
                                 "$v + ${k + c}",
-                                if (plus) "$c − ${k}$v" else "$c + ${k}$v"
+                                if (plus) "$c − ${k}$v" else "${c}$v − $k"
                             ).filter { it != correct }.take(3)
                             MathQuestion(
                                 id = id,

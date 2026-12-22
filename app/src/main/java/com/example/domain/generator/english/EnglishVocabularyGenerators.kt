@@ -138,12 +138,12 @@ object EnglishVocabularyGenerators {
                 level = 5,
                 relativeScale = picked.scale,
                 prompt = "Identify how the highlighted word is used",
-                englishVisual = EnglishVisual.HighlightQuoteCard(text = s, highlightedSubstring = word, badgeLabel = "NOUN or VERB?"),
+                englishVisual = EnglishVisual.HighlightQuoteCard(text = s, highlightedSubstring = word, badgeLabel = "WORD CLASS"),
                 inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = wordClass,
                 choices = listOf("Noun", "Verb", "Adjective", "Adverb"),
                 explanation = if (wordClass == "Verb") "Here, '$word' is an action being done, so it is a Verb!" else "Here, '$word' names a thing, so it is a Noun!",
-                actionCue = "NOUN or VERB?"
+                actionCue = "Identify WORD CLASS"
             )
         }
     }
@@ -304,16 +304,16 @@ object EnglishVocabularyGenerators {
     // Strictly ONE determiner per sentence; ordered possessive/number/demonstrative -> quantifiers
     private val determinerSentences = listOf(
         Triple("My fluffy puppy bounded home.", "My", "'My' is a possessive determiner introducing 'puppy'."),
-        Triple("Our brass compass pointed north.", "Our", "'Our' is a possessive determiner introducing 'compass'."),
+        Triple("Robins visited our cosy garden.", "our", "'our' is a possessive determiner introducing 'garden'."),
         Triple("Three tiny tadpoles swam nearby.", "Three", "Numbers before nouns ('Three') act as determiners!"),
-        Triple("This ancient map shows buried gold.", "This", "'This' is a demonstrative determiner."),
-        Triple("Those colourful kites soared high.", "Those", "'Those' is a demonstrative determiner specifying which kites."),
+        Triple("Foxes hid inside this hollow oak.", "this", "'this' is a demonstrative determiner introducing 'oak'."),
+        Triple("Swimmers crossed those chilly waves.", "those", "'those' is a demonstrative determiner specifying which waves."),
         Triple("Their wooden raft floated smoothly.", "Their", "'Their' is a possessive determiner introducing 'raft'."),
         Triple("Some crisp leaves tumbled down.", "Some", "'Some' is a quantifying determiner introducing 'leaves'."),
         Triple("Both tall oaks swayed gently.", "Both", "'Both' is a determiner specifying the two oaks."),
         Triple("Many cheerful robins sang sweetly.", "Many", "'Many' is a quantifying determiner introducing 'robins'."),
-        Triple("Every pupil cheered loudly.", "Every", "'Every' is a determiner introducing the noun 'pupil'."),
-        Triple("Several eager ducks paddled past.", "Several", "'Several' is a quantifying determiner telling how many ducks.")
+        Triple("Frogs leaped onto every green pad.", "every", "'every' is a determiner introducing the noun 'pad'."),
+        Triple("Squirrels gathered several shiny acorns.", "several", "'several' is a quantifying determiner telling how many acorns.")
     )
     // Ordered developmentally: who/which/that -> whose/where/when
     private val relativePronouns = listOf(
@@ -397,7 +397,7 @@ object EnglishVocabularyGenerators {
     private val upgradeWords = listOf(
         Triple("Sam ran very fast across the muddy pitch.", "ran very fast", "sprinted" to listOf("strolled", "crawled", "dawdled")),
         Triple("Mia felt very happy after winning the badge.", "very happy", "delighted" to listOf("miserable", "anxious", "weary")),
-        Triple("“Watch out for the puddle!” said Mum loudly.", "said Mum loudly", "warned Mum" to listOf("mumbled Mum", "tiptoed Mum", "slept Mum")),
+        Triple("“Watch out for the puddle!” said Mum loudly.", "said Mum loudly", "warned Mum" to listOf("mumbled Mum", "whispered Mum", "sighed Mum")),
         Triple("The old floorboards made a loud noise.", "made a loud noise", "creaked" to listOf("gleamed", "melted", "whispered")),
         Triple("The hungry fox looked closely at the chickens.", "looked closely", "peered" to listOf("ignored", "boasted", "wandered")),
         Triple("The puppy ate its dinner very quickly.", "ate its dinner very quickly", "devoured its dinner" to listOf("nibbled its dinner", "ignored its dinner", "spilled its dinner")),
@@ -417,12 +417,12 @@ object EnglishVocabularyGenerators {
     private val nuanceTriples = listOf(
         Triple("cool → cold → ?", "freezing", listOf("mild", "balmy", "cosy")),
         Triple("walk → jog → ?", "sprint", listOf("amble", "stroll", "tiptoe")),
-        Triple("annoyed → angry → ?", "furious", listOf("pleased", "calm", "bored")),
-        Triple("warm → hot → ?", "scorching", listOf("chilly", "tepid", "breezy")),
-        Triple("damp → wet → ?", "drenched", listOf("arid", "parched", "dusty")),
-        Triple("whisper → speak → ?", "bellow", listOf("mutter", "murmur", "sigh")),
-        Triple("pleased → happy → ?", "ecstatic", listOf("gloomy", "tired", "nervous")),
-        Triple("small → tiny → ?", "microscopic", listOf("gigantic", "towering", "massive"))
+        Triple("annoyed → angry → ?", "furious", listOf("pleased", "peaceful", "relaxed")),
+        Triple("warm → hot → ?", "scorching", listOf("freezing", "refreshing", "blustery")),
+        Triple("damp → wet → ?", "drenched", listOf("parched", "sunbaked", "cloudless")),
+        Triple("whisper → speak → ?", "bellow", listOf("mutter", "murmur", "mumble")),
+        Triple("pleased → happy → ?", "ecstatic", listOf("miserable", "exhausted", "uncertain")),
+        Triple("small → tiny → ?", "microscopic", listOf("astronomical", "monumental", "colossal"))
     )
 
     fun generateSynonymsAntonyms(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
@@ -510,7 +510,7 @@ object EnglishVocabularyGenerators {
     )
     private val oddWordOut = listOf(
         Triple("Which word does NOT belong to the 'act' family?", "acorn", listOf("action", "actor", "active")),
-        Triple("Which word does NOT belong to the 'form' (shape) family?", "forest", listOf("transform", "uniform", "perform")),
+        Triple("Which word does NOT belong to the 'form' (shape) family?", "forest", listOf("transform", "uniform", "reform")),
         Triple("Which word does NOT belong to the 'sign' family?", "singing", listOf("signature", "signal", "design")),
         Triple("Which word does NOT belong to the 'press' family?", "present", listOf("pressure", "express", "compress")),
         Triple("Which word does NOT belong to the 'port' (carry) family?", "porridge", listOf("transport", "portable", "export")),
@@ -540,20 +540,20 @@ object EnglishVocabularyGenerators {
         Triple("Turn the verb 'decide' into a NOUN:", "decision", listOf("decisive", "decided", "deciding")),
         Triple("Turn the adjective 'active' into a VERB:", "activate", listOf("activity", "actively", "action")),
         // Year 5 DfE Appendix 2: converting nouns/adjectives into verbs using -ate, -ise, -ify
-        Triple("Turn the noun 'fossil' into a VERB (using -ise):", "fossilise", listOf("fossils", "fossilised", "fossiling")),
-        Triple("Turn the adjective 'solid' into a VERB (using -ify):", "solidify", listOf("solidly", "solidity", "solids")),
-        Triple("Turn the noun 'pollen' into a VERB (using -ate):", "pollinate", listOf("polleny", "pollens", "pollenish")),
-        Triple("Turn the noun 'glory' into a VERB (using -ify):", "glorify", listOf("glorious", "gloriously", "glories"))
+        Triple("Turn the noun 'fossil' into a VERB:", "fossilise", listOf("fossils", "fossilised", "fossiling")),
+        Triple("Turn the adjective 'solid' into a VERB:", "solidify", listOf("solidly", "solidity", "solids")),
+        Triple("Turn the noun 'pollen' into a VERB:", "pollinate", listOf("polleny", "pollens", "pollenish")),
+        Triple("Turn the noun 'glory' into a VERB:", "glorify", listOf("glorious", "gloriously", "glories"))
     )
     private val decodeFromRoots = listOf(
-        Triple("Using 'tri' (three) + 'cycle' (wheel), what does 'tricycle' mean?", "A vehicle with three wheels", listOf("A race on water", "Two bicycles joined", "A one-wheeled bike")),
-        Triple("Using 'tele' (far) + 'scope' (look), what is a 'telescope'?", "An instrument for viewing distant stars", listOf("A magnifying glass for ants", "A musical horn", "A compass for maps")),
-        Triple("Using 'micro' (tiny) + 'scope' (look), what is a 'microscope'?", "A tool for looking at tiny things", listOf("A tiny radio", "A map of stars", "A loud speaker")),
-        Triple("Using 'therm' (heat) + 'meter' (measure), what is a 'thermometer'?", "A tool that measures temperature", listOf("A clock that chimes hourly", "A scale for weighing flour", "A ruler for maps")),
-        Triple("Using 'auto' (self) + 'graph' (write), what is an 'autograph'?", "Someone's own handwritten signature", listOf("A picture of a car", "A tall bar chart", "A fast train")),
-        Triple("Using 'bio' (life) + 'graph' (write), what is a 'biography'?", "A written account of someone's life", listOf("A drawing of plants", "A list of rivers", "A poem about weather")),
-        Triple("Using 'aqua' (water) + 'duct' (lead), what is an 'aqueduct'?", "A channel built to carry water", listOf("A wooden bridge for trains", "A diving helmet", "A weather vane")),
-        Triple("Using 'sub' (under) + 'terr' (earth), what does 'subterranean' mean?", "Underground", listOf("Above the clouds", "Inside a river", "Very ancient"))
+        Triple("Using 'tri' (three) + 'cycle' (wheel), what does 'tricycle' mean?", "A vehicle with three wheels", listOf("A fast sailboat on open water", "Two tall bicycles joined together", "A circus bike with one wheel")),
+        Triple("Using 'tele' (far) + 'scope' (look), what is a 'telescope'?", "An instrument for viewing distant stars", listOf("A small magnifying lens for tiny insects", "A loud brass musical instrument for bands", "A pocket compass for reading paper maps")),
+        Triple("Using 'micro' (tiny) + 'scope' (look), what is a 'microscope'?", "A tool for looking at tiny things", listOf("A tiny portable battery-powered radio", "A rolled map showing bright night stars", "A tall wooden speaker for loud music")),
+        Triple("Using 'therm' (heat) + 'meter' (measure), what is a 'thermometer'?", "A tool that measures temperature", listOf("A tall clock that chimes each hour", "A kitchen scale for weighing flour", "A wooden ruler for drawing straight lines")),
+        Triple("Using 'auto' (self) + 'graph' (write), what is an 'autograph'?", "Someone's own handwritten signature", listOf("A bright picture of a fast racing car", "A tall colourful bar chart for maths", "A sleek passenger train on new tracks")),
+        Triple("Using 'bio' (life) + 'graph' (write), what is a 'biography'?", "A written account of someone's life", listOf("A detailed drawing of garden plants", "A neat numbered list of British rivers", "A rhyming poem about stormy weather")),
+        Triple("Using 'aqua' (water) + 'duct' (lead), what is an 'aqueduct'?", "A channel built to carry water", listOf("A tall wooden bridge for trains", "A heavy diving helmet for divers", "A spinning brass weather vane")),
+        Triple("Using 'sub' (under) + 'terr' (earth), what does 'subterranean' mean?", "Underground", listOf("Floating high", "Inside rivers", "Ancient stone"))
     )
 
     fun generateWordFamilies(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
@@ -648,9 +648,9 @@ object EnglishVocabularyGenerators {
         Triple("The tired old engine coughed and groaned up the hill.", "Personification", "Gives the engine human actions ('coughed', 'groaned')."),
         Triple("Clever crabs crept carefully across the cove.", "Alliteration", "Repeats the 'c' sound across nearby words."),
         Triple("The mischievous waves tugged at our boots.", "Personification", "Describes waves as 'mischievous' and tugging like a person."),
-        Triple("Wild winter winds whistled through the woods.", "Alliteration", "Repeats the 'w' sound at the start of each word."),
+        Triple("Wide wooden wagons wobbled down the way.", "Alliteration", "Repeats the 'w' sound at the start of nearby words."),
         Triple("The stubborn sun refused to peek behind the clouds.", "Personification", "Gives the sun a human attitude ('stubborn', 'refused')."),
-        Triple("Playful puffins perched peacefully on the peak.", "Alliteration", "Repeats the 'p' sound at the start of nearby words.")
+        Triple("Plump puffins perched peacefully on the peak.", "Alliteration", "Repeats the 'p' sound at the start of nearby words.")
     )
     private val idioms = listOf(
         Triple("Piece of cake", "Very easy to do", listOf("Time for a birthday", "Very difficult", "Missing a slice")),

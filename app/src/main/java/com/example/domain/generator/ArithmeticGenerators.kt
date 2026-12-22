@@ -187,69 +187,120 @@ object ArithmeticGenerators {
                 )
             }
             3 -> {
-                val start = DifficultyPhasing.phasedInt(1, 46, targetScale, rng, minSpan = 6)
-                val highlightIdx = rng.nextInt(1, 6)
-                val answer = start + highlightIdx
-                val crossesDecade = (start / 10) != ((start + 5) / 10)
+                val countBackward = targetScale >= 0.62 && rng.nextBoolean()
+                val step = if (countBackward) -1 else 1
+                val start = if (countBackward) {
+                    DifficultyPhasing.phasedInt(10, 50, targetScale, rng, minSpan = 6)
+                } else {
+                    DifficultyPhasing.phasedInt(1, 46, targetScale, rng, minSpan = 6)
+                }
+                val highlightIdx = if (targetScale >= 0.45) rng.nextInt(0, 6) else rng.nextInt(1, 6)
+                val answer = start + highlightIdx * step
+                val lastVal = start + 5 * step
+                val crossesDecade = (start / 10) != (lastVal / 10)
+                val scale = (0.18 +
+                    (start / 50.0) * 0.56 +
+                    (if (crossesDecade) 0.10 else 0.0) +
+                    (if (countBackward) 0.08 else 0.0) +
+                    (if (highlightIdx == 0) 0.06 else 0.0)).coerceIn(0.18, 0.95)
+                val prompt = when {
+                    countBackward && highlightIdx == 0 -> "Count backwards! What is the first missing number?"
+                    countBackward -> "Count backwards! Which number goes in the mystery spot?"
+                    highlightIdx == 0 -> "What number comes right before the pattern?"
+                    else -> "Which number goes in the mystery spot?"
+                }
+                val explanation = if (countBackward) {
+                    "Counting back by 1s from $start lands on $answer."
+                } else {
+                    "Counting on by 1s from $start lands on $answer."
+                }
                 MathQuestion(
                     id = id,
                     categoryId = "counting",
                     level = 3,
-                    relativeScale = (0.18 + (start / 50.0) * 0.62 + if (crossesDecade) 0.10 else 0.0).coerceIn(0.18, 0.92),
-                    prompt = "Which number goes in the mystery spot?",
-                    visual = QuestionVisual.NumberLine(start = start, step = 1, count = 6, highlightIndex = highlightIdx),
+                    relativeScale = scale,
+                    prompt = prompt,
+                    visual = QuestionVisual.NumberLine(start = start, step = step, count = 6, highlightIndex = highlightIdx),
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = answer.toString(),
-                    explanation = "Counting on by 1s from $start lands on $answer."
+                    explanation = explanation
                 )
             }
             4 -> {
-                val useOffTen = targetScale >= 0.70 && rng.nextBoolean()
+                val useOffTen = targetScale >= 0.68 && rng.nextDouble() < 0.40
+                val highlightIdx = if (targetScale >= 0.36) rng.nextInt(0, 6) else rng.nextInt(1, 6)
                 if (useOffTen) {
-                    val start = rng.nextInt(1, 40).let { if (it % 10 == 0) it + rng.nextInt(1, 9) else it }
-                    val highlightIdx = rng.nextInt(1, 6)
-                    val answer = start + highlightIdx * 10
-                    MathQuestion(
-                        id = id,
-                        categoryId = "counting",
-                        level = 4,
-                        relativeScale = 0.84,
-                        prompt = "Count on the number line! What is the missing number?",
-                        visual = QuestionVisual.NumberLine(start = start, step = 10, count = 6, highlightIndex = highlightIdx),
-                        inputMode = InputMode.NUMBER_PAD,
-                        correctAnswer = answer.toString(),
-                        explanation = "Adding 10 each jump only changes the tens digit, giving $answer."
-                    )
-                } else {
-                    val stepPool = when {
-                        targetScale < 0.38 -> listOf(10, 2)
-                        targetScale < 0.68 -> listOf(2, 5, 10)
-                        else -> listOf(5, 2)
+                    val countBackward = rng.nextDouble() < 0.30
+                    val step = if (countBackward) -10 else 10
+                    val offset = rng.nextInt(1, 10)
+                    val start = if (countBackward) {
+                        offset + rng.nextInt(5, 9) * 10
+                    } else {
+                        offset + rng.nextInt(0, 4) * 10
                     }
-                    val step = stepPool[rng.nextInt(stepPool.size)]
-                    val multStart = when (step) {
-                        10 -> DifficultyPhasing.phasedInt(1, 6, targetScale, rng, minSpan = 2)
-                        5 -> DifficultyPhasing.phasedInt(1, 10, targetScale, rng, minSpan = 3)
-                        else -> DifficultyPhasing.phasedInt(1, 12, targetScale, rng, minSpan = 3)
-                    }
-                    val start = multStart * step
-                    val highlightIdx = rng.nextInt(1, 6)
                     val answer = start + highlightIdx * step
-                    val baseScale = when (step) {
-                        10 -> 0.24
-                        2 -> 0.42
-                        else -> 0.60
-                    }
                     MathQuestion(
                         id = id,
                         categoryId = "counting",
                         level = 4,
-                        relativeScale = (baseScale + (multStart / 12.0) * 0.16).coerceIn(0.22, 0.78),
-                        prompt = "Count in equal steps! What is the missing number?",
+                        relativeScale = if (countBackward) 0.90 else 0.80,
+                        prompt = if (countBackward) {
+                            "Count back in 10s! What is the missing number?"
+                        } else {
+                            "Count on in 10s! What is the missing number?"
+                        },
                         visual = QuestionVisual.NumberLine(start = start, step = step, count = 6, highlightIndex = highlightIdx),
                         inputMode = InputMode.NUMBER_PAD,
                         correctAnswer = answer.toString(),
-                        explanation = "Each jump adds $step, so the missing number is $answer."
+                        explanation = if (countBackward) {
+                            "Subtracting 10 each jump only changes the tens digit, giving $answer."
+                        } else {
+                            "Adding 10 each jump only changes the tens digit, giving $answer."
+                        }
+                    )
+                } else {
+                    val stepPool = when {
+                        targetScale < 0.36 -> listOf(2, 10)
+                        targetScale < 0.68 -> listOf(2, 10, 5)
+                        else -> listOf(5, 10, 2)
+                    }
+                    val absStep = stepPool[rng.nextInt(stepPool.size)]
+                    val countBackward = targetScale >= 0.68 && rng.nextBoolean()
+                    val step = if (countBackward) -absStep else absStep
+                    val multLow = when (absStep) {
+                        10 -> DifficultyPhasing.phasedInt(1, 5, targetScale, rng, minSpan = 2)
+                        5 -> DifficultyPhasing.phasedInt(1, 10, targetScale, rng, minSpan = 3)
+                        else -> DifficultyPhasing.phasedInt(1, 12, targetScale, rng, minSpan = 3)
+                    }
+                    val start = if (countBackward) (multLow + 5) * absStep else multLow * absStep
+                    val answer = start + highlightIdx * step
+                    val baseScale = when (absStep) {
+                        2 -> 0.26
+                        10 -> 0.34
+                        else -> 0.52
+                    }
+                    val scale = (baseScale +
+                        (multLow / 12.0) * 0.14 +
+                        (if (countBackward) 0.12 else 0.0) +
+                        (if (highlightIdx == 0) 0.05 else 0.0)).coerceIn(0.24, 0.90)
+                    MathQuestion(
+                        id = id,
+                        categoryId = "counting",
+                        level = 4,
+                        relativeScale = scale,
+                        prompt = if (countBackward) {
+                            "Count backwards in equal steps! What is the missing number?"
+                        } else {
+                            "Count in equal steps! What is the missing number?"
+                        },
+                        visual = QuestionVisual.NumberLine(start = start, step = step, count = 6, highlightIndex = highlightIdx),
+                        inputMode = InputMode.NUMBER_PAD,
+                        correctAnswer = answer.toString(),
+                        explanation = if (countBackward) {
+                            "Each jump subtracts $absStep, so the missing number is $answer."
+                        } else {
+                            "Each jump adds $absStep, so the missing number is $answer."
+                        }
                     )
                 }
             }
@@ -268,34 +319,54 @@ object ArithmeticGenerators {
                             25 -> rng.nextInt(0, 5) * 25
                             else -> rng.nextInt(1, 6) * s
                         }
-                        Triple(s, st, if (s == 50 || s == 25) 0.32 else 0.40)
+                        Triple(s, st, if (s == 50 || s == 25) 0.28 else 0.38)
                     }
                     1 -> {
-                        val coreSteps = listOf(3, 4, 6, 8, 25)
+                        // Clean multiples of harder steps before introducing offsets or reversals
+                        val coreSteps = listOf(6, 7, 8, 9, 12, 15, 25)
                         val s = coreSteps[rng.nextInt(coreSteps.size)]
-                        val st = if (s == 25) rng.nextInt(1, 7) * 25 else rng.nextInt(2, 8) * s
-                        Triple(s, st, (0.50 + s.coerceAtMost(12) / 60.0).coerceAtMost(0.70))
+                        val st = if (s == 25) rng.nextInt(1, 7) * 25 else rng.nextInt(1, 6) * s
+                        Triple(s, st, (0.50 + s.coerceAtMost(15) / 75.0).coerceAtMost(0.70))
                     }
                     else -> {
-                        val awkwardSteps = listOf(7, 8, 9, 12, 15, 25)
-                        val s = awkwardSteps[rng.nextInt(awkwardSteps.size)]
-                        val offset = rng.nextInt(1, s.coerceAtMost(19))
-                        val st = offset + if (s == 25) rng.nextInt(0, 2) * 25 else rng.nextInt(1, 4) * s
-                        Triple(s, st, if (s == 25) 0.94 else 0.88)
+                        val useBackward = rng.nextBoolean()
+                        if (useBackward) {
+                            val backSteps = listOf(3, 4, 6, 7, 8, 9, 12, 15, 25, 50)
+                            val s = backSteps[rng.nextInt(backSteps.size)]
+                            val minMult = if (s == 50 || s == 25) 5 else 6
+                            val st = rng.nextInt(minMult, minMult + 4) * s
+                            Triple(-s, st, if (s in listOf(7, 8, 9, 12, 15)) 0.94 else 0.86)
+                        } else {
+                            val offsetSteps = listOf(6, 7, 8, 9, 12, 15, 25)
+                            val s = offsetSteps[rng.nextInt(offsetSteps.size)]
+                            val offset = rng.nextInt(1, s.coerceAtMost(19))
+                            val st = offset + if (s == 25) rng.nextInt(0, 2) * 25 else rng.nextInt(1, 4) * s
+                            Triple(s, st, if (s == 25) 0.94 else 0.86)
+                        }
                     }
                 }
-                val highlightIdx = rng.nextInt(1, 6)
+                val highlightIdx = if (tier == 0) rng.nextInt(1, 6) else rng.nextInt(0, 6)
                 val answer = start + highlightIdx * step
+                val absStep = abs(step)
+                val isBackward = step < 0
                 MathQuestion(
                     id = id,
                     categoryId = "counting",
                     level = 5,
                     relativeScale = scale,
-                    prompt = "Spot the pattern! What goes in the mystery spot?",
+                    prompt = if (isBackward) {
+                        "Spot the backwards pattern! What goes in the mystery spot?"
+                    } else {
+                        "Spot the pattern! What goes in the mystery spot?"
+                    },
                     visual = QuestionVisual.NumberLine(start = start, step = step, count = 6, highlightIndex = highlightIdx),
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = answer.toString(),
-                    explanation = "The sequence goes up by $step each time, giving $answer."
+                    explanation = if (isBackward) {
+                        "The sequence goes down by $absStep each time, giving $answer."
+                    } else {
+                        "The sequence goes up by $absStep each time, giving $answer."
+                    }
                 )
             }
         }
@@ -324,9 +395,9 @@ object ArithmeticGenerators {
                     )
                 } else {
                     val a = if (targetScale < 0.36) {
-                        listOf(0, 1, 4, 2)[rng.nextInt(4)]
+                        listOf(0, 1, 4, 5)[rng.nextInt(4)]
                     } else {
-                        rng.nextInt(0, 5)
+                        rng.nextInt(0, 6)
                     }
                     val missing = 5 - a
                     val prompt = if (rng.nextBoolean()) {
@@ -338,7 +409,7 @@ object ArithmeticGenerators {
                         id = id,
                         categoryId = "number_bonds",
                         level = 1,
-                        relativeScale = if (a == 0 || a == 4 || a == 1) 0.22 else 0.44,
+                        relativeScale = if (a == 0 || a == 4 || a == 1 || a == 5) 0.22 else 0.44,
                         prompt = prompt,
                         visual = QuestionVisual.TenFrame(filledCount = a, totalSlots = 5),
                         inputMode = InputMode.NUMBER_PAD,
@@ -349,14 +420,14 @@ object ArithmeticGenerators {
             }
             2 -> {
                 val pool = when {
-                    targetScale < 0.36 -> listOf(0, 5, 9, 1, 8, 2)
-                    targetScale < 0.68 -> (0..9).toList()
+                    targetScale < 0.36 -> listOf(0, 5, 10, 9, 1, 8, 2)
+                    targetScale < 0.68 -> (0..10).toList()
                     else -> listOf(3, 4, 6, 7, 2, 8)
                 }
                 val a = pool[rng.nextInt(pool.size)]
                 val missing = 10 - a
                 val scale = when (a) {
-                    0, 5, 9, 1 -> 0.24
+                    0, 5, 10, 9, 1 -> 0.24
                     2, 8 -> 0.46
                     else -> 0.72
                 }
@@ -423,51 +494,68 @@ object ArithmeticGenerators {
                     }
                 }
                 val missing = 20 - a
-                val flip = targetScale >= 0.52 && rng.nextBoolean()
+                val variant = when {
+                    targetScale < 0.42 -> 0
+                    targetScale < 0.72 -> rng.nextInt(2)
+                    else -> rng.nextInt(1, 3)
+                }
+                val variantBonus = when (variant) { 0 -> 0.0; 1 -> 0.06; else -> 0.12 }
                 val scale = (when {
                     a == 10 || a == 15 || a == 5 -> 0.24
                     a == 19 || a == 1 || a == 18 || a == 2 -> 0.36
                     else -> 0.72
-                } + if (flip) 0.08 else 0.0).coerceAtMost(0.90)
+                } + variantBonus).coerceAtMost(0.92)
+                val (prompt, expr, exp) = when (variant) {
+                    0 -> Triple("Make 20!", "$a + ? = 20", "$a + $missing = 20.")
+                    1 -> Triple("Make 20!", "? + $a = 20", "$missing + $a = 20.")
+                    else -> Triple("Use your bonds to 20!", "20 − $a = ?", "Since $a + $missing = 20, 20 − $a = $missing.")
+                }
                 MathQuestion(
                     id = id,
                     categoryId = "number_bonds",
                     level = 4,
                     relativeScale = scale,
-                    prompt = "Make 20!",
-                    expression = if (flip) "? + $a = 20" else "$a + ? = 20",
+                    prompt = prompt,
+                    expression = expr,
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = missing.toString(),
-                    explanation = "$a + $missing = 20."
+                    explanation = exp
                 )
             }
             else -> {
+                val nonFivePool = (1..99).filter { it % 5 != 0 }
                 val a = when {
                     targetScale < 0.38 -> rng.nextInt(1, 10) * 10
                     targetScale < 0.60 -> rng.nextInt(1, 19) * 5
-                    else -> {
-                        var pick = rng.nextInt(11, 89)
-                        if (pick % 5 == 0) pick += rng.nextInt(1, 5)
-                        pick.coerceIn(11, 89)
-                    }
+                    else -> nonFivePool[rng.nextInt(nonFivePool.size)]
                 }
                 val missing = 100 - a
-                val scale = when {
+                val variant = when {
+                    targetScale < 0.42 -> 0
+                    targetScale < 0.70 -> rng.nextInt(2)
+                    else -> rng.nextInt(1, 3)
+                }
+                val variantBonus = when (variant) { 0 -> 0.0; 1 -> 0.04; else -> 0.08 }
+                val scale = (when {
                     a % 10 == 0 -> 0.30
                     a % 5 == 0 -> 0.55
-                    else -> 0.85
+                    else -> 0.84
+                } + variantBonus).coerceAtMost(0.94)
+                val (prompt, expr, exp) = when (variant) {
+                    0 -> Triple("Complete the number bond to 100", "$a + ? = 100", "$a + $missing = 100.")
+                    1 -> Triple("Complete the number bond to 100", "? + $a = 100", "$missing + $a = 100.")
+                    else -> Triple("Use your bonds to 100!", "100 − $a = ?", "Since $a + $missing = 100, 100 − $a = $missing.")
                 }
-                val flip = rng.nextBoolean()
                 MathQuestion(
                     id = id,
                     categoryId = "number_bonds",
                     level = 5,
                     relativeScale = scale,
-                    prompt = "Complete the number bond to 100",
-                    expression = if (flip) "? + $a = 100" else "$a + ? = 100",
+                    prompt = prompt,
+                    expression = expr,
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = missing.toString(),
-                    explanation = "$a + $missing = 100."
+                    explanation = exp
                 )
             }
         }
@@ -477,8 +565,8 @@ object ArithmeticGenerators {
         val candidates = (1..18).map { idx ->
             when (level) {
                 1 -> {
-                    val sum = rng.nextInt(2, 11)
-                    val a = rng.nextInt(0, sum + 1)
+                    val sum = DifficultyPhasing.phasedInt(2, 10, targetScale, rng, minSpan = 3)
+                    val a = if (targetScale >= 0.65 && sum >= 3) rng.nextInt(1, sum) else rng.nextInt(0, sum + 1)
                     a to (sum - a)
                 }
                 2 -> {
@@ -604,7 +692,17 @@ object ArithmeticGenerators {
             }
         }
         val (a, b) = pickNearScale(candidates, targetScale, rng) { (x, y) -> computeAdditionScale(x, y) }
-        val scale = computeAdditionScale(a, b)
+        val scale = if (level == 1) {
+            val baseFrac = (((a + b) - 2) / 8.0 + when {
+                a == 0 || b == 0 -> -0.15
+                a == b -> -0.06
+                a + b == 10 -> -0.04
+                else -> 0.08
+            }).coerceIn(0.0, 1.0)
+            DifficultyPhasing.calibratedScale(baseFrac, targetScale)
+        } else {
+            computeAdditionScale(a, b)
+        }
         val ans = a + b
         return MathQuestion(
             id = UUID.randomUUID().toString(),
@@ -742,21 +840,21 @@ object ArithmeticGenerators {
         val candidates = (1..16).map {
             when (level) {
                 1 -> {
-                    // Starter tiny 1×, 2×, 5×, and small 10× facts (never 8×5 at Level 1!)
+                    // Starter tiny 0×, 1×, 2×, 5×, and 10× facts phased cleanly
                     when {
-                        targetScale < 0.45 -> {
+                        targetScale < 0.40 -> {
                             val table = listOf(1, 2, 2)[rng.nextInt(3)]
                             val mult = rng.nextInt(1, 6)
                             mult to table
                         }
                         targetScale < 0.72 -> {
-                            val table = listOf(2, 5)[rng.nextInt(2)]
-                            val mult = rng.nextInt(1, 6)
+                            val table = listOf(0, 2, 5, 10)[rng.nextInt(4)]
+                            val mult = if (table == 0) rng.nextInt(1, 10) else rng.nextInt(2, 7)
                             mult to table
                         }
                         else -> {
                             val table = listOf(2, 5, 10)[rng.nextInt(3)]
-                            val mult = rng.nextInt(2, 7)
+                            val mult = rng.nextInt(4, 11)
                             mult to table
                         }
                     }
@@ -870,9 +968,22 @@ object ArithmeticGenerators {
             }
         }
         val (a, b) = pickNearScale(candidates, targetScale, rng) { (x, y) -> computeMultiplicationScale(x, y) }
-        val scale = computeMultiplicationScale(a, b)
+        val scale = if (level == 1) {
+            val lo = min(a, b)
+            val hi = max(a, b)
+            val frac = when {
+                lo == 0 -> 0.42
+                lo == 1 -> 0.10 + hi * 0.02
+                lo == 2 -> 0.25 + hi * 0.05
+                lo == 10 || hi == 10 -> 0.35 + min(lo, hi).let { if (it == 10) 10 else it } * 0.05
+                else -> 0.45 + hi * 0.05
+            }.coerceIn(0.0, 1.0)
+            DifficultyPhasing.calibratedScale(frac, targetScale)
+        } else {
+            computeMultiplicationScale(a, b)
+        }
         val ans = a * b
-        val visual = if (level == 1 && a <= 5 && b <= 5) {
+        val visual = if (level == 1 && a in 1..5 && b in 1..5) {
             QuestionVisual.ArrayGrid(rows = a, cols = b)
         } else null
         val visualNoun = if ((a + b) % 2 == 0) "lily pads" else "frogspawn eggs"
@@ -984,7 +1095,10 @@ object ArithmeticGenerators {
                     "${q + 1} r $rem",
                     "${(q - 1).coerceAtLeast(1)} r $altRem",
                     "${(q - 1).coerceAtLeast(1)} r $rem",
-                    "${q + 1} r $otherRem"
+                    "${q + 1} r $otherRem",
+                    "${q + 2} r $rem",
+                    "$q r $d",
+                    "${q + 2} r $otherRem"
                 ).filter { it != correct }.take(3)
                 MathQuestion(
                     id = id,

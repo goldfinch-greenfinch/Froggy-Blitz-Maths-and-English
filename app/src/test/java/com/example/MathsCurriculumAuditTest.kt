@@ -423,6 +423,82 @@ class MathsCurriculumAuditTest {
         )
     }
 
+    @Test
+    fun `maths audit regression checks prevent leaks grammar bugs and impossible values`() {
+        val rng = Random(20261222)
+
+        // 1. multiplication L1 never emits an ArrayGrid with 0 rows or 0 columns
+        repeat(120) { i ->
+            val q = QuestionGenerator.generate("multiplication", 1, 0.10 + (i % 9) * 0.10, rng)
+            val arr = q.visual as? QuestionVisual.ArrayGrid
+            if (arr != null) {
+                assertTrue("ArrayGrid rows/cols must be > 0, got ${arr.rows}x${arr.cols}", arr.rows > 0 && arr.cols > 0)
+            }
+        }
+
+        // 2. division L4 never includes r 0 in choices
+        repeat(80) { i ->
+            val q = QuestionGenerator.generate("division", 4, 0.15 + (i % 8) * 0.10, rng)
+            assertFalse("division L4 should never offer r 0: ${q.choices}", q.choices.any { it.endsWith("r 0") })
+        }
+
+        // 3. shapes_geometry L3 uses "an acute" / "an obtuse"
+        repeat(80) { i ->
+            val q = QuestionGenerator.generate("shapes_geometry", 3, 0.15 + (i % 8) * 0.10, rng)
+            assertFalse("Grammar bug in shapes_geometry L3: ${q.explanation}", q.explanation.contains("a acute") || q.explanation.contains("a obtuse"))
+        }
+
+        // 4. uk_money L4 & L5 use "an" before vowel-starting items
+        for (lvl in listOf(4, 5)) {
+            repeat(100) { i ->
+                val q = QuestionGenerator.generate("uk_money", lvl, 0.15 + (i % 8) * 0.10, rng)
+                val text = q.focusText.orEmpty()
+                assertFalse("Article bug in uk_money L$lvl: $text", text.contains("A apple") || text.contains("A art set") || text.contains("a art set"))
+            }
+        }
+
+        // 5. calendar_dates L4 February clarifies non-leap year
+        repeat(120) {
+            val q = QuestionGenerator.generate("calendar_dates", 4, 0.15, rng)
+            val text = q.focusText.orEmpty()
+            if (text.contains("February")) {
+                assertTrue("February days question must clarify non-leap year: $text", text.contains("non-leap", ignoreCase = true))
+            }
+        }
+
+        // 6. timetables_graphs L1 does not spotlight the answer cell, and L4 growth is strictly positive
+        repeat(80) { i ->
+            val q1 = QuestionGenerator.generate("timetables_graphs", 1, 0.15 + (i % 8) * 0.10, rng)
+            val table = q1.visual as QuestionVisual.TimetableDiagram
+            assertEquals("timetables_graphs L1 must not highlight answer row", -1, table.highlightRow)
+            assertEquals("timetables_graphs L1 must not highlight answer col", -1, table.highlightCol)
+
+            val q4 = QuestionGenerator.generate("timetables_graphs", 4, 0.15 + (i % 8) * 0.10, rng)
+            assertTrue("timetables_graphs L4 change must be > 0, got ${q4.correctAnswer}", q4.correctAnswer.toInt() > 0)
+        }
+
+        // 7. angles_triangles_circles L1 pure vocab definitions do not attach a leaking diagram
+        repeat(80) {
+            val q = QuestionGenerator.generate("angles_triangles_circles", 1, 0.15, rng)
+            if (q.inputMode == InputMode.MULTIPLE_CHOICE) {
+                assertTrue("Circle vocab definition should not attach leaking CircleMeasureDiagram", q.visual == null)
+            }
+        }
+
+        // 8. lines_polygons L4 mid tier mixes angle types (not 100% Reflex)
+        val lpL4Answers = (1..80).map { QuestionGenerator.generate("lines_polygons", 4, 0.50, rng).correctAnswer }.toSet()
+        assertTrue("lines_polygons L4 mid tier should mix Reflex with other angle types: $lpL4Answers", lpL4Answers.size >= 3)
+
+        // 9. ratio_proportion L5 low tier specifies "long and ... wide"
+        repeat(80) {
+            val q = QuestionGenerator.generate("ratio_proportion", 5, 0.15, rng)
+            val text = q.focusText.orEmpty()
+            if (text.contains("rectangle", ignoreCase = true)) {
+                assertTrue("ratio_proportion L5 rectangle must specify long and wide: $text", text.contains("long and") && text.contains("wide"))
+            }
+        }
+    }
+
     private fun reducedFrac(s: String): Pair<Int, Int> {
         val parts = s.split("/")
         val n = parts[0].toInt()

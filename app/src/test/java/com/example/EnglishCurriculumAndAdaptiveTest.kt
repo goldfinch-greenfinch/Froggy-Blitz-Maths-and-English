@@ -159,7 +159,8 @@ class EnglishCurriculumAndAdaptiveTest {
         val unlockOrder = mutableListOf<String>()
         val recentSigs = ArrayDeque<String>()
 
-        repeat(160) { step ->
+        val steps = 260
+        repeat(steps) { step ->
             val plan = AdaptiveEngine.selectNextQuestion(
                 progressList = progress.values.toList(),
                 globalConsecutiveWrong = 0,
@@ -209,14 +210,14 @@ class EnglishCurriculumAndAdaptiveTest {
         // Verify English, mastery & dual-subject Achievement Stamps unlock cleanly
         val earnedEnglishOnly = AdaptiveEngine.evaluateNewAchievements(
             alreadyUnlockedIds = emptySet(),
-            totalQuestionsAnswered = 160,
-            totalCorrect = 160,
+            totalQuestionsAnswered = steps,
+            totalCorrect = steps,
             currentStreak = 10,
             sessionFastCount = 10,
             progressList = progress.values.toList(),
             startMathsAgeMonths = 54,
             newMathsAgeMonths = AdaptiveEngine.compositeToMathsAgeMonths(englishComposite),
-            levelsCompleted = 160,
+            levelsCompleted = steps,
             bestStreak = 10
         ).map { it.id }.toSet()
 
@@ -229,14 +230,14 @@ class EnglishCurriculumAndAdaptiveTest {
         progress["counting"] = progress.getValue("counting").copy(questionsAnswered = 1, correctCount = 1)
         val earnedDual = AdaptiveEngine.evaluateNewAchievements(
             alreadyUnlockedIds = earnedEnglishOnly,
-            totalQuestionsAnswered = 161,
-            totalCorrect = 161,
+            totalQuestionsAnswered = steps + 1,
+            totalCorrect = steps + 1,
             currentStreak = 11,
             sessionFastCount = 10,
             progressList = progress.values.toList(),
             startMathsAgeMonths = 54,
             newMathsAgeMonths = AdaptiveEngine.compositeToMathsAgeMonths(englishComposite),
-            levelsCompleted = 161,
+            levelsCompleted = steps + 1,
             bestStreak = 11
         ).map { it.id }.toSet()
         assertTrue("Should unlock dual_explorer once both Maths & English are played", "dual_explorer" in earnedDual)
@@ -651,6 +652,77 @@ class EnglishCurriculumAndAdaptiveTest {
         assertTrue("Reading speech should contain passage: '$spoken'", passageIdx >= 0)
         assertTrue("Reading speech should contain focus question: '$spoken'", focusIdx >= 0)
         assertTrue("Reading speech should speak passage before focus question: '$spoken'", passageIdx < focusIdx)
+    }
+
+    @Test
+    fun `english audit regression checks prevent answer leaks badge contradictions and ambiguity`() {
+        val rng = Random(20261222)
+
+        // 1. eng_nouns_verbs_adj L5 does not leak "NOUN or VERB?" when 4 word classes are offered
+        repeat(40) {
+            val q = QuestionGenerator.generate("eng_nouns_verbs_adj", 5, 0.5, rng)
+            assertFalse("Badge/actionCue must not eliminate 2 of 4 choices", q.actionCue.orEmpty().contains("NOUN or VERB", ignoreCase = true))
+            val card = q.englishVisual as EnglishVisual.HighlightQuoteCard
+            assertFalse("Card badge must not say NOUN or VERB?", card.badgeLabel.orEmpty().contains("NOUN or VERB", ignoreCase = true))
+        }
+
+        // 2. eng_tenses L3 does not ask "Which progressive tense" when Simple choices are shown
+        repeat(40) {
+            val q = QuestionGenerator.generate("eng_tenses", 3, 0.5, rng)
+            assertFalse("eng_tenses L3 prompt must not eliminate Simple choices: ${q.prompt}", q.prompt.contains("progressive", ignoreCase = true))
+        }
+
+        // 3. eng_conjunctions L4 offers only Main clause & Subordinate clause
+        repeat(40) {
+            val q = QuestionGenerator.generate("eng_conjunctions", 4, 0.5, rng)
+            assertEquals(listOf("Main clause", "Subordinate clause"), q.choices)
+        }
+
+        // 4. eng_plurals_inflections L1 verb items ("(with 'he'/'she'/'it')") use verb-ending prompt/cue
+        repeat(80) { i ->
+            val q = QuestionGenerator.generate("eng_plurals_inflections", 1, 0.15 + (i % 8) * 0.10, rng)
+            val card = q.englishVisual as EnglishVisual.HighlightQuoteCard
+            if (card.text.contains("(with ")) {
+                assertFalse("Verb item must not say plural: ${q.prompt}", q.prompt.contains("plural", ignoreCase = true))
+                assertEquals("Add VERB ENDING", q.actionCue)
+            }
+        }
+
+        // 5. eng_word_families L4 does not leak "(using -ise/-ify/-ate)"
+        repeat(80) { i ->
+            val q = QuestionGenerator.generate("eng_word_families", 4, 0.15 + (i % 8) * 0.10, rng)
+            assertFalse("eng_word_families L4 must not leak suffix in prompt: ${q.focusText}", q.focusText.orEmpty().contains("using -"))
+        }
+
+        // 6. eng_advanced_punctuation L2 does not leak "well-known" in the prompt
+        repeat(80) { i ->
+            val q = QuestionGenerator.generate("eng_advanced_punctuation", 2, 0.15 + (i % 8) * 0.10, rng)
+            assertFalse("eng_advanced_punctuation L2 must not leak hyphenated answer: ${q.focusText}", q.focusText.orEmpty().contains("well-known"))
+        }
+
+        // 7. eng_pronouns_determiners L4 and eng_modal_verbs L4 vary target word positions (not always index 0)
+        val detNonZero = (1..80).any { i ->
+            val q = QuestionGenerator.generate("eng_pronouns_determiners", 4, 0.15 + (i % 8) * 0.10, rng)
+            val firstWord = q.sentenceTokens.firstOrNull()?.replace(Regex("[^A-Za-z']"), "").orEmpty()
+            !firstWord.equals(q.correctAnswer, ignoreCase = true)
+        }
+        assertTrue("eng_pronouns_determiners L4 should not always place target determiner at index 0", detNonZero)
+
+        val modNonZero = (1..80).any { i ->
+            val q = QuestionGenerator.generate("eng_modal_verbs", 4, 0.15 + (i % 8) * 0.10, rng)
+            val firstWord = q.sentenceTokens.firstOrNull()?.replace(Regex("[^A-Za-z']"), "").orEmpty()
+            !firstWord.equals(q.correctAnswer, ignoreCase = true)
+        }
+        assertTrue("eng_modal_verbs L4 should not always place target adverb at index 0", modNonZero)
+
+        // 8. eng_phonics_screening L4 clues never leak the target chunk via repeated word/rhyming word
+        repeat(80) { i ->
+            val q = QuestionGenerator.generate("eng_phonics_screening", 4, 0.15 + (i % 8) * 0.10, rng)
+            val clue = (q.englishVisual as? EnglishVisual.PhonicsSoundButtons)?.clueText.orEmpty() + " " + q.focusText.orEmpty()
+            assertFalse("Clue leaked 'sand': $clue", clue.contains("sand ", ignoreCase = true) || clue.trim().endsWith("sand", ignoreCase = true))
+            assertFalse("Clue leaked 'wood': $clue", clue.contains("wood ", ignoreCase = true) || clue.trim().endsWith("wood", ignoreCase = true))
+            assertFalse("Clue leaked 'night': $clue", clue.contains("night", ignoreCase = true))
+        }
     }
 }
 

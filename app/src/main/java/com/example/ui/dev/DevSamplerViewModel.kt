@@ -14,13 +14,16 @@ import com.example.domain.curriculum.MathCategory
 import com.example.domain.curriculum.Subject
 import com.example.domain.gamification.ChestLootItem
 import com.example.domain.gamification.CroakChorusResult
+import com.example.domain.gamification.FireflyConnectResult
 import com.example.domain.gamification.FlyFrenzyResult
 import com.example.domain.gamification.FrogHopBonusPrize
 import com.example.domain.gamification.FrogHopStepOutcome
 import com.example.domain.gamification.FrogSkin
 import com.example.domain.gamification.FrogspawnDefenceResult
+import com.example.domain.gamification.LilyPadLeapResult
 import com.example.domain.gamification.LilyPadPrize
 import com.example.domain.gamification.MiniGameId
+import com.example.domain.gamification.PebbleSkimResult
 import com.example.domain.gamification.MiniGameRecordOutcome
 import com.example.domain.gamification.MiniGameStatsEngine
 import com.example.domain.gamification.PondBiome
@@ -582,6 +585,103 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun qaLeapJumpSound(isMushroom: Boolean) {
+        soundPlayer.playFrogHop()
+        if (isMushroom) soundPlayer.playLeapBounce(isMushroom = true)
+    }
+
+    fun qaLeapLandSound(isMushroom: Boolean) {
+        soundPlayer.playLeapBounce(isMushroom = isMushroom)
+    }
+
+    fun qaLeapSplashSound() {
+        soundPlayer.playFrogHopSplash()
+    }
+
+    fun qaFinishLilyPadLeap(result: LilyPadLeapResult) {
+        val record = recordQaMiniGamePlay(
+            gameId = MiniGameId.LILY_PAD_LEAP,
+            score = result.totalStars,
+            starsEarned = result.totalStars,
+            detailValue = result.padsLanded
+        )
+        if (result.totalStars > 0) soundPlayer.playSlotWin(isBig = result.totalStars >= 12 || record.isNewHighScore)
+        else soundPlayer.playSlotMiss()
+        _encounterState.update { st ->
+            val active = st.encounter as? WorldEncounter.LilyPadLeap ?: return@update st
+            st.copy(
+                encounter = active.copy(
+                    isFinished = true,
+                    starsEarned = result.totalStars,
+                    padsLanded = result.padsLanded,
+                    dragonfliesCaught = result.dragonfliesCaught,
+                    bestCombo = result.bestCombo,
+                    splashedOut = result.splashedOut,
+                    bestScore = record.updated.highScore,
+                    isNewHighScore = record.isNewHighScore
+                )
+            )
+        }
+    }
+
+    fun qaPebbleSkipSound(skipNumber: Int) {
+        soundPlayer.playPebbleSkip(skipNumber)
+    }
+
+    fun qaFinishPebbleSkim(result: PebbleSkimResult) {
+        val record = recordQaMiniGamePlay(
+            gameId = MiniGameId.PEBBLE_SKIM,
+            score = result.totalStars,
+            starsEarned = result.totalStars,
+            detailValue = result.totalSkips
+        )
+        if (result.totalStars > 0) soundPlayer.playSlotWin(isBig = result.totalStars >= 12 || record.isNewHighScore)
+        else soundPlayer.playSlotMiss()
+        _encounterState.update { st ->
+            val active = st.encounter as? WorldEncounter.PebbleSkim ?: return@update st
+            st.copy(
+                encounter = active.copy(
+                    isFinished = true,
+                    starsEarned = result.totalStars,
+                    targetsHit = result.targetsHit,
+                    totalSkips = result.totalSkips,
+                    bestShotSkips = result.bestShotSkips,
+                    bestScore = record.updated.highScore,
+                    isNewHighScore = record.isNewHighScore
+                )
+            )
+        }
+    }
+
+    fun qaFireflyChimeSound(stepIndex: Int) {
+        soundPlayer.playFireflyChime(stepIndex)
+    }
+
+    fun qaFinishFireflyConnect(result: FireflyConnectResult) {
+        val record = recordQaMiniGamePlay(
+            gameId = MiniGameId.FIREFLY_CONNECT,
+            score = result.totalStars,
+            starsEarned = result.totalStars,
+            detailValue = result.constellationsCleared
+        )
+        if (result.totalStars > 0) soundPlayer.playSlotWin(isBig = result.totalStars >= 12 || record.isNewHighScore)
+        else soundPlayer.playSlotMiss()
+        _encounterState.update { st ->
+            val active = st.encounter as? WorldEncounter.FireflyConnect ?: return@update st
+            st.copy(
+                encounter = active.copy(
+                    isFinished = true,
+                    starsEarned = result.totalStars,
+                    constellationsCleared = result.constellationsCleared,
+                    longestPath = result.longestPath,
+                    totalLinksMade = result.totalLinksMade,
+                    bestScore = record.updated.highScore,
+                    isNewHighScore = record.isNewHighScore
+                )
+            )
+        }
+    }
+
     fun qaStampSlamSound(rarityOrdinal: Int) {
         soundPlayer.playStampPress(rarityOrdinal)
     }
@@ -675,6 +775,9 @@ class DevSamplerViewModel(application: Application) : AndroidViewModel(applicati
             is WorldEncounter.FrogspawnDefence -> Unit
             is WorldEncounter.TadpoleDash -> Unit
             is WorldEncounter.CroakChorus -> Unit
+            is WorldEncounter.LilyPadLeap -> Unit
+            is WorldEncounter.PebbleSkim -> Unit
+            is WorldEncounter.FireflyConnect -> Unit
             is WorldEncounter.SeasonalSurprise -> {
                 val sourceLabel = SeasonalEncounterEngine.specFor(enc.season).gameTitle
                 when (val prize = enc.prize) {

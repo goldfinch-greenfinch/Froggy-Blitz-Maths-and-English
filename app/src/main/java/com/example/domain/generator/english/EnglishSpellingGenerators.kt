@@ -103,7 +103,7 @@ object EnglishSpellingGenerators {
         }
         val picked = pickPhased(list, scale, rng)
         val item = picked.value
-        val isVerbForm = level in 3..4 || item.base.contains(" + ")
+        val isVerbForm = level in 3..4 || item.base.contains(" + ") || item.base.contains("(with ")
         val prompt = if (level == 1 && isVerbForm) "What is the correct verb ending?" else basePrompt
         val cue = if (isVerbForm) "Add VERB ENDING" else "Make PLURAL"
         return MathQuestion(
@@ -159,7 +159,7 @@ object EnglishSpellingGenerators {
         PrefixItem("mis", "behave", "misbehave", "behave badly", listOf("re", "pre", "un"), listOf("behave again", "behave beforehand", "behave underneath")),
         // Year 5 statutory verb prefix: de-
         PrefixItem("de", "frost", "defrost", "remove frost or ice from frozen food", listOf("re", "mis", "pre"), listOf("freeze again", "freeze beforehand", "freeze wrongly")),
-        PrefixItem("de", "flate", "deflate", "let air out so something shrinks", listOf("re", "mis", "pre"), listOf("blow up again", "pump beforehand", "burst loudly")),
+        PrefixItem("de", "mist", "demist", "clear mist from a chilly car window", listOf("re", "mis", "pre"), listOf("mist up again", "mist beforehand", "mist wrongly")),
         PrefixItem("de", "code", "decode", "crack a secret code into plain words", listOf("mis", "pre", "sub"), listOf("hide in code again", "write code wrongly", "code underneath")),
         PrefixItem("de", "compose", "decompose", "rot and break down naturally", listOf("re", "pre", "mis"), listOf("compose music again", "compose beforehand", "compose wrongly"))
     )
@@ -265,8 +265,8 @@ object EnglishSpellingGenerators {
     )
     private val suffixL2 = listOf(
         SuffixItem("brave", "er", "braver", listOf("braveer", "bravver", "bravir"), "More brave", "Drop silent 'e' before adding -er.", hideSuffixInVisual = false),
-        SuffixItem("big", "est", "biggest", listOf("bigest", "biggist", "biggst"), "The most big", "Double the 'g' after a short vowel: biggest.", hideSuffixInVisual = false),
-        SuffixItem("hot", "est", "hottest", listOf("hotest", "hottist", "hotst"), "The most hot", "Short vowel + 1 consonant: double the 't' in hottest!", hideSuffixInVisual = false),
+        SuffixItem("big", "est", "biggest", listOf("bigest", "biggist", "biggst"), "Largest of all", "Double the 'g' after a short vowel: biggest.", hideSuffixInVisual = false),
+        SuffixItem("hot", "est", "hottest", listOf("hotest", "hottist", "hotst"), "Warmest of all", "Short vowel + 1 consonant: double the 't' in hottest!", hideSuffixInVisual = false),
         SuffixItem("happy", "ly", "happily", listOf("happyly", "happilly", "hapily"), "In a happy way", "Change 'y' to 'i' before adding -ly!", hideSuffixInVisual = false),
         SuffixItem("sunny", "er", "sunnier", listOf("sunnyer", "sunner", "sunyier"), "More sunny", "Change 'y' to 'i' before adding -er: sunnier.", hideSuffixInVisual = false),
         SuffixItem("angry", "ly", "angrily", listOf("angryly", "angrilly", "angrely"), "In an angry way", "Change 'y' to 'i' before adding -ly.", hideSuffixInVisual = false),
@@ -365,7 +365,7 @@ object EnglishSpellingGenerators {
         HomophoneItem("Can I come to the park", "?", "too", listOf("to", "two", "tow"), "'too' means 'as well'!"),
         HomophoneItem("The library stayed completely", "during silent reading.", "quiet", listOf("quite", "quit", "quilt"), "'quiet' means silent; 'quite' means fairly or completely."),
         HomophoneItem("Our school relay team", "the shiny silver cup!", "won", listOf("one", "once", "own"), "'won' is the past tense of 'win'; 'one' is the number 1."),
-        HomophoneItem("A fuzzy bumble", "landed on the purple lavender.", "bee", listOf("be", "bean", "beat"), "'bee' is the buzzing insect; 'be' is a verb."),
+        HomophoneItem("A fuzzy golden", "landed on the purple lavender.", "bee", listOf("be", "bean", "beat"), "'bee' is the buzzing insect; 'be' is a verb."),
         HomophoneItem("It was", "chilly on the moor this morning.", "quite", listOf("quiet", "quit", "kite"), "'quite' means fairly/very; 'quiet' means making no noise.")
     )
     private val homophonesL2 = listOf(

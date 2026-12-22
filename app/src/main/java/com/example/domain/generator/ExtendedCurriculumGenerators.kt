@@ -71,11 +71,11 @@ object ExtendedCurriculumGenerators {
                 )
             }
             3 -> {
-                val orderedHalves = listOf(2, 5, 10, 3, 4, 6, 8, 7, 9, 11, 12)
+                val orderedHalves = listOf(1, 2, 5, 10, 3, 4, 6, 8, 7, 9, 11, 12)
                 val pick = DifficultyPhasing.pickOrdered(orderedHalves, targetScale, rng, minWindowSize = 4)
                 val half = pick.value
                 val total = half * 2
-                val showVisual = half <= 6 && (targetScale < 0.50 || rng.nextBoolean())
+                val showVisual = half <= 6 && (targetScale < 0.42 || rng.nextDouble() < 0.35)
                 MathQuestion(
                     id = id,
                     categoryId = "doubles_halves",
@@ -91,28 +91,51 @@ object ExtendedCurriculumGenerators {
             }
             4 -> {
                 val tier = DifficultyPhasing.pickTier3(targetScale, rng)
-                val n = when (tier) {
-                    0 -> listOf(10, 20, 30, 40, 11, 12, 13, 14, 21, 22, 23, 24, 31, 32, 33, 34, 41, 42, 43, 44)[rng.nextInt(20)]
-                    1 -> listOf(15, 25, 35, 45, 16, 17, 26, 27, 32, 34, 36, 42, 44, 46)[rng.nextInt(14)]
-                    else -> listOf(17, 18, 19, 26, 27, 28, 29, 36, 37, 38, 39, 46, 47, 48, 49)[rng.nextInt(15)]
+                val doHalve = rng.nextDouble() < 0.32
+                if (doHalve) {
+                    val halfPool = when (tier) {
+                        0 -> listOf(10, 11, 12, 13, 14, 20, 21, 22, 23, 24, 30, 31, 32, 33, 34, 40, 41, 42, 43, 44)
+                        1 -> listOf(15, 25, 35, 45, 16, 17, 18, 19)
+                        else -> listOf(26, 27, 28, 29, 36, 37, 38, 39, 46, 47, 48, 49)
+                    }
+                    val half = halfPool[rng.nextInt(halfPool.size)]
+                    val total = half * 2
+                    val frac = when (tier) { 0 -> 0.28; 1 -> 0.56; else -> 0.88 }
+                    MathQuestion(
+                        id = id,
+                        categoryId = "doubles_halves",
+                        level = 4,
+                        relativeScale = DifficultyPhasing.calibratedScale(frac, targetScale),
+                        prompt = "Halve this 2-digit number",
+                        expression = "Half of $total = ?",
+                        inputMode = InputMode.NUMBER_PAD,
+                        correctAnswer = half.toString(),
+                        explanation = "Half of $total is $half because $half + $half = $total."
+                    )
+                } else {
+                    val n = when (tier) {
+                        0 -> listOf(10, 20, 30, 40, 11, 12, 13, 14, 21, 22, 23, 24, 31, 32, 33, 34, 41, 42, 43, 44)[rng.nextInt(20)]
+                        1 -> listOf(15, 25, 35, 45, 50, 51, 52, 53, 54, 60, 61, 62, 63, 64, 70, 71, 72, 73, 74)[rng.nextInt(19)]
+                        else -> listOf(16, 17, 18, 19, 26, 27, 28, 29, 36, 37, 38, 39, 46, 47, 48, 49, 55, 56, 57, 58, 59, 65, 66, 67, 68, 69, 75, 76, 77, 78, 79, 85, 86, 87, 88, 89, 95, 96, 97, 98, 99).let { it[rng.nextInt(it.size)] }
+                    }
+                    val ans = n * 2
+                    val frac = when (tier) {
+                        0 -> if (n % 10 == 0) 0.14 else 0.28
+                        1 -> 0.54
+                        else -> 0.88
+                    }
+                    MathQuestion(
+                        id = id,
+                        categoryId = "doubles_halves",
+                        level = 4,
+                        relativeScale = DifficultyPhasing.calibratedScale(frac, targetScale),
+                        prompt = "Double this 2-digit number",
+                        expression = "Double $n = ?",
+                        inputMode = InputMode.NUMBER_PAD,
+                        correctAnswer = ans.toString(),
+                        explanation = "Double ${n - n % 10} is ${(n - n % 10) * 2}, double ${n % 10} is ${(n % 10) * 2}, total = $ans."
+                    )
                 }
-                val ans = n * 2
-                val frac = when (tier) {
-                    0 -> if (n % 10 == 0) 0.14 else 0.28
-                    1 -> 0.54
-                    else -> 0.88
-                }
-                MathQuestion(
-                    id = id,
-                    categoryId = "doubles_halves",
-                    level = 4,
-                    relativeScale = DifficultyPhasing.calibratedScale(frac, targetScale),
-                    prompt = "Double this 2-digit number",
-                    expression = "Double $n = ?",
-                    inputMode = InputMode.NUMBER_PAD,
-                    correctAnswer = ans.toString(),
-                    explanation = "Double ${n - n % 10} is ${(n - n % 10) * 2}, double ${n % 10} is ${(n % 10) * 2}, total = $ans."
-                )
             }
             else -> {
                 when (DifficultyPhasing.pickTier3(targetScale, rng)) {
@@ -197,7 +220,8 @@ object ExtendedCurriculumGenerators {
                                 explanation = "Half of $total is $half."
                             )
                         } else {
-                            val n = (126..199).filter { it % 10 >= 6 }[rng.nextInt(29)]
+                            val bridgingPool = (126..199).filter { it % 10 >= 6 }
+                            val n = bridgingPool[rng.nextInt(bridgingPool.size)]
                             val ans = n * 2
                             MathQuestion(
                                 id = id,
@@ -762,24 +786,25 @@ object ExtendedCurriculumGenerators {
                                 explanation = "A ${target.displayName.lowercase()} has ${target.faces} faces + ${target.vertices} vertices = $total."
                             )
                         } else {
+                            data class EdgeCompare(val question: String, val answer: String, val options: List<String>, val explanation: String)
                             val compareBank = listOf(
-                                Triple("How many MORE edges does a cube have than a square pyramid?", "4", listOf("4", "2", "3", "6")),
-                                Triple("How many MORE edges does a cube have than a triangular prism?", "3", listOf("3", "2", "4", "6")),
-                                Triple("How many MORE edges does a triangular prism have than a triangular pyramid?", "3", listOf("3", "2", "4", "5")),
-                                Triple("How many MORE edges does a square pyramid have than a triangular pyramid?", "2", listOf("2", "1", "3", "4"))
+                                EdgeCompare("How many MORE edges does a cube have than a square pyramid?", "4", listOf("4", "2", "3", "6"), "A cube has 12 edges and a square pyramid has 8 edges: 12 − 8 = 4."),
+                                EdgeCompare("How many MORE edges does a cube have than a triangular prism?", "3", listOf("3", "2", "4", "6"), "A cube has 12 edges and a triangular prism has 9 edges: 12 − 9 = 3."),
+                                EdgeCompare("How many MORE edges does a triangular prism have than a triangular pyramid?", "3", listOf("3", "2", "4", "5"), "A triangular prism has 9 edges and a triangular pyramid has 6 edges: 9 − 6 = 3."),
+                                EdgeCompare("How many MORE edges does a square pyramid have than a triangular pyramid?", "2", listOf("2", "1", "3", "4"), "A square pyramid has 8 edges and a triangular pyramid has 6 edges: 8 − 6 = 2.")
                             )
-                            val (compareText, correct, opts) = compareBank[rng.nextInt(compareBank.size)]
+                            val item = compareBank[rng.nextInt(compareBank.size)]
                             MathQuestion(
                                 id = id,
                                 categoryId = "symmetry_3d",
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.90, targetScale),
                                 prompt = "Compare the 3D shapes",
-                                focusText = compareText,
+                                focusText = item.question,
                                 inputMode = InputMode.MULTIPLE_CHOICE,
-                                correctAnswer = correct,
-                                choices = opts.shuffled(rng),
-                                explanation = "$correct matches those 3D properties."
+                                correctAnswer = item.answer,
+                                choices = item.options.shuffled(rng),
+                                explanation = item.explanation
                             )
                         }
                     }
@@ -1623,7 +1648,8 @@ object ExtendedCurriculumGenerators {
                     0 -> {
                         // Q1 or Q2 (positive y, introductory negative x)
                         val px = listOf(-3, -2, -1, 1, 2, 3)[rng.nextInt(6)]
-                        val py = listOf(1, 2, 3).filter { it != px && it != -px }.ifEmpty { listOf(2) }[0]
+                        val pyCandidates = listOf(1, 2, 3).filter { it != px && it != -px }.ifEmpty { listOf(2) }
+                        val py = pyCandidates[rng.nextInt(pyCandidates.size)]
                         px to py
                     }
                     1 -> {
@@ -1754,7 +1780,9 @@ object ExtendedCurriculumGenerators {
                             "(${-mx}, ${-my})",
                             "($my, $mx)",
                             "(${mx + 1}, $my)",
-                            "($mx, ${my - 1})"
+                            "(${mx - 1}, $my)",
+                            "($mx, ${my - 1})",
+                            "($mx, ${my + 1})"
                         ).filter { it != correct && it !in shownStrs }.take(3)
                         MathQuestion(
                             id = id,

@@ -115,8 +115,11 @@ import com.example.domain.frog.AccessoryCatalog
 import com.example.domain.frog.EquippedAccessories
 import com.example.domain.frog.FrogAppearance
 import com.example.domain.gamification.CroakChorusResult
+import com.example.domain.gamification.FireflyConnectResult
 import com.example.domain.gamification.FlyFrenzyResult
 import com.example.domain.gamification.FrogspawnDefenceResult
+import com.example.domain.gamification.LilyPadLeapResult
+import com.example.domain.gamification.PebbleSkimResult
 import com.example.domain.gamification.PondBiome
 import com.example.domain.gamification.PondCollectibleCatalog
 import com.example.domain.gamification.SlotOutcome
@@ -129,11 +132,14 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import com.example.ui.components.CroakChorusEncounterOverlay
+import com.example.ui.components.FireflyConnectEncounterOverlay
 import com.example.ui.components.FlyFrenzyEncounterOverlay
 import com.example.ui.components.FrogBirthdayOverlay
 import com.example.ui.components.FrogRewardUnlockedOverlay
 import com.example.ui.components.FrogspawnDefenceEncounterOverlay
 import com.example.ui.components.LilyPadEmblemIcon
+import com.example.ui.components.LilyPadLeapEncounterOverlay
+import com.example.ui.components.PebbleSkimEncounterOverlay
 import com.example.ui.components.LocalTopRightHudWidth
 import com.example.ui.components.LuckyLilyPadEncounterOverlay
 import com.example.ui.components.MultiRewardCelebrationOverlay
@@ -231,6 +237,21 @@ fun PracticeScreen(
     onChorusWrongSound: () -> Unit = {},
     onFinishCroakChorus: (CroakChorusResult) -> Unit = {},
     onContinueFromCroakChorus: () -> Unit = {},
+    onLeapJumpSound: (Boolean) -> Unit = {},
+    onLeapLandSound: (Boolean) -> Unit = {},
+    onLeapSplashSound: () -> Unit = {},
+    onFinishLilyPadLeap: (LilyPadLeapResult) -> Unit = {},
+    onContinueFromLilyPadLeap: () -> Unit = {},
+    onPebbleSkipSound: (Int) -> Unit = {},
+    onPebbleTargetHitSound: (Int) -> Unit = {},
+    onPebbleReedBumpSound: () -> Unit = {},
+    onFinishPebbleSkim: (PebbleSkimResult) -> Unit = {},
+    onContinueFromPebbleSkim: () -> Unit = {},
+    onFireflyChimeSound: (Int) -> Unit = {},
+    onFireflyRoundClearSound: (Int) -> Unit = {},
+    onFireflyWrongSound: () -> Unit = {},
+    onFinishFireflyConnect: (FireflyConnectResult) -> Unit = {},
+    onContinueFromFireflyConnect: () -> Unit = {},
     onOpenSeasonalSurprise: () -> Unit = {},
     onContinueFromSeasonalSurprise: () -> Unit = {},
     onStampSlamSound: (Int) -> Unit = {},
@@ -293,6 +314,15 @@ fun PracticeScreen(
             }
             is WorldEncounter.CroakChorus -> {
                 if (encounter.isFinished) onContinueFromCroakChorus()
+            }
+            is WorldEncounter.LilyPadLeap -> {
+                if (encounter.isFinished) onContinueFromLilyPadLeap()
+            }
+            is WorldEncounter.PebbleSkim -> {
+                if (encounter.isFinished) onContinueFromPebbleSkim()
+            }
+            is WorldEncounter.FireflyConnect -> {
+                if (encounter.isFinished) onContinueFromFireflyConnect()
             }
             is WorldEncounter.SeasonalSurprise -> {
                 if (encounter.isOpened) onContinueFromSeasonalSurprise()
@@ -892,6 +922,36 @@ fun PracticeScreen(
                             onWrongSound = onChorusWrongSound,
                             onFinish = onFinishCroakChorus,
                             onContinue = onContinueFromCroakChorus
+                        )
+                    }
+                    is WorldEncounter.LilyPadLeap -> {
+                        LilyPadLeapEncounterOverlay(
+                            encounter = enc,
+                            onJumpSound = onLeapJumpSound,
+                            onLandSound = onLeapLandSound,
+                            onSplashSound = onLeapSplashSound,
+                            onFinish = onFinishLilyPadLeap,
+                            onContinue = onContinueFromLilyPadLeap
+                        )
+                    }
+                    is WorldEncounter.PebbleSkim -> {
+                        PebbleSkimEncounterOverlay(
+                            encounter = enc,
+                            onSkipSound = onPebbleSkipSound,
+                            onTargetHitSound = onPebbleTargetHitSound,
+                            onReedBumpSound = onPebbleReedBumpSound,
+                            onFinish = onFinishPebbleSkim,
+                            onContinue = onContinueFromPebbleSkim
+                        )
+                    }
+                    is WorldEncounter.FireflyConnect -> {
+                        FireflyConnectEncounterOverlay(
+                            encounter = enc,
+                            onChimeSound = onFireflyChimeSound,
+                            onRoundClearSound = onFireflyRoundClearSound,
+                            onWrongSound = onFireflyWrongSound,
+                            onFinish = onFinishFireflyConnect,
+                            onContinue = onContinueFromFireflyConnect
                         )
                     }
                     is WorldEncounter.SeasonalSurprise -> {

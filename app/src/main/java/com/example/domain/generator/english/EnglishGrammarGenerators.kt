@@ -89,16 +89,16 @@ object EnglishGrammarGenerators {
     )
     // Ordered developmentally: identify command & simple inversions -> cross-type rewrites -> UK SATs exclamation traps
     private val transformSentences = listOf(
-        Triple("Which sentence is a COMMAND?", "Wash your muddy boots outside.", listOf("How muddy your boots are!", "Are your boots muddy?", "Your boots are very muddy.")),
-        Triple("Turn this STATEMENT into a QUESTION:\n'You are coming to the park.'", "Are you coming to the park?", listOf("Come to the park now.", "What a nice park it is!", "You came to the park.")),
-        Triple("Turn this QUESTION into a STATEMENT:\n'Is the library open today?'", "The library is open today.", listOf("Open the library now.", "How open the library is!", "Was the library open?")),
-        Triple("Turn this STATEMENT into a QUESTION:\n'She can swim twenty lengths.'", "Can she swim twenty lengths?", listOf("Swim twenty lengths now.", "How far she can swim!", "She swam twenty lengths.")),
-        Triple("Turn this QUESTION into a COMMAND:\n'Will you pass the ruler?'", "Pass the ruler, please.", listOf("You passed the ruler.", "What a long ruler!", "Is that a ruler?")),
-        Triple("Turn this STATEMENT into a QUESTION:\n'They have visited York Minster.'", "Have they visited York Minster?", listOf("Visit York Minster soon.", "What a huge minster it is!", "They visited York Minster.")),
-        Triple("Turn this COMMAND into a QUESTION:\n'Tidy your art table.'", "Could you tidy your art table?", listOf("You tidied your art table.", "What a tidy art table that is!", "Tidy it right away!")),
-        Triple("Turn this QUESTION into a COMMAND:\n'Could you lock the shed door?'", "Lock the shed door, please.", listOf("You locked the shed door.", "How sturdy the shed door is!", "Did you lock the door?")),
-        Triple("Which is a true UK SATs EXCLAMATION sentence?", "How brightly the stars shine!", listOf("Watch out for the steps!", "The stars shine brightly.", "Do the stars shine brightly?")),
-        Triple("Which is a true UK SATs EXCLAMATION sentence?", "What a giant pumpkin you grew!", listOf("Stop running near the pond!", "Did you grow that pumpkin?", "You grew a giant pumpkin."))
+        Triple("Which sentence is a COMMAND?", "Wash your muddy boots outside.", listOf("How muddy your boots look now!", "Are your muddy boots outside?", "Your muddy boots are outside.")),
+        Triple("Turn this STATEMENT into a QUESTION:\n'You are coming to the park.'", "Are you coming to the park?", listOf("Come straight to the park.", "What a lovely sunny park!", "You came to the big park.")),
+        Triple("Turn this QUESTION into a STATEMENT:\n'Is the library open today?'", "The library is open today.", listOf("Open the big library now.", "How open the library looks!", "Was the library open today?")),
+        Triple("Turn this STATEMENT into a QUESTION:\n'She can swim twenty lengths.'", "Can she swim twenty lengths?", listOf("Swim twenty long lengths now.", "How far she can swim today!", "She swam twenty long lengths.")),
+        Triple("Turn this QUESTION into a COMMAND:\n'Will you pass the ruler?'", "Pass the ruler, please.", listOf("You passed the wooden ruler.", "What a long wooden ruler!", "Is that a wooden ruler here?")),
+        Triple("Turn this STATEMENT into a QUESTION:\n'They have visited York Minster.'", "Have they visited York Minster?", listOf("Visit York Minster very soon.", "What a huge ancient minster!", "They visited York Minster too.")),
+        Triple("Turn this COMMAND into a QUESTION:\n'Tidy your art table.'", "Could you tidy your art table?", listOf("You tidied your messy art table.", "What a tidy art table that is!", "Tidy your art table right away!")),
+        Triple("Turn this QUESTION into a COMMAND:\n'Could you lock the shed door?'", "Lock the shed door, please.", listOf("You locked the wooden shed door.", "How sturdy the shed door looks!", "Did you lock the old shed door?")),
+        Triple("Which is a true UK SATs EXCLAMATION sentence?", "How brightly the stars shine!", listOf("Watch out for those icy steps!", "The bright stars shine tonight.", "Do the stars shine brightly now?")),
+        Triple("Which is a true UK SATs EXCLAMATION sentence?", "What a giant pumpkin you grew!", listOf("Stop running near the big pond!", "Did you grow that giant pumpkin?", "You grew a giant orange pumpkin."))
     )
 
     fun generateSentenceTypes(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
@@ -261,7 +261,7 @@ object EnglishGrammarGenerators {
             val (s, tense, exp) = picked.value
             MathQuestion(
                 id = nextId("eng_tenses"), categoryId = "eng_tenses", level = 3, relativeScale = picked.scale,
-                prompt = "Which progressive tense is used here?",
+                prompt = "Which verb tense is used in this sentence?",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = s, badgeLabel = "Identify TENSE"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = tense,
                 choices = listOf("Present progressive", "Past progressive", "Simple past", "Simple present"),
@@ -305,16 +305,16 @@ object EnglishGrammarGenerators {
     )
     // Ordered developmentally: temporal 'when' & causal 'because' -> conditional 'if' & complement 'that'
     private val ks1SubConj = listOf(
-        Triple("We cheered loudly", "our team scored a goal.", "when" to listOf("if", "unless", "or")),
-        Triple("We wore our wellies", "the path was flooded.", "because" to listOf("if", "or", "but")),
-        Triple("Everyone smiled", "the puppy wagged its tail.", "when" to listOf("if", "unless", "or")),
-        Triple("We stayed inside at break", "hailstones started falling.", "because" to listOf("if", "or", "but")),
-        Triple("The robin sang louder", "the sun peeked through.", "when" to listOf("if", "or", "but")),
-        Triple("We brought extra blankets", "the barn was chilly.", "because" to listOf("if", "or", "but")),
-        Triple("The frogs hid in the reeds", "a heron landed nearby.", "when" to listOf("if", "or", "but")),
-        Triple("You can have a sticker", "you tidy your desk.", "if" to listOf("because", "but", "or")),
-        Triple("Take a raincoat", "the sky turns dark later.", "if" to listOf("because", "or", "but")),
-        Triple("Dad was proud", "she learned to ride her bike.", "that" to listOf("if", "or", "but"))
+        Triple("We cheered loudly", "our team scored a goal.", "when" to listOf("unless", "before", "although")),
+        Triple("We wore our wellies", "the path was flooded.", "because" to listOf("although", "whereas", "unless")),
+        Triple("Everyone smiled", "the puppy wagged its tail.", "when" to listOf("unless", "until", "whether")),
+        Triple("We stayed inside at break", "hailstones started falling.", "because" to listOf("although", "whereas", "unless")),
+        Triple("The robin sang louder", "the sun peeked through.", "when" to listOf("unless", "until", "though")),
+        Triple("We brought extra blankets", "the barn was chilly.", "because" to listOf("although", "whereas", "unless")),
+        Triple("The frogs hid in the reeds", "a heron landed nearby.", "when" to listOf("unless", "until", "though")),
+        Triple("You can have a sticker", "you tidy your desk.", "if" to listOf("because", "although", "unless")),
+        Triple("Take a raincoat", "the sky turns dark later.", "if" to listOf("because", "although", "unless")),
+        Triple("Dad was proud", "she learned to ride her bike.", "that" to listOf("unless", "while", "before"))
     )
     // Ordered developmentally: clear temporal (before/until) -> simultaneous/causal (while/since) -> concessive/conditional (although/unless/even though)
     private val ks2SubConj = listOf(
@@ -350,17 +350,17 @@ object EnglishGrammarGenerators {
     )
     // Ordered developmentally: explicit who/which/that -> whose/where -> omitted relative pronoun (Y5 statutory)
     private val relativeClauseSentences = listOf(
-        RelativeClauseItem("The girl, who won the art prize, smiled proudly.", "who won the art prize", listOf("The girl", "smiled proudly", "The girl smiled"), "Relative clauses start with who/which/that/whose to add extra detail."),
-        RelativeClauseItem("The lantern, which glowed amber, lit the path.", "which glowed amber", listOf("The lantern", "lit the path", "The lantern lit"), "'which glowed amber' is an embedded relative clause."),
-        RelativeClauseItem("Our coach, who played for Wales, taught us passing.", "who played for Wales", listOf("Our coach", "taught us passing", "us passing"), "'who played for Wales' adds extra information about the coach."),
-        RelativeClauseItem("My bicycle, which has a silver bell, is parked outside.", "which has a silver bell", listOf("My bicycle", "is parked outside", "My bicycle is parked"), "'which has a silver bell' is an embedded relative clause."),
-        RelativeClauseItem("We crossed the bridge that spans the narrow gorge.", "that spans the narrow gorge", listOf("We crossed", "the bridge", "We crossed the bridge"), "'that spans the narrow gorge' describes the bridge."),
-        RelativeClauseItem("I found the book that you recommended yesterday.", "that you recommended yesterday", listOf("I found", "the book", "I found the book"), "'that you recommended yesterday' is the relative clause."),
-        RelativeClauseItem("The castle that overlooks Edinburgh sits on volcanic rock.", "that overlooks Edinburgh", listOf("The castle", "sits on volcanic rock", "on volcanic rock"), "'that overlooks Edinburgh' is a relative clause describing the castle."),
-        RelativeClauseItem("The baker, whose scones won gold, opened early.", "whose scones won gold", listOf("The baker", "opened early", "The baker opened"), "'whose scones won gold' is a relative clause introduced by 'whose'."),
-        RelativeClauseItem("We visited the village where Grandad grew up.", "where Grandad grew up", listOf("We visited", "the village", "We visited the village"), "'where Grandad grew up' is a relative clause introduced by 'where'."),
-        RelativeClauseItem("The book I borrowed yesterday was thrilling.", "I borrowed yesterday", listOf("The book", "was thrilling", "The book was"), "Year 5 statutory skill: an omitted relative pronoun — 'The book (that) I borrowed yesterday'!"),
-        RelativeClauseItem("The folk song we rehearsed all week won first prize.", "we rehearsed all week", listOf("The folk song", "won first prize", "The folk song won"), "Omitted relative pronoun: 'The folk song (that) we rehearsed all week'!")
+        RelativeClauseItem("The girl, who won the art prize, smiled proudly.", "who won the art prize", listOf("The girl smiled proudly", "girl, who won, smiled", "won the art prize, smiled"), "Relative clauses start with who/which/that/whose to add extra detail."),
+        RelativeClauseItem("The lantern, which glowed amber, lit the path.", "which glowed amber", listOf("The lantern lit the path", "lantern, which glowed", "glowed amber, lit the"), "'which glowed amber' is an embedded relative clause."),
+        RelativeClauseItem("Our coach, who played for Wales, taught us passing.", "who played for Wales", listOf("Our coach taught us passing", "coach, who played for", "for Wales, taught us"), "'who played for Wales' adds extra information about the coach."),
+        RelativeClauseItem("My bicycle, which has a silver bell, is parked outside.", "which has a silver bell", listOf("My bicycle is parked outside", "bicycle, which has a silver", "silver bell, is parked"), "'which has a silver bell' is an embedded relative clause."),
+        RelativeClauseItem("We crossed the bridge that spans the narrow gorge.", "that spans the narrow gorge", listOf("We crossed the narrow bridge", "the bridge that spans the", "We crossed the bridge that"), "'that spans the narrow gorge' describes the bridge."),
+        RelativeClauseItem("I found the book that you recommended yesterday.", "that you recommended yesterday", listOf("I found the book yesterday", "the book that you recommended", "I found the book that you"), "'that you recommended yesterday' is the relative clause."),
+        RelativeClauseItem("The castle that overlooks Edinburgh sits on volcanic rock.", "that overlooks Edinburgh", listOf("The castle sits on volcanic rock", "The castle that overlooks", "overlooks Edinburgh sits on"), "'that overlooks Edinburgh' is a relative clause describing the castle."),
+        RelativeClauseItem("The baker, whose scones won gold, opened early.", "whose scones won gold", listOf("The baker opened early", "baker, whose scones won", "won gold, opened early"), "'whose scones won gold' is a relative clause introduced by 'whose'."),
+        RelativeClauseItem("We visited the village where Grandad grew up.", "where Grandad grew up", listOf("We visited the village", "visited the village where", "the village where Grandad"), "'where Grandad grew up' is a relative clause introduced by 'where'."),
+        RelativeClauseItem("The book I borrowed yesterday was thrilling.", "I borrowed yesterday", listOf("The book was thrilling", "The book I borrowed", "borrowed yesterday was"), "Year 5 statutory skill: an omitted relative pronoun — 'The book (that) I borrowed yesterday'!"),
+        RelativeClauseItem("The folk song we rehearsed all week won first prize.", "we rehearsed all week", listOf("The folk song won first prize", "The folk song we rehearsed", "rehearsed all week won"), "Omitted relative pronoun: 'The folk song (that) we rehearsed all week'!")
     )
 
     fun generateConjunctions(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
@@ -387,7 +387,7 @@ object EnglishGrammarGenerators {
                 prompt = "Is the highlighted part a MAIN clause or a SUBORDINATE clause?",
                 englishVisual = EnglishVisual.HighlightQuoteCard(text = s, highlightedSubstring = highlighted, badgeLabel = "MAIN or SUBORDINATE?"),
                 inputMode = InputMode.MULTIPLE_CHOICE, correctAnswer = kind,
-                choices = listOf("Main clause", "Subordinate clause", "Noun phrase", "Fronted adverbial"),
+                choices = listOf("Main clause", "Subordinate clause"),
                 explanation = if (kind == "Main clause") "'$highlighted' makes complete sense on its own — it's a main clause!" else "'$highlighted' starts with a subordinating conjunction and depends on the main clause.",
                 actionCue = "MAIN or SUBORDINATE?"
             )
@@ -441,7 +441,7 @@ object EnglishGrammarGenerators {
         Triple("Swimmers", "never run on the wet poolside tiles.", "must" to listOf("might", "may", "would")),
         Triple("We", "always thank volunteers who run our sports club.", "should" to listOf("might", "may", "would")),
         Triple("Cyclists", "use lights after dusk by law.", "must" to listOf("might", "may", "would")),
-        Triple("Excuse me,", "we open the hall window slightly?", "could" to listOf("must", "shall", "ought")),
+        Triple("Excuse me,", "we open the hall window slightly?", "could" to listOf("must", "will", "ought")),
         Triple("Excuse me,", "I borrow your pencil sharpener?", "may" to listOf("must", "will", "shall")),
         Triple("You", "rest your sprained ankle for a couple of days.", "ought to" to listOf("might", "will", "shall"))
     )
@@ -449,13 +449,13 @@ object EnglishGrammarGenerators {
     private val possibilityAdverbs = listOf(
         Triple("Maybe the ferry will sail earlier today.", "Maybe", "'Maybe' is an adverb of possibility."),
         Triple("Perhaps we will spot a red squirrel today.", "Perhaps", "'Perhaps' is an adverb of possibility."),
-        Triple("Probably the bakery has sold out of scones.", "Probably", "'Probably' is an adverb showing likelihood."),
-        Triple("Possibly the fox crept through the gap.", "Possibly", "'Possibly' is an adverb of possibility."),
-        Triple("Certainly our team trained hard for the cup.", "Certainly", "'Certainly' is an adverb showing strong certainty."),
+        Triple("The bakery has probably sold out of scones.", "probably", "'probably' is an adverb showing likelihood."),
+        Triple("The fox possibly crept through the hedge gap.", "possibly", "'possibly' is an adverb of possibility."),
+        Triple("Our team certainly trained hard for the cup.", "certainly", "'certainly' is an adverb showing strong certainty."),
         Triple("Surely the parcel will arrive before tea!", "Surely", "'Surely' is an adverb indicating high possibility."),
         Triple("They will definitely remember their umbrellas.", "definitely", "'definitely' is an adverb showing certainty."),
-        Triple("Clearly the badger dug that burrow last night.", "Clearly", "'Clearly' is an adverb showing strong certainty."),
-        Triple("Likely the coach will arrive ten minutes early.", "Likely", "'Likely' is an adverb of possibility."),
+        Triple("The badger clearly dug that burrow last night.", "clearly", "'clearly' is an adverb showing strong certainty."),
+        Triple("The coach will likely arrive ten minutes early.", "likely", "'likely' is an adverb of possibility."),
         Triple("Undoubtedly the castle view is magnificent.", "Undoubtedly", "'Undoubtedly' is an adverb showing complete certainty.")
     )
     private data class ModalDeductionItem(
@@ -532,7 +532,7 @@ object EnglishGrammarGenerators {
         Triple("The cheeky squirrels", "acorns under the oak.", "bury" to listOf("buries", "burying", "is burying")),
         Triple("My cousins from Leeds", "visiting this weekend.", "are" to listOf("is", "was", "be")),
         Triple("Every runner in the relay", "the baton cleanly.", "passes" to listOf("pass", "passing", "were passing")),
-        Triple("The flock of starlings", "across the evening sky.", "swoops" to listOf("swoop", "are swooping", "were swoop"))
+        Triple("The jar of golden honey", "on the wooden shelf.", "sits" to listOf("sit", "are sitting", "were sitting"))
     )
     // Ordered developmentally: 'A and B' / 'Both' -> 'Either...or' -> 'Neither...nor'
     private val compoundSubjectItems = listOf(
@@ -564,7 +564,7 @@ object EnglishGrammarGenerators {
     private val spotObject = listOf(
         Triple("Leo kicked the muddy football.", "football", "'football' received the kick — it is the object!"),
         Triple("Grandad mended the wooden gate.", "gate", "'gate' received the action 'mended' — the object!"),
-        Triple("The baker iced the sponge cake.", "cake", "What received the action of 'iced'? The 'cake' is the object!"),
+        Triple("The baker iced the warm cake.", "cake", "What received the action of 'iced'? The 'cake' is the object!"),
         Triple("Two badgers dug a deep tunnel.", "tunnel", "'tunnel' received the action 'dug' — it is the object!"),
         Triple("Maya painted a dazzling rainbow.", "rainbow", "'rainbow' received the action 'painted' — the object!"),
         Triple("The cheerful postman delivered a parcel.", "parcel", "'parcel' is the object of the verb 'delivered'!"),
@@ -584,7 +584,7 @@ object EnglishGrammarGenerators {
         Triple("Everyone in Year 6", "forward to camp.", "looks" to listOf("look", "are looking", "were looking")),
         Triple("Each of the runners", "a yellow bib.", "wears" to listOf("wear", "wearing", "are wearing")),
         Triple("One of the library books", "a torn cover.", "has" to listOf("have", "are having", "were having")),
-        Triple("A flock of migrating swallows", "above the reed beds.", "wheels" to listOf("wheel", "are wheeling", "were wheeling"))
+        Triple("A stack of heavy atlases", "beside the brass globe.", "leans" to listOf("lean", "are leaning", "were leaning"))
     )
 
     fun generateSubjectObject(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
@@ -631,7 +631,7 @@ object EnglishGrammarGenerators {
     private val passiveAgents = listOf(
         Triple("The treasure map was discovered by Mia.", "Mia", "'Mia' is the agent who discovered the map."),
         Triple("The winning poem was written by Priya.", "Priya", "'Priya' is the agent after 'by'."),
-        Triple("The mural was painted by Year 6 pupils.", "pupils", "'pupils' is the agent after 'by'."),
+        Triple("The mural was painted by talented pupils.", "pupils", "'pupils' is the agent after 'by'."),
         Triple("All the scones were eaten by the hungry scouts.", "scouts", "'scouts' is the agent who did the eating."),
         Triple("The stray kitten was rescued by a firefighter.", "firefighter", "'firefighter' is the agent performing the rescue."),
         Triple("The broken gate was mended by the carpenter.", "carpenter", "In passive sentences, the 'by ...' phrase names the doer (agent)!"),
@@ -651,16 +651,16 @@ object EnglishGrammarGenerators {
     )
     // Ordered developmentally: regular past singular -> regular plural 'were' -> irregular past participles
     private val activeToPassive = listOf(
-        Triple("Rewrite in PASSIVE voice:\n'The chef stirred the soup.'", "The soup was stirred by the chef.", listOf("The chef was stirring the soup.", "The soup stirred the chef.", "The chef had stirred the soup.")),
-        Triple("Rewrite in PASSIVE voice:\n'Leo designed the wooden bridge.'", "The wooden bridge was designed by Leo.", listOf("Leo was designing the wooden bridge.", "The wooden bridge designed Leo.", "Leo had designed the wooden bridge.")),
-        Triple("Rewrite in PASSIVE voice:\n'The lifeguard spotted the kayaker.'", "The kayaker was spotted by the lifeguard.", listOf("The lifeguard was spotting the kayaker.", "The kayaker spotted the lifeguard.", "The lifeguard spots the kayaker.")),
-        Triple("Rewrite in PASSIVE voice:\n'The gardener watered the roses.'", "The roses were watered by the gardener.", listOf("The gardener was watering the roses.", "The roses watered the gardener.", "The gardener has watered the roses.")),
-        Triple("Rewrite in PASSIVE voice:\n'The mechanic fixed both bicycles.'", "Both bicycles were fixed by the mechanic.", listOf("The mechanic was fixing both bicycles.", "Both bicycles fixed the mechanic.", "The mechanic fixes both bicycles.")),
-        Triple("Rewrite in PASSIVE voice:\n'The author signed sixty books.'", "Sixty books were signed by the author.", listOf("The author was signing sixty books.", "Sixty books signed the author.", "The author has signed sixty books.")),
-        Triple("Rewrite in PASSIVE voice:\n'The pupils built a bug hotel.'", "A bug hotel was built by the pupils.", listOf("The pupils were building a bug hotel.", "A bug hotel built the pupils.", "The pupils have built a bug hotel.")),
-        Triple("Rewrite in PASSIVE voice:\n'A heron caught the silver fish.'", "The silver fish was caught by a heron.", listOf("A heron was catching the silver fish.", "The silver fish caught a heron.", "A heron had caught the fish.")),
-        Triple("Rewrite in PASSIVE voice:\n'The choir sang the anthem.'", "The anthem was sung by the choir.", listOf("The choir was singing the anthem.", "The anthem sang the choir.", "The choir sings the anthem.")),
-        Triple("Rewrite in PASSIVE voice:\n'The wind blew down the fence.'", "The fence was blown down by the wind.", listOf("The wind was blowing the fence.", "The fence blew down the wind.", "The wind blows down the fence."))
+        Triple("Rewrite in PASSIVE voice:\n'The chef stirred the soup.'", "The soup was stirred by the chef.", listOf("The chef was stirring the soup pot.", "The soup gently stirred the busy chef.", "The chef had already stirred the soup.")),
+        Triple("Rewrite in PASSIVE voice:\n'Leo designed the wooden bridge.'", "The wooden bridge was designed by Leo.", listOf("Leo was carefully designing the bridge.", "The wooden bridge proudly designed Leo.", "Leo had already designed the bridge.")),
+        Triple("Rewrite in PASSIVE voice:\n'The lifeguard spotted the kayaker.'", "The kayaker was spotted by the lifeguard.", listOf("The lifeguard was spotting the kayaker out.", "The kayaker quickly spotted the lifeguard.", "The lifeguard always spots the kayaker.")),
+        Triple("Rewrite in PASSIVE voice:\n'The gardener watered the roses.'", "The roses were watered by the gardener.", listOf("The gardener was watering the red roses.", "The roses quickly watered the gardener.", "The gardener has watered all the roses.")),
+        Triple("Rewrite in PASSIVE voice:\n'The mechanic fixed both bicycles.'", "Both bicycles were fixed by the mechanic.", listOf("The mechanic was fixing both the bicycles.", "Both bicycles neatly fixed the mechanic.", "The mechanic always fixes both bicycles.")),
+        Triple("Rewrite in PASSIVE voice:\n'The author signed sixty books.'", "Sixty books were signed by the author.", listOf("The author was signing all sixty books.", "Sixty books proudly signed the author.", "The author has signed all sixty books.")),
+        Triple("Rewrite in PASSIVE voice:\n'The pupils built a bug hotel.'", "A bug hotel was built by the pupils.", listOf("The pupils were building a bug hotel.", "A bug hotel quickly built the pupils.", "The pupils have built a bug hotel.")),
+        Triple("Rewrite in PASSIVE voice:\n'A heron caught the silver fish.'", "The silver fish was caught by a heron.", listOf("A heron was catching the silver fish.", "The silver fish caught the hungry heron.", "A heron had caught that silver fish.")),
+        Triple("Rewrite in PASSIVE voice:\n'The choir sang the anthem.'", "The anthem was sung by the choir.", listOf("The choir was singing the anthem.", "The anthem loudly sang the choir.", "The choir always sings the anthem.")),
+        Triple("Rewrite in PASSIVE voice:\n'The wind blew down the fence.'", "The fence was blown down by the wind.", listOf("The wind was blowing the old fence down.", "The old fence blew down the strong wind.", "The strong wind blows down the old fence."))
     )
     // Ordered developmentally: direct passive->active rewrites -> irregular/plural -> agentless passive discrimination
     private val passiveToActive = listOf(
@@ -721,7 +721,11 @@ object EnglishGrammarGenerators {
                 focusText = itemPrompt,
                 inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
-                explanation = "In active voice, the doer becomes the subject right at the start!"
+                explanation = if (itemPrompt.contains("AGENTLESS")) {
+                    "An agentless passive uses 'was/were + past participle' without saying who did the action (no 'by ...' agent)!"
+                } else {
+                    "In active voice, the doer becomes the subject right at the start!"
+                }
             )
         }
     }

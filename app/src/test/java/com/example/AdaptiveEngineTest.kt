@@ -10,6 +10,7 @@ import com.example.domain.generator.QuestionGenerator
 import com.example.domain.model.EnglishVisual
 import com.example.domain.model.InputMode
 import com.example.domain.model.MathQuestion
+import com.example.domain.model.QuestionVisual
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -224,17 +225,266 @@ class AdaptiveEngineTest {
         )
 
         assertTrue(
-            "Very quick gain (${veryQuick.masteryDelta}) should be >1.6x moderate gain (${moderate.masteryDelta})",
-            veryQuick.masteryDelta > moderate.masteryDelta * 1.6
+            "Very quick gain (${veryQuick.masteryDelta}) should be >1.5x moderate gain (${moderate.masteryDelta})",
+            veryQuick.masteryDelta > moderate.masteryDelta * 1.5
         )
         assertTrue(
             "Moderate gain (${moderate.masteryDelta}) should exceed slow gain (${slow.masteryDelta})",
             moderate.masteryDelta > slow.masteryDelta
         )
         assertTrue(
-            "Very quick answer should give strong progression (>= 15 pts, got ${veryQuick.masteryDelta})",
-            veryQuick.masteryDelta >= 15.0
+            "Very quick answer should advance briskly without skipping a level (7.0..10.5 pts, got ${veryQuick.masteryDelta})",
+            veryQuick.masteryDelta in 7.0..AdaptiveEngine.MAX_MASTERY_GAIN_PER_ATTEMPT
         )
+    }
+
+    @Test
+    fun `single correct answer never advances more than one level even from top of a level`() {
+        val boundaryScores = listOf(19.99, 39.99, 59.99, 79.99)
+        for (startScore in boundaryScores) {
+            val startLevel = AdaptiveEngine.scoreToLevel(startScore)
+            val progress = AdaptiveEngine.seedInitialProgress(1L, 1)
+                .first { it.categoryId == "addition" }
+                .copy(
+                    masteryScore = startScore,
+                    currentLevel = startLevel,
+                    consecutiveRight = 5,
+                    questionsAnswered = 10
+                )
+            val outcome = AdaptiveEngine.scoreAttempt(
+                current = progress,
+                relativeScale = 1.0,
+                isCorrect = true,
+                rawResponseTimeMs = 400L
+            )
+            assertTrue(
+                "Gain (${outcome.masteryDelta}) must not exceed cap (${AdaptiveEngine.MAX_MASTERY_GAIN_PER_ATTEMPT})",
+                outcome.masteryDelta <= AdaptiveEngine.MAX_MASTERY_GAIN_PER_ATTEMPT + 1e-9
+            )
+            assertTrue(
+                "From score $startScore (L$startLevel), new level L${outcome.updatedProgress.currentLevel} must be <= L${startLevel + 1}",
+                outcome.updatedProgress.currentLevel <= (startLevel + 1).coerceAtMost(5)
+            )
+        }
+    }
+
+    @Test
+    fun `mastery requires both score at or above 92 and at least 10 answered questions`() {
+        val base = AdaptiveEngine.seedInitialProgress(1L, 1).first { it.categoryId == "addition" }
+
+        val highScoreFewQuestions = base.copy(masteryScore = 95.0, currentLevel = 5, questionsAnswered = 8, consecutiveRight = 4)
+        val after9th = AdaptiveEngine.scoreAttempt(highScoreFewQuestions, 0.8, true, 1200L).updatedProgress
+        assertFalse("Should not master with only 9 questions answered", after9th.isMastered)
+
+        val after10th = AdaptiveEngine.scoreAttempt(after9th, 0.8, true, 1200L).updatedProgress
+        assertTrue("Should master at score >= 92 and 10 questions answered", after10th.isMastered)
+
+        val enoughQuestionsLowScore = base.copy(masteryScore = 82.0, currentLevel = 5, questionsAnswered = 12, consecutiveRight = 0)
+        val stillBelow92 = AdaptiveEngine.scoreAttempt(enoughQuestionsLowScore, 0.5, true, 6000L).updatedProgress
+        assertTrue("Expected score < 92 for check, got ${stillBelow92.masteryScore}", stillBelow92.masteryScore < 92.0)
+        assertFalse("Should not master while score is below 92", stillBelow92.isMastered)
+    }
+
+    @Test
+    fun `counting levels 3 to 5 include backward steps, index 0 blanks, non-negative values, and clean L5 tier 1`() {
+        val rng = Random(2027)
+        var sawBackwardL3 = false
+        var sawIndexZeroL3 = false
+        var sawBackwardL4 = false
+        var sawBackwardL5 = false
+        var sawOffsetL5 = false
+
+        repeat(200) {
+            val q3 = QuestionGenerator.generate("counting", 3, 0.85, rng)
+            val v3 = q3.visual as QuestionVisual.NumberLine
+            if (v3.step < 0) sawBackwardL3 = true
+            if (v3.highlightIndex == 0) sawIndexZeroL3 = true
+            assertTrue("L3 answer must be non-negative: ${q3.correctAnswer}", q3.correctAnswer.toInt() >= 0)
+            assertTrue("L3 min tick must be non-negative", (0 until v3.count).all { v3.start + it * v3.step >= 0 })
+
+            val q4 = QuestionGenerator.generate("counting", 4, 0.85, rng)
+            val v4 = q4.visual as QuestionVisual.NumberLine
+            if (v4.step < 0) sawBackwardL4 = true
+            assertTrue("L4 answer must be non-negative: ${q4.correctAnswer}", q4.correctAnswer.toInt() >= 0)
+            assertTrue("L4 min tick must be non-negative", (0 until v4.count).all { v4.start + it * v4.step >= 0 })
+
+            val q5Mid = QuestionGenerator.generate("counting", 5, 0.50, rng)
+            val v5Mid = q5Mid.visual as QuestionVisual.NumberLine
+            assertTrue("L5 tier 1 must be forward clean multiples: start=${v5Mid.start} step=${v5Mid.step}", v5Mid.step > 0 && v5Mid.start % v5Mid.step == 0)
+
+            val q5Hi = QuestionGenerator.generate("counting", 5, 0.88, rng)
+            val v5Hi = q5Hi.visual as QuestionVisual.NumberLine
+            if (v5Hi.step < 0) sawBackwardL5 = true
+            if (v5Hi.step > 0 && v5Hi.start % v5Hi.step != 0) sawOffsetL5 = true
+            assertTrue("L5 min tick must be non-negative", (0 until v5Hi.count).all { v5Hi.start + it * v5Hi.step >= 0 })
+        }
+
+        assertTrue("Expected backward steps in Counting L3", sawBackwardL3)
+        assertTrue("Expected index 0 blanks in Counting L3", sawIndexZeroL3)
+        assertTrue("Expected backward steps in Counting L4", sawBackwardL4)
+        assertTrue("Expected backward steps in Counting L5", sawBackwardL5)
+        assertTrue("Expected offset steps in Counting L5 stretch", sawOffsetL5)
+    }
+
+    @Test
+    fun `number bonds covers full frames, subtraction forms, and edge bonds to 100`() {
+        val rng = Random(2028)
+        var sawFiveFrameFull = false
+        var sawTenFrameFull = false
+        var sawSub20 = false
+        var sawSub100 = false
+        var sawLowEdge100 = false
+        var sawHighEdge100 = false
+
+        repeat(400) {
+            val q1 = QuestionGenerator.generate("number_bonds", 1, 0.25, rng)
+            if (q1.visual is QuestionVisual.TenFrame && q1.correctAnswer == "0") sawFiveFrameFull = true
+
+            val q2 = QuestionGenerator.generate("number_bonds", 2, 0.25, rng)
+            if (q2.visual is QuestionVisual.TenFrame && q2.correctAnswer == "0") sawTenFrameFull = true
+
+            val q4 = QuestionGenerator.generate("number_bonds", 4, 0.85, rng)
+            if (q4.expression?.startsWith("20 −") == true) sawSub20 = true
+
+            val q5 = QuestionGenerator.generate("number_bonds", 5, 0.85, rng)
+            val ans5 = q5.correctAnswer.toInt()
+            if (q5.expression?.startsWith("100 −") == true) sawSub100 = true
+            if (ans5 in 1..9) sawHighEdge100 = true // a in 91..99
+            if (ans5 in 91..99) sawLowEdge100 = true // a in 1..9
+        }
+
+        assertTrue("Expected full 5-frame (answer 0) in Number Bonds L1", sawFiveFrameFull)
+        assertTrue("Expected full 10-frame (answer 0) in Number Bonds L2", sawTenFrameFull)
+        assertTrue("Expected 20 − a form in Number Bonds L4 stretch", sawSub20)
+        assertTrue("Expected 100 − a form in Number Bonds L5 stretch", sawSub100)
+        assertTrue("Expected 1..9 bonds to 100 in L5 stretch", sawLowEdge100)
+        assertTrue("Expected 91..99 bonds to 100 in L5 stretch", sawHighEdge100)
+    }
+
+    @Test
+    fun `shapes geometry includes reflex and boundary angles, missing perimeter side, and varied missing area sides`() {
+        val rng = Random(2029)
+        var sawReflex = false
+        var sawBoundaryAngle = false
+        var sawMissingPerimeterSide = false
+        var sawMissingWidth = false
+        var sawMissingSquareSide = false
+
+        repeat(400) {
+            val q3 = QuestionGenerator.generate("shapes_geometry", 3, 0.88, rng)
+            if (q3.correctAnswer == "Reflex angle") sawReflex = true
+            val deg = q3.expression?.removeSuffix("°")?.toIntOrNull()
+            if (deg != null && (deg in 85..89 || deg in 91..95 || deg in 175..179 || deg in 181..186)) {
+                sawBoundaryAngle = true
+            }
+
+            val q4 = QuestionGenerator.generate("shapes_geometry", 4, 0.88, rng)
+            if (q4.prompt.contains("missing side")) sawMissingPerimeterSide = true
+
+            val q5 = QuestionGenerator.generate("shapes_geometry", 5, 0.88, rng)
+            if (q5.focusText?.contains("missing width") == true) sawMissingWidth = true
+            if (q5.prompt.contains("side length of the square")) sawMissingSquareSide = true
+        }
+
+        assertTrue("Expected reflex angles in Shapes L3 stretch", sawReflex)
+        assertTrue("Expected near-boundary degree angles in Shapes L3 stretch", sawBoundaryAngle)
+        assertTrue("Expected missing side from perimeter in Shapes L4 stretch", sawMissingPerimeterSide)
+        assertTrue("Expected missing width from area in Shapes L5 stretch", sawMissingWidth)
+        assertTrue("Expected missing square side from area in Shapes L5 stretch", sawMissingSquareSide)
+    }
+
+    @Test
+    fun `doubles and halves covers half of 2, L4 halves and 50 to 99, and full L5 bridging pool`() {
+        val rng = Random(2030)
+        var sawHalfOf2 = false
+        var sawL4Half = false
+        var sawL4LargeDouble = false
+        var sawL5TopBridging = false
+
+        repeat(600) {
+            val q3 = QuestionGenerator.generate("doubles_halves", 3, 0.20, rng)
+            if (q3.expression == "Half of 2 = ?") sawHalfOf2 = true
+
+            val q4 = QuestionGenerator.generate("doubles_halves", 4, 0.85, rng)
+            if (q4.expression?.startsWith("Half of") == true) sawL4Half = true
+            if (q4.expression?.startsWith("Double ") == true && q4.correctAnswer.toInt() >= 110) sawL4LargeDouble = true
+
+            val q5 = QuestionGenerator.generate("doubles_halves", 5, 0.90, rng)
+            val ans5 = q5.correctAnswer.toInt()
+            if (q5.expression?.startsWith("Double ") == true && ans5 in 394..398) sawL5TopBridging = true
+        }
+
+        assertTrue("Expected Half of 2 in Doubles & Halves L3", sawHalfOf2)
+        assertTrue("Expected 2-digit halves in Doubles & Halves L4", sawL4Half)
+        assertTrue("Expected 50-99 doubles in Doubles & Halves L4 stretch", sawL4LargeDouble)
+        assertTrue("Expected 197-199 doubles reachable in Doubles & Halves L5", sawL5TopBridging)
+    }
+
+    @Test
+    fun `odd even ordering, addition L1, multiplication L1, division L4, and coordinates L5 fixes hold`() {
+        val rng = Random(2031)
+        var sawZeroOrOne = false
+        var sawTwoDigitOddEven = false
+        var sawCross100Ten = false
+        var sawSecondLargest = false
+        var sawParityMinus = false
+        var sawAddL1HighSum = false
+        var sawMultL1Stretch = false
+        var sawDivRem2WithFourChoices = false
+        var sawCoordL5MirrorTie = false
+
+        repeat(600) {
+            val qOdd1Mid = QuestionGenerator.generate("odd_even_ordering", 1, 0.50, rng)
+            val oddNum = qOdd1Mid.expression?.trim()?.toIntOrNull()
+            if (oddNum == 0 || oddNum == 1) sawZeroOrOne = true
+
+            val qOdd1Hi = QuestionGenerator.generate("odd_even_ordering", 1, 0.88, rng)
+            val oddHi = qOdd1Hi.expression?.trim()?.toIntOrNull()
+            if (oddHi != null && oddHi in 11..99) sawTwoDigitOddEven = true
+
+            val qOdd3Hi = QuestionGenerator.generate("odd_even_ordering", 3, 0.88, rng)
+            val e3 = qOdd3Hi.expression.orEmpty()
+            val a3 = qOdd3Hi.correctAnswer.toIntOrNull()
+            if (a3 != null && ((e3.contains("+ 10") && a3 >= 100) || (e3.contains("− 10") && a3 < 100))) {
+                sawCross100Ten = true
+            }
+
+            val qOdd4Hi = QuestionGenerator.generate("odd_even_ordering", 4, 0.88, rng)
+            if (qOdd4Hi.prompt.contains("largest to smallest", ignoreCase = true)) sawSecondLargest = true
+
+            val qOdd5Mid = QuestionGenerator.generate("odd_even_ordering", 5, 0.50, rng)
+            if (qOdd5Mid.expression?.contains("−") == true) sawParityMinus = true
+
+            val qAdd1Hi = QuestionGenerator.generate("addition", 1, 0.90, rng)
+            val addAns = qAdd1Hi.correctAnswer.toIntOrNull()
+            if (addAns != null && addAns in 8..10) sawAddL1HighSum = true
+
+            val qMult1Hi = QuestionGenerator.generate("multiplication", 1, 0.90, rng)
+            val multAns = qMult1Hi.correctAnswer.toIntOrNull()
+            if (multAns != null && multAns >= 20) sawMultL1Stretch = true
+
+            val qDiv4 = QuestionGenerator.generate("division", 4, 0.25, rng)
+            if (qDiv4.choices.isNotEmpty()) {
+                assertEquals("Division L4 must always have 4 MC choices, got ${qDiv4.choices}", 4, qDiv4.choices.size)
+                if (qDiv4.expression?.contains("÷ 2") == true) sawDivRem2WithFourChoices = true
+            }
+
+            val qCoord5 = QuestionGenerator.generate("coordinates_grids", 5, 0.88, rng)
+            if (qCoord5.choices.isNotEmpty()) {
+                assertEquals("Coordinates L5 must always have 4 MC choices, got ${qCoord5.choices}", 4, qCoord5.choices.size)
+                sawCoordL5MirrorTie = true
+            }
+        }
+
+        assertTrue("Expected 0 or 1 in odd_even_ordering L1 mid", sawZeroOrOne)
+        assertTrue("Expected 11..99 in odd_even_ordering L1 stretch", sawTwoDigitOddEven)
+        assertTrue("Expected ±10 crossing 100 in odd_even_ordering L3 stretch", sawCross100Ten)
+        assertTrue("Expected second largest in odd_even_ordering L4 stretch", sawSecondLargest)
+        assertTrue("Expected subtraction parity rule in odd_even_ordering L5", sawParityMinus)
+        assertTrue("Expected higher sums 8..10 in addition L1 stretch", sawAddL1HighSum)
+        assertTrue("Expected larger products >=20 in multiplication L1 stretch", sawMultL1Stretch)
+        assertTrue("Expected ÷2 remainder MC with 4 choices in division L4", sawDivRem2WithFourChoices)
+        assertTrue("Expected coordinates L5 MC checked", sawCoordL5MirrorTie)
     }
 
     @Test

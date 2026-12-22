@@ -119,11 +119,14 @@ class DevSamplerTest {
         assertEquals(listOf(DevQaMode.CATEGORIES, DevQaMode.ENCOUNTERS, DevQaMode.VISUALS), DevQaMode.entries)
 
         val encounters = DevEncounterPreset.entries
-        assertEquals(29, encounters.size)
+        assertEquals(32, encounters.size)
         assertTrue(DevEncounterPreset.FLY_FRENZY in encounters)
         assertTrue(DevEncounterPreset.FROGSPAWN_DEFENCE in encounters)
         assertTrue(DevEncounterPreset.TADPOLE_DASH in encounters)
         assertTrue(DevEncounterPreset.CROAK_CHORUS in encounters)
+        assertTrue(DevEncounterPreset.LILY_PAD_LEAP in encounters)
+        assertTrue(DevEncounterPreset.PEBBLE_SKIM in encounters)
+        assertTrue(DevEncounterPreset.FIREFLY_CONNECT in encounters)
         assertTrue(DevEncounterPreset.BIRTHDAY_BALLOON_POP in encounters)
         val coveredSeasons = encounters.mapNotNull { it.seasonalEventOrNull() }.toSet()
         assertEquals(SeasonalCalendar.holidaySeasons.toSet(), coveredSeasons)

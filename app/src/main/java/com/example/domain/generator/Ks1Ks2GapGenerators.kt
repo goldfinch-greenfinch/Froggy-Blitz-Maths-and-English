@@ -89,7 +89,7 @@ object Ks1Ks2GapGenerators {
                         )
                     }
                     1 -> {
-                        val n = rng.nextInt(3, 21)
+                        val n = if (rng.nextInt(10) == 0) rng.nextInt(0, 2) else rng.nextInt(3, 21)
                         val ans = if (n % 2 == 0) "Even" else "Odd"
                         MathQuestion(
                             id = nextId("oe"),
@@ -106,8 +106,8 @@ object Ks1Ks2GapGenerators {
                     }
                     else -> {
                         val askEven = rng.nextBoolean()
-                        val evens = (4..30 step 2).shuffled(rng)
-                        val odds = (3..29 step 2).shuffled(rng)
+                        val evens = (12..98 step 2).shuffled(rng)
+                        val odds = (11..99 step 2).shuffled(rng)
                         val correct = if (askEven) evens.first() else odds.first()
                         val distractors = if (askEven) odds.take(3) else evens.take(3)
                         val choices = (distractors + correct).map { it.toString() }.shuffled(rng)
@@ -121,7 +121,7 @@ object Ks1Ks2GapGenerators {
                             inputMode = InputMode.MULTIPLE_CHOICE,
                             correctAnswer = correct.toString(),
                             choices = choices,
-                            explanation = if (askEven) "$correct can be shared equally into 2 groups, so it is even." else "$correct cannot be shared equally into 2 whole groups, so it is odd."
+                            explanation = if (askEven) "$correct ends in ${correct % 10}, so it is even." else "$correct ends in ${correct % 10}, so it is odd."
                         )
                     }
                 }
@@ -306,20 +306,30 @@ object Ks1Ks2GapGenerators {
                         }
                     }
                     else -> {
-                        // 10 less (and larger 10 more near 90)
-                        val more = rng.nextFloat() < 0.30f
-                        val n = if (more) rng.nextInt(65, 90) else rng.nextInt(15, 99)
+                        // 10 less & crossing 100 (e.g. 95 + 10 = 105, 104 - 10 = 94)
+                        val crossHundred = rng.nextDouble() < 0.35
+                        val more = if (crossHundred) rng.nextBoolean() else rng.nextFloat() < 0.30f
+                        val n = when {
+                            crossHundred && more -> rng.nextInt(90, 100)
+                            crossHundred -> rng.nextInt(100, 110)
+                            more -> rng.nextInt(65, 90)
+                            else -> rng.nextInt(15, 99)
+                        }
                         val ans = if (more) n + 10 else n - 10
                         MathQuestion(
                             id = nextId("oe"),
                             categoryId = "odd_even_ordering",
                             level = 3,
-                            relativeScale = DifficultyPhasing.calibratedScale(0.86, targetScale),
+                            relativeScale = DifficultyPhasing.calibratedScale(if (crossHundred) 0.92 else 0.86, targetScale),
                             prompt = "Find 10 more or 10 less",
                             expression = if (more) "$n + 10 = ?" else "$n − 10 = ?",
                             inputMode = InputMode.NUMBER_PAD,
                             correctAnswer = ans.toString(),
-                            explanation = "Adding or taking away 10 changes only the tens digit: $n ${if (more) "+" else "−"} 10 = $ans."
+                            explanation = if (crossHundred) {
+                                "$n ${if (more) "+" else "−"} 10 crosses 100 to give $ans."
+                            } else {
+                                "Adding or taking away 10 changes only the tens digit: $n ${if (more) "+" else "−"} 10 = $ans."
+                            }
                         )
                     }
                 }
@@ -375,7 +385,7 @@ object Ks1Ks2GapGenerators {
                         )
                     }
                     else -> {
-                        // Full ordering required: find the SECOND smallest among close numbers
+                        // Full ordering required: find SECOND smallest or SECOND largest among close numbers
                         val baseTens = rng.nextInt(2, 8)
                         val a = baseTens * 10 + rng.nextInt(1, 9)
                         val swapped = (a % 10) * 10 + (a / 10)
@@ -387,18 +397,23 @@ object Ks1Ks2GapGenerators {
                         }
                         val nums = pool.toList().shuffled(rng)
                         val sorted = nums.sorted()
-                        val ans = sorted[1]
+                        val fromLargest = rng.nextBoolean()
+                        val ans = if (fromLargest) sorted[2] else sorted[1]
                         MathQuestion(
                             id = nextId("oe"),
                             categoryId = "odd_even_ordering",
                             level = 4,
                             relativeScale = DifficultyPhasing.calibratedScale(0.86, targetScale),
-                            prompt = "Order the numbers from smallest to largest",
+                            prompt = if (fromLargest) "Order the numbers from largest to smallest" else "Order the numbers from smallest to largest",
                             focusText = "${nums.joinToString(", ")}\nWhich number comes SECOND?",
                             inputMode = InputMode.MULTIPLE_CHOICE,
                             correctAnswer = ans.toString(),
                             choices = nums.map { it.toString() },
-                            explanation = "Smallest to largest is ${sorted.joinToString(", ")}, so $ans is second."
+                            explanation = if (fromLargest) {
+                                "Largest to smallest is ${sorted.reversed().joinToString(", ")}, so $ans is second."
+                            } else {
+                                "Smallest to largest is ${sorted.joinToString(", ")}, so $ans is second."
+                            }
                         )
                     }
                 }
@@ -432,7 +447,9 @@ object Ks1Ks2GapGenerators {
                                 Triple("Odd + Odd = ?", "Always even", "Two odd numbers have two leftover 1s that pair up to make an even total."),
                                 Triple("Even + Even = ?", "Always even", "Adding two even numbers keeps every pair complete, so the answer is always even."),
                                 Triple("Even + Odd = ?", "Always odd", "An even number plus an odd number always leaves 1 left over, so it is always odd."),
-                                Triple("Odd − Odd = ?", "Always even", "Subtracting an odd number from an odd number cancels the extra 1, leaving an even number.")
+                                Triple("Odd − Odd = ?", "Always even", "Subtracting an odd number from an odd number cancels the extra 1, leaving an even number."),
+                                Triple("Even − Odd = ?", "Always odd", "Taking an odd number from an even number always leaves an odd number."),
+                                Triple("Odd − Even = ?", "Always odd", "Taking an even number from an odd number keeps the leftover 1, so it is always odd.")
                             )
                             val (expr, ans, exp) = rules[rng.nextInt(rules.size)]
                             MathQuestion(
@@ -516,18 +533,23 @@ object Ks1Ks2GapGenerators {
                                 s.toList().shuffled(rng)
                             }
                             val sorted = nums.sorted()
-                            val ans = sorted[1]
+                            val fromLargest = rng.nextBoolean()
+                            val ans = if (fromLargest) sorted[2] else sorted[1]
                             MathQuestion(
                                 id = nextId("oe"),
                                 categoryId = "odd_even_ordering",
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.90, targetScale),
-                                prompt = "Order the 3-digit numbers from smallest to largest",
+                                prompt = if (fromLargest) "Order the 3-digit numbers from largest to smallest" else "Order the 3-digit numbers from smallest to largest",
                                 focusText = "${nums.joinToString(", ")}\nWhich number comes SECOND?",
                                 inputMode = InputMode.MULTIPLE_CHOICE,
                                 correctAnswer = ans.toString(),
                                 choices = nums.map { it.toString() },
-                                explanation = "In order: ${sorted.joinToString(", ")}. So $ans comes second."
+                                explanation = if (fromLargest) {
+                                    "In order: ${sorted.reversed().joinToString(", ")}. So $ans comes second."
+                                } else {
+                                    "In order: ${sorted.joinToString(", ")}. So $ans comes second."
+                                }
                             )
                         }
                     }
@@ -543,7 +565,7 @@ object Ks1Ks2GapGenerators {
             "Pond Creatures" to listOf("Frogs", "Newts", "Ducks", "Snails"),
             "Favourite Fruit" to listOf("Apples", "Pears", "Plums", "Berries"),
             "Pets in Class" to listOf("Dogs", "Cats", "Fish", "Rabbits"),
-            "Ways to School" to listOf("Walk", "Bike", "Bus", "Car")
+            "Garden Birds" to listOf("Robins", "Wrens", "Finches", "Owls")
         )
         val (title, allLabels) = labelSets[rng.nextInt(labelSets.size)]
         val labels = allLabels.take(if (level <= 2) 3 else 4)
@@ -997,7 +1019,7 @@ object Ks1Ks2GapGenerators {
                             Triple("A triangle has sides $s1 cm, $s1 cm and $s1 cm. What type is it?", PolygonKind.EQUILATERAL_TRIANGLE.displayName, "All 3 sides are $s1 cm, so it is equilateral."),
                             Triple("A triangle has sides $s2 cm, $s2 cm and $s1 cm. What type is it?", PolygonKind.ISOSCELES_TRIANGLE.displayName, "Exactly 2 sides are equal ($s2 cm), so it is isosceles."),
                             Triple("A triangle has sides $s1 cm, $s2 cm and $s3 cm. What type is it?", PolygonKind.SCALENE_TRIANGLE.displayName, "All 3 sides are different lengths, so it is scalene."),
-                            Triple("A triangle has a 90° corner and sides $s1 cm and $s2 cm. What type is it?", PolygonKind.RIGHT_ANGLED_TRIANGLE.displayName, "It contains a 90° right angle, so it is a right-angled triangle.")
+                            Triple("A triangle has one 90° square corner. What type of triangle MUST it be?", PolygonKind.RIGHT_ANGLED_TRIANGLE.displayName, "Any triangle with a 90° square corner is a right-angled triangle.")
                         )
                         val (caseText, ans, exp) = cases[rng.nextInt(cases.size)]
                         MathQuestion(
@@ -1018,7 +1040,7 @@ object Ks1Ks2GapGenerators {
                             Triple("A triangle has angles 60°, 60° and 60°. What type is it?", PolygonKind.EQUILATERAL_TRIANGLE.displayName, "All 3 angles are 60°, so all 3 sides are equal — equilateral."),
                             Triple("A triangle has angles 70°, 70° and 40°. What type is it?", PolygonKind.ISOSCELES_TRIANGLE.displayName, "Two equal angles (70°) mean two equal sides — isosceles."),
                             Triple("A triangle has angles 50°, 50° and 80°. What type is it?", PolygonKind.ISOSCELES_TRIANGLE.displayName, "Two equal angles (50°) mean two equal sides — isosceles."),
-                            Triple("A triangle has angles 90°, 35° and 55°. What type is it?", PolygonKind.RIGHT_ANGLED_TRIANGLE.displayName, "It contains a 90° right angle, so it is a right-angled triangle."),
+                            Triple("A triangle has one 90° corner and two acute angles. What type MUST it be?", PolygonKind.RIGHT_ANGLED_TRIANGLE.displayName, "A triangle with a 90° angle is always a right-angled triangle."),
                             Triple("A triangle has angles 45°, 65° and 70°. What type is it?", PolygonKind.SCALENE_TRIANGLE.displayName, "All 3 angles are different (and none is 90°), so all 3 sides differ — scalene."),
                             Triple("A triangle has angles 30°, 50° and 100°. What type is it?", PolygonKind.SCALENE_TRIANGLE.displayName, "All 3 angles are different, so all 3 sides are different lengths — scalene.")
                         )
@@ -1140,19 +1162,37 @@ object Ks1Ks2GapGenerators {
                         )
                     }
                     1 -> {
-                        val deg = listOf(195, 210, 225, 240, 255, 270, 285, 300, 315, 330, 345)[rng.nextInt(11)]
+                        data class AngleSpec(val deg: Int, val visualDeg: Int, val isReflex: Boolean, val label: String, val explanation: String)
+                        val roll = rng.nextInt(10)
+                        val spec = when {
+                            roll < 6 -> {
+                                val d = listOf(195, 210, 225, 240, 255, 270, 285, 300, 315, 330, 345)[rng.nextInt(11)]
+                                AngleSpec(d, 360 - d, true, "Reflex", "Any angle bigger than 180° and less than 360° is a reflex angle.")
+                            }
+                            roll < 8 -> {
+                                val d = listOf(105, 115, 125, 135, 150, 165)[rng.nextInt(6)]
+                                AngleSpec(d, d, false, "Obtuse", "An obtuse angle is bigger than 90° and smaller than 180°.")
+                            }
+                            roll == 8 -> {
+                                AngleSpec(90, 90, false, "Right angle", "A 90° square corner is a right angle.")
+                            }
+                            else -> {
+                                val d = listOf(25, 35, 45, 60, 75)[rng.nextInt(5)]
+                                AngleSpec(d, d, false, "Acute", "An acute angle is smaller than 90°.")
+                            }
+                        }
                         MathQuestion(
                             id = nextId("lp"),
                             categoryId = "lines_polygons",
                             level = 4,
                             relativeScale = DifficultyPhasing.calibratedScale(0.56, targetScale),
                             prompt = "Classify the angle",
-                            focusText = "$deg°",
-                            visual = QuestionVisual.AngleDiagram(degrees = 360 - deg, isReflex = true),
+                            focusText = "${spec.deg}°",
+                            visual = QuestionVisual.AngleDiagram(degrees = spec.visualDeg, isReflex = spec.isReflex),
                             inputMode = InputMode.MULTIPLE_CHOICE,
-                            correctAnswer = "Reflex",
+                            correctAnswer = spec.label,
                             choices = listOf("Acute", "Obtuse", "Right angle", "Reflex").shuffled(rng),
-                            explanation = "Any angle bigger than 180° and less than 360° is a reflex angle."
+                            explanation = spec.explanation
                         )
                     }
                     else -> {

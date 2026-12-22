@@ -373,17 +373,22 @@ object LowerExtraGenerators {
                             )
                         } else {
                             val month = months[rng.nextInt(months.size)]
+                            val monthQuestion = if (month.first == "February") {
+                                "How many days are there in February (in a normal non-leap year)?"
+                            } else {
+                                "How many days are there in ${month.first}?"
+                            }
                             MathQuestion(
                                 id = id,
                                 categoryId = "calendar_dates",
                                 level = 4,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.22 + if (month.second == 30) 0.10 else 0.0, targetScale),
                                 prompt = "Days in months and years",
-                                focusText = "How many days are there in ${month.first}?",
+                                focusText = monthQuestion,
                                 inputMode = InputMode.MULTIPLE_CHOICE,
                                 correctAnswer = month.second.toString(),
                                 choices = listOf("28", "29", "30", "31"),
-                                explanation = "${month.first} has ${month.second} days."
+                                explanation = if (month.first == "February") "February has 28 days in a normal year (and 29 in a leap year)." else "${month.first} has ${month.second} days."
                             )
                         }
                     }

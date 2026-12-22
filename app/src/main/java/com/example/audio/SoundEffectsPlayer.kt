@@ -609,6 +609,48 @@ class SoundEffectsPlayer internal constructor(
         }
     }
 
+    fun playPebbleSkip(skipNumber: Int = 1) {
+        if (!_isEnabled) return
+        val base = 340.0 + (skipNumber.coerceIn(1, 7) - 1) * 55.0
+        playSequence(
+            listOf(
+                ToneNote(base, 42, 0.42),
+                ToneNote(base * 1.24, 52, 0.34)
+            ),
+            dropIfBusy = true
+        )
+    }
+
+    fun playFireflyChime(stepIndex: Int = 0) {
+        if (!_isEnabled) return
+        val scale = doubleArrayOf(523.25, 587.33, 659.25, 783.99, 880.0, 1046.50, 1174.66)
+        val freq = scale[stepIndex.coerceIn(0, scale.lastIndex)]
+        playSequence(
+            listOf(
+                ToneNote(freq, 78, 0.44),
+                ToneNote(freq * 1.5, 95, 0.22)
+            ),
+            dropIfBusy = true
+        )
+    }
+
+    fun playLeapBounce(isMushroom: Boolean = false) {
+        if (!_isEnabled) return
+        val notes = if (isMushroom) {
+            listOf(
+                ToneNote(330.0, 50, 0.48),
+                ToneNote(493.88, 60, 0.52),
+                ToneNote(739.99, 95, 0.48)
+            )
+        } else {
+            listOf(
+                ToneNote(415.30, 48, 0.40),
+                ToneNote(554.37, 62, 0.36)
+            )
+        }
+        playSequence(notes, dropIfBusy = true)
+    }
+
     internal data class ToneNote(
         val freqHz: Double,
         val durationMs: Int,

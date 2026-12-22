@@ -862,7 +862,6 @@ object UpperExtraGenerators {
                                 )
                             )
                             val (clue, correct, exp) = vocab[rng.nextInt(vocab.size)]
-                            val r = rng.nextInt(4, 12)
                             MathQuestion(
                                 id = id,
                                 categoryId = "angles_triangles_circles",
@@ -870,7 +869,6 @@ object UpperExtraGenerators {
                                 relativeScale = DifficultyPhasing.calibratedScale(0.20, targetScale),
                                 prompt = "Identify the part of the circle",
                                 focusText = clue,
-                                visual = QuestionVisual.CircleMeasureDiagram(showDiameter = correct == "Diameter", valueCm = r, hideMeasurementLabel = true),
                                 inputMode = InputMode.MULTIPLE_CHOICE,
                                 correctAnswer = correct,
                                 choices = listOf("Radius", "Diameter", "Circumference", "Centre").shuffled(rng),
@@ -1327,7 +1325,7 @@ object UpperExtraGenerators {
                     relativeScale = DifficultyPhasing.calibratedScale(fraction, targetScale),
                     prompt = "Read the timetable",
                     focusText = "What time does $vehicleName reach ${stops[rowIdx]}?",
-                    visual = QuestionVisual.TimetableDiagram(title, listOf("Stop", vehicles[0], vehicles[1]), rows, highlightRow = rowIdx, highlightCol = colIdx),
+                    visual = QuestionVisual.TimetableDiagram(title, listOf("Stop", vehicles[0], vehicles[1]), rows),
                     inputMode = InputMode.MULTIPLE_CHOICE,
                     correctAnswer = correct,
                     choices = (distractors + correct).shuffled(rng),
@@ -1444,35 +1442,42 @@ object UpperExtraGenerators {
                 val (title, xLabels, unit) = themes[rng.nextInt(themes.size)]
                 val (vals, i1, i2, fraction) = when (tier) {
                     0 -> {
-                        // On-grid multiples of 4, adjacent days
-                        val v0 = 4
-                        val v1 = 8
-                        val v2 = 12
-                        val v3 = 16
-                        val v4 = 20
-                        val jitter = listOf(v0, v1, v2 + rng.nextInt(0, 2) * 4, (v3 + rng.nextInt(0, 2) * 4).coerceAtMost(24), 24)
+                        // On-grid multiples of 4, strictly increasing, adjacent days
+                        val series = listOf(
+                            listOf(4, 8, 12, 16, 20),
+                            listOf(4, 8, 12, 16, 24),
+                            listOf(4, 8, 12, 20, 24),
+                            listOf(4, 8, 16, 20, 24),
+                            listOf(4, 12, 16, 20, 24),
+                            listOf(0, 4, 8, 16, 20),
+                            listOf(0, 4, 12, 16, 24)
+                        )[rng.nextInt(7)]
                         val s = rng.nextInt(0, 4)
-                        Quad(jitter, s, s + 1, 0.24)
+                        Quad(series, s, s + 1, 0.24)
                     }
                     1 -> {
-                        val v0 = rng.nextInt(1, 3) * 4
-                        val v1 = (v0 + rng.nextInt(1, 3) * 2).coerceAtMost(24)
-                        val v2 = (v1 + rng.nextInt(1, 3) * 2).coerceAtMost(24)
-                        val v3 = (v2 + rng.nextInt(1, 3) * 2).coerceAtMost(24)
-                        val v4 = (v3 + rng.nextInt(1, 3) * 2).coerceAtMost(24)
+                        // Strictly increasing in steps of 2 or 4, staying within 0..24
+                        val v0 = listOf(2, 4, 6)[rng.nextInt(3)]
+                        val v1 = v0 + listOf(2, 4)[rng.nextInt(2)]
+                        val v2 = v1 + listOf(2, 4)[rng.nextInt(2)]
+                        val v3 = v2 + listOf(2, 4)[rng.nextInt(2)]
+                        val v4 = (v3 + listOf(2, 4)[rng.nextInt(2)]).coerceAtMost(24).let { if (it <= v3) v3 + 2 else it }
                         val s = rng.nextInt(0, 3)
                         Quad(listOf(v0, v1, v2, v3, v4), s, (s + 2).coerceAtMost(4), 0.56)
                     }
                     else -> {
-                        // Off-grid even values (2, 6, 10, 14, 18, 22) across wider spans
-                        val v0 = 2
-                        val v1 = 6
-                        val v2 = 10 + rng.nextInt(0, 2) * 4
-                        val v3 = (v2 + 4).coerceAtMost(22)
-                        val v4 = 22
+                        // Strictly increasing off-grid even values (2, 6, 10, 14, 18, 22) across wider spans
+                        val series = listOf(
+                            listOf(2, 6, 10, 14, 22),
+                            listOf(2, 6, 10, 18, 22),
+                            listOf(2, 6, 14, 18, 22),
+                            listOf(2, 10, 14, 18, 22),
+                            listOf(2, 6, 10, 14, 18),
+                            listOf(6, 10, 14, 18, 22)
+                        )[rng.nextInt(6)]
                         val s = rng.nextInt(0, 2)
                         val e = rng.nextInt(s + 2, 5)
-                        Quad(listOf(v0, v1, v2, v3, v4), s, e, 0.86)
+                        Quad(series, s, e, 0.86)
                     }
                 }
                 val diff = vals[i2] - vals[i1]

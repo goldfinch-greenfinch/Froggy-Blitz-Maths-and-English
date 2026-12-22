@@ -29,6 +29,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Cake
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.RadioButtonChecked
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Star
@@ -1190,6 +1193,9 @@ private fun MiniGameHighScoreCard(
         MiniGameId.FROGSPAWN_DEFENCE -> Icons.Filled.Shield
         MiniGameId.TADPOLE_DASH -> Icons.Filled.Waves
         MiniGameId.CROAK_CHORUS -> Icons.Filled.MusicNote
+        MiniGameId.LILY_PAD_LEAP -> Icons.AutoMirrored.Filled.TrendingUp
+        MiniGameId.PEBBLE_SKIM -> Icons.Filled.RadioButtonChecked
+        MiniGameId.FIREFLY_CONNECT -> Icons.Filled.AutoAwesome
     }
 
     Card(

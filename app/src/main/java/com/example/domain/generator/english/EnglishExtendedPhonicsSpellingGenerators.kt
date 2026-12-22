@@ -89,16 +89,16 @@ object EnglishExtendedPhonicsSpellingGenerators {
     private val twoSyllableDecodables = listOf(
         TwoSyllableCheckItem("rooftop", "oo", listOf("oa", "ai", "ee"), "The very top of a house", "roof + top", 1),
         TwoSyllableCheckItem("cobweb", "ob", listOf("ab", "ib", "ub"), "Silky pattern spun by a spider", "cob + web", 1),
-        TwoSyllableCheckItem("sandpit", "nd", listOf("nt", "mp", "nk"), "Play area filled with soft sand", "sand + pit", 2),
-        TwoSyllableCheckItem("backpack", "ck", listOf("ll", "ss", "ng"), "A bag worn on both shoulders", "back + pack", 2),
+        TwoSyllableCheckItem("sandpit", "nd", listOf("nt", "mp", "nk"), "A wooden box filled with golden grains for digging", "sand + pit", 2),
+        TwoSyllableCheckItem("rockpool", "ck", listOf("ll", "ss", "ng"), "A tiny seawater puddle among coastal stones", "rock + pool", 2),
         TwoSyllableCheckItem("windmill", "ll", listOf("ck", "ss", "ff"), "Tall sails that spin in the breeze", "wind + mill", 6),
         TwoSyllableCheckItem("lunchbox", "ch", listOf("sh", "th", "ng"), "Holds your sandwiches at school", "lunch + box", 3),
         TwoSyllableCheckItem("desktop", "sk", listOf("st", "sp", "nd"), "The flat surface of a work table", "desk + top", 2),
         TwoSyllableCheckItem("tadpole", "ad", listOf("ed", "od", "ud"), "A baby frog swimming with a tail", "tad + pole", 1),
         TwoSyllableCheckItem("turnip", "ur", listOf("ar", "or", "oi"), "A purple-and-white root vegetable", "tur + nip", 1),
         TwoSyllableCheckItem("reptile", "ep", listOf("ap", "op", "up"), "A scaly creature like a lizard", "rep + tile", 1),
-        TwoSyllableCheckItem("starlight", "igh", listOf("air", "ear", "ure"), "Gentle glow from stars at night", "star + light", 5),
-        TwoSyllableCheckItem("driftwood", "oo", listOf("ai", "oa", "ee"), "Smooth wood washed onto a beach", "drift + wood", 6)
+        TwoSyllableCheckItem("starlight", "igh", listOf("air", "ear", "ure"), "Gentle glow shining down from space after dusk", "star + light", 5),
+        TwoSyllableCheckItem("driftwood", "oo", listOf("ai", "oa", "ee"), "Pale branches washed onto a sandy beach", "drift + wood", 6)
     )
 
     // Interleaved REAL & ALIEN ordered from simpler digraphs -> harder blends/trigraphs/split digraphs

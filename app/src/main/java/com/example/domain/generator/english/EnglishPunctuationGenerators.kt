@@ -22,7 +22,7 @@ object EnglishPunctuationGenerators {
     private val capitalNamesIEasy = listOf(
         Triple("Look at sam now.", "sam", "People's names always start with a capital letter: Sam!"),
         Triple("Here i am today!", "i", "The word 'I' is ALWAYS a capital letter!"),
-        Triple("My little dog max.", "max", "Pet names always start with a capital letter: Max!"),
+        Triple("My little dog max ran.", "max", "Pet names always start with a capital letter: Max!"),
         Triple("Can i play now?", "i", "Always write 'I' as a capital letter!"),
         Triple("Say hello to ben!", "ben", "Names like 'Ben' always start with a capital letter."),
         Triple("Run fast with mia.", "mia", "Names like 'Mia' always start with a capital letter."),
@@ -208,7 +208,7 @@ object EnglishPunctuationGenerators {
         Triple("Which sentence invites Grandma to dinner (instead of eating her!)?", "Let's eat, Grandma!", listOf("Let's eat Grandma!", "Let's, eat Grandma!", "Let's eat Grandma,!")),
         Triple("Which sentence tells Leo to read aloud (not that Leo is a book)?", "Read aloud, Leo!", listOf("Read aloud Leo!", "Read, aloud Leo!", "Read aloud Leo,!")),
         Triple("Which sentence says the gardener is talking TO Sam?", "Water the tulips, Sam.", listOf("Water the tulips Sam.", "Water, the tulips Sam.", "Water the, tulips Sam.")),
-        Triple("Which sentence means we should help the children cross?", "Watch out, children crossing!", listOf("Watch out children, crossing!", "Watch, out children crossing!", "Watch out children crossing,!")),
+        Triple("Which sign clearly warns drivers that children are crossing?", "Watch out, children crossing!", listOf("Watch out children, crossing!", "Watch, out children crossing!", "Watch out children crossing,!")),
         Triple("Which sentence clearly warns drivers about a duck crossing?", "Slow down, duck crossing ahead!", listOf("Slow down duck, crossing ahead!", "Slow, down duck crossing ahead!", "Slow down duck crossing, ahead!")),
         Triple("Which sentence shows Tom has THREE separate hobbies?", "Tom likes baking, dogs, and swimming.", listOf("Tom likes baking dogs and swimming.", "Tom, likes baking dogs and swimming.", "Tom likes baking dogs, and swimming.")),
         Triple("Which sentence means Ben enjoys THREE different things?", "Ben loves painting, ponies, and pancakes.", listOf("Ben loves painting ponies and pancakes.", "Ben, loves painting ponies and pancakes.", "Ben loves painting ponies, and pancakes.")),
@@ -400,7 +400,11 @@ object EnglishPunctuationGenerators {
                     focusText = itemPrompt,
                     inputMode = InputMode.MULTIPLE_CHOICE,
                     correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
-                    explanation = "Never use an apostrophe just to make an ordinary plural (scones, apples, buses)!"
+                    explanation = when {
+                        itemPrompt.contains("ONE cat") -> "Singular possession uses 's: 'The cat's basket' means the basket belongs to one cat."
+                        itemPrompt.contains("TWO boys") -> "Plural possession for regular -s plurals places the apostrophe after the s: 'The boys' tent'."
+                        else -> "Never use an apostrophe just to make an ordinary plural (scones, apples, buses, robins)!"
+                    }
                 )
             }
         }
@@ -503,7 +507,11 @@ object EnglishPunctuationGenerators {
             inputMode = InputMode.MULTIPLE_CHOICE,
             correctAnswer = ans,
             choices = uniqueChoices(ans, dist, 4, rng),
-            explanation = "UK Direct Speech rule: put punctuation (, ! ?) INSIDE the closing inverted commas, and use a comma after a reporting clause."
+            explanation = when (level) {
+                1 -> "Inverted commas wrap ONLY the spoken words, and a new speaker always starts a new line."
+                5 -> "Direct speech uses inverted commas for exact words; reported speech removes inverted commas and shifts pronouns/tense."
+                else -> "UK Direct Speech rule: put punctuation (, ! ?) INSIDE the closing inverted commas, and use a comma after a reporting clause."
+            }
         )
     }
 
@@ -524,7 +532,7 @@ object EnglishPunctuationGenerators {
     // Ordered developmentally: clear compound adjectives -> multi-word & ambiguity/prefix-vowel-clash hyphens
     private val hyphensClarity = listOf(
         Triple("A recipe that uses no sugar is...", "sugar-free jam", listOf("sugar free jam", "sugar free-jam", "sug-ar free jam")),
-        Triple("A well-known author is a...", "well-known author", listOf("well known-author", "well-known-author", "well known author")),
+        Triple("An author who is known by many people is a...", "well-known author", listOf("well known-author", "well-known-author", "well known author")),
         Triple("A kitten with bright blue eyes is a...", "blue-eyed kitten", listOf("blue eyed-kitten", "blue-eyed-kitten", "blue eyed kitten")),
         Triple("A jumper knitted by hand is a...", "hand-knitted jumper", listOf("hand knitted-jumper", "hand-knitted-jumper", "hand knitted jumper")),
         Triple("A person who is 10 years old is a...", "ten-year-old child", listOf("ten year old-child", "ten-year old child", "ten year-old child")),
@@ -563,19 +571,19 @@ object EnglishPunctuationGenerators {
     // Ordered developmentally: mark definitions -> single-mark sentences -> Y6 bullet points & complex semicolon lists -> SATs mastery
     // Note: indices 6..9 (bullet rules & complex semicolon lists) sit cleanly inside the 0.5 mid window (1..9)!
     private val satsPunctMix = listOf(
-        Triple("Which mark shows suspense or trailing off at the end of a story?", "Ellipsis ( ... )", listOf("Colon ( : )", "Brackets ( () )", "Hyphen ( - )")),
-        Triple("Which punctuation mark joins two closely related main clauses WITHOUT 'and'?", "Semicolon ( ; )", listOf("Comma ( , )", "Hyphen ( - )", "Apostrophe ( ' )")),
-        Triple("Which sentence uses a COLON correctly?", "She had one ambition: to sail around Britain.", listOf("She wanted: to sail around Britain.", "She had: one ambition to sail.", "To sail: around Britain was fun.")),
-        Triple("Which sentence uses a SEMICOLON correctly?", "The harbour grew quiet; only a lone gull cried.", listOf("The harbour grew quiet; and a gull cried.", "Because the harbour grew quiet; a gull cried.", "The harbour; grew quiet as a gull cried.")),
-        Triple("Which sentence uses a SINGLE DASH to add dramatic emphasis?", "He opened the dusty chest — it was completely empty!", listOf("He opened — the dusty chest it was empty!", "He opened the dusty — chest it was empty!", "He — opened the dusty chest it was empty!")),
+        Triple("Which mark shows suspense or trailing off at the end of a story?", "Ellipsis ( ... )", listOf("Full colon ( : )", "Brackets ( () )", "Short hyphen ( - )")),
+        Triple("Which punctuation mark joins two closely related main clauses WITHOUT 'and'?", "Semicolon ( ; )", listOf("Soft comma ( , )", "Short hyphen ( - )", "Apostrophe ( ' )")),
+        Triple("Which sentence uses a COLON correctly?", "She had one ambition: to sail around Britain.", listOf("She wanted: to sail safely around Britain.", "She had: one big ambition to sail around.", "To sail: right around Britain sounded fun.")),
+        Triple("Which sentence uses a SEMICOLON correctly?", "The harbour grew quiet; only a lone gull cried.", listOf("The harbour grew quiet; and a lone gull cried.", "Because the harbour grew quiet; a gull cried.", "The quiet harbour; grew calm as a gull cried.")),
+        Triple("Which sentence uses a SINGLE DASH to add dramatic emphasis?", "He opened the dusty chest — it was completely empty!", listOf("He opened — the dusty chest it was completely empty!", "He opened the dusty — chest it was completely empty!", "He — opened the dusty chest it was completely empty!")),
         Triple("Which sentence uses a HYPHEN to prevent ambiguity?", "We watched a slow-moving glacier.", listOf("We watched a slow moving-glacier.", "We watched-a slow moving glacier.", "We watched a slow-moving-glacier.")),
         // Year 6 DfE Appendix 2: consistent Bullet Point punctuation & Semicolons within complex lists
-        Triple("When bullet points are short phrases after 'You will need:', how should they be punctuated consistently?", "Lowercase start and no full stops (e.g. • a compass)", listOf("Random mix of capitals and full stops", "Every bullet must end with a question mark", "Put inverted commas around every bullet")),
-        Triple("When each bullet point is a FULL SENTENCE, how should every bullet be punctuated?", "Start each with a capital letter and end with a full stop", listOf("Use lowercase letters and commas only", "Put a colon at the end of every bullet", "Never use any capital letters in bullets")),
+        Triple("When bullet points are short phrases after 'You will need:', how should they be punctuated consistently?", "Lowercase start and no full stops (e.g. • a compass)", listOf("Mix capital letters and full stops randomly each line", "End every short bullet phrase with a question mark", "Wrap every single bullet item inside speech marks")),
+        Triple("When each bullet point is a FULL SENTENCE, how should every bullet be punctuated?", "Start each with a capital letter and end with a full stop", listOf("Use only lowercase letters and commas at the end of lines", "Place a colon mark at the end of every full-sentence bullet", "Avoid using any capital letters anywhere inside bullet lists")),
         Triple("Which sentence uses SEMICOLONS correctly to separate items containing commas?", "We visited York, North Yorkshire; Bath, Somerset; and Chester, Cheshire.", listOf("We visited York; North Yorkshire, Bath; Somerset, and Chester; Cheshire.", "We visited York, North Yorkshire, Bath, Somerset, and Chester, Cheshire.", "We visited; York, North Yorkshire; Bath, Somerset; and Chester.")),
         Triple("Which sentence uses SEMICOLONS correctly inside a detailed list?", "Pack warm boots, for mud; a torch, with spare batteries; and a compass.", listOf("Pack warm boots; for mud, a torch; with spare batteries, and a compass.", "Pack; warm boots, for mud, a torch, with spare batteries; and a compass.", "Pack warm boots, for mud, a torch, with spare batteries, and a compass.")),
         Triple("Which bulleted list is punctuated CONSISTENTLY?", "To stay safe:\n• Walk on the pavement.\n• Cross at zebra crossings.", listOf("To stay safe:\n• walk on the pavement.\n• Cross at zebra crossings", "To stay safe,\n• Walk on the pavement;\n• cross at zebra crossings!", "To stay safe\n• Walk on the pavement\n• Cross at zebra crossings.")),
-        Triple("Which sentence uses a COLON to introduce an explanation between two clauses?", "I stayed indoors all afternoon: the gale had blown down our fence.", listOf("I stayed: indoors all afternoon the gale blew.", "Because it was windy: I stayed indoors.", "I stayed indoors; all afternoon: the gale blew."))
+        Triple("Which sentence uses a COLON to introduce an explanation between two clauses?", "I stayed indoors all afternoon: the gale had blown down our fence.", listOf("I stayed: indoors all afternoon because the gale blew the fence.", "Because it was very windy: I stayed indoors beside the warm fire.", "I stayed indoors; all afternoon: the fierce gale blew down fences."))
     )
 
     fun generateAdvancedPunctuation(level: Int, scale: Double, rng: Random): MathQuestion = when (level) {
@@ -622,7 +630,7 @@ object EnglishPunctuationGenerators {
                 focusText = itemPrompt,
                 inputMode = InputMode.MULTIPLE_CHOICE,
                 correctAnswer = ans, choices = uniqueChoices(ans, dist, 4, rng),
-                explanation = "Colons introduce lists or explanations, semicolons join linked clauses, and ellipses create suspense."
+                explanation = "Colons introduce lists/explanations, semicolons join clauses or complex list items, hyphens prevent ambiguity, bullet points stay consistent, and ellipses create suspense."
             )
         }
     }

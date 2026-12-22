@@ -322,35 +322,49 @@ object VisualCurriculumGenerators {
             }
             3 -> {
                 val includeStraight = targetScale >= 0.62
+                val includeReflex = targetScale >= 0.72
                 val useNumberPrompt = targetScale >= 0.56 && (targetScale >= 0.75 || rng.nextBoolean())
                 val angleChoice = when {
                     targetScale < 0.36 -> listOf(0, 0, 1, 2)[rng.nextInt(4)]
+                    includeReflex -> rng.nextInt(5)
                     includeStraight -> rng.nextInt(4)
                     else -> rng.nextInt(3)
                 }
-                val (deg, label, scale) = when (angleChoice) {
-                    0 -> Triple(90, "Right angle", 0.28)
-                    1 -> Triple(rng.nextInt(20, 80), "Acute angle", 0.50)
-                    2 -> Triple(rng.nextInt(102, 168), "Obtuse angle", 0.64)
-                    else -> Triple(180, "Straight angle", 0.78)
+                val useBoundary = useNumberPrompt && targetScale >= 0.70 && rng.nextBoolean()
+                val (deg, label, scale, isReflex) = when (angleChoice) {
+                    0 -> Quad4(90, "Right angle", 0.28, false)
+                    1 -> Quad4(if (useBoundary) rng.nextInt(85, 90) else rng.nextInt(20, 79), "Acute angle", if (useBoundary) 0.74 else 0.50, false)
+                    2 -> Quad4(
+                        if (useBoundary) (if (rng.nextBoolean()) rng.nextInt(91, 96) else rng.nextInt(175, 180)) else rng.nextInt(102, 168),
+                        "Obtuse angle",
+                        if (useBoundary) 0.78 else 0.64,
+                        false
+                    )
+                    3 -> Quad4(180, "Straight angle", 0.74, false)
+                    else -> Quad4(if (useBoundary) rng.nextInt(181, 187) else rng.nextInt(205, 336), "Reflex angle", 0.88, true)
                 }
-                val choices = if (includeStraight) {
-                    listOf("Acute angle", "Right angle", "Obtuse angle", "Straight angle")
-                } else {
-                    listOf("Acute angle", "Right angle", "Obtuse angle")
+                val choices = when {
+                    includeReflex -> {
+                        val allFive = listOf("Acute angle", "Right angle", "Obtuse angle", "Straight angle", "Reflex angle")
+                        val order = allFive.withIndex().associate { it.value to it.index }
+                        (allFive.filter { it != label }.shuffled(rng).take(3) + label).sortedBy { order[it] ?: 0 }
+                    }
+                    includeStraight -> listOf("Acute angle", "Right angle", "Obtuse angle", "Straight angle")
+                    else -> listOf("Acute angle", "Right angle", "Obtuse angle")
                 }
+                val angleArticle = if (label.first().lowercaseChar() in "aeiou") "an" else "a"
                 if (useNumberPrompt) {
                     MathQuestion(
                         id = id,
                         categoryId = "shapes_geometry",
                         level = 3,
-                        relativeScale = (scale + 0.14).coerceAtMost(0.92),
+                        relativeScale = (scale + 0.08).coerceAtMost(0.95),
                         prompt = "What type of angle is this?",
                         expression = "${deg}°",
                         inputMode = InputMode.MULTIPLE_CHOICE,
                         correctAnswer = label,
                         choices = choices,
-                        explanation = "A $deg° angle is a ${label.lowercase()}."
+                        explanation = "A $deg° angle is $angleArticle ${label.lowercase()}."
                     )
                 } else {
                     MathQuestion(
@@ -359,16 +373,52 @@ object VisualCurriculumGenerators {
                         level = 3,
                         relativeScale = scale,
                         prompt = "What type of angle is this?",
-                        visual = QuestionVisual.AngleDiagram(degrees = deg),
+                        visual = QuestionVisual.AngleDiagram(degrees = deg, isReflex = isReflex),
                         inputMode = InputMode.MULTIPLE_CHOICE,
                         correctAnswer = label,
                         choices = choices,
-                        explanation = "A $deg° angle is a ${label.lowercase()}."
+                        explanation = "A $deg° angle is $angleArticle ${label.lowercase()}."
                     )
                 }
             }
             4 -> {
-                when (DifficultyPhasing.pickTier3(targetScale, rng)) {
+                val askMissingSide = targetScale >= 0.72 && rng.nextDouble() < 0.40
+                if (askMissingSide) {
+                    if (rng.nextBoolean()) {
+                        val s = DifficultyPhasing.phasedInt(3, 14, targetScale, rng, minSpan = 3)
+                        val perimeter = s * 4
+                        MathQuestion(
+                            id = id,
+                            categoryId = "shapes_geometry",
+                            level = 4,
+                            relativeScale = 0.84,
+                            prompt = "Find the missing side length",
+                            focusText = "Perimeter = $perimeter cm. Every side of this square is equal.",
+                            visual = QuestionVisual.ShapeDiagram(shapeType = ShapeType.SQUARE, widthLabel = "? cm"),
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = s.toString(),
+                            unitSuffix = "cm",
+                            explanation = "Each side = $perimeter ÷ 4 = $s cm."
+                        )
+                    } else {
+                        val w = DifficultyPhasing.phasedInt(4, 13, targetScale, rng, minSpan = 3)
+                        val h = DifficultyPhasing.phasedInt(2, 9, targetScale, rng, minSpan = 2).let { if (it == w) it + 1 else it }
+                        val perimeter = 2 * (w + h)
+                        MathQuestion(
+                            id = id,
+                            categoryId = "shapes_geometry",
+                            level = 4,
+                            relativeScale = 0.90,
+                            prompt = "Find the missing side length",
+                            focusText = "Perimeter = $perimeter cm. What is the missing height?",
+                            visual = QuestionVisual.ShapeDiagram(shapeType = ShapeType.RECTANGLE, widthLabel = "$w cm", heightLabel = "? cm"),
+                            inputMode = InputMode.NUMBER_PAD,
+                            correctAnswer = h.toString(),
+                            unitSuffix = "cm",
+                            explanation = "Half the perimeter is ${w + h} cm, so height = ${w + h} − $w = $h cm."
+                        )
+                    }
+                } else when (DifficultyPhasing.pickTier3(targetScale, rng)) {
                     0 -> {
                         val s = DifficultyPhasing.phasedInt(3, 14, targetScale, rng, minSpan = 3)
                         val perimeter = s * 4
@@ -493,31 +543,79 @@ object VisualCurriculumGenerators {
                         }
                     }
                     else -> {
-                        val w = rng.nextInt(4, 13)
-                        val h = rng.nextInt(3, 10).let { if (it == w) it + 1 else it }
-                        val area = w * h
-                        MathQuestion(
-                            id = id,
-                            categoryId = "shapes_geometry",
-                            level = 5,
-                            relativeScale = 0.90,
-                            prompt = "Find the missing side length",
-                            focusText = "Area = $area cm². What is the missing height?",
-                            visual = QuestionVisual.ShapeDiagram(
-                                shapeType = ShapeType.RECTANGLE,
-                                widthLabel = "$w cm",
-                                heightLabel = "? cm"
-                            ),
-                            inputMode = InputMode.NUMBER_PAD,
-                            correctAnswer = h.toString(),
-                            unitSuffix = "cm",
-                            explanation = "Height = Area ÷ width = $area ÷ $w = $h cm."
-                        )
+                        when (rng.nextInt(3)) {
+                            0 -> {
+                                val w = rng.nextInt(4, 13)
+                                val h = rng.nextInt(3, 10).let { if (it == w) it + 1 else it }
+                                val area = w * h
+                                MathQuestion(
+                                    id = id,
+                                    categoryId = "shapes_geometry",
+                                    level = 5,
+                                    relativeScale = 0.90,
+                                    prompt = "Find the missing side length",
+                                    focusText = "Area = $area cm². What is the missing height?",
+                                    visual = QuestionVisual.ShapeDiagram(
+                                        shapeType = ShapeType.RECTANGLE,
+                                        widthLabel = "$w cm",
+                                        heightLabel = "? cm"
+                                    ),
+                                    inputMode = InputMode.NUMBER_PAD,
+                                    correctAnswer = h.toString(),
+                                    unitSuffix = "cm",
+                                    explanation = "Height = Area ÷ width = $area ÷ $w = $h cm."
+                                )
+                            }
+                            1 -> {
+                                val w = rng.nextInt(4, 13)
+                                val h = rng.nextInt(3, 10).let { if (it == w) it + 1 else it }
+                                val area = w * h
+                                MathQuestion(
+                                    id = id,
+                                    categoryId = "shapes_geometry",
+                                    level = 5,
+                                    relativeScale = 0.90,
+                                    prompt = "Find the missing side length",
+                                    focusText = "Area = $area cm². What is the missing width?",
+                                    visual = QuestionVisual.ShapeDiagram(
+                                        shapeType = ShapeType.RECTANGLE,
+                                        widthLabel = "? cm",
+                                        heightLabel = "$h cm"
+                                    ),
+                                    inputMode = InputMode.NUMBER_PAD,
+                                    correctAnswer = w.toString(),
+                                    unitSuffix = "cm",
+                                    explanation = "Width = Area ÷ height = $area ÷ $h = $w cm."
+                                )
+                            }
+                            else -> {
+                                val s = rng.nextInt(3, 13)
+                                val area = s * s
+                                MathQuestion(
+                                    id = id,
+                                    categoryId = "shapes_geometry",
+                                    level = 5,
+                                    relativeScale = 0.92,
+                                    prompt = "Find the side length of the square",
+                                    focusText = "Area = $area cm². All sides are equal.",
+                                    visual = QuestionVisual.ShapeDiagram(
+                                        shapeType = ShapeType.SQUARE,
+                                        widthLabel = "? cm"
+                                    ),
+                                    inputMode = InputMode.NUMBER_PAD,
+                                    correctAnswer = s.toString(),
+                                    unitSuffix = "cm",
+                                    explanation = "$s × $s = $area cm², so each side is $s cm."
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
     }
+
+    private data class Quad4<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
     fun generateMeasurementLength(level: Int, targetScale: Double, rng: Random): MathQuestion {
         val id = UUID.randomUUID().toString()
@@ -1439,7 +1537,7 @@ object VisualCurriculumGenerators {
                     level = 4,
                     relativeScale = DifficultyPhasing.calibratedScale(frac, targetScale),
                     prompt = "Work out the change in pence",
-                    focusText = "A $item costs ${cost}p. You pay with £1.",
+                    focusText = "${articleFor(item, capitalize = true)} $item costs ${cost}p. You pay with £1.",
                     visual = QuestionVisual.UkCoinsDiagram(listOf(100)),
                     inputMode = InputMode.NUMBER_PAD,
                     correctAnswer = change.toString(),
@@ -1468,7 +1566,7 @@ object VisualCurriculumGenerators {
                             level = 5,
                             relativeScale = DifficultyPhasing.calibratedScale(0.22, targetScale),
                             prompt = "Work out your change",
-                            focusText = "A $item costs ${formatPounds(costPence)}. You pay with this £5 note.",
+                            focusText = "${articleFor(item, capitalize = true)} $item costs ${formatPounds(costPence)}. You pay with this £5 note.",
                             visual = QuestionVisual.UkCoinsDiagram(coinsPence = emptyList(), notesPounds = listOf(5)),
                             inputMode = InputMode.MULTIPLE_CHOICE,
                             correctAnswer = correct,
@@ -1495,7 +1593,7 @@ object VisualCurriculumGenerators {
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.52, targetScale),
                                 prompt = "Work out your change",
-                                focusText = "A $item costs ${formatPounds(costPence)}. You pay with this £10 note.",
+                                focusText = "${articleFor(item, capitalize = true)} $item costs ${formatPounds(costPence)}. You pay with this £10 note.",
                                 visual = QuestionVisual.UkCoinsDiagram(coinsPence = emptyList(), notesPounds = listOf(10)),
                                 inputMode = InputMode.MULTIPLE_CHOICE,
                                 correctAnswer = correct,
@@ -1521,7 +1619,7 @@ object VisualCurriculumGenerators {
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.58, targetScale),
                                 prompt = "Work out the total cost",
-                                focusText = "You buy a ${picked[0]} (${formatPounds(p1)}) and a ${picked[1]} (${formatPounds(p2)}).",
+                                focusText = "You buy ${articleFor(picked[0])} ${picked[0]} (${formatPounds(p1)}) and ${articleFor(picked[1])} ${picked[1]} (${formatPounds(p2)}).",
                                 inputMode = InputMode.MULTIPLE_CHOICE,
                                 correctAnswer = correct,
                                 choices = (distractors + correct).shuffled(rng),
@@ -1550,7 +1648,7 @@ object VisualCurriculumGenerators {
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.90, targetScale),
                                 prompt = "Work out your change",
-                                focusText = "You buy a ${picked[0]} (${formatPounds(p1)}) and a ${picked[1]} (${formatPounds(p2)}) and pay with this £20 note.",
+                                focusText = "You buy ${articleFor(picked[0])} ${picked[0]} (${formatPounds(p1)}) and ${articleFor(picked[1])} ${picked[1]} (${formatPounds(p2)}) and pay with this £20 note.",
                                 visual = QuestionVisual.UkCoinsDiagram(coinsPence = emptyList(), notesPounds = listOf(20)),
                                 inputMode = InputMode.MULTIPLE_CHOICE,
                                 correctAnswer = correct,
@@ -1575,7 +1673,7 @@ object VisualCurriculumGenerators {
                                 level = 5,
                                 relativeScale = DifficultyPhasing.calibratedScale(0.86, targetScale),
                                 prompt = "Work out your change",
-                                focusText = "A $item costs ${formatPounds(costPence)}. You pay with this £20 note.",
+                                focusText = "${articleFor(item, capitalize = true)} $item costs ${formatPounds(costPence)}. You pay with this £20 note.",
                                 visual = QuestionVisual.UkCoinsDiagram(coinsPence = emptyList(), notesPounds = listOf(20)),
                                 inputMode = InputMode.MULTIPLE_CHOICE,
                                 correctAnswer = correct,
@@ -1587,6 +1685,11 @@ object VisualCurriculumGenerators {
                 }
             }
         }
+    }
+
+    private fun articleFor(noun: String, capitalize: Boolean = false): String {
+        val base = if (noun.firstOrNull()?.lowercaseChar()?.let { it in "aeiou" } == true) "an" else "a"
+        return if (capitalize) base.replaceFirstChar { it.uppercase() } else base
     }
 
     private fun formatDigital(hour: Int, minute: Int): String =

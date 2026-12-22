@@ -145,19 +145,19 @@ class IntraLevelDifficultyPhasingTest {
             sentLowWords.average() < sentHighWords.average()
         )
 
-        // 5. Maths Addition L1 (Add within 20): smaller sums at low scale than high scale
-        val addLowAnswers = List(50) { QuestionGenerator.generate("add_within_20", 1, 0.14, rng).correctAnswer.toInt() }
-        val addHighAnswers = List(50) { QuestionGenerator.generate("add_within_20", 1, 0.90, rng).correctAnswer.toInt() }
+        // 5. Maths Addition L1: smaller sums at low scale than high scale
+        val addLowAnswers = List(50) { QuestionGenerator.generate("addition", 1, 0.14, rng).correctAnswer.toInt() }
+        val addHighAnswers = List(50) { QuestionGenerator.generate("addition", 1, 0.90, rng).correctAnswer.toInt() }
         assertTrue(
-            "add_within_20 L1 should produce smaller sums at low scale (${addLowAnswers.average()}) than high scale (${addHighAnswers.average()})",
+            "addition L1 should produce smaller sums at low scale (${addLowAnswers.average()}) than high scale (${addHighAnswers.average()})",
             addLowAnswers.average() < addHighAnswers.average()
         )
 
-        // 6. Maths Times Tables (2, 5, 10) L1: smaller multiples / answers at low scale than high scale
-        val multLowAnswers = List(50) { QuestionGenerator.generate("times_tables_2_5_10", 1, 0.14, rng).correctAnswer.toInt() }
-        val multHighAnswers = List(50) { QuestionGenerator.generate("times_tables_2_5_10", 1, 0.90, rng).correctAnswer.toInt() }
+        // 6. Maths Multiplication L1: smaller products at low scale than high scale
+        val multLowAnswers = List(50) { QuestionGenerator.generate("multiplication", 1, 0.14, rng).correctAnswer.toInt() }
+        val multHighAnswers = List(50) { QuestionGenerator.generate("multiplication", 1, 0.90, rng).correctAnswer.toInt() }
         assertTrue(
-            "times_tables_2_5_10 L1 should produce smaller products at low scale (${multLowAnswers.average()}) than high scale (${multHighAnswers.average()})",
+            "multiplication L1 should produce smaller products at low scale (${multLowAnswers.average()}) than high scale (${multHighAnswers.average()})",
             multLowAnswers.average() < multHighAnswers.average()
         )
     }

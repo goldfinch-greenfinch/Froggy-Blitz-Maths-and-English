@@ -44,7 +44,7 @@ object EnglishPhonicsGenerators {
         CvcItem("sat", "a", "Rested down on a chair", "mat", listOf("pin", "tip", "dim"), 1),
         CvcItem("tap", "a", "Water pours out of this in the sink", "nap", listOf("sit", "pin", "mad"), 1),
         CvcItem("pin", "i", "Small and sharp for sewing", "tin", listOf("sat", "map", "pad"), 1),
-        CvcItem("pan", "a", "Used for cooking pancakes", "man", listOf("sit", "dip", "tip"), 1),
+        CvcItem("pan", "a", "Used for cooking eggs or soup", "man", listOf("sit", "dip", "tip"), 1),
         CvcItem("mat", "a", "Wipe your muddy shoes on this", "pat", listOf("pin", "sip", "din"), 1),
         CvcItem("sit", "i", "Take a seat on the bench", "pit", listOf("pan", "map", "sad"), 1),
         CvcItem("nap", "a", "A short cosy afternoon sleep", "map", listOf("tin", "sit", "dip"), 1),
@@ -284,7 +284,7 @@ object EnglishPhonicsGenerators {
         PhonicsWord("king", listOf("k", "i", "ng"), "ng", listOf("sh", "ch", "th"), "Wears a shiny golden crown", 2),
         PhonicsWord("song", listOf("s", "o", "ng"), "ng", listOf("sh", "th", "ck"), "Music you sing out loud", 2),
         PhonicsWord("wing", listOf("w", "i", "ng"), "ng", listOf("sh", "ch", "th"), "Helps a bird fly through the sky", 2),
-        PhonicsWord("quiz", listOf("qu", "i", "z"), "qu", listOf("ch", "sh", "th"), "A fun game of questions", 2),
+        PhonicsWord("quiz", listOf("qu", "i", "z"), "qu", listOf("ch", "sh", "th"), "A fun game of riddles and trivia", 2),
         PhonicsWord("quit", listOf("qu", "i", "t"), "qu", listOf("ch", "sh", "ng"), "To stop doing something", 2),
         PhonicsWord("quack", listOf("qu", "a", "ck"), "qu", listOf("sh", "ch", "th"), "The sound a duck makes", 2),
         PhonicsWord("buzz", listOf("b", "u", "zz"), "zz", listOf("ss", "ll", "ck"), "The humming sound a bee makes", 2),
@@ -332,7 +332,7 @@ object EnglishPhonicsGenerators {
         PhonicsWord("sight", listOf("s", "igh", "t"), "igh", listOf("ear", "air", "ure"), "Using your eyes to see", 1),
         PhonicsWord("high", listOf("h", "igh"), "igh", listOf("air", "ear", "ure"), "Far up in the sky", 1),
         PhonicsWord("bright", listOf("b", "r", "igh", "t"), "igh", listOf("air", "ear", "ure"), "Shining very strongly", 1),
-        PhonicsWord("hear", listOf("h", "ear"), "ear", listOf("air", "igh", "ure"), "Listen to sounds with your ears", 1),
+        PhonicsWord("hear", listOf("h", "ear"), "ear", listOf("air", "igh", "ure"), "Listen carefully to music or voices", 1),
         PhonicsWord("beard", listOf("b", "ear", "d"), "ear", listOf("air", "igh", "ure"), "Hair growing on a chin", 1),
         PhonicsWord("near", listOf("n", "ear"), "ear", listOf("air", "igh", "ure"), "Close by, not far away", 1),
         // Tier 2: Phase 3 harder trigraphs (air, ure, tch)
@@ -417,7 +417,7 @@ object EnglishPhonicsGenerators {
         AltSpellingItem("more", "ore", listOf("or", "aw", "au"), "A greater amount than before", 2),
         AltSpellingItem("score", "ore", listOf("or", "aw", "au"), "Win a goal in football", 2),
         AltSpellingItem("author", "au", listOf("aw", "or", "ou"), "A writer of books and stories", 3, missingIndex = 0),
-        AltSpellingItem("haunt", "au", listOf("aw", "or", "ou"), "A spooky castle tale", 3),
+        AltSpellingItem("haunt", "au", listOf("aw", "or", "ou"), "What a storybook ghost does in a castle", 3),
         AltSpellingItem("care", "are", listOf("air", "ear", "er"), "Look after someone kindly", 3),
         AltSpellingItem("share", "are", listOf("air", "ear", "er"), "Split snacks fairly with friends", 3),
         AltSpellingItem("bank", "nk", listOf("ng", "ck", "nt"), "Grassy slope beside a river", 1),
@@ -601,9 +601,9 @@ object EnglishPhonicsGenerators {
         Triple("Remember to pack your toothbrush for camp.", "toothbrush", "'toothbrush' is made from 'tooth' + 'brush'."),
         Triple("Dad arranged the novels on the bookshelf.", "bookshelf", "'bookshelf' is made from 'book' + 'shelf'."),
         Triple("An orange butterfly fluttered past the rose.", "butterfly", "'butterfly' is made from 'butter' + 'fly'."),
-        Triple("We spotted a purple starfish in the rockpool.", "starfish", "'starfish' is made from 'star' + 'fish'."),
-        Triple("Everyone shared warm popcorn during the film.", "popcorn", "'popcorn' is made from 'pop' + 'corn'."),
-        Triple("Fresh pancakes smelled lovely at breakfast.", "pancakes", "'pancakes' comes from the compound word 'pan' + 'cake'.")
+        Triple("We spotted a purple starfish beside the cold stone.", "starfish", "'starfish' is made from 'star' + 'fish'."),
+        Triple("The class shared warm popcorn during the film.", "popcorn", "'popcorn' is made from 'pop' + 'corn'."),
+        Triple("Fresh pancakes smelled lovely this morning.", "pancakes", "'pancakes' comes from the compound word 'pan' + 'cake'.")
     )
 
     private fun buildWrongCompoundSplits(item: CompoundItem): List<String> {
@@ -779,7 +779,7 @@ object EnglishPhonicsGenerators {
         TrickyWord("put", "u", listOf("oo", "o", "ou"), "Place something down", "Put your boots by the mat."),
         TrickyWord("full", "u", listOf("oo", "o", "ou"), "Holding as much as possible", "The jug is full of cold water."),
         TrickyWord("pull", "u", listOf("oo", "o", "ou"), "Tug something towards you", "Pull the red ribbon carefully."),
-        TrickyWord("push", "u", listOf("oo", "o", "ou"), "Opposite of pull", "Push the swing gently."),
+        TrickyWord("push", "u", listOf("oo", "o", "ou"), "Press something forward gently", "Push the swing gently."),
         TrickyWord("love", "o", listOf("u", "a", "e"), "Care deeply for someone", "I love reading storybooks."),
         TrickyWord("today", "to", listOf("tu", "too", "ta"), "This very day", "Today is sports day at school."),
         TrickyWord("house", "ou", listOf("ow", "oo", "aw"), "A building people live in", "Our house has a green door."),
@@ -806,7 +806,7 @@ object EnglishPhonicsGenerators {
         TrickyWord("again", "ai", listOf("e", "ay", "ea"), "One more time", "Let's play that game again!"),
         TrickyWord("great", "ea", listOf("ay", "ai", "ee"), "Wonderful or very big", "We had a great afternoon at the park."),
         TrickyWord("break", "ea", listOf("ay", "ai", "ee"), "A short rest or to snap", "Playtime is our morning break."),
-        TrickyWord("every", "er", listOf("r", "ar", "ir"), "Each and every one", "Every frog hopped onto a lily pad."),
+        TrickyWord("every", "er", listOf("r", "ar", "ir"), "Each single one in a group", "Every frog hopped onto a lily pad."),
         TrickyWord("father", "a", listOf("ar", "o", "u"), "A dad", "My father baked warm cheese scones."),
         TrickyWord("behind", "i", listOf("igh", "ie", "y"), "At the back of something", "The cat hid behind the sofa."),
         TrickyWord("would", "oul", listOf("oo", "ow", "ul"), "Polite word: 'I ___ like...'", "Would you like a biscuit?"),
@@ -838,7 +838,7 @@ object EnglishPhonicsGenerators {
         TrickyWord("parents", "ar", listOf("air", "ear", "er"), "Mum and Dad", "Parents came to watch the school play."),
         TrickyWord("improve", "o", listOf("oo", "u", "ou"), "Make something even better", "Practice helps you improve every day."),
         TrickyWord("clothes", "th", listOf("s", "z", "d"), "What you wear each day", "Pack warm clothes for the trip."),
-        TrickyWord("everybody", "er", listOf("r", "ar", "ir"), "Every single person", "Everybody cheered at the finish line."),
+        TrickyWord("everybody", "er", listOf("r", "ar", "ir"), "All the people in a group", "Everybody cheered at the finish line."),
         TrickyWord("Christmas", "Ch", listOf("K", "C", "Sh"), "A winter festival in December", "We sang festive carols at Christmas.", missingIndex = 0),
         TrickyWord("beautiful", "eau", listOf("eu", "ew", "oo"), "Very lovely to look at", "What a beautiful sunset over the pond!")
     )

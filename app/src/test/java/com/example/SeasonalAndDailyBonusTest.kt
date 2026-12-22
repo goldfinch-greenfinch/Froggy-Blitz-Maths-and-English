@@ -358,10 +358,10 @@ class SeasonalAndDailyBonusTest {
 
             val seasonalRate = seasonalCount.toDouble() / trials
             assertTrue(
-                "Expected ~10% seasonal encounter rate for $season, got $seasonalRate",
-                seasonalRate in 0.085..0.115
+                "Expected ~7% seasonal encounter rate for $season, got $seasonalRate",
+                seasonalRate in 0.055..0.085
             )
-            assertEquals("Expected all 9 regular encounters alongside $season", 9, regularCounts.size)
+            assertEquals("Expected all 12 regular encounters alongside $season", 12, regularCounts.size)
             val pondShopCount = regularCounts["PondShop"] ?: 0
             assertTrue("PondShop must appear alongside $season", pondShopCount > 0)
             val samplingMargin = (trials * 0.015).toInt()

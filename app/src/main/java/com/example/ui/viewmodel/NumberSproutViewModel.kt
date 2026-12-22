@@ -36,6 +36,7 @@ import com.example.domain.gamification.ChestLootItem
 import com.example.domain.gamification.CroakChorusResult
 import com.example.domain.gamification.DailyBonusClaimOutcome
 import com.example.domain.gamification.DailyMiniGoalEngine
+import com.example.domain.gamification.FireflyConnectResult
 import com.example.domain.gamification.FlyFrenzyResult
 import com.example.domain.gamification.FrogBirthdayEngine
 import com.example.domain.gamification.FrogBirthdayGift
@@ -44,8 +45,10 @@ import com.example.domain.gamification.FrogHopStepOutcome
 import com.example.domain.gamification.FrogSkin
 import com.example.domain.gamification.FrogStampCatalog
 import com.example.domain.gamification.FrogspawnDefenceResult
+import com.example.domain.gamification.LilyPadLeapResult
 import com.example.domain.gamification.LilyPadPrize
 import com.example.domain.gamification.MiniGameId
+import com.example.domain.gamification.PebbleSkimResult
 import com.example.domain.gamification.PendingFrogBirthday
 import com.example.domain.gamification.PetCareAction
 import com.example.domain.gamification.PetCareEngine
@@ -882,6 +885,9 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
                             is WorldEncounter.FrogspawnDefence -> rolled.copy(bestScore = bestByGame[MiniGameId.FROGSPAWN_DEFENCE.id] ?: 0)
                             is WorldEncounter.TadpoleDash -> rolled.copy(bestScore = bestByGame[MiniGameId.TADPOLE_DASH.id] ?: 0)
                             is WorldEncounter.CroakChorus -> rolled.copy(bestScore = bestByGame[MiniGameId.CROAK_CHORUS.id] ?: 0)
+                            is WorldEncounter.LilyPadLeap -> rolled.copy(bestScore = bestByGame[MiniGameId.LILY_PAD_LEAP.id] ?: 0)
+                            is WorldEncounter.PebbleSkim -> rolled.copy(bestScore = bestByGame[MiniGameId.PEBBLE_SKIM.id] ?: 0)
+                            is WorldEncounter.FireflyConnect -> rolled.copy(bestScore = bestByGame[MiniGameId.FIREFLY_CONNECT.id] ?: 0)
                             else -> rolled
                         }
                         correctSinceLastEncounter = 0
@@ -2396,6 +2402,216 @@ class NumberSproutViewModel(application: Application) : AndroidViewModel(applica
     fun continueFromCroakChorus() {
         if (isAdvancingTurn) return
         if (_practiceState.value.pendingEncounter !is WorldEncounter.CroakChorus) return
+        isAdvancingTurn = true
+        soundPlayer.playTap()
+        viewModelScope.launch {
+            try {
+                showNextSetBonusOrLoadQuestion()
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    fun playLeapJumpSound(isMushroom: Boolean) {
+        soundPlayer.playFrogHop()
+        if (isMushroom) soundPlayer.playLeapBounce(isMushroom = true)
+    }
+
+    fun playLeapLandSound(isMushroom: Boolean) {
+        soundPlayer.playLeapBounce(isMushroom = isMushroom)
+    }
+
+    fun playPebbleSkipSound(skipNumber: Int) {
+        soundPlayer.playPebbleSkip(skipNumber)
+    }
+
+    fun playFireflyChimeSound(stepIndex: Int) {
+        soundPlayer.playFireflyChime(stepIndex)
+    }
+
+    fun completeLilyPadLeap(result: LilyPadLeapResult) {
+        if (isEncounterActionInFlight) return
+        val profileId = _activeProfileId.value ?: return
+        val current = _practiceState.value.pendingEncounter as? WorldEncounter.LilyPadLeap ?: return
+        if (current.isFinished) return
+        isEncounterActionInFlight = true
+
+        viewModelScope.launch {
+            try {
+                val applied = withContext(NonCancellable) {
+                    repository.recordMiniGamePlayAndReward(
+                        profileId = profileId,
+                        gameId = MiniGameId.LILY_PAD_LEAP,
+                        score = result.totalStars,
+                        starsEarned = result.totalStars,
+                        detailValue = result.padsLanded,
+                        sourceLabel = "Lily Pad Leap"
+                    )
+                }
+                if (result.totalStars > 0) {
+                    if (applied != null) enqueueUnlockedFoods(applied.newlyUnlockedFoods, "Lily Pad Leap")
+                    sessionStarsEarned += result.totalStars
+                    soundPlayer.playSlotWin(isBig = result.totalStars >= 12 || applied?.isNewMiniGameHighScore == true)
+                    emitStarBurst(
+                        result.totalStars,
+                        if (applied?.isNewMiniGameHighScore == true) "+${result.totalStars} ★ NEW HIGH SCORE!" else "+${result.totalStars} ★ Lily Pad Leap!"
+                    )
+                } else {
+                    soundPlayer.playSlotMiss()
+                }
+                _practiceState.update { state ->
+                    val active = state.pendingEncounter as? WorldEncounter.LilyPadLeap ?: return@update state
+                    state.copy(
+                        pendingEncounter = active.copy(
+                            isFinished = true,
+                            starsEarned = result.totalStars,
+                            padsLanded = result.padsLanded,
+                            dragonfliesCaught = result.dragonfliesCaught,
+                            bestCombo = result.bestCombo,
+                            splashedOut = result.splashedOut,
+                            bestScore = applied?.miniGameHighScore ?: maxOf(active.bestScore, result.totalStars),
+                            isNewHighScore = applied?.isNewMiniGameHighScore == true
+                        )
+                    )
+                }
+            } finally {
+                isEncounterActionInFlight = false
+            }
+        }
+    }
+
+    fun continueFromLilyPadLeap() {
+        if (isAdvancingTurn) return
+        if (_practiceState.value.pendingEncounter !is WorldEncounter.LilyPadLeap) return
+        isAdvancingTurn = true
+        soundPlayer.playTap()
+        viewModelScope.launch {
+            try {
+                showNextSetBonusOrLoadQuestion()
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    fun completePebbleSkim(result: PebbleSkimResult) {
+        if (isEncounterActionInFlight) return
+        val profileId = _activeProfileId.value ?: return
+        val current = _practiceState.value.pendingEncounter as? WorldEncounter.PebbleSkim ?: return
+        if (current.isFinished) return
+        isEncounterActionInFlight = true
+
+        viewModelScope.launch {
+            try {
+                val applied = withContext(NonCancellable) {
+                    repository.recordMiniGamePlayAndReward(
+                        profileId = profileId,
+                        gameId = MiniGameId.PEBBLE_SKIM,
+                        score = result.totalStars,
+                        starsEarned = result.totalStars,
+                        detailValue = result.totalSkips,
+                        sourceLabel = "Pebble Skim"
+                    )
+                }
+                if (result.totalStars > 0) {
+                    if (applied != null) enqueueUnlockedFoods(applied.newlyUnlockedFoods, "Pebble Skim")
+                    sessionStarsEarned += result.totalStars
+                    soundPlayer.playSlotWin(isBig = result.totalStars >= 12 || applied?.isNewMiniGameHighScore == true)
+                    emitStarBurst(
+                        result.totalStars,
+                        if (applied?.isNewMiniGameHighScore == true) "+${result.totalStars} ★ NEW HIGH SCORE!" else "+${result.totalStars} ★ Pebble Skim!"
+                    )
+                } else {
+                    soundPlayer.playSlotMiss()
+                }
+                _practiceState.update { state ->
+                    val active = state.pendingEncounter as? WorldEncounter.PebbleSkim ?: return@update state
+                    state.copy(
+                        pendingEncounter = active.copy(
+                            isFinished = true,
+                            starsEarned = result.totalStars,
+                            targetsHit = result.targetsHit,
+                            totalSkips = result.totalSkips,
+                            bestShotSkips = result.bestShotSkips,
+                            bestScore = applied?.miniGameHighScore ?: maxOf(active.bestScore, result.totalStars),
+                            isNewHighScore = applied?.isNewMiniGameHighScore == true
+                        )
+                    )
+                }
+            } finally {
+                isEncounterActionInFlight = false
+            }
+        }
+    }
+
+    fun continueFromPebbleSkim() {
+        if (isAdvancingTurn) return
+        if (_practiceState.value.pendingEncounter !is WorldEncounter.PebbleSkim) return
+        isAdvancingTurn = true
+        soundPlayer.playTap()
+        viewModelScope.launch {
+            try {
+                showNextSetBonusOrLoadQuestion()
+            } finally {
+                isAdvancingTurn = false
+            }
+        }
+    }
+
+    fun completeFireflyConnect(result: FireflyConnectResult) {
+        if (isEncounterActionInFlight) return
+        val profileId = _activeProfileId.value ?: return
+        val current = _practiceState.value.pendingEncounter as? WorldEncounter.FireflyConnect ?: return
+        if (current.isFinished) return
+        isEncounterActionInFlight = true
+
+        viewModelScope.launch {
+            try {
+                val applied = withContext(NonCancellable) {
+                    repository.recordMiniGamePlayAndReward(
+                        profileId = profileId,
+                        gameId = MiniGameId.FIREFLY_CONNECT,
+                        score = result.totalStars,
+                        starsEarned = result.totalStars,
+                        detailValue = result.constellationsCleared,
+                        sourceLabel = "Firefly Connect"
+                    )
+                }
+                if (result.totalStars > 0) {
+                    if (applied != null) enqueueUnlockedFoods(applied.newlyUnlockedFoods, "Firefly Connect")
+                    sessionStarsEarned += result.totalStars
+                    soundPlayer.playSlotWin(isBig = result.totalStars >= 12 || applied?.isNewMiniGameHighScore == true)
+                    emitStarBurst(
+                        result.totalStars,
+                        if (applied?.isNewMiniGameHighScore == true) "+${result.totalStars} ★ NEW HIGH SCORE!" else "+${result.totalStars} ★ Firefly Connect!"
+                    )
+                } else {
+                    soundPlayer.playSlotMiss()
+                }
+                _practiceState.update { state ->
+                    val active = state.pendingEncounter as? WorldEncounter.FireflyConnect ?: return@update state
+                    state.copy(
+                        pendingEncounter = active.copy(
+                            isFinished = true,
+                            starsEarned = result.totalStars,
+                            constellationsCleared = result.constellationsCleared,
+                            longestPath = result.longestPath,
+                            totalLinksMade = result.totalLinksMade,
+                            bestScore = applied?.miniGameHighScore ?: maxOf(active.bestScore, result.totalStars),
+                            isNewHighScore = applied?.isNewMiniGameHighScore == true
+                        )
+                    )
+                }
+            } finally {
+                isEncounterActionInFlight = false
+            }
+        }
+    }
+
+    fun continueFromFireflyConnect() {
+        if (isAdvancingTurn) return
+        if (_practiceState.value.pendingEncounter !is WorldEncounter.FireflyConnect) return
         isAdvancingTurn = true
         soundPlayer.playTap()
         viewModelScope.launch {

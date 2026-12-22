@@ -29,9 +29,9 @@ import kotlin.random.Random
 class ExpandedGamificationTest {
 
     @Test
-    fun worldEncounterPoolIncludesAllNinePondEncountersWithShopMostCommon() {
+    fun worldEncounterPoolIncludesAllTwelvePondEncountersWithShopMostCommon() {
         val rng = Random(2026)
-        val trials = 20_000
+        val trials = 25_000
         var shops = 0
         var slots = 0
         var chests = 0
@@ -41,6 +41,9 @@ class ExpandedGamificationTest {
         var frogspawnDefence = 0
         var tadpoleDash = 0
         var croakChorus = 0
+        var lilyPadLeap = 0
+        var pebbleSkim = 0
+        var fireflyConnect = 0
 
         repeat(trials) {
             when (WorldEncounterEngine.rollWorldEncounter(currentKeys = 1, ownedStampIds = emptySet(), rng = rng)) {
@@ -53,6 +56,9 @@ class ExpandedGamificationTest {
                 is WorldEncounter.FrogspawnDefence -> frogspawnDefence++
                 is WorldEncounter.TadpoleDash -> tadpoleDash++
                 is WorldEncounter.CroakChorus -> croakChorus++
+                is WorldEncounter.LilyPadLeap -> lilyPadLeap++
+                is WorldEncounter.PebbleSkim -> pebbleSkim++
+                is WorldEncounter.FireflyConnect -> fireflyConnect++
                 is WorldEncounter.SeasonalSurprise ->
                     throw AssertionError("SeasonalSurprise must not spawn when activeSeason is NONE")
                 is WorldEncounter.TadpoleWheel ->
@@ -60,16 +66,20 @@ class ExpandedGamificationTest {
             }
         }
 
-        assertTrue("PondShop ~20%, got ${shops.toDouble() / trials}", shops.toDouble() / trials in 0.17..0.23)
-        assertTrue("Slot ~10%, got ${slots.toDouble() / trials}", slots.toDouble() / trials in 0.08..0.12)
-        assertTrue("LilyPads ~10%, got ${lilyPads.toDouble() / trials}", lilyPads.toDouble() / trials in 0.08..0.12)
-        assertTrue("FrogHop ~10%, got ${frogHop.toDouble() / trials}", frogHop.toDouble() / trials in 0.08..0.12)
-        assertTrue("Chest ~10%, got ${chests.toDouble() / trials}", chests.toDouble() / trials in 0.08..0.12)
-        assertTrue("FlyFrenzy ~10%, got ${flyFrenzy.toDouble() / trials}", flyFrenzy.toDouble() / trials in 0.08..0.12)
-        assertTrue("FrogspawnDefence ~10%, got ${frogspawnDefence.toDouble() / trials}", frogspawnDefence.toDouble() / trials in 0.08..0.12)
-        assertTrue("TadpoleDash ~10%, got ${tadpoleDash.toDouble() / trials}", tadpoleDash.toDouble() / trials in 0.08..0.12)
-        assertTrue("CroakChorus ~10%, got ${croakChorus.toDouble() / trials}", croakChorus.toDouble() / trials in 0.08..0.12)
-        assertTrue("PondShop must be strictly the commonest encounter", listOf(slots, chests, lilyPads, frogHop, flyFrenzy, frogspawnDefence, tadpoleDash, croakChorus).all { shops > it })
+        assertTrue("PondShop ~12%, got ${shops.toDouble() / trials}", shops.toDouble() / trials in 0.10..0.145)
+        assertTrue("Slot ~8%, got ${slots.toDouble() / trials}", slots.toDouble() / trials in 0.06..0.10)
+        assertTrue("LilyPads ~8%, got ${lilyPads.toDouble() / trials}", lilyPads.toDouble() / trials in 0.06..0.10)
+        assertTrue("FrogHop ~8%, got ${frogHop.toDouble() / trials}", frogHop.toDouble() / trials in 0.06..0.10)
+        assertTrue("Chest ~8%, got ${chests.toDouble() / trials}", chests.toDouble() / trials in 0.06..0.10)
+        assertTrue("FlyFrenzy ~8%, got ${flyFrenzy.toDouble() / trials}", flyFrenzy.toDouble() / trials in 0.06..0.10)
+        assertTrue("FrogspawnDefence ~8%, got ${frogspawnDefence.toDouble() / trials}", frogspawnDefence.toDouble() / trials in 0.06..0.10)
+        assertTrue("TadpoleDash ~8%, got ${tadpoleDash.toDouble() / trials}", tadpoleDash.toDouble() / trials in 0.06..0.10)
+        assertTrue("CroakChorus ~8%, got ${croakChorus.toDouble() / trials}", croakChorus.toDouble() / trials in 0.06..0.10)
+        assertTrue("LilyPadLeap ~8%, got ${lilyPadLeap.toDouble() / trials}", lilyPadLeap.toDouble() / trials in 0.06..0.10)
+        assertTrue("PebbleSkim ~8%, got ${pebbleSkim.toDouble() / trials}", pebbleSkim.toDouble() / trials in 0.06..0.10)
+        assertTrue("FireflyConnect ~8%, got ${fireflyConnect.toDouble() / trials}", fireflyConnect.toDouble() / trials in 0.06..0.10)
+        val others = listOf(slots, chests, lilyPads, frogHop, flyFrenzy, frogspawnDefence, tadpoleDash, croakChorus, lilyPadLeap, pebbleSkim, fireflyConnect)
+        assertTrue("PondShop ($shops) must be strictly the commonest encounter vs $others", others.all { shops > it })
     }
 
     @Test

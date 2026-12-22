@@ -38,8 +38,10 @@ object AdaptiveEngine {
 
     const val MIN_MATHS_AGE_MONTHS = 54  // 4 yrs 6 mos (Reception)
     const val MAX_MATHS_AGE_MONTHS = 138 // 11 yrs 6 mos (End of Year 6)
-    const val MASTERY_THRESHOLD = 85.0
-    const val MIN_QUESTIONS_FOR_MASTERY = 4
+    const val MASTERY_THRESHOLD = 92.0
+    const val MIN_QUESTIONS_FOR_MASTERY = 10
+    const val MAX_MASTERY_GAIN_PER_ATTEMPT = 10.5
+    const val MAX_MASTERY_DROP_PER_ATTEMPT = 10.5
 
     /**
      * Computes the frog's overall Learning Age in months from its Maths & English learning ages.
@@ -142,24 +144,24 @@ object AdaptiveEngine {
         val targetMs = category.targetFluencyMs.toDouble()
         val ceilingMs = category.outlierCeilingMs.toDouble()
 
-        // Fluency multiplier strongly rewards very quick recall:
-        // Very quick (<= 45% of target): 1.65..2.20
-        // Fast (45%..100% of target):    1.25..1.65
-        // Steady (100%..200% of target): 0.85..1.25
+        // Fluency multiplier still rewards quick recall without allowing level-skipping spikes:
+        // Very quick (<= 45% of target): 1.45..1.85
+        // Fast (45%..100% of target):    1.15..1.45
+        // Steady (100%..200% of target): 0.85..1.15
         // Slow (> 200% of target):       0.50..0.85
         val veryQuickThresholdMs = targetMs * 0.45
         val fluencyFactor = when {
             clampedTime <= veryQuickThresholdMs -> {
                 val ratio = (1.0 - (clampedTime / veryQuickThresholdMs)).coerceIn(0.0, 1.0)
-                1.65 + 0.55 * ratio
+                1.45 + 0.40 * ratio
             }
             clampedTime <= targetMs -> {
                 val ratio = (1.0 - ((clampedTime - veryQuickThresholdMs) / (targetMs - veryQuickThresholdMs))).coerceIn(0.0, 1.0)
-                1.25 + 0.40 * ratio
+                1.15 + 0.30 * ratio
             }
             clampedTime <= targetMs * 2.0 -> {
                 val ratio = ((clampedTime - targetMs) / targetMs).coerceIn(0.0, 1.0)
-                1.25 - 0.40 * ratio
+                1.15 - 0.30 * ratio
             }
             else -> {
                 val denom = (ceilingMs - targetMs * 2.0).coerceAtLeast(1000.0)
@@ -173,24 +175,28 @@ object AdaptiveEngine {
         val isFastFluency = isCorrect && clampedTime <= targetMs * 1.10
 
         val rawDelta = if (isCorrect) {
-            // Very quick answers carry heavy weight and accelerate level/topic progression rapidly.
-            val scaleWeight = 0.72 + 0.68 * clampedScale
-            val streakBonus = (current.consecutiveRight.coerceAtMost(4)) * 1.10
+            // Adaptive speed & difficulty pacing, capped so learners never skip a whole level in one answer.
+            val scaleWeight = 0.80 + 0.45 * clampedScale
+            val streakBonus = (current.consecutiveRight.coerceAtMost(3)) * 0.55
             val speedBoost = when {
-                isVeryQuick && current.consecutiveRight >= 1 -> 1.45
-                isVeryQuick -> 1.32
-                isFastFluency && current.questionsAnswered < 3 && current.currentLevel <= 2 -> 1.25
+                isVeryQuick && current.consecutiveRight >= 1 -> 1.18
+                isVeryQuick -> 1.10
                 else -> 1.0
             }
-            ((6.8 * fluencyFactor * scaleWeight + streakBonus) * speedBoost).coerceIn(2.5, 26.0)
+            ((4.4 * fluencyFactor * scaleWeight + streakBonus) * speedBoost)
+                .coerceIn(2.0, MAX_MASTERY_GAIN_PER_ATTEMPT)
         } else {
-            // Adapt downward swiftly if a learner misses easy items or struggles consecutively
-            val scalePenaltyWeight = 1.35 - 0.60 * clampedScale
-            val struggleMultiplier = if (current.consecutiveWrong >= 1) 1.30 else 1.0
-            -(6.2 * scalePenaltyWeight * struggleMultiplier).coerceIn(3.5, 14.0)
+            // Gentle downward adaptation on misses (slightly stronger on easy items or repeated misses)
+            val scalePenaltyWeight = 1.30 - 0.55 * clampedScale
+            val struggleMultiplier = if (current.consecutiveWrong >= 1) 1.25 else 1.0
+            -(5.2 * scalePenaltyWeight * struggleMultiplier)
+                .coerceIn(3.0, MAX_MASTERY_DROP_PER_ATTEMPT)
         }
 
-        val newScore = (current.masteryScore + rawDelta).coerceIn(0.0, 100.0)
+        val uncappedScore = (current.masteryScore + rawDelta).coerceIn(0.0, 100.0)
+        val startLevel = scoreToLevel(current.masteryScore)
+        val maxAllowedScore = if (startLevel <= 3) ((startLevel + 1) * 20.0) - 0.01 else 100.0
+        val newScore = if (isCorrect) uncappedScore.coerceAtMost(maxAllowedScore) else uncappedScore
         val newLevel = scoreToLevel(newScore)
         val newAnswered = current.questionsAnswered + 1
         val newCorrect = current.correctCount + if (isCorrect) 1 else 0
@@ -397,8 +403,9 @@ object AdaptiveEngine {
         val frontier = eligible.filter { !it.isMastered }
 
         // 3. Occasional spaced review of mastered topics (~10% chance)
-        if (mastered.isNotEmpty() && (frontier.isEmpty() || rng.nextDouble() < 0.10)) {
-            val reviewPool = mastered.filter { it.categoryId != lastCategoryId }.ifEmpty { mastered }
+        val otherMastered = mastered.filter { it.categoryId != lastCategoryId }
+        if ((otherMastered.isNotEmpty() && rng.nextDouble() < 0.10) || (frontier.isEmpty() && mastered.isNotEmpty())) {
+            val reviewPool = otherMastered.ifEmpty { mastered }
             val oldestMastered = reviewPool.minBy { it.lastPractisedAt }
             val q = generateFreshQuestion(
                 categoryId = oldestMastered.categoryId,

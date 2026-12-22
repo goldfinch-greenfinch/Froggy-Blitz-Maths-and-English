@@ -254,6 +254,37 @@ sealed interface WorldEncounter {
         val isNewHighScore: Boolean = false
     ) : WorldEncounter
 
+    data class LilyPadLeap(
+        val isFinished: Boolean = false,
+        val starsEarned: Int = 0,
+        val padsLanded: Int = 0,
+        val dragonfliesCaught: Int = 0,
+        val bestCombo: Int = 0,
+        val splashedOut: Boolean = false,
+        val bestScore: Int = 0,
+        val isNewHighScore: Boolean = false
+    ) : WorldEncounter
+
+    data class PebbleSkim(
+        val isFinished: Boolean = false,
+        val starsEarned: Int = 0,
+        val targetsHit: Int = 0,
+        val totalSkips: Int = 0,
+        val bestShotSkips: Int = 0,
+        val bestScore: Int = 0,
+        val isNewHighScore: Boolean = false
+    ) : WorldEncounter
+
+    data class FireflyConnect(
+        val isFinished: Boolean = false,
+        val starsEarned: Int = 0,
+        val constellationsCleared: Int = 0,
+        val longestPath: Int = 0,
+        val totalLinksMade: Int = 0,
+        val bestScore: Int = 0,
+        val isNewHighScore: Boolean = false
+    ) : WorldEncounter
+
     data class SeasonalSurprise(
         val season: SeasonalEvent,
         val isOpened: Boolean = false,
@@ -321,15 +352,15 @@ object WorldEncounterEngine {
      * Mystery Pond Shop is intentionally the most common random encounter in both modes!
      *
      * Outside holiday seasons ([SeasonalEvent.NONE]):
-     * - 20% Mystery Pond Shop (most common!)
-     * - 10% each for Slot Machine, Lucky Lily-Pads, Risk-or-Keep Frog Hop,
-     *   Treasure Chest, Fly Frenzy, Frogspawn Defence, Tadpole Dash, Croak Chorus
+     * - 12% Mystery Pond Shop (strictly most common!)
+     * - 8% each for the other 11 regular encounters (Slot, Lucky Lily-Pads, Frog Hop,
+     *   Treasure Chest, Fly Frenzy, Frogspawn Defence, Tadpole Dash, Croak Chorus,
+     *   Lily Pad Leap, Pebble Skim, Firefly Connect)
      *
      * During an active UK seasonal event ([SeasonalEvent.isActiveHoliday]):
-     * - 19% Mystery Pond Shop (most common!)
-     * - 9% Seasonal Surprise (strictly no more common than any other encounter!)
-     * - 9% each for Slot Machine, Lucky Lily-Pads, Risk-or-Keep Frog Hop,
-     *   Treasure Chest, Fly Frenzy, Frogspawn Defence, Tadpole Dash, Croak Chorus
+     * - 16% Mystery Pond Shop (strictly most common!)
+     * - 7% Seasonal Surprise (strictly no more common than any other encounter!)
+     * - 7% each for the other 11 regular encounters
      */
     fun rollWorldEncounter(
         currentKeys: Int,
@@ -342,10 +373,10 @@ object WorldEncounterEngine {
         val r = rng.nextInt(100)
         if (activeSeason.isActiveHoliday) {
             return when {
-                r < 9 -> WorldEncounter.SeasonalSurprise(season = activeSeason)
-                r < 28 -> WorldEncounter.PondShop()
-                r < 37 -> WorldEncounter.SlotMachine()
-                r < 46 -> WorldEncounter.LuckyLilyPads(
+                r < 7 -> WorldEncounter.SeasonalSurprise(season = activeSeason)
+                r < 23 -> WorldEncounter.PondShop()
+                r < 30 -> WorldEncounter.SlotMachine()
+                r < 37 -> WorldEncounter.LuckyLilyPads(
                     pads = generateLuckyLilyPads(
                         ownedStampIds = ownedStampIds,
                         rng = rng,
@@ -353,18 +384,21 @@ object WorldEncounterEngine {
                         ownedCritterIds = ownedCritterIds
                     )
                 )
-                r < 55 -> WorldEncounter.RiskOrKeepHop()
-                r < 64 -> WorldEncounter.TreasureChest(tier = rollChestTier(currentKeys, rng))
-                r < 73 -> WorldEncounter.FlyFrenzy()
-                r < 82 -> WorldEncounter.FrogspawnDefence()
-                r < 91 -> WorldEncounter.TadpoleDash()
-                else -> WorldEncounter.CroakChorus()
+                r < 44 -> WorldEncounter.RiskOrKeepHop()
+                r < 51 -> WorldEncounter.TreasureChest(tier = rollChestTier(currentKeys, rng))
+                r < 58 -> WorldEncounter.FlyFrenzy()
+                r < 65 -> WorldEncounter.FrogspawnDefence()
+                r < 72 -> WorldEncounter.TadpoleDash()
+                r < 79 -> WorldEncounter.CroakChorus()
+                r < 86 -> WorldEncounter.LilyPadLeap()
+                r < 93 -> WorldEncounter.PebbleSkim()
+                else -> WorldEncounter.FireflyConnect()
             }
         }
         return when {
-            r < 20 -> WorldEncounter.PondShop()
-            r < 30 -> WorldEncounter.SlotMachine()
-            r < 40 -> WorldEncounter.LuckyLilyPads(
+            r < 12 -> WorldEncounter.PondShop()
+            r < 20 -> WorldEncounter.SlotMachine()
+            r < 28 -> WorldEncounter.LuckyLilyPads(
                 pads = generateLuckyLilyPads(
                     ownedStampIds = ownedStampIds,
                     rng = rng,
@@ -372,15 +406,15 @@ object WorldEncounterEngine {
                     ownedCritterIds = ownedCritterIds
                 )
             )
-            r < 50 -> WorldEncounter.RiskOrKeepHop()
-            r < 60 -> {
-                val tier = rollChestTier(currentKeys, rng)
-                WorldEncounter.TreasureChest(tier = tier)
-            }
-            r < 70 -> WorldEncounter.FlyFrenzy()
-            r < 80 -> WorldEncounter.FrogspawnDefence()
-            r < 90 -> WorldEncounter.TadpoleDash()
-            else -> WorldEncounter.CroakChorus()
+            r < 36 -> WorldEncounter.RiskOrKeepHop()
+            r < 44 -> WorldEncounter.TreasureChest(tier = rollChestTier(currentKeys, rng))
+            r < 52 -> WorldEncounter.FlyFrenzy()
+            r < 60 -> WorldEncounter.FrogspawnDefence()
+            r < 68 -> WorldEncounter.TadpoleDash()
+            r < 76 -> WorldEncounter.CroakChorus()
+            r < 84 -> WorldEncounter.LilyPadLeap()
+            r < 92 -> WorldEncounter.PebbleSkim()
+            else -> WorldEncounter.FireflyConnect()
         }
     }
 
